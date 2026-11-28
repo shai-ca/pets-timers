@@ -37,8 +37,10 @@ service cloud.firestore {
               && (!('w' in request.resource.data) || (request.resource.data.w is int && request.resource.data.w <= 1920))
               && (!('h' in request.resource.data) || (request.resource.data.h is int && request.resource.data.h <= 1080)))
           || ((d == 'events' || d == 'events_preview')
-              && request.resource.data.keys().hasOnly(['schema','events','coverage','door_spans','updated_at','published_at','model_version'])
-              && request.resource.data.events is list && request.resource.data.events.size() <= 400)
+              && request.resource.data.keys().hasOnly(['schema','events','coverage','door_spans','updated_at','published_at','model_version','camera_validity'])
+              && request.resource.data.events is list && request.resource.data.events.size() <= 400
+              // camera_validity (28.11, owner-approved): per-camera validity, e.g. {cam1: {state:'suspended', since, reason, occupancy:'unknown'}}
+              && (!('camera_validity' in request.resource.data) || (request.resource.data.camera_validity is map && request.resource.data.camera_validity.size() <= 4)))
           || (d == 'status'
               && request.resource.data.keys().hasOnly(['checked_at','service','model_version','experimental','crate_now','budget','published_at'])
               && request.resource.data.checked_at is int));
