@@ -91,7 +91,7 @@
       ok('Kishmish שניהם: outing + pee + poop, both inside it', !!a && !!b && gravelOf(a) && gravelOf(a) === gravelOf(b) && own(it.id, 'kishmish').length === 3); });
     await mapCase('kishmish', 'none', (it, t0, t1) => { const n = byId(`cam:sug:${it.id}:kishmish:none`);
       ok('Kishmish לא עשתה: outing + a "לא עשתה" on the gravel', !!n && n.k === 'none' && n.w === 'gravel' && !!byId(`cam:sug:${it.id}:kishmish:gravel`));
-      ok('…30 min later: no retry crate written late (pushNone)', !state.log.some(e => e.k === 'crate')); });
+      ok('…no crate entry is written (pushNone)', !state.log.some(e => e.k === 'crate')); });
     for(const a of ['not_visit', 'unsure', 'dismiss'])
       await mapCase('kishmish', a, it => ok(`Kishmish ${PV_ANS[a]}: no journal entry, the decision only`, !own(it.id, 'kishmish').length && camjDec('sug:' + it.id).d === (a === 'dismiss' ? 'dismissed' : a) && !q()));
     await mapCase('kochik', 'pee', (it, t0, t1) => { const e = byId(`cam:sug:${it.id}:kochik:pee`);
@@ -162,7 +162,9 @@
     { const t0 = T - 5*MIN; await fresh(() => [...base(), { ...K0, k: 'crate', t: T - 2*HOUR, c: 'mesh', id: 'runc' }]);
       SUG = [PV('kishmish', t0, t0 + 2*MIN)]; await send(); tap('none'); await wait(3); close();
       const c = state.log.filter(e => e.k === 'crate');
-      ok('a fresh answer (3 min after) acts like the tap: the stay ends at the outing start, the retry wait is written', byId('runc').end === t0 && c.length === 2 && c.some(e => e.id === `pvc:${CAMJ.pv[0].id}:kishmish` && e.t === t0 + 2*MIN + 1)); }
+      ok('a fresh answer (3 min after) acts like the tap: the stay ends at the outing start, and no crate stay is written after the "nothing"', byId('runc').end === t0 && c.length === 1 && !K().crate.start);
+      const id = CAMJ.pv[0].id; state.log.push({ ...K0, k: 'crate', t: t0 + 2*MIN + 1, id: `pvc:${id}:kishmish` }); setState(state); pvAnswer(id, 'kishmish', 'pee'); await wait(3); close();
+      ok('an answer given before 29.11 still owns the crate entry it wrote: changing it removes that entry, as before', !byId(`pvc:${id}:kishmish`) && byId('runc').end === t0); }
 
     // ---------- 8. the routine moves only through the entries; guidance conditional ----------
     { const mk = () => [{ ...K0, k: 'pee', t: T - 3*HOUR, w: 'gravel' }, { ...K0, k: 'crate', t: T - 2*HOUR - 30*MIN, end: T - 40*MIN, c: 'mesh' }, { ...K0, k: 'food', t: T - 2*HOUR, m: 'meal' }];

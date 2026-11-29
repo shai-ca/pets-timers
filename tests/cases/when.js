@@ -29,8 +29,7 @@
     $q('[data-act=nofood]').click(); chip(0).click(); ok('"did not eat" now', logOf('kishmish', 'nofood').length === 1);
     seed([{ p:'kishmish', k:'crate', t: now - 120*MIN, end: now - 30*MIN }]);
     tile('none').click(); chip(5).click();
-    const C = logOf('kishmish', 'crate').pop();
-    ok('retry: "nothing, 5 minutes ago" puts her back in the crate then, with 5 minutes left on the countdown', near(C.t, now - 5*MIN) && retry('kishmish').state === 'wait' && near(+$q('.card.retry [data-until]').dataset.until, now + 5*MIN));
+    ok('retry: "nothing, 5 minutes ago" is written at that time, with 5 minutes left on the countdown — and no crate stay', near(logOf('kishmish', 'none')[0].t, now - 5*MIN) && logOf('kishmish', 'crate').length === 1 && retry('kishmish').state === 'wait' && near(+$q('.card.retry [data-until]').dataset.until, now + 5*MIN));
     $q('[data-act=rtstop]').click(); ok('closing the card does not ask when', !bg.classList.contains('show') && !$q('.card.retry'));
     // the double-tap question comes first, then "when"
     seed([]); DUP_MS = 2*60000;

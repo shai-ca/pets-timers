@@ -1,5 +1,15 @@
 # Backlog — things deliberately not done yet
 
+## "לא עשתה" writes no crate stay (29.11, logic v9) — open points
+
+- With no recorded stay the retry stays "due" up to `RETRY.life` (3 h; a night one `RETRY.max`, 30 min). Before, an
+  untouched automatic stay turned ordinary after 30 min and the card went away. If 3 h of locked play is too long by
+  day, the change is one line in `retry` (`life`). Her call.
+- Old automatic stays remain in the data (never rewritten). A wrong one (e.g. 29.11) is hers to delete from its row.
+- The research side's vendored app copy (pets-camera `state-engine/vendor`, v8) needs re-vendoring; its crate-entry
+  readers cannot tell old automatic stays from tapped ones (both lack `cam`; the automatic one starts 1 ms after a
+  "לא עשתה").
+
 ## Night reassessment reminder (28.11) — fixed on branch `night-reminder` (logic v8), awaiting her review
 
 Fixed: the pee's age is judged at the check; a poop no longer cancels; nor does a crate exit (a third flaw found with the

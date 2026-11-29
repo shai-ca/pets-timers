@@ -1041,10 +1041,11 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // Behavioural-state logic version (CAMERA-API §19): bumped ONLY when derived state changes (awake / unknown intervals,
 // dayParts, sleepSpans, routine, currentState, guidance, meal / bite reading, potty windows) — not for UI-only releases.
 // 5 = release 5 (observed / inferred / unknown); 6 = the three layers (trainer routine · actual state · guidance).
+// 9 = "לא עשתה" writes no crate stay: the retry is timed from the entry itself (no crate, no estimated sleep inferred).
 // 8 = the night reassessment: pee age judged at the check, attempts (not poop / crate exits) schedule it, only a pee ends it.
 // 7 = latest confirmed vs latest exactly timed elimination (ranges, no forecast from them), night retry end + reassessment, camera-gap wording.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
-const LOGIC_VERSION = 8;
+const LOGIC_VERSION = 9;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -1380,14 +1381,13 @@ function retryScan(p, log){
   }
   return {stays, nones};
 }
-// "לא עשתה" at time t. When it calls for a retry she goes straight back to the crate, so the crate entry is
-// written with it (one tap, one undo) — a millisecond later, so the order can never be read the other way.
+// "לא עשתה" at time t: ONLY that entry (owner, 29.11 — until then a retry also wrote a crate stay a millisecond later,
+// and on a day she went to the puppy pen the list said "in the crate", with an estimated sleep on top). The trainer's
+// wait back in the crate is a RECOMMENDATION: `retry` times it from this entry. A crate stay is recorded only by her own
+// tap or the approved camera crate-entry flow; missing or uncertain camera evidence never writes one. Stays written
+// before this stay in the list as they are, and are read as before (`retryScan`, `isRetryStay`).
 function pushNone(p, t){
   const e = {p, k:'none', t}; state.log.push(e);
-  // …but only while the wait it starts could still be running, and never next to another crate stay. A "לא עשתה"
-  // entered for a quarter of an hour ago must not put her into the crate back then: on 24.11 that left two running crate stays (she had gone back in, and logged that, later).
-  const live = Date.now() - t < RETRY.wait && !state.log.some(x => x.p===p && x.k==='crate' && (x.t >= t || x.end == null));
-  if(PETS[p].cycle && live && retryScan(p, state.log).nones.has(e)) state.log.push(newStay(p, 'crate', t + 1));
   return e;
 }
 // "Out of the crate means awake" is a fact about the list, not just something done at tap time: a sleep that
@@ -3080,14 +3080,17 @@ function contraGuard(p, k, t, go){
 }
 
 // ---------- "ניסיון חוזר" (retry) ----------
-// The trainer's rule: when she is taken out and does nothing ("לא עשתה"), she goes back into the crate for
+// The trainer's rule: when she is taken out and does nothing ("לא עשתה"), the advice is the crate for
 // about 10 minutes and is taken to the gravel again — as many times as it takes. Until she pees there is no
 // play and no free time; food stays available (a one-kilo Yorkie must not skip meals).
 // Like everything else this is worked out from the list, nothing is stored on the side:
 //   - retry mode is on when the latest of {pee, "nothing"} is a "nothing" (not dismissed: `x`), no ordinary
 //     crate stay began after it, and it is recent or its retry crate stay is still open;
-//   - a retry crate stay is a crate entry with `r` = the countdown in minutes (it starts a round like any other
-//     crate entry — the owner expects every entry into the crate to begin a new cycle);
+//   - the countdown runs from the "nothing" itself (29.11: no crate entry is written with it). A crate stay she logs
+//     (or approves from the camera) within RETRY.gap is the retry stay: the countdown then runs from its start, and
+//     it starts a round like any other crate entry;
+//   - with no crate stay: going out again ("יצאנו לחצץ") asks what happened; otherwise it stays due until RETRY.life
+//     (a night "nothing": RETRY.max, then the night routine speaks). Nothing about the crate or sleep is inferred;
 //   - a pee ends the mode. On the gravel (or outside) it starts free time; on the pad it counts as a miss.
 // A retry stay is a short wait after a "לא עשתה". One that ran long (she fell asleep in there, say) is just a
 // crate stay. Old data may carry `r` (a countdown, from when the card had one) — it is ignored.
@@ -3119,7 +3122,8 @@ function nightRecheck(p, now = Date.now()){
   const A = nightAttempts(p, pe.lo, now); if(A.length < RETRY.nightMax) return null;
   const last = A[A.length - 1]; if(now - last > NIGHT_SPAN) return null;                    // the night is long over
   if(V[p].gravel && V[p].gravel.start) return null;                                         // she is out trying right now
-  if(retry(p)) return null;                                                                 // the retry's own countdown speaks
+  const rt = retry(p);
+  if(rt && (rt.crate || rt.state === 'again' || now < rt.none.t + RETRY.max)) return null;   // the retry's own countdown speaks; with no crate stay it holds this back RETRY.max at most
   const at = Math.max(last + RETRY.nightRecheck, pe.lo + WAKE.sleepNoPee);
   return { at, due: now >= at, tries: A.length, last, pee: pe };
 }
@@ -3157,10 +3161,14 @@ function retry(p){
   if(isNightAt(N.t) && tries >= RETRY.nightMax) return null;   // night: after nightMax unsuccessful attempts the cycle ends — back to sleep (the night potty routine); the safety alerts are unchanged
   if(L.some(e => e.k==='crate' && !isRetryStay(e) && e.t > N.t)) return null;   // an ordinary crate stay: the retry is over
   const C = L.filter(e => isRetryStay(e) && e.t >= N.t).pop() || null;           // the retry wait after this "nothing"
-  if(!(C && C.end == null) && now - Math.max(N.t, C ? C.end : 0) > RETRY.life) return null;
-  const until = C ? C.t + RETRY.wait : 0, sl = V[p].sleep;
-  // In the crate: counting down; time is up -> "to the gravel"; she fell asleep (marked) -> wait for her to wake.
-  const st = !C || C.end != null ? 'again' : sl.start && !sl.assumed ? 'asleep' : now < until ? 'wait' : 'due';
+  // no crate stay recorded: did she go out again since? (what used to end the stay: "מה קרה בחצץ?")
+  const G = C ? null : L.filter(e => e.k==='gravel' && e.t >= N.t).pop() || null;
+  const life = !C && !G && isNightAt(N.t) ? RETRY.max : RETRY.life;   // night, nothing recorded since: no hours-long retry
+  if(!(C && C.end == null) && now - Math.max(N.t, C ? C.end : G ? G.t : 0) > life) return null;
+  const until = (C || N).t + RETRY.wait, sl = V[p].sleep;
+  // Counting down (from the stay's start, else from the "nothing"); time is up -> "to the gravel"; she fell asleep
+  // (marked) -> wait for her to wake.
+  const st = (C ? C.end != null : G) ? 'again' : sl.start && !sl.assumed ? 'asleep' : now < until ? 'wait' : 'due';
   return {none:N, crate:C, tries, until, state: st};
 }
 function freeTime(p){
@@ -3179,7 +3187,9 @@ function freeTime(p){
 function retryHead(r){
   const txt = r.state === 'wait' ? `לנסות שוב בעוד <b class="rt-t" data-until="${r.until}">${mmss(r.until - Date.now())}</b>`
     : r.state === 'due' ? `<b class="rt-go">לחצץ</b>` : r.state === 'asleep' ? `כשהיא מתעוררת, ישר לחצץ` : `מה קרה בחצץ?`;
-  return `<div class="rt-head"><span><small>ניסיון חוזר${r.tries > 1 ? ' '+r.tries : ''}</small><span class="rt-m">${txt}</span></span><button class="rt-x" data-act="rtstop" aria-label="לסיים את הניסיון החוזר" title="לסיים את הניסיון החוזר">×</button></div>`;
+  // with no crate stay on the list the crate is only advised, never claimed
+  const rec = r.state === 'wait' && !r.crate ? `<small class="rt-rec">מומלץ: כלוב עד <bdi dir="ltr">${clock(r.until)}</bdi></small>` : '';
+  return `<div class="rt-head"><span><small>ניסיון חוזר${r.tries > 1 ? ' '+r.tries : ''}</small><span class="rt-m">${txt}</span>${rec}</span><button class="rt-x" data-act="rtstop" aria-label="לסיים את הניסיון החוזר" title="לסיים את הניסיון החוזר">×</button></div>`;
 }
 function retryAct(p, a, k, sure, t){
   const r = retry(p); if(!r) return;
@@ -3196,14 +3206,23 @@ function retryAct(p, a, k, sure, t){
   else if(a === 'rtstop') commit(`${name} · כרטיס הניסיון החוזר נסגר`, () => { const n = state.log.find(x => x.id === r.none.id); if(n) n.x = 1; });
 }
 // How the retries went in a period: how many there were, and how many ended with a pee in the right place
-// (the next pee / poop / "nothing" after the stay, within RETRY.gap of its end).
+// (the next pee / poop / "nothing" after the stay, within RETRY.gap of its end). From NOSTAY_FROM no stay is written
+// with a "לא עשתה", so one that called for a retry and has no retry stay counts by itself (its next result within
+// RETRY.after of it). Earlier periods count stays only, as they were shown.
+let NOSTAY_FROM = Date.UTC(2026, 10, 28, 22, 0);   // 29.11.2026 00:00 in Israel; tests move it
 function retryStats(p, from, to){
   const L = state.log.filter(e => e.p===p); let n = 0, good = 0;
+  const result = e => (e.k==='pee' || e.k==='poop' || e.k==='none') && !isTU(e);
+  const tally = (next, since, lim) => { n++; if(next && next.k === 'pee' && next.t - since <= lim && (next.w === 'gravel' || next.w === 'out')) good++; };
   for(const c of L){
     if(c.k !== 'crate' || c.end == null || c.t < from || c.t >= to || !isRetryStay(c)) continue;
-    n++;
-    const next = L.find(e => (e.k==='pee' || e.k==='poop' || e.k==='none') && !isTU(e) && e.t >= c.end);
-    if(next && next.k === 'pee' && next.t - c.end <= RETRY.gap && (next.w === 'gravel' || next.w === 'out')) good++;
+    tally(L.find(e => result(e) && e.t >= c.end), c.end, RETRY.gap);
+  }
+  for(const e of L){
+    if(e.k !== 'none' || e.t < Math.max(from, NOSTAY_FROM) || e.t >= to || !V[p].retryNones.has(e)) continue;
+    const next = L.find(x => x !== e && result(x) && x.t > e.t);
+    if(L.some(c => c.k === 'crate' && V[p].retryStays.has(c.id) && c.t >= e.t && (!next || c.t < next.t))) continue;   // its stay speaks for it (above)
+    tally(next, e.t, RETRY.after);
   }
   return {n, good};
 }
@@ -3267,6 +3286,8 @@ function routine(p){
   const went = e => e.k==='pee' || e.k==='poop', isM = e => e.k==='nofood' || mealKind(e) === 'meal';   // a bite is not the round's meal: the wheel and the food timer agree
   const last = ev[ev.length-1];
   if(last && last.k === 'brk') return {brk:true, t:last.t, next:0};
+  // A retry with no crate stay recorded (29.11): the step is the outing again, until something later moves the round on.
+  if(rt && !rt.crate && !state.log.some(e => e.p===p && e.t > rt.none.t && !isTU(e) && (e.k==='pee' || e.k==='poop' || e.k==='brk' || e.k==='nofood' || mealKind(e) === 'meal'))) return {i:1, t: rt.none.t, next:2, retry:true};
   const nt = nightPotty(p); if(nt) return nt;   // at night: after the potty, back to the crate (no play / meal step)
   const meal = ev.filter(isM).pop();
   // "After the meal" is judged by position in the log, which is kept in time order.
@@ -4527,7 +4548,7 @@ function pvValid(d){
 const pvKey = (x, dog) => 'sug:' + x.id + (x.dog ? '' : ':' + dog);
 const pvDec = (x, dog) => { const d = camjDec(pvKey(x, dog)); return d && d.d !== 'undone' ? d : null; };
 const pvPre = (x, dog) => `cam:sug:${x.id}:${dog}:`;                   // every journal entry an answer writes
-const pvCrateId = (x, dog) => `pvc:${x.id}:${dog}`;                      // the retry wait of a fresh "לא עשתה" (pushNone); not a camera session
+const pvCrateId = (x, dog) => `pvc:${x.id}:${dog}`;                      // the retry crate stay a fresh "לא עשתה" wrote until 29.11 (still the answer's own entry when she changes it); none is written now
 const pvOwn = (x, dog) => e => (e.id || '').startsWith(pvPre(x, dog)) || e.id === pvCrateId(x, dog);
 const camjIsVisit = e => !!e && !!e.cam && e.cam.src === 'camera_visit';   // never in a camera-performance figure (like camjIsReview)
 // The visit is already in the journal for this dog: a manual (or another) pee / poop / "לא עשתה" within ±5 min of it,
@@ -4587,8 +4608,7 @@ function pvMake(x, dog, ans, who){
   for(const k of kinds){
     if(state.log.some(e => e.id === pre + k)) continue;
     if(fresh) impliesOut(dog, k, rt);   // an old answer never ends a stay / sleep still running, nor a newer one
-    if(k === 'none'){ const n0 = state.log.length, e = pushNone(dog, rt); Object.assign(e, { id: pre + k, w: 'gravel', cam });   // pushNone: the retry wait only while it could still run
-      const c = state.log.length > n0 + 1 ? state.log[state.log.length - 1] : null; if(c && c.k === 'crate' && !c.id) c.id = pvCrateId(x, dog); }
+    if(k === 'none') Object.assign(pushNone(dog, rt), { id: pre + k, w: 'gravel', cam });
     else state.log.push({ id: pre + k, p: dog, k, t: rt, w: 'gravel', cam });
   }
 }
