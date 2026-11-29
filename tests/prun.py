@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Parallel, resumable test runner (replaces the body of tests/run.sh; same output lines).
 
-Usage: tests/prun.py [name-filter]          env: WORKERS (default 2), CLOCKS ("12:00 02:00"), WINDOW ("800,600"),
+Usage: tests/prun.py [name-filter]          env: WORKERS (default 1), MAX_LOAD_PER_CORE (1.5), LOAD_WAIT (900 s), CLOCKS ("12:00 02:00"), WINDOW ("800,600"),
        tests/prun.py --check                BUDGET (8000), PAGE_TIMEOUT (45 s), NO_RESUME=1, NO_LOCK=1
 --check exits 0 only if a FULL run already passed for exactly the current index.html + tests/ (the snapshot hash).
 
@@ -19,14 +19,14 @@ Design (27.11 lessons):
 - LOCK: fcntl.flock on one file for full runs — released by the kernel when the process dies, never by another run.
 Exit: 0 all passed · 1 test failures · 2 setup error · 3 lock wait timed out · 4 infra failures only.
 """
-import fcntl, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time
+import atexit, fcntl, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 CHROME = os.environ.get('CHROME', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 CLOCKS = os.environ.get('CLOCKS', '12:00 02:00').split()
 WINDOW = os.environ.get('WINDOW', '800,600'); BUDGET = os.environ.get('BUDGET', '8000')
-WORKERS = max(1, int(os.environ.get('WORKERS', '2'))); PAGE_TIMEOUT = int(os.environ.get('PAGE_TIMEOUT', '45'))
+WORKERS = max(1, int(os.environ.get('WORKERS', '1'))); PAGE_TIMEOUT = int(os.environ.get('PAGE_TIMEOUT', '45'))
 CACHE = os.path.expanduser('~/.cache/pets-timers-tests')
 SRC = ['index.html'] + sorted(os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(HERE, 'cases', '*.js'))) + \
       ['tests/lib.js', 'tests/build.py', 'tests/fake-sdk.js']
@@ -131,14 +131,70 @@ def snapshot_hash_dir(snap):
     for rel in SRC: h.update(rel.encode()); h.update(open(os.path.join(snap, rel), 'rb').read())
     return h.hexdigest()[:16]
 
+# ---------- process cleanup (29.11 load incident): killing only Chrome's main process left its helpers running ----------
+ACTIVE = {}   # profile dir -> main pid
+STOPPING = threading.Event()
+
+def tree(root_pid, prof):
+    """pids of this page only: descendants of its main process plus anything whose command line carries its unique profile."""
+    out = subprocess.run(['ps', '-axww', '-o', 'pid=,ppid=,command='], capture_output=True, text=True).stdout
+    rows = [(int(a[0]), int(a[1]), a[2] if len(a) > 2 else '') for a in (l.split(None, 2) for l in out.splitlines()) if len(a) >= 2]
+    found = {p for p, _, c in rows if prof in c} | ({root_pid} if any(p == root_pid for p, _, _ in rows) else set())
+    while True:
+        more = {p for p, pp, _ in rows if pp in found} - found
+        if not more: break
+        found |= more
+    return found - {os.getpid(), 1}
+
+def reap(proc, prof):
+    seen = tree(proc.pid, prof) if proc.poll() is None else tree(-1, prof)   # collect BEFORE the parent dies and helpers reparent
+    for sig, pause in ((signal.SIGTERM, 0.4), (signal.SIGKILL, 0.2)):
+        left = seen | tree(-1, prof)
+        if proc.poll() is not None: left.discard(proc.pid)
+        if not left: break
+        for pid in left:
+            try: os.kill(pid, sig)
+            except (ProcessLookupError, PermissionError): pass
+        time.sleep(pause)
+        seen = {pid for pid in seen if alive(pid)}
+    try: proc.communicate(timeout=5)
+    except Exception: pass
+
+def alive(pid):
+    try: os.kill(pid, 0); return True
+    except OSError: return False
+
+def cleanup_all():
+    for prof, proc in list(ACTIVE.items()):
+        reap(proc, prof); shutil.rmtree(prof, ignore_errors=True); ACTIVE.pop(prof, None)
+
+def on_signal(n, _frame):
+    STOPPING.set(); cleanup_all(); os._exit(128 + n)   # completed results are already on disk (appended per page)
+
+def wait_for_load():
+    """Live cameras come first: start no page while the machine is overloaded. Bounded; results so far are kept."""
+    limit = float(os.environ.get('MAX_LOAD_PER_CORE', '1.5')) * (os.cpu_count() or 1); t0 = time.time(); said = False
+    while os.getloadavg()[0] > limit:
+        if not said: print(f'  pause: load {os.getloadavg()[0]:.0f} > {limit:.0f}; waiting', flush=True); said = True
+        if time.time() - t0 > float(os.environ.get('LOAD_WAIT', '900')):
+            print('load stayed high; stopping. Rerun later: pages that already passed are skipped.', flush=True); cleanup_all(); os._exit(5)
+        time.sleep(10)
+
 def page(j):
+    wait_for_load()
     prof = tempfile.mkdtemp(prefix='ptt-prof-'); t = time.time()
     cmd = ['nice', '-n', '10', CHROME, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
            '--user-data-dir=' + prof, '--window-size=' + j['win'], '--virtual-time-budget=' + BUDGET, '--dump-dom', j['url']]
+    proc = None; dom = None
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=PAGE_TIMEOUT); dom = p.stdout
+        # same process group as the runner on purpose: tools/resource_guard.py pauses / stops the whole group
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        ACTIVE[prof] = proc
+        dom = proc.communicate(timeout=PAGE_TIMEOUT)[0]
     except subprocess.TimeoutExpired: dom = None
-    finally: shutil.rmtree(prof, ignore_errors=True)
+    finally:
+        if proc is not None: reap(proc, prof)
+        ACTIVE.pop(prof, None); shutil.rmtree(prof, ignore_errors=True)
     m = re.search(r'<title>([^<]*)</title>', (dom or '').replace('\n', ' '))
     title = re.sub(r'\s+', ' ', m.group(1)).strip() if m else ''
     st = 'infra' if dom is None or not title or title in ('קוצ׳יק וקישמיש',) else 'skip' if title.startswith('ALL PASS') and 'SKIPPED' in title else 'ok' if title.startswith('ALL PASS') else 'fail'
@@ -170,4 +226,6 @@ def summarize(s):
             'free_pct_min': min(k('free_pct')) if k('free_pct') else None}
 
 if __name__ == '__main__':
+    for _s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(_s, on_signal)
+    atexit.register(cleanup_all)
     sys.exit(main())
