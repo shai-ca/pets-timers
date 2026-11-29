@@ -80,6 +80,17 @@
     CAM.st = 'off';
     localStorage.removeItem('pets-timers-v1-cam'); render(); await settle();
 
+    // multi-camera switching, stale/unknown-location wording, and dog identity isolation
+    subs.latest.onData(DOC({ capture_ts: now - 3*MIN, note: 'cam=cam2|loc=puppy_pen|dog=kishmish' }), false); await wait(2);
+    ok('CAM2 puppy pen preview shows Hebrew location, age, unknown-location notice, and refresh', txt().includes('נראתה לאחרונה בגדר והקערות') && txt().includes('CAM2 · גדר והקערות') && txt().includes('מיקום נוכחי לא ידוע') && !!card().querySelector('[data-cams=refresh]'));
+    subs.latest.onData(DOC({ capture_ts: now - 25*MIN, note: 'cam=cam3|loc=gravel|dog=kishmish' }), false); await wait(2);
+    ok('CAM3 stale image (>20 min) explicitly marks stale and unknown current location', txt().includes('נראתה לאחרונה בחצץ במרפסת') && txt().includes('CAM3 · חצץ במרפסת') && txt().includes('התמונה לא עדכנית') && txt().includes('מיקום נוכחי לא ידוע'));
+    pet = 'kochik'; render(); await settle();
+    ok('Kochik never displays Kishmish image', !card());
+    CAMS.doc = camsValid(DOC({ capture_ts: now - 4*MIN, note: 'cam=cam3|loc=gravel|dog=kochik' })); render(); await wait(2);
+    ok('Kochik shows her own CAM3 image when tagged dog=kochik', !!card() && txt().includes('CAM3 · חצץ במרפסת'));
+    pet = 'kishmish'; CAMS.doc = camsValid(DOC({ capture_ts: now - 2*MIN })); render(); await settle();
+
     // a passing error (network): no tight retry loop; it waits a minute
     { const o0 = opened; subs.latest.onErr({ code:'unavailable' }); await wait(2); render(); await settle(); render(); await settle();
       ok('a network error: no resubscribe for a minute, the last image stays', opened === o0 && !!card());
