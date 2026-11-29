@@ -4,6 +4,7 @@
 (async function(){
   try {
     const P = 'kishmish', K0 = { p: P }, near = (a, b) => Math.abs(a - b) < 3000;
+    reset();
     const now = Date.now(), late = now - midnight() > 400*MIN, card = () => $q('.card.retry'), crates = () => logOf(P, 'crate');
     if(!late){ ok('skipped (too close to midnight)', true); done(); return; }
     const base = () => [{ ...K0, id:'h_c', k:'crate', t: now - 330*MIN, end: now - 240*MIN }, { ...K0, id:'h_p', k:'pee', t: now - 200*MIN, w:'gravel' }, { ...K0, id:'h_f', k:'food', t: now - 100*MIN, m:'meal' }];

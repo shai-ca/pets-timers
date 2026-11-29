@@ -1,6 +1,6 @@
 // @window 520,1000
 // Camera snapshots (CAMERA-API §16 + its agreed amendments): camera/snapshot is a fresh full frame, NEVER behavioural
-// evidence. The shared card shows the newer of camera/latest (evidence, its own labels) and camera/snapshot (its own
+// evidence. The shared card shows her last sighting (camera/latest) whenever there is one; camera/snapshot (its own
 // label, IR badge, calm "not current" after 20 min). "תמונה חדשה" writes camera/snapshot_request {requested_at, by}
 // through fb.camReq, once a minute per device, never outside live mode. Fakes `fb.camDoc` / `fb.camGet` / `fb.camReq`
 // as camshared.js does. SHADOW: nothing derived from a snapshot. Layout at this width (520); camsnapw.js at 1280.
@@ -14,7 +14,7 @@
     const NB = 125;   // its decoded size
     const BYTES = (s, n) => ({ toBase64: () => s, toUint8Array: () => ({ length: n == null ? Math.floor(s.length * 3 / 4) : n }) });   // like Firestore Bytes
     const LATEST = (o = {}) => ({ view:'full', w: 800, h: 450, image: BYTES(IMG, NB), image_type:'image/jpeg', bytes: NB, capture_ts: now - 30*MIN, published_at: now - 30*MIN,
-      detection:{ status:'positive', confidence: 0.9 }, model_version:'t7', validated:false, experimental:true, sha256_16:'abcdabcdabcdabcd', ...o });
+      detection:{ status:'positive', confidence: 0.9 }, model_version:'t7', validated:false, experimental:true, sha256_16:'abcdabcdabcdabcd', note:'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; experimental, not validated', ...o });
     const SNAP = (o = {}) => ({ schema:'cam-snapshot/1', image: BYTES(IMG, NB), image_type:'image/jpeg', view:'full', w: 800, h: 450, bytes: NB,
       capture_ts: Date.now() - 2*MIN, published_at: Date.now() - 2*MIN + 1000, ir: false, trigger:'periodic', request_ts: 0, sha256_16:'0123456789abcdef', ...o });
     const subs = {}, names = [], reqs = []; let opened = 0, gets = 0, reqRes = () => Promise.resolve();
@@ -27,7 +27,9 @@
     commit = function(){ commits++; return rc.apply(this, arguments); }; push = function(){ pushes++; return rp.apply(this, arguments); };
     camjPaint = function(){ cjp++; return rj.apply(this, arguments); }; render = function(){ renders++; return rr.apply(this, arguments); };
     const card = () => $q('.card.cams'), txt = () => (card() || {}).textContent || '';
-    const row = () => $q('#sec-crate .crcam'), ov = () => ($q('#sec-crate .crcam-ov') || {}).textContent || '';
+    const row = () => $q('#side > .crcam.crtop'), ov = () => ($q('#side > .crcam.crtop .crcam-ov') || {}).textContent || '';
+    // the picture card's own words, without the separate "נצפתה לאחרונה" section (it reads camera/latest, never the snapshot)
+    const own = () => { const c = card(); if(!c) return ''; const x = c.cloneNode(true); x.querySelectorAll('.obs').forEach(o => o.remove()); return x.textContent; };
     const rq = () => $q('[data-act=camreq]'), rqt = () => ($q('.camrq-l') || {}).textContent || '';
     const settle = async () => { const el = $q('.camc'); if(el) el.scrollIntoView(); await pause(60); await wait(3); };
     const used = () => (JSON.parse(localStorage.getItem('pets-timers-v1-camb') || 'null') || { bytes: 0 }).bytes;
@@ -36,9 +38,14 @@
     pet = 'kishmish'; view = 'now'; render(); await settle();
     ok('listens to camera/snapshot beside latest and status, through the same fb.camDoc', !!subs.snapshot && !!subs.latest && !!subs.status);
     subs.latest.onData(LATEST(), false); subs.status.onData({ checked_at: now - MIN, service:'ok' }, false); await wait(2); render(); await settle();
-    ok('before any snapshot: the evidence image with its own words, no request button', txt().includes('נראתה לאחרונה בכלוב') && ov().includes('נראתה') && !rq());
+    ok('before any snapshot: the evidence image with the sighting\'s words, no request button', txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בכלוב' && !ov().includes('תמונה עדכנית') && !rq());
 
-    // a valid snapshot, newer than latest: it is shown, with its own label
+    const noSight = async () => { obsReset(); subs.latest.onData(null, false); await wait(2); render(); await settle(); };
+    await give(SNAP()); render(); await settle();
+    ok('a newer snapshot never replaces a sighting (29.11)', !card().classList.contains('cams-snap') && card().querySelector('.obs-w').textContent === 'בכלוב');
+    CAMS.snap = null; await noSight();
+
+    // with no sighting at all, a valid snapshot is shown, with its own label
     const u0 = used(); const c0 = cjp, r0 = renders;
     await give(SNAP());
     ok('a snapshot does not repaint anything else (no camjPaint, no render)', cjp === c0 && renders === r0);
@@ -46,29 +53,29 @@
     const s1 = Date.now() - 2*MIN;
     ok('newer snapshot shown: its label, time and a live "לפני"', !!card() && card().classList.contains('cams-snap') && txt().includes('תמונה עדכנית מהמצלמה') && txt().includes(clock(s1)) && txt().includes('לפני') && !!card().querySelector('[data-words]'));
     ok('on the image: "תמונה עדכנית מהמצלמה · HH:MM · לפני N"', /תמונה עדכנית מהמצלמה · \d\d:\d\d · לפני /.test(ov()));
-    ok('a snapshot never says בכלוב, נראתה or anything about detection', !/בכלוב|נראתה|זוהתה|זיהוי|מאומת/.test(txt() + ov()) && !/בכלוב/.test(card().querySelector('img').alt));
-    ok('no IR badge in daylight', !$q('#sec-crate .cam-ir'));
+    ok('a snapshot never says בכלוב, נראתה or anything about detection', !/בכלוב|נראתה|נצפתה|זוהתה|זיהוי|מאומת/.test(own() + ov()) && !/בכלוב/.test(card().querySelector('img').alt));
+    ok('no IR badge in daylight', !$q('.cam-ir'));
     ok('its bytes are counted in the same per-device daily total', used() === u0 + NB + 600);
     await give(SNAP({ capture_ts: Date.now() - MIN }), true);
     ok('a cached snapshot is shown but not counted again', used() === u0 + NB + 600 && txt().includes(clock(Date.now() - MIN)));
 
-    // newer-of-two both ways
+    // a sighting takes the picture, and keeps it whatever plain frame arrives
     subs.latest.onData(LATEST({ capture_ts: Date.now() - 10*1000 }), false); await wait(2); render(); await settle();
-    ok('latest newer than the snapshot: the evidence image and its unchanged labels', !card().classList.contains('cams-snap') && txt().includes('נראתה לאחרונה בכלוב') && ov().includes('נראתה') && !ov().includes('תמונה עדכנית'));
+    ok('latest newer than the snapshot: the evidence image and its unchanged labels', !card().classList.contains('cams-snap') && txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בכלוב' && !ov().includes('תמונה עדכנית'));
     await give(SNAP({ capture_ts: Date.now() - 2000 })); render(); await settle();
-    ok('the snapshot newer again: the snapshot', card().classList.contains('cams-snap') && ov().includes('תמונה עדכנית מהמצלמה'));
+    ok('a plain frame newer again: still the sighting', !card().classList.contains('cams-snap') && !ov().includes('תמונה עדכנית מהמצלמה'));
     const tie = Date.now() - 5000; subs.latest.onData(LATEST({ capture_ts: tie }), false); await give(SNAP({ capture_ts: tie })); render(); await settle();
     ok('the same capture time: the evidence image', !card().classList.contains('cams-snap'));
-    subs.latest.onData(LATEST({ capture_ts: now - 60*MIN }), false); await wait(2);
+    await noSight();
 
     // IR badge
     await give(SNAP({ ir: true })); render(); await settle();
-    ok('IR: a "ראיית לילה" badge, on the image and in the card', !!$q('#sec-crate .crcam-ov .cam-ir') && ov().includes('ראיית לילה') && txt().includes('ראיית לילה'));
+    ok('IR: a "ראיית לילה" badge, on the image and in the card', !!$q('#side > .crcam.crtop .crcam-ov .cam-ir') && ov().includes('ראיית לילה') && txt().includes('ראיית לילה'));
     // stale at 20 minutes
     await give(SNAP({ capture_ts: Date.now() - 19*MIN })); render(); await settle();
     ok('19 minutes: still current', ov().includes('תמונה עדכנית מהמצלמה') && !ov().includes('לא עדכנית'));
     await give(SNAP({ capture_ts: Date.now() - 21*MIN })); render(); await settle();
-    ok('21 minutes: calmly "התמונה לא עדכנית (לפני N)", never red', ov().includes('התמונה לא עדכנית (לפני 21 דקות)') && !ov().includes('תמונה עדכנית מהמצלמה') && !$q('#sec-crate .crcam-ov .cam-err') && !txt().includes('בכלוב'));
+    ok('21 minutes: calmly "התמונה לא עדכנית (לפני N)", never red', ov().includes('התמונה לא עדכנית (לפני 21 דקות)') && !ov().includes('תמונה עדכנית מהמצלמה') && !$q('.crcam-ov .cam-err') && !own().includes('בכלוב'));
     await give(SNAP()); render(); await settle();
 
     // strict validation: anything else is ignored (the evidence image stays)
@@ -82,9 +89,11 @@
       'request_ts after published_at': SNAP({ request_ts: Date.now() + HOUR }), 'sha256_16 too short': SNAP({ sha256_16:'abc' }),
       'capture_ts a string': SNAP({ capture_ts: String(Date.now()) }), 'capture_ts far in the future': SNAP({ capture_ts: Date.now() + HOUR, published_at: Date.now() + HOUR }),
       'null (no document)': null };
+    subs.latest.onData(LATEST(), false); await wait(2);
     const badOk = [];
-    for(const [k, d] of Object.entries(BAD)){ await give(d); render(); await settle(); if(!(CAMS.snap === null && !!card() && !card().classList.contains('cams-snap') && txt().includes('נראתה לאחרונה בכלוב'))) badOk.push(k); }
+    for(const [k, d] of Object.entries(BAD)){ await give(d); render(); await settle(); if(!(CAMS.snap === null && !!card() && !card().classList.contains('cams-snap') && txt().includes('נצפתה לאחרונה'))) badOk.push(k); }
     ok('invalid snapshots are ignored, the evidence image stays: ' + badOk.join(', '), !badOk.length);
+    await noSight();
     await give(SNAP({ trigger:'on_demand', request_ts: Date.now() - 2*MIN - 5000 }));
     ok('an on-demand snapshot is valid too', !!CAMS.snap && CAMS.snap.trigger === 'on_demand');
     render(); await settle();
@@ -95,7 +104,7 @@
     close();
 
     // the request button
-    ok('"תמונה חדשה" on the card (the ↻ style), enabled; the plain re-read icon gives way to it', !!rq() && rq().textContent.includes('↻') && rq().textContent.includes('תמונה חדשה') && !rq().disabled && !$q('#sec-crate .crcam-ov [data-act=camrefresh]'));
+    ok('"תמונה חדשה" on the card (the ↻ style), enabled; the plain re-read icon gives way to it', !!rq() && rq().textContent.includes('↻') && rq().textContent.includes('תמונה חדשה') && !rq().disabled && !$q('.crcam-ov [data-act=camrefresh]'));
     const t1 = Date.now(); rq().click(); await wait(3);
     ok('one tap: exactly one write {requested_at, by} with the signed-in uid', reqs.length === 1 && JSON.stringify(Object.keys(reqs[0]).sort()) === '["by","requested_at"]' && reqs[0].by === 'U1' && Number.isInteger(reqs[0].requested_at) && reqs[0].requested_at >= t1 && reqs[0].requested_at <= Date.now());
     const at1 = reqs[0].requested_at;
@@ -135,14 +144,14 @@
     }
     MODE = 'live'; CAMS_REQ_MS = 60000; CAMS.req = { at: 0, st: '' }; localStorage.removeItem('pets-timers-v1-camr'); render(); await settle();
 
-    // layout at this width: the crate card's camera row with an IR snapshot and a pending line
+    // layout at this width: the camera block with an IR snapshot and a pending line
     await give(SNAP({ ir: true })); reqRes = () => new Promise(() => {}); rq().click(); await wait(3); render(); await settle(); reqRes = () => Promise.resolve();
     {
       const R = e => e.getBoundingClientRect(), over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-      const ci = $q('#sec-crate .card.item'), img = $q('#sec-crate .crcam .cam-th'), o = $q('#sec-crate .crcam-ov'), l = $q('#sec-crate .camrq-l');
+      const ci = row(), img = row().querySelector('.cam-th'), o = row().querySelector('.crcam-ov'), l = row().querySelector('.camrq-l');
       const inside = (a, b) => R(a).left >= R(b).left - 1 && R(a).right <= R(b).right + 1 && R(a).top >= R(b).top - 1 && R(a).bottom <= R(b).bottom + 1;
       ok('520: the label on the image stays inside the image', !!o && !!img && inside(o, img) && R(o).height > 0);
-      ok('520: the request line is inside the crate card, under the image, not over it', !!l && inside(l, ci) && R(l).top >= R(img).bottom - 1 && over(R(l), R(img)) === 0 && rqt().includes('מבקשת תמונה…'));
+      ok('520: the request line is inside the camera block, under the image, not over it', !!l && inside(l, ci) && R(l).top >= R(img).bottom - 1 && over(R(l), R(img)) === 0 && rqt().includes('מבקשת תמונה…'));
       ok('520: nothing overflows sideways', document.documentElement.scrollWidth <= innerWidth + 1 && row().scrollWidth <= row().clientWidth + 1);
       const kids = [...$q('#main').children].filter(x => getComputedStyle(x).display !== 'none' && R(x).height > 0), bad = [];
       for(let i = 0; i < kids.length; i++) for(let j = i + 1; j < kids.length; j++) if(over(R(kids[i]), R(kids[j])) > 4) bad.push((kids[i].id || kids[i].className) + ' × ' + (kids[j].id || kids[j].className));
@@ -162,8 +171,8 @@
     // the manual refresh after the daily cap reads both, counted; the cap is shared
     CAMS_DAY_BYTES = used() + 10; await give(SNAP({ capture_ts: Date.now() - 30000 })); render(); await settle();
     ok('a snapshot download reaching the shared daily cap stops ALL automatic updates', CAMS.stopped && !subs.latest && !subs.snapshot && !subs.status && txt().includes('עדכון אוטומטי נעצר להיום'));
-    ok('…and the request button is hidden (no listener to receive an answer); the cap refresh stays', !rq() && !!$q('#sec-crate [data-act=camrefresh]'));
-    const g0 = gets; $q('#sec-crate [data-act=camrefresh]').click(); await pause(10); await wait(4);
+    ok('…and the request button is hidden (no listener to receive an answer); the cap refresh stays', !rq() && !!row().querySelector('[data-act=camrefresh]'));
+    const g0 = gets; row().querySelector('[data-act=camrefresh]').click(); await pause(10); await wait(4);
     ok('manual refresh: latest and snapshot read once each, counted, never re-listening', gets === g0 + 2 && names.slice(-2).join() === 'get:latest,get:snapshot' && !subs.snapshot);
     CAMS_DAY_BYTES = 12e6; CAMS.stopped = false; localStorage.removeItem('pets-timers-v1-camb'); render(); await settle();
     ok('under the cap again: listening resumes', !!subs.snapshot && !!subs.latest);
@@ -179,6 +188,7 @@
     CAMS.snapRetry = 0; render(); await settle(); ok('…then listens again', !!subs.snapshot);
     await give(SNAP()); render(); await settle();
 
+    await noSight();
     // the owner's private service wins on her device
     localStorage.setItem('pets-timers-v1-cam', 'http://127.0.0.1:8787'); CAM.st = 'ok'; render(); await settle();
     ok('private service answering: the private card, no shared card, no request button', !card() && $n('.card.camc') === 1 && !rq());
@@ -189,6 +199,7 @@
     ok('private address gone: the snapshot listener again', !!subs.snapshot);
     await give(SNAP()); render(); await settle();
 
+    await noSight();
     // where it shows
     pet = 'kochik'; render(); ok('not for Kochik', !$q('.camc') && !rq()); pet = 'kishmish';
     FAKE_HOUR = 2; render(); ok('not on the slim night screen', !!$q('.nightc') && !$q('.camc') && !rq());

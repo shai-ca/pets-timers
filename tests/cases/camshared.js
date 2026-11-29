@@ -11,7 +11,7 @@
     const IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=';
     const BYTES = s => ({ toBase64: () => s, toUint8Array: () => ({ length: Math.floor(s.length * 3 / 4) }) });   // like Firestore Bytes
     const DOC = (o = {}) => ({ view:'full', w: 800, h: 450, image: BYTES(IMG), image_type:'image/jpeg', bytes: 120, capture_ts: now - 6*MIN, published_at: now - 6*MIN,
-      detection:{ status:'positive', confidence: 0.9 }, model_version:'t7', validated:false, experimental:true, sha256_16:'abc', ...o });
+      detection:{ status:'positive', confidence: 0.9 }, model_version:'t7', validated:false, experimental:true, sha256_16:'abc', note:'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; experimental, not validated', ...o });
     const subs = {}, names = []; let opened = 0, closed = 0, gets = 0;
     fb = { auth:{ currentUser:{ getIdToken: async () => 'T' } },
       camDoc: (name, onData, onErr) => { opened++; names.push(name); subs[name] = { onData, onErr }; return () => { closed++; delete subs[name]; }; },
@@ -20,7 +20,7 @@
     let commits = 0, pushes = 0; const rc = commit, rp = push;
     commit = function(){ commits++; return rc.apply(this, arguments); }; push = function(){ pushes++; return rp.apply(this, arguments); };
     const card = () => $q('.card.cams'), txt = () => (card() || {}).textContent || '';
-    const settle = async () => { const el = $q('.camc'); if(el) el.scrollIntoView(); await pause(60); await wait(3); };   // the card lives in the crate card now: listening starts when it is on screen
+    const settle = async () => { const el = $q('.camc'); if(el) el.scrollIntoView(); await pause(60); await wait(3); };   // listening starts when the card is on screen
 
     pet = 'kishmish'; render(); await settle();
     ok('no setting needed: Kishmish\'s screen watches the shared slot and listens while it is on screen', !!$q('.cams-slot') && !!subs.latest && !!subs.status);
@@ -29,7 +29,7 @@
 
     subs.latest.onData(DOC(), false); subs.status.onData({ checked_at: now - 2*MIN, service:'ok' }, false); await wait(2);
     ok('the image, automatically: a data URL of the full frame, large, in its own 16:9 shape', !!card() && /^data:image\/jpeg;base64,/.test(card().querySelector('.cam-th img').src) && /800\s*\/\s*450/.test(card().querySelector('.cam-th').style.aspectRatio));
-    ok('capture time, "לפני", experimental and unverified', txt().includes(clock(now - 6*MIN)) && txt().includes('לפני') && txt().includes('ניסיוני · לא מאומת') && txt().includes('נראתה לאחרונה בכלוב'));
+    ok('capture time, "לפני", experimental and unverified', txt().includes(clock(now - 6*MIN)) && txt().includes('לפני') && txt().includes('ניסיוני · לא מאומת') && txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בכלוב');
     ok('freshness: the camera is looking', txt().includes('המצלמה פעילה'));
     const used = JSON.parse(localStorage.getItem('pets-timers-v1-camb'));
     ok('bytes from the server are counted per device per day', used && used.bytes >= Math.floor(IMG.length*3/4) && used.day === new Date().toDateString());
@@ -40,11 +40,11 @@
     subs.status.onData({ checked_at: now - 50*MIN, service:'ok' }, false); await wait(2);
     ok('stale camera: says since when, the last image stays', txt().includes('אין עדכון מהמצלמה מאז') && !!card().querySelector('img'));
 
-    subs.latest.onData(DOC({ detection:{ status:'uncertain' } }), false); await wait(2);
+    obsReset(); subs.latest.onData(DOC({ detection:{ status:'uncertain' } }), false); await wait(2);
     ok('not a positive detection: nothing shown', !card());
-    subs.latest.onData(DOC({ image: BYTES('not base64 <script>') }), false); await wait(2);
+    obsReset(); subs.latest.onData(DOC({ image: BYTES('not base64 <script>') }), false); await wait(2);
     ok('a malformed image: nothing shown', !card());
-    subs.latest.onData(DOC({ image_type: 'text/html' }), false); await wait(2);
+    obsReset(); subs.latest.onData(DOC({ image_type: 'text/html' }), false); await wait(2);
     ok('a wrong type: nothing shown', !card());
     subs.latest.onData(DOC(), false); await wait(2);
 
@@ -81,14 +81,14 @@
     localStorage.removeItem('pets-timers-v1-cam'); render(); await settle();
 
     // multi-camera switching, stale/unknown-location wording, and dog identity isolation
-    subs.latest.onData(DOC({ capture_ts: now - 3*MIN, note: 'cam=cam2|loc=puppy_pen|dog=kishmish' }), false); await wait(2);
-    ok('CAM2 puppy pen preview shows Hebrew location, age, unknown-location notice, and refresh', txt().includes('נראתה לאחרונה בגדר והקערות') && txt().includes('CAM2 · גדר והקערות') && txt().includes('מיקום נוכחי לא ידוע') && !!card().querySelector('[data-cams=refresh]'));
-    subs.latest.onData(DOC({ capture_ts: now - 25*MIN, note: 'cam=cam3|loc=gravel|dog=kishmish' }), false); await wait(2);
-    ok('CAM3 stale image (>20 min) explicitly marks stale and unknown current location', txt().includes('נראתה לאחרונה בחצץ במרפסת') && txt().includes('CAM3 · חצץ במרפסת') && txt().includes('התמונה לא עדכנית') && txt().includes('מיקום נוכחי לא ידוע'));
+    obsReset(); subs.latest.onData(DOC({ capture_ts: now - 3*MIN, note: 'cam=cam2|loc=puppy_pen|dog=kishmish' }), false); await wait(2);
+    ok('CAM2 puppy pen preview shows the place, the age, that it is not necessarily where she is now, and refresh', txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בגדר הגורים' && txt().includes('CAM2') && txt().includes('לפני') && txt().includes('לא בהכרח המקום עכשיו') && !!card().querySelector('[data-cams=refresh]'));
+    obsReset(); subs.latest.onData(DOC({ capture_ts: now - 25*MIN, note: 'cam=cam3|loc=gravel|dog=kishmish' }), false); await wait(2);
+    ok('CAM3 stale sighting (>20 min) is marked not current, with where she is now unknown', card().querySelector('.obs-w').textContent === 'בחצץ' && txt().includes('CAM3') && txt().includes('תצפית לא עדכנית') && txt().includes('לא ידוע איפה היא עכשיו'));
     pet = 'kochik'; render(); await settle();
     ok('Kochik never displays Kishmish image', !card());
     CAMS.doc = camsValid(DOC({ capture_ts: now - 4*MIN, note: 'cam=cam3|loc=gravel|dog=kochik' })); render(); await wait(2);
-    ok('Kochik shows her own CAM3 image when tagged dog=kochik', !!card() && txt().includes('CAM3 · חצץ במרפסת'));
+    ok('Kochik shows her own CAM3 image when tagged dog=kochik', !!card() && txt().includes('CAM3') && card().querySelector('.obs-w').textContent === 'בחצץ');
     pet = 'kishmish'; CAMS.doc = camsValid(DOC({ capture_ts: now - 2*MIN })); render(); await settle();
 
     // a passing error (network): no tight retry loop; it waits a minute

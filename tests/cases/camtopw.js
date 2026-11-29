@@ -1,6 +1,6 @@
 // @window 1280,900
-// Release 5: at a wide screen (760 px and up, the real media query) the camera image block stays where it was — in
-// the crate card, with its questions — and nothing is added to the side column. Both designs. camtop.js: the phone.
+// 29.11 (replaces release 5's "the wide screen keeps the old place"): at a wide screen (760 px and up, the real media
+// query) too the camera block is its own block in the side column, never inside the crate card. Both designs. camtop.js: phone.
 (async function(){
   try {
     const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -19,9 +19,9 @@
     const R = e => e.getBoundingClientRect(), over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
     const inside = (a, b) => R(a).left >= R(b).left - 1 && R(a).right <= R(b).right + 1 && R(a).top >= R(b).top - 1 && R(a).bottom <= R(b).bottom + 1;
     ok('a wide screen (real media query)', !isPhone());
-    const card = $q('#sec-crate .card.item'), img = $q('#sec-crate .crcam .cam-th');
-    ok('no camera block in the side column', !$q('.crtop') && !$q('#side .camc'));
-    ok('the image is inside the crate card, as before', !!img && R(img).height > 40 && inside(img, card) && over(R(img), R($q('#sec-potty'))) === 0);
+    const block = $q('#side > .crcam.crtop'), img = block && block.querySelector('.cam-th');
+    ok('the camera block is its own block in the side column, as on a phone; one card on the page', !!block && document.querySelectorAll('.camc').length === 1 && !$q('#sec-crate .cam-th'));
+    ok('the image is inside that block, with real height, never over the potty section', !!img && R(img).height > 40 && inside(img, block) && over(R(img), R($q('#sec-potty'))) === 0);
     ok('the question is in the top card of the side column (release 6b), not under the image', !!$q('#tq') && !!$q('#tq').closest('#side .nowtop') && !$q('#sec-crate #tq'));
     ok('the row is the old markup without the live question (no part = the image + the door question)', crateCamRowHTML(pet) === crateCamRowHTML(pet, undefined) && !/crtop/.test(crateCamRowHTML(pet)) && !/id="tq"/.test(crateCamRowHTML(pet)));
     const kids = [...$q('#main').children].filter(x => getComputedStyle(x).display !== 'none' && R(x).height > 0), bad = [];

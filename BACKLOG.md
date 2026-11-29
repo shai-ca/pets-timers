@@ -1,5 +1,11 @@
 # Backlog — things deliberately not done yet
 
+## Sightings and time corrections (29.11, logic v11) — open points
+
+- `camera/latest` is one document for both dogs and all cameras: after a reload only its current content is known.
+  Per-camera / per-dog documents need a camera-side and rules change.
+- Remove `TFIX` after the three corrections are applied and verified in the stored list.
+
 ## "לא עשתה" writes no crate stay (29.11, logic v9) — open points
 
 - With no recorded stay the retry stays "due" up to `RETRY.life` (3 h; a night one `RETRY.max`, 30 min). Before, an

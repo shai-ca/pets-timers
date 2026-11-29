@@ -65,11 +65,11 @@
     fb = { auth:{ currentUser:{ getIdToken: async () => TOK } } };
     await poll();
     ok('on: the thumbnail as a blob URL', /^blob:/.test((card().querySelector('img') || {}).src || ''));
-    ok('on: place, exact time, "לפני", status', txt().includes('נראתה לאחרונה') && txt().includes('בכלוב') && txt().includes(clock(SEEN)) && txt().includes('לפני 7 דקות') && txt().includes('מחובר'));
+    ok('on: place, exact time, "לפני", status', txt().includes('נצפתה לאחרונה') && txt().includes('בכלוב') && txt().includes(clock(SEEN)) && txt().includes('לפני 7 דקות') && txt().includes('מחובר'));
     ok('on: provisional, the model\'s "now" in words, no numbers', txt().includes('ניסיוני · לא מאומת') && txt().includes('עכשיו לפי המודל: לא בטוח') && !/%|0\.9/.test(txt()));
     ok('the frame-wide dog is never shown as her on the card', !txt().includes('כלב'));
     ok('the "לפני" is live (data-words, ticked)', !!card().querySelector('[data-words="' + SEEN + '"]'));
-    ok('inside the crate card itself (a row of the card, not an appended card)', !!card().closest('#sec-crate .card.item .crcam') && $n('.camc') === 1 && !$q('#side .camc') && !$q('.camblk'));
+    ok('its own block, not a row of the crate card; one card on the page', !!card().closest('#side > .crcam.crtop') && $n('.camc') === 1 && !$q('#sec-crate .camc') && !$q('.camblk'));
     ok('every request carries the Bearer token', calls.length >= 2 && calls.every(c => c.headers.Authorization === 'Bearer ' + TOK));
     ok('no token in any URL', calls.every(c => !c.url.includes(TOK)));
     const blob1 = card().querySelector('img').src, n1 = calls.length;

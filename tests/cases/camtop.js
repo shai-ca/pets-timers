@@ -2,7 +2,7 @@
 // Release 5 (owner, 27.11): on a phone (under 760 px, the real media query — FAKE_PHONE = null) Kishmish's camera image
 // block (image, the line on it, "תמונה חדשה") is the FIRST thing on her full "מעקב" screen, above the alert cards,
 // scores and wheel; the camera's questions stay in the crate card. Nothing overlaps, nothing overflows sideways, both
-// designs. Kochik's screen, the night screen and מסך יונתן are unchanged. camtopw.js: the wide screen keeps the old place.
+// designs. Kochik's screen, the night screen and מסך יונתן are unchanged. camtopw.js: the same block at a wide screen (29.11).
 // Headless Chrome never fires the IntersectionObserver: fake `fb.camDoc` as camshared.js / camsnap.js do.
 (async function(){
   try {
@@ -17,7 +17,7 @@
     const LATEST = { image: B, image_type:'image/jpeg', capture_ts: now - 40*MIN, detection:{ status:'positive' }, view:'full', w: 800, h: 450 };
     const SNAP = { schema:'cam-snapshot/1', image: B, image_type:'image/jpeg', view:'full', w: 800, h: 450, bytes: 125, capture_ts: now - 3*MIN, published_at: now - 3*MIN, ir: true, trigger:'periodic', request_ts: 0, sha256_16:'0123456789abcdef' };
     fb = { auth:{ currentUser:{ uid:'U1' } }, camReq: () => new Promise(() => {}), camGet: async () => null, camMerge: async () => {},
-      camDoc: (n, on) => { if(n === 'latest') setTimeout(() => on(LATEST, false), 0); if(n === 'snapshot') setTimeout(() => on(SNAP, false), 0); if(n === 'status') setTimeout(() => on({ checked_at: Date.now() - MIN }, false), 0); return () => {}; } };
+      camDoc: (n, on) => { if(n === 'latest') setTimeout(() => on(null, false), 0); if(n === 'snapshot') setTimeout(() => on(SNAP, false), 0); if(n === 'status') setTimeout(() => on({ checked_at: Date.now() - MIN }, false), 0); return () => {}; } };
     const ra = camjActHTML; camjActHTML = () => '<div class="camjt" id="tq"><span><b>נכנסה לכלוב ב־12:00?</b><small>זיהוי מהמצלמה</small></span><span class="rt-a"><button class="btn">הייתה, דלת סגורה</button><button class="btn">לא הייתה בכלוב</button></span></div>';   // a camera question
     pet = 'kishmish'; view = 'now'; render(); await pause(80); await wait(3);
     const el = $q('.camc'); if(el) el.scrollIntoView(); await pause(250); await wait(3); render(); await pause(120); await wait(3);

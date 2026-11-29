@@ -127,12 +127,12 @@
     // 9. the crate card: image card inside, "now" only from a fresh frame, outage brings manual buttons back
     CAMS.doc = { b64: 'AAAA', capture_ts: Date.now() - 3*HOUR, detection: { status: 'positive' }, image_type: 'image/jpeg' };
     CAMS.status = { checked_at: Date.now() - MIN, crate_now: { status: 'negative', capture_ts: Date.now() - MIN } }; render(); await wait(2);
-    { const cc = $q('#sec-crate .card.item .crcam');
-      ok('the camera is a row of the crate card: large image, capture time and refresh on its corner', !!cc && !!cc.querySelector('.camc') && $n('.camc') === 1 && !!cc.querySelector('.crcam-ov [data-act=camrefresh]'));
-      ok('an old image says when it was seen, never "now"', cc.querySelector('.crcam-ov').textContent.includes('נראתה') && !cc.textContent.includes('עכשיו: בכלוב'));
+    { const cc = $q('#side > .crcam.crtop');
+      ok('the camera is its own block: large image, refresh on its corner', !!cc && !!cc.querySelector('.camc') && $n('.camc') === 1 && !!cc.querySelector('.crcam-ov [data-act=camrefresh]'));
+      ok('an old image says when it was seen, never "now"', cc.querySelector('.obs').textContent.includes('נצפתה לאחרונה') && cc.querySelector('.obs').textContent.includes(clock(CAMS.doc.capture_ts)) && cc.querySelector('.obs').textContent.includes('תצפית לא עדכנית') && !cc.textContent.includes('עכשיו: בכלוב'));
       ok('camera working: manual crate buttons folded under "עוד"', !!$q('.card details.cr-more [data-act=dur][data-k=crate]')); }
     CAMS.status = { checked_at: Date.now() - 40*MIN, crate_now: null }; render(); await wait(2);
-    ok('camera not updating: says since when, and the manual buttons are up front again', $q('#sec-crate .crcam').textContent.includes('המצלמה לא מעדכנת') && !$q('details.cr-more') && !!$q('.card [data-act=dur][data-k=crate]'));
+    ok('camera not updating: says since when, and the manual buttons are up front again', $q('#side > .crcam.crtop').textContent.includes('המצלמה לא מעדכנת') && !$q('details.cr-more') && !!$q('.card [data-act=dur][data-k=crate]'));
     ok('food / pee buttons stay one tap away on their cards, never folded', !!$q('#sec-food [data-act=pt][data-k=food]') && !!$q('#sec-potty [data-act=pt][data-k=pee]') && !$q('details [data-act=pt][data-k=food]'));
     ok('coverage: outside vs inside', camjCov(now - 22*HOUR) === false && camjCov(now - HOUR) === true);
 
