@@ -187,7 +187,7 @@
   .wb-c em{width:100%;height:20px;padding-top:4px;border-top:1px solid var(--faint);font-style:normal;font-size:11px;color:var(--muted);text-align:center;white-space:nowrap}
   .wh{font-style:normal}
   .wh.no{color:var(--muted)}
-  .wh.floor,.wh.crate,.wh.home{color:var(--alert);font-weight:500}
+  .wh.floor,.wh.crate,.wh.home,.wh.puppy_pen{color:var(--alert);font-weight:500}
   .rd{padding:12px 0;border-bottom:1px solid var(--line)} .rd:last-child{border-bottom:0}
   .rd-h{font-size:12.5px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}
   .rd-h b{font-size:14px;font-weight:600;color:var(--ink)}
@@ -909,7 +909,7 @@ document.getElementById('mark').innerHTML = `<svg viewBox="0 0 24 24">${ICONS.pa
 // ---------- model ----------
 const PETS = {
   kochik:   {name:'קוצ׳יק', born:'2010-03-20', treats:true, bath:true, items:['food','pee','poop','vomit','gel'], meds:true, poopType:true, where:['out','gravel','balcony','home','pad']},   // Kochik is an adult: outside is the norm; on the balcony she goes on the gravel or just on its floor
-  kishmish: {name:'קישמיש', born:'2026-09-20', poopType:true, bath:true, items:['crate','pee','poop','food','sleep','cry'], cycle:true, where:['gravel','pad','floor','crate','out']}   // "in the crate" since 25.11: she pooped there once (`pottyInCrate`)
+  kishmish: {name:'קישמיש', born:'2026-09-20', poopType:true, bath:true, items:['crate','pee','poop','food','sleep','cry'], cycle:true, where:['gravel','pad','puppy_pen','floor','crate','out']}   // "in the crate" since 25.11: she pooped there once (`pottyInCrate`)
 };
 const ITEMS = {
   food:{lbl:'מאז האוכל האחרון',btn:'אכלה',log:'אכלה'},
@@ -974,10 +974,10 @@ const ITEMS = {
 // The app works out the current step from the log (see `routine()`); these are just the five names.
 const CYCLE = [{n:'כלוב'}, {n:'טיול וצרכים'}, {n:'משחק'}, {n:'אוכל'}, {n:'צרכים'}];
 // Where a pee / poop happened; stored as `w` on the log entry (optional).
-const WHERE = {out:'בחוץ', gravel:'על החצץ במרפסת', balcony:'על הרצפה במרפסת', pad:'על הפד', home:'בבית', floor:'על הרצפה', crate:'בכלוב'};   // floor and crate are accidents (shown in red)
+const WHERE = {out:'בחוץ', gravel:'על החצץ במרפסת', balcony:'על הרצפה במרפסת', pad:'על הפד', home:'בבית', puppy_pen:'בגדר', floor:'על הרצפה', crate:'בכלוב'};   // puppy_pen, floor and crate are accidents (shown in red)
 // The choices offered per pet, best place first. Kishmish is not vaccinated yet and does not go outside: her target is the gravel on the balcony.
 const whereKeys = p => PETS[p].where || Object.keys(WHERE);
-const WHERE_SHORT = {out:'בחוץ', gravel:'חצץ', balcony:'רצפת המרפסת', pad:'פד', home:'בית', floor:'רצפה', crate:'כלוב'};
+const WHERE_SHORT = {out:'בחוץ', gravel:'חצץ', balcony:'רצפת המרפסת', pad:'פד', home:'בית', puppy_pen:'גדר', floor:'רצפה', crate:'כלוב'};
 const hasWhere = k => k==='pee' || k==='poop';
 // UNKNOWN TIME (owner, 26.11: she found a pee in the crate in the morning). A pee / poop whose time is not known is the
 // ordinary entry with `t` = when it was FOUND and `tu: [from, to]` (to = t): interval-censored. It counts in the pee /
@@ -6588,15 +6588,15 @@ function stats(p, from, to){
   return r;
 }
 function whereLine(c){   // "רצפה 1 · פד 2" under the pee / poop tiles
-  const parts = ['home','floor','crate','pad','balcony','gravel','out'].filter(w => c && c[w]).map(w => `<em class="wh ${w}">${WHERE_SHORT[w]} ${c[w]}</em>`);
+  const parts = ['home','puppy_pen','floor','crate','pad','balcony','gravel','out'].filter(w => c && c[w]).map(w => `<em class="wh ${w}">${WHERE_SHORT[w]} ${c[w]}</em>`);
   return parts.length ? `<small>${parts.join(' · ')}</small>` : '';
 }
 // ---------- charts (summary view) ----------
 // Colour says where a pee / poop happened and is the same in both charts: green outside, amber on the
-// pad, red for an accident (floor or crate); the balcony gravel counts as outside, grey when it was not marked. Shape says what it was
+// pad, red for an accident (puppy_pen, floor or crate); the balcony gravel counts as outside, grey when it was not marked. Shape says what it was
 // (round = pee, square = poop). Every colour is also named in the legend, never colour alone.
-const whereCls = w => (w==='out' || w==='gravel') ? 'out' : (w==='pad' || w==='balcony') ? 'pad' : (w==='floor' || w==='crate' || w==='home') ? 'acc' : 'unk';
-const WHERE_LEGEND = [['out','בחוץ / על החצץ'], ['pad','על הפד / רצפת המרפסת'], ['acc','בבית (רצפה / כלוב)'], ['unk','לא סומן']];
+const whereCls = w => (w==='out' || w==='gravel') ? 'out' : (w==='pad' || w==='balcony') ? 'pad' : (w==='floor' || w==='crate' || w==='home' || w==='puppy_pen') ? 'acc' : 'unk';
+const WHERE_LEGEND = [['out','בחוץ / על החצץ'], ['pad','על הפד / רצפת המרפסת'], ['acc','בבית (גדר / רצפה / כלוב)'], ['unk','לא סומן']];
 function eachDay(from, to, fn){ const now = Date.now(); for(const d = new Date(from); d.getTime() < to && d.getTime() <= now; d.setDate(d.getDate()+1)){ const b = new Date(d); b.setDate(b.getDate()+1); fn(d, d.getTime(), b.getTime()); } }
 // One bar per day, midnight to midnight (left to right): crate and sleep as bands, meals as ticks,
 // every pee / poop as a dot. Tapping a dot opens that entry for fixing.
@@ -6671,7 +6671,7 @@ function logText(p, from, to){
     for(const k of P.items){
       if(k === 'food' && P.cycle){ if(st.food) tot.push(mealSplitText(p, a, b)); continue; }   // meals vs bites
       if(ITEMS[k].dur){ if(st[k].ms) tot.push(`${SUM_LBL[k]} ${words(st[k].ms)} (${st[k].n===1 ? 'פעם אחת' : st[k].n+' פעמים'})`); }
-      else if(st[k]){ const w = st.w[k], wl = w ? ['gravel','out','balcony','pad','home','floor','crate'].filter(x => w[x]).map(x => `${WHERE_SHORT[x]} ${w[x]}`).join(', ') : ''; tot.push(`${SUM_LBL[k]} ${st[k]}${wl ? ' ('+wl+')' : ''}`); }
+      else if(st[k]){ const w = st.w[k], wl = w ? ['gravel','out','balcony','pad','home','puppy_pen','floor','crate'].filter(x => w[x]).map(x => `${WHERE_SHORT[x]} ${w[x]}`).join(', ') : ''; tot.push(`${SUM_LBL[k]} ${st[k]}${wl ? ' ('+wl+')' : ''}`); }
     }
     if(P.meds) tot.push(`תרופות ${st.meds}/2`);
     if(tot.length) out.push(`סה״כ: ${tot.join(' · ')}`);
