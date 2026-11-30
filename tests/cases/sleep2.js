@@ -1,3 +1,4 @@
+// @crate-estimate
 // The sleep estimate after the move to the mesh crate: her own time to fall asleep, per crate; nothing over
 // recorded activity; nothing at all until there are five marked "נרדמה" in that crate. Older stays keep the old rule.
 (async function(){

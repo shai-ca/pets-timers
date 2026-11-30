@@ -10,19 +10,21 @@
           {...K0, k:'pee', t: a + 121*MIN, w:'gravel'}, {...K0, k:'crate', t: a + 200*MIN, end: a + 260*MIN}, {...K0, k:'sleep', t: a + 210*MIN, end: a + 250*MIN},
           {...K0, k:'sleep', t: a + 300*MIN, end: a + 320*MIN}, {...K0, k:'crate', t: now - 10*MIN}]);
     const dp = dayParts('kishmish', a, now), t = dp.tot;
-    ok('the parts (with "לא תועד") add up to the time since midnight', Math.abs(t.sleep + t.crate + t.out + t.outi + t.unk - (now - a)) < 1000);
+    ok('the parts (with "לא תועד") add up to the time since midnight', Math.abs(t.sleep + t.cq + t.crate + t.out + t.outi + t.unk - (now - a)) < 1000);
     ok('sleep = the sleep card\'s total for today', Math.abs(t.sleep - todayTotal('kishmish', 'sleep')) < 1000);
     // independent count, minute by minute (the estimate in the running stay starts two minutes in: closed-box rule)
     // awake signs: every MEANINGFUL entry's start and end, and every waking; by day 45 min after, at night 5 min around
     const signs = state.log.filter(e => MEANINGFUL[e.k]).flatMap(e => [e.t, e.end]).concat(V.kishmish.spans.map(x => x.end)).filter(x => x != null && x <= now);
     const nightAt = x => { const h = new Date(x).getHours(); return h >= 23 || h < 6; };
-    let s = 0, c = 0, o = 0, u = 0;
+    let s = 0, c = 0, o = 0, u = 0, q = 0;
+    const quietFrom = V.kishmish.sleep.quiet ? V.kishmish.sleep.start : Infinity;   // the running stay: quiet from the estimate's start
     for(let m = a + 30000; m < now; m += 60000){
       const sl = V.kishmish.spans.some(x => x.t <= m && m < (x.end == null ? now : x.end)), cr = state.log.some(e => e.k === 'crate' && e.t <= m && m < (e.end == null ? now : e.end));
       const near = signs.some(x => nightAt(x) ? Math.abs(m - x) < 5*MIN : x <= m && m < x + 45*MIN);
-      if(sl) s++; else if(cr) c++; else if(near) o++; else u++;
+      if(sl) s++; else if(m >= quietFrom) q++; else if(cr) c++; else if(near) o++; else u++;
     }
-    ok('minute by minute, the same split', Math.abs(t.sleep/MIN - s) <= 2 && Math.abs(t.crate/MIN - c) <= 2 && Math.abs((t.out + t.outi)/MIN - o) <= 2 && Math.abs(t.unk/MIN - u) <= 2);
+    ok('the running stay has a quiet part, not counted as sleep', q > 5 && t.cq > 5*MIN);
+    ok('minute by minute, the same split', Math.abs(t.sleep/MIN - s) <= 2 && Math.abs(t.cq/MIN - q) <= 2 && Math.abs(t.crate/MIN - c) <= 2 && Math.abs((t.out + t.outi)/MIN - o) <= 2 && Math.abs(t.unk/MIN - u) <= 2);
     ok('there is undocumented time in this day (after the last sleep, nothing logged for hours)', t.unk > 60*MIN && !!dp.segs.find(x => x.k === 'unk'));
     ok('a sleep out of the crate counts as sleep (not "out")', dp.segs.some(x => x.k === 'sleep' && x.a === a + 300*MIN));
     ok('no gaps, no overlaps, in time order', dp.segs.every((x, i) => i === 0 ? x.a === a : x.a === dp.segs[i-1].b) && dp.segs[dp.segs.length-1].b <= now);

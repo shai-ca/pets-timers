@@ -1,3 +1,4 @@
+// @crate-estimate
 // In the crate she is assumed asleep a couple of minutes after going in — unless something says otherwise.
 (async function(){
   try {

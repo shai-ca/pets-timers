@@ -1,3 +1,4 @@
+// @crate-estimate
 // "לא נרדמה": one tap on the sleep tile or on the wheel's "asleep" line says she did not fall asleep.
 (async function(){
   try {

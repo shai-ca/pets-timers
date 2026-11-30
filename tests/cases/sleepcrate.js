@@ -1,3 +1,4 @@
+// @crate-estimate
 // Sleep and the crate (25.11): a quiet "awake in the crate" line after CRATE_AWAKE_NOTE minutes; a neutral note over the
 // top of the sleep range; and after a kong / lick mat / food in the crate no estimated sleep before CRATE_TREAT_AWAKE.
 (async function(){

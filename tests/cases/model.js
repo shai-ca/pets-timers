@@ -1,3 +1,4 @@
+// @crate-estimate
 // v3 model contracts (CLAUDE.md, "Model contracts (v3)"): NIGHTS, crateSetup, episodes / restPeriods / learnEpisodes,
 // nightPeriod / learnedNight, sleepOn, peeGapsObs, the stubs; the new kinds; the drink rule; setup-aware sleep delay.
 // A realistic synthetic week for the "unchanged history" check (no real data): stays, cries, drinks, meals, marked sleeps.

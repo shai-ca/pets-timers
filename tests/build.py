@@ -38,6 +38,11 @@ for path in sorted(glob.glob(os.path.join(here, 'cases', '*.js'))):
     page = page.replace('<head>', '<head>' + pre, 1)
     V2_READ = "try { V2 = localStorage.getItem(LS_KEY+'-v2') !== '0'; } catch(e){}"
     assert V2_READ in page, 'the design switch line changed; update tests/build.py'
+    EST = 'let CRATE_LIVE_UNKNOWN = true;'
+    assert EST in page, 'the crate-estimate switch line changed; update tests/build.py'
+    # `// @crate-estimate`: a case about the ESTIMATOR on a running stay (delays, splitting, corrections), which the app
+    # keeps internally but no longer says. What the app says and holds back is covered by crateactive.js, with it on.
+    if re.search(r'^// @crate-estimate', case, re.M): page = page.replace(EST, 'let CRATE_LIVE_UNKNOWN = false;')
     page = page.replace(V2_READ, 'V2 = false; /*v2read*/')   # the plain copy is the old design; the .v2 copy below forces the new one
     page = page.replace('</body>', '<script>\n' + lib + '\n</script>\n<script>\n' + case + '\n</script></body>')
     open(os.path.join(out, os.path.basename(path)[:-3] + '.html'), 'w', encoding='utf-8').write(page)

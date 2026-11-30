@@ -44,7 +44,7 @@
     seed(hist.concat(fed(a), [{...K0, k:'sleep', t: a, end: a + 40*MIN}, {...K0, k:'sleep', t: a + 45*MIN}]));
     ok('a MARKED waking 5 minutes before (validation S1): a new sleep, not merged across it', wakeExpect(P).since === a + 45*MIN && episodes(P, a - MIN, now).length === 2);
     // estimated pieces split by something that is not meaningful (a setup change) still join
-    seed([{...K0, k:'crate', t: now - 60*MIN}, {...K0, k:'cset', t: now - 30*MIN, cover:'uncovered'}]);
+    seed([{...K0, k:'crate', t: now - 60*MIN, end: now - MIN}, {...K0, k:'cset', t: now - 30*MIN, cover:'uncovered'}]);
     ok('…estimated pieces with only a crate-setup change between them: one episode', K().spans.filter(x => x.assumed).length >= 2 && episodes(P, now - 2*HOUR, now).length === 1);
     seed(hist.concat(fed(a), [{...K0, k:'sleep', t: a, end: a + 40*MIN}, {...K0, k:'pee', t: a + 42*MIN, w:'gravel'}, {...K0, k:'sleep', t: a + 45*MIN}]));
     ok('…a pee in between: a new sleep', wakeExpect(P).since === a + 45*MIN);

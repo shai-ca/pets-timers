@@ -510,7 +510,7 @@
   .rtot b{font-size:19px;color:var(--ink);font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
   .rtot i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
   .rtot .sleep i,.pt.sleep{background:var(--c-sleep)} .rtot .crate i,.pt.crate{background:var(--c-crate)} .rtot .out i,.pt.out{background:var(--c-out)}
-  .pt.outi,.sw.outi{background:var(--c-outi)} .rtot .unk i,.pt.unk,.sw.unk{background:repeating-linear-gradient(135deg,var(--c-unk) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px var(--c-unk)}
+  .pt.outi,.sw.outi{background:var(--c-outi)} .rtot .unk i,.pt.unk,.sw.unk,.pt.cq,.sw.cq,.rtot .cq i{background:repeating-linear-gradient(135deg,var(--c-unk) 0 2px,transparent 2px 5px);box-shadow:inset 0 0 0 1px var(--c-unk)}
   .rlg.rlg2{gap:4px 14px} .rlg2 .sw{display:inline-block;width:14px;height:10px;border-radius:3px;margin-inline-end:5px;vertical-align:-1px}
   .pbar .pb{position:relative;height:26px;border-radius:8px;background:var(--seg);overflow:hidden}
   .pbar .pt{position:absolute;top:0;bottom:0}
@@ -1048,7 +1048,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // 10 = a camera sighting outside the crate (or Kochik's) no longer supersedes the camera's "not in the crate" reading (camCN).
 // 11 = one consolidated per-dog sighting (dogLoc) shown as the current place; an empty frame never replaces a sighting.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
-const LOGIC_VERSION = 11;
+const LOGIC_VERSION = 12;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -1140,9 +1140,10 @@ function derive(s){
     { const cp = camProbSpans(p, s.log, now, S.spans); if(cp.length) S.spans = S.spans.concat(cp).sort((x,y) => x.t-y.t); }
     for(const sp of S.spans){
       if(sp.t > now) continue;
-      if(sp.end == null){ if(!(S.sleep.start <= sp.t)){ S.sleep.start = sp.t; S.sleep.assumed = !!sp.assumed; S.sleep.stay = sp.stay; S.sleep.cam = sp.cam || null; } }
+      if(sp.end == null){ if(!(S.sleep.start <= sp.t)){ S.sleep.start = sp.t; S.sleep.assumed = !!sp.assumed; S.sleep.stay = sp.stay; S.sleep.cam = sp.cam || null; S.sleep.quiet = !!sp.quiet; } }
       else if(!(S.sleep.lastEnd >= sp.end)){ S.sleep.lastStart = sp.t; S.sleep.lastEnd = sp.end; }
     }
+    S.spans = S.spans.filter(x => !x.quiet);   // totals, history, statistics and forecasts never see a quiet stretch
   }
   return v;
 }
@@ -1222,6 +1223,23 @@ const SLEEP_MIN = 5;   // marked "נרדמה" needed in a crate before sleep is 
 const SETUP_POOL_K = 3;
 const SETUP_PT = {cset:1, carrier:1, pen:1};   // stretch boundaries that say nothing about awake / asleep
 const ASSUME_SLEEP = 2*60000;
+// BEING IN THE CRATE IS NOT SLEEP (owner, 30.11: shown "asleep, let her sleep until 11:38" while she was playing in
+// there). In a RUNNING crate stay the old estimate is now a QUIET STRETCH (`S.sleep.quiet`): it still HOLDS BACK the
+// same prompts and reminders as before (no new work for her), and is never SAID, counted or forecast from: no "asleep",
+// no sleep duration, no "let her sleep until", no estimated entry written. So `sleep.start` alone means "hold back";
+// `sleepSaid(p)` means "known or fit to be said". Stays that ended keep their estimate, marked as one.
+// `false` only in tests of the estimator itself.
+let CRATE_LIVE_UNKNOWN = true;
+const sleepSaid = p => !!(V && V[p] && V[p].sleep && V[p].sleep.start && !V[p].sleep.quiet);
+const sleepQuiet = p => !!(V && V[p] && V[p].sleep && V[p].sleep.start && V[p].sleep.quiet);
+const QUIET_TXT = 'בכלוב ובשקט · לא ידוע אם ישנה';
+// CAMERA MOVEMENT IN THE CRATE (`crate_activity` in camera/events, written by the Mac from CAM1's motion log: clear
+// movement for about 2 minutes while the crate reads occupied). It is evidence AGAINST sleep only; its absence says
+// nothing (quiet is not sleep). It splits every crate-derived estimate, ends a quiet stretch and counts as seen awake;
+// a sleep she logged stays hers. MOVE_FRESH: how long a span still reads as "now" (the publisher's own delay).
+const MOVE_FRESH = 3*60000;
+let CAM_MOVES = [];   // [{from, to}] — filled from the camera document
+const camMoves = p => p === 'kishmish' ? CAM_MOVES : [];   // CAM1 sees only her crate
 const SLEEP_PIECE = 5*60000;
 // Retries: a crate stay counts as one when it began within `gap` of a "לא עשתה" and lasted at most `max`;
 // a "לא עשתה" stops calling for a retry after `life`. (Defined here because `derive` runs while the page loads.)
@@ -1288,7 +1306,7 @@ function treatAwakeUntil(L, c, s){   // the earliest an estimate may begin in th
   for(const e of L) if(isCrateTreat(e) && e.t > c.t && e.t <= s && e.t >= CRATE_TREAT_FROM) t = Math.max(t, e.t);
   return t ? t + CRATE_TREAT_AWAKE*60000 : 0;
 }
-function sleepSpans(p, log, now){
+function sleepSpans(p, log, now, noCam){
   const L = log.filter(e => e.p===p && !isTU(e)), sleeps = L.filter(e => e.k==='sleep'), cries = L.filter(e => e.k==='cry');
   const out = sleeps.map(e => ({t:e.t, end: e.end == null ? null : e.end, id:e.id}));
   if(PETS[p].cycle){
@@ -1318,7 +1336,8 @@ function sleepSpans(p, log, now){
       // The rule must NOT depend on what kind of stay this later turns out to be (a retry wait, say): on 24.11 such a
       // dependence made a sleep that had been shown all morning disappear.
       const cr = cries.filter(x => x.t <= cEnd && (x.end == null ? now : x.end) >= c.t).map(x => [x.t, x.end == null ? Infinity : x.end])
-        .concat(pts.filter(t => t >= c.t && t <= cEnd && !(opened && t === c.end)).map(t => [t, t])).sort((a,b) => a[0]-b[0]);
+        .concat(pts.filter(t => t >= c.t && t <= cEnd && !(opened && t === c.end)).map(t => [t, t]))
+        .concat((noCam ? [] : camMoves(p)).filter(x => x.from <= cEnd && x.to >= c.t).map(x => [x.from, x.to])).sort((a,b) => a[0]-b[0]);
       const stretches = []; let cur = c.t;
       for(const [a, b] of cr){ if(a > cur) stretches.push([cur, Math.min(a, cEnd), false]); cur = Math.max(cur, b); if(cur >= cEnd) break; }
       if(cur < cEnd) stretches.push([cur, cEnd, runOn]);   // only the last stretch of a running stay is still going
@@ -1336,7 +1355,7 @@ function sleepSpans(p, log, now){
         if(d == null) continue;
         const a = Math.max(s + d, treatAwakeUntil(L, c, s));   // a kong / lick mat / food in the crate: awake a while first
         // A piece cut short by a cry or by something she did, and shorter than SLEEP_PIECE, is not a sleep worth a row.
-        if(a < e && (open || e - a >= (e < cEnd ? SLEEP_PIECE : 60000))) out.push({t:a, end: open ? null : e, assumed:true, stay:c.id});
+        if(a < e && (open || e - a >= (e < cEnd ? SLEEP_PIECE : 60000))) out.push({t:a, end: open ? null : e, assumed:true, stay:c.id, ...(open && CRATE_LIVE_UNKNOWN ? {quiet: true} : {})});
       }
     }
   }
@@ -1448,7 +1467,7 @@ function crateSetup(p, t, log){
 function episodes(p, from, to, opts){
   const o = opts || {}, join = o.join != null ? o.join : NAP_JOIN, now = o.now != null ? o.now : Date.now();
   const log = o.log || state.log, L = log.filter(e => e.p===p);
-  const all = o.spans || (!o.log && V && V[p] ? V[p].spans : sleepSpans(p, log, now));
+  const all = o.spans || (!o.log && V && V[p] ? V[p].spans : sleepSpans(p, log, now).filter(x => !x.quiet));
   const sp = all.filter(x => !x.cam && x.t <= now && x.t < to && (x.end == null ? now : x.end) > from).sort((x,y) => x.t-y.t);
   const ent = new Map(L.filter(e => e.k==='sleep').map(e => [e.id, e]));
   const ev = L.filter(e => MEANINGFUL[e.k] && !isTU(e));   // an unknown-time pee says nothing about when she woke
@@ -1593,6 +1612,7 @@ function advice(p){
   const aw = awakeFrom(p);   // the unbroken chain of awake signs, as on the sleep tile (reduced logging, 27.11)
   if(awake && !pen && !carrier && aw && now - aw >= AWAKE.warn) return none;                   // the sleep tile is orange / "לכלוב לישון"
   // (3) calm states
+  if(sleepQuiet(p)) return say('idle', `${QUIET_TXT}. אם היא ישנה, לא מעירים בגלל זה.`);
   if(asleep){
     const we = wakeExpect(p, now);
     const how = we.words === 'likely' ? 'לפי השינות שלה, סביר שתמשיך לישון עוד זמן מה. ' : '';
@@ -1829,6 +1849,7 @@ function wakeExpect(p, now){
     if(sl.start && !sl.assumed){ out.state = 'asleep'; out.since = sl.start; out.src = 'marked'; }
     return out;
   }
+  if(sl.quiet) return out;   // a quiet stretch: not known to be asleep or awake
   if(!sl.start){ out.state = 'awake'; out.since = awakeSince(p) || null; out.src = 'marked'; return out; }
   const ep = episodes(p, sl.start - 86400000, now + 1, {now}).filter(e => e.end == null).pop();
   out.state = 'asleep'; out.src = sl.assumed ? 'estimated' : 'marked';
@@ -2317,7 +2338,7 @@ function tapPoint(p, k, t, sure, extra){
   });
 }
 function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("she went in 10 minutes ago and is still there")
-  const now = Date.now(), running = !!(V[p][k] && V[p][k].start), sl = V[p].sleep;
+  const now = Date.now(), running = !!(V[p][k] && V[p][k].start) && !(k === 'sleep' && sleepQuiet(p)), sl = V[p].sleep;
   // §18c: "יצאנו לחצץ" while the camera shows an open gravel visit = that visit: the outing starts at its t_start (one outing)
   const gl = k === 'gravel' && !running && !at && typeof glOpen === 'function' ? glOpen(p, now) : null;
   if(gl && gl.t_start < now){ at = gl.t_start; }
@@ -2520,8 +2541,8 @@ function scores(p){
   const n0 = sod(now); n0.setHours(NS.from - 24); if(now < n0.getTime() + nLen) n0.setDate(n0.getDate() - 1);
   const n1 = n0.getTime() + nLen, inN = st => st.reduce((n, [x, y]) => n + Math.max(0, Math.min(y, n1) - Math.max(x, n0.getTime())), 0);
   const night = inN(all), nightMarked = inN(union(sp.filter(seen)));
-  const asleep = !!(V[p].sleep && V[p].sleep.start), aw = awakeSince(p), af = asleep ? 0 : awakeFrom(p);
-  const unk = dayParts(p, a, now).tot.unk;   // not documented: never sleep, never awake (reduced logging, 27.11)
+  const asleep = sleepSaid(p), aw = awakeSince(p), af = V[p].sleep && V[p].sleep.start ? 0 : awakeFrom(p);
+  const dt = dayParts(p, a, now).tot, unk = dt.unk + dt.cq;   // not documented, or quiet in the crate: never sleep, never awake
   // below the range only if even the undocumented time could not have filled it (release 6b); else unknown
   const top = sleepGoalTop(p), range = total > top*H ? 'above' : total >= g*H ? 'in' : total + unk < g*H && unk < SLEEP_UNK_MAX ? 'below' : 'unknown';
   const pts = state.log.filter(e => e.p===p && (e.k==='pee' || e.k==='poop') && (isTU(e) ? e.tu[0] >= a && e.tu[1] <= now : e.t >= a && e.t <= now) && WHERE[e.w]);   // unknown time: counted when its whole range is inside (owner, 28.11)
@@ -2546,7 +2567,7 @@ function scoresHTML(p){
 function openScores(p){
   const s = scores(p); if(!s) return;
   const S = V[p], now = Date.now(), nf = `${pad(s.nightFrom)}:00`, nt = `${pad(s.nightTo)}:00`;
-  const unk = !s.asleep && awakeUnknown(p), doing = s.asleep ? 'ישנה עכשיו' : unk ? 'לא נרשמה שינה' : S.crate && S.crate.start ? 'ערה בכלוב' : S.pen && S.pen.start ? 'בגדר' : S.carrier && S.carrier.start ? 'במנשא' : 'ערה, מחוץ לכלוב';
+  const unk = !s.asleep && awakeUnknown(p), doing = s.asleep ? 'ישנה עכשיו' : unk ? 'לא נרשמה שינה' : sleepQuiet(p) ? 'בכלוב · לא ידוע אם ישנה' : S.crate && S.crate.start ? 'ערה בכלוב' : S.pen && S.pen.start ? 'בגדר' : S.carrier && S.carrier.start ? 'במנשא' : 'ערה, מחוץ לכלוב';
   sh.innerHTML = `<h3>${PETS[p].name} · איך מחושבים המדדים</h3>
     <div class="help">
       <p><b>שינה מוערכת ${hmm(s.total)}</b> ב־24 השעות האחרונות: <b>נצפה ${hmm(s.marked)}</b> (סומן ביד) · <b>משוער ${hmm(s.est)}</b> (הערכה של האפליקציה בכלוב — פחות בטוחה).<br>
@@ -2651,6 +2672,10 @@ function sleepAsk(p){
   const seen = awakeAt.st === st ? awakeAt.at : 0;   // her "still awake" in THIS stay (survives a reload): the countdown card, not a new question
   const quiet = Math.max(st, ...state.log.filter(e => e.p===p && e.t >= st && e.t <= now && (AWAKE_PT[e.k] || ((e.k==='cry' || e.k==='sleep') && e.end != null))).map(e => e.end != null ? e.end : e.t));
   if(now - quiet < SLEEP_ASK) return null;
+  // Camera movement cancels the sleep estimate, but must never bring this card where the estimate kept it away, nor ask
+  // while she is moving (owner, 30.11: no new prompts)
+  const moved = camMoves(p).filter(m => m.to > st);
+  if(moved.length && (moved.some(m => now - m.to < SLEEP_ASK + MOVE_FRESH) || sleepSpans(p, state.log, now, true).some(x => x.assumed && x.end == null && x.t <= now))) return null;
   // after a kong / lick mat / food in the crate she is expected awake for CRATE_TREAT_AWAKE: no "נרדמה?" before then
   const stay = state.log.filter(e => e.p===p && e.k==='crate' && e.end == null).sort((x,y) => x.t-y.t)[0];
   if(stay && treatAwakeUntil(state.log.filter(e => e.p===p), stay, now) > now) return null;
@@ -2671,7 +2696,7 @@ function sleepAskHTML(p){
 const NOT_ASLEEP_ASK = 15*60000;
 function notAsleep(p, sure){
   const sl = V[p].sleep, now = Date.now(), name = PETS[p].name; if(!sl.start) return;
-  if(!sure && now - sl.start >= NOT_ASLEEP_ASK){
+  if(!sure && !sl.quiet && now - sl.start >= NOT_ASLEEP_ASK){
     sh.innerHTML = `<h3>${name} · לא נרדמה?</h3><div class="sub" style="font-size:14.5px;margin-bottom:18px">לפי ${sl.assumed ? 'ההערכה' : 'הרישום'} היא ישנה מ־<bdi dir="ltr">${clock(sl.start)}</bdi>, כבר ${words(now - sl.start)}. למחוק את השינה הזו? אם היא ישנה והתעוררה, לוחצים ״${ITEMS.sleep.stop}״.</div>
       <div class="foot"><button class="btn" id="cancel">ביטול</button><button class="btn primary" id="ok">כן, לא נרדמה</button></div>`;
     sh.querySelector('#cancel').onclick = close;
@@ -2681,7 +2706,7 @@ function notAsleep(p, sure){
   stillAwake(p, now);
   if(sl.assumed && sl.cam){   // the camera's probable sleep (§12b): nothing in the journal to change — a "wrong" example for the camera
     camjDecide(sl.cam, 'rejected'); setState(state); render(); showToast(`${name} · לא נרדמה (נשלח למצלמה כדוגמה שגויה)`); return; }
-  commit(`${name} · לא נרדמה`, () => {
+  commit(`${name} · ${sl.quiet ? 'ערה' : 'לא נרדמה'}`, () => {
     const no = (c, t) => { if(c) c.nsx = (Array.isArray(c.nsx) ? c.nsx : []).concat([t]); };
     if(sl.assumed){ no(state.log.find(e => e.id === sl.stay), sl.start); return; }
     const open = state.log.filter(e => e.p===p && e.k==='sleep' && e.end == null); if(!open.length) return;
@@ -2801,6 +2826,7 @@ function awakeIvs(p, a, b){   // [{a, b, k:'seen'|'inf', at}] overlapping [a, b]
     sign(e.t); if(e.end != null && e.end <= now) sign(e.end);
   }
   for(const x of V[p].spans) if(x.end != null && x.end <= now) sign(x.end);   // a waking
+  for(const x of camMoves(p)) add(x.from, x.to + MOVE_FRESH, 'seen', x.from);   // moving in the crate; no hours of "awake" after it
   return out;
 }
 // awakeFrom(p): the start of the latest UNBROKEN chain of awake signs that still reaches now (observed or inferred
@@ -2867,10 +2893,11 @@ function wakeBy(p){
   if(!PETS[p].cycle || !st || touchesNight(st, now)) return null;
   const c = [];
   const lp = lastElim(p, 'pee');
-  if(lp && lp.exact) c.push([lp.t + WAKE.sleepNoPee, `${words(WAKE.sleepNoPee)} מהפיפי האחרון`, !coveredSince(p, lp.t) && 'עשתה פיפי']);
+  if(lp && lp.exact){ const at = lp.t + WAKE.sleepNoPee; c.push([at, now >= at ? `עברו ${words(WAKE.sleepNoPee)} מהפיפי של ${clock(lp.t)}` : `ב־${clock(at)} יעברו ${words(WAKE.sleepNoPee)} מהפיפי של ${clock(lp.t)}`, !coveredSince(p, lp.t) && 'עשתה פיפי']); }
   else if(lp){ const sure = now >= lp.hi + WAKE.sleepNoPee;   // unknown time: possible from the earliest, certain only from the latest
     c.push([lp.lo + WAKE.sleepNoPee, sure ? `${words(WAKE.sleepNoPee)} לפחות מהפיפי (בזמן לא ידוע)` : `ייתכן שעברו ${words(WAKE.sleepNoPee)} מהפיפי, שזמנו לא ידוע`, '', !sure]); }
-  if(S.food) c.push([S.food + ALERT.food, `${words(ALERT.food)} מהארוחה האחרונה`, !coveredSince(p, S.food) && 'אכלה']);
+  // the reason says WHEN the limit is reached and from which meal: "3.5 hours from the meal" read as time already gone (30.11)
+  if(S.food){ const at = S.food + ALERT.food; c.push([at, now >= at ? `עברו ${words(ALERT.food)} מהארוחה של ${clock(S.food)}` : `ב־${clock(at)} יעברו ${words(ALERT.food)} מהארוחה של ${clock(S.food)}`, !coveredSince(p, S.food) && 'אכלה']); }
   if(!c.length) return null;
   c.sort((x, y) => x[0] - y[0]);
   // unc (owner, 27.11): the gap since that last RECORDED event was not observed — the threshold is the same, but it is not
@@ -2899,6 +2926,7 @@ function stillNeed(p, now, wb){
 function stillAsleep(p){
   const S = V[p], st = S.sleep && S.sleep.start, now = Date.now();
   if(!PETS[p].cycle || !st || touchesNight(st, now) || planNight(st, now) || stillUntil > now) return null;
+  if(sleepQuiet(p)) return null;
   const wb = wakeBy(p); if(wb && wb.past) return null;
   const w = wakeExpect(p, now);
   if(stillDone.has(p + '|' + w.since)) return null;
@@ -2918,7 +2946,7 @@ function stillAsleepHTML(p){
 }
 function sleepPeeNote(p){   // asleep by day, past the age limit from the pee but not yet WAKE.sleepNoPee: information only
   const S = V[p], h = holdHours(p) * 3600000, now = Date.now();
-  if(!S.sleep || !S.sleep.start || !S.pee || !h || touchesNight(S.sleep.start, now)) return '';
+  if(!S.sleep || !S.sleep.start || S.sleep.quiet || !S.pee || !h || touchesNight(S.sleep.start, now)) return '';
   const lp = lastElim(p, 'pee'), d = now - lp.hi; return d >= h && d < WAKE.sleepNoPee ? `עברו ${lp.exact ? '' : 'לפחות '}${words(d)} מהפיפי (לפי הגיל: עד כ־${words(h)}) · לא חייבים להעיר` : '';
 }
 function alerts(p){
@@ -3337,7 +3365,7 @@ function currentState(p){
   if(!PETS[p].cycle) return sl.start ? mk('asleep', 'logged', sl.start) : mk('unknown', 'none', 0);   // Kochik: only a marked sleep is known
   const cam = p === CAMJ_P && typeof camjInferNow === 'function', rd = cam ? camNowReading() : null;
   const entry = (k, t) => state.log.find(e => e.p===p && e.k===k && e.t===t && e.end == null);
-  if(sl.start){
+  if(sl.start && !sl.quiet){
     const e = !sl.assumed && entry('sleep', sl.start);
     const r = mk('asleep', sl.assumed ? (sl.cam ? 'camera-unconfirmed' : 'inferred') : e && e.cam ? 'camera-confirmed' : 'logged', sl.start, {occ: cr.start ? 'in' : null});
     const x = cam && camExitAfter(Math.max(sl.start, cr.start || 0)), neg = cr.start && rd && rd.occ === 'out' && rd.t > sl.start;
@@ -3350,7 +3378,7 @@ function currentState(p){
     const e = entry('crate', cr.start), basis = e && e.cam ? 'camera-confirmed' : 'logged';
     const x = cam && camExitAfter(cr.start), neg = rd && rd.occ === 'out' && rd.t > cr.start;
     if(x || neg) return mk('unknown', basis, cr.start, {occ: neg ? 'out' : null, conflicts: [{src:'journal', state:'in_crate', t:cr.start}, {src:'camera', state:'out', t: neg ? rd.t : x.ts, conf: !neg && x.source === 'owner_label'}]});
-    return mk('in_crate', basis, cr.start, {occ:'in', awake: awakeNow(p, cr.start) || null});
+    return mk('in_crate', basis, cr.start, {occ:'in', awake: sl.quiet ? null : awakeNow(p, cr.start) || null, ...(sl.quiet ? {quiet: true} : {})});
   }
   // out of the crate by the journal. Running activities that put her outside it:
   const run = ['gravel', 'pen', 'carrier'].map(k => S[k] && S[k].start ? {k, t:S[k].start} : null).filter(Boolean).sort((a, b) => b.t - a.t)[0];
@@ -3404,7 +3432,7 @@ function actualText(cs){
     if(cs.src === 'now') return `נראית בכלוב עכשיו · ${cam}`;
     const nn = cs.n > 1 ? ` (${cs.n} זיהויים)` : '';
     if(cs.src === 'live') return cs.fresh ? `נראית בכלוב מ־${at(cs.since)}${nn} · ${cam}` : `המצלמה זיהתה כניסה לכלוב ב־${at(cs.since)}${nn} · לא אושר · עכשיו לא ברור`;
-    return `בכלוב מ־${at(cs.since)}`;
+    return cs.quiet ? `בכלוב מ־${at(cs.since)} · לא ידוע אם ישנה` : `בכלוב מ־${at(cs.since)}`;
   }
   if(cs.state === 'out') return cs.awake ? (cs.basis === 'logged' ? 'ערה, מחוץ לכלוב' : `כנראה ערה מחוץ לכלוב · נראתה ערה מ־${at(cs.since)}`) : `לא בכלוב · ${cam} · לא ידוע אם ערה`;
   return 'לא ידוע';
@@ -3510,18 +3538,19 @@ function groupedHTML(p, from, to){
 // of the crate and awake ONLY where a sign shows it (`awakeIvs`: 'out' = observed, the outing / cry itself; 'outi' =
 // inferred, the daytime horizon after a sign or the few minutes around a night-time one), else 'unk' — not documented.
 // Unknown is never sleep and never awake. Kochik (no routine) keeps the old three parts. Derived only; nothing is saved.
-const PART = {sleep:'שינה', crate:'ערה בכלוב', out:'בחוץ', outi:'בחוץ (משוער)', unk:'לא תועד'}, PBAR_HINT = 'ריחוף או נגיעה על הפס מראים שעות';
+const PART = {cq:'בכלוב · לא ידוע אם ישנה', sleep:'שינה', crate:'ערה בכלוב', out:'בחוץ', outi:'בחוץ (משוער)', unk:'לא תועד'}, PBAR_HINT = 'ריחוף או נגיעה על הפס מראים שעות';
 function dayParts(p, a, b){
   const now = Date.now(); b = Math.min(b, now);
-  const segs = [], tot = {sleep:0, crate:0, out:0, outi:0, unk:0}; if(b <= a) return {segs, tot};
+  const segs = [], tot = {sleep:0, crate:0, out:0, outi:0, unk:0, cq:0}; if(b <= a) return {segs, tot};
   const iv = L => L.map(x => [x.t, x.end == null ? now : x.end]).filter(([x, y]) => x < b && y > a);
   const sl = iv(V[p].spans.filter(x => x.t <= now)), cr = iv(state.log.filter(e => e.p===p && e.k==='crate'));
   const cyc = PETS[p] && PETS[p].cycle, aw = cyc ? awakeIvs(p, a, b) : [];
   const seen = aw.filter(x => x.k === 'seen').map(x => [x.a, x.b]), inf = aw.filter(x => x.k === 'inf').map(x => [x.a, x.b]);
-  const cuts = new Set([a, b]); for(const [x, y] of sl.concat(cr, seen, inf)) for(const t of [x, y]) if(t > a && t < b) cuts.add(t);
+  const q = sleepQuiet(p) ? [[V[p].sleep.start, now]] : [];
+  const cuts = new Set([a, b]); for(const [x, y] of sl.concat(cr, seen, inf, q)) for(const t of [x, y]) if(t > a && t < b) cuts.add(t);
   const c = [...cuts].sort((x, y) => x - y), inn = (L, t) => L.some(([x, y]) => x <= t && t < y);
   for(let i = 0; i < c.length - 1; i++){
-    const m = (c[i] + c[i+1]) / 2, k = inn(sl, m) ? 'sleep' : inn(cr, m) ? 'crate' : !cyc || inn(seen, m) ? 'out' : inn(inf, m) ? 'outi' : 'unk', last = segs[segs.length-1];
+    const m = (c[i] + c[i+1]) / 2, k = inn(sl, m) ? 'sleep' : inn(q, m) && !inn(seen, m) ? 'cq' : inn(cr, m) ? 'crate' : !cyc || inn(seen, m) ? 'out' : inn(inf, m) ? 'outi' : 'unk', last = segs[segs.length-1];
     tot[k] += c[i+1] - c[i];
     if(last && last.k === k) last.b = c[i+1]; else segs.push({k, a:c[i], b:c[i+1]});
   }
@@ -3591,7 +3620,7 @@ function partsBar(p, a, b, dp, hint){
 function ribbonHTML(p){
   const now = Date.now(), a = sod(now).getTime(), all = now - a, dp = dayParts(p, a, now);
   if(all < 60000) return '';
-  const ks = ['sleep', 'crate', 'out', 'unk'], ticks = [], T = k => k === 'out' ? dp.tot.out + dp.tot.outi : dp.tot[k];   // 'out' shows observed + inferred, the inferred part named
+  const ks = ['sleep', 'crate', ...(dp.tot.cq >= 60000 ? ['cq'] : []), 'out', 'unk'], ticks = [], T = k => k === 'out' ? dp.tot.out + dp.tot.outi : dp.tot[k];   // 'out' shows observed + inferred, the inferred part named
   for(let h = 0; h * 3600000 < all - 1800000; h += 3) ticks.push(`<span style="left:${(h * 3600000 / all * 100).toFixed(2)}%">${pad(h)}</span>`);
   return `<div class="card ribbon">
     <div class="rb-h"><b>היום במבט אחד</b><small>מ־00:00 עד עכשיו</small></div>
@@ -3602,7 +3631,7 @@ function ribbonHTML(p){
 }
 function roundBar(p, r, to){   // new design: the round as a bar, with how much of it she slept and was out
   const b = Math.min(r.end || Date.now(), to, Date.now()), dp = dayParts(p, r.t, b);
-  return b > r.t ? `<div class="rbar">${partsBar(p, r.t, b, dp)}<div class="rends" dir="ltr"><span>${clock(r.t)}</span><span>${r.end && r.end <= Date.now() ? clock(b) : 'עכשיו'}</span></div><small>שינה ${hmm(dp.tot.sleep)} · ערה בכלוב ${hmm(dp.tot.crate)} · בחוץ ${hmm(dp.tot.out + dp.tot.outi)}${dp.tot.unk >= 60000 ? ` · לא תועד ${hmm(dp.tot.unk)}` : ''}</small></div>` : '';
+  return b > r.t ? `<div class="rbar">${partsBar(p, r.t, b, dp)}<div class="rends" dir="ltr"><span>${clock(r.t)}</span><span>${r.end && r.end <= Date.now() ? clock(b) : 'עכשיו'}</span></div><small>שינה ${hmm(dp.tot.sleep)} · ${dp.tot.cq >= 60000 ? `לא ידוע בכלוב ${hmm(dp.tot.cq)} · ` : ''}ערה בכלוב ${hmm(dp.tot.crate)} · בחוץ ${hmm(dp.tot.out + dp.tot.outi)}${dp.tot.unk >= 60000 ? ` · לא תועד ${hmm(dp.tot.unk)}` : ''}</small></div>` : '';
 }
 // Add an entry at a chosen time (for something that was missed), from the list's header.
 function openAddSheet(p){
@@ -3979,9 +4008,11 @@ function camjValid(d){
       // §12a: IR / capped flags and the supporting frame (only a well-formed id and a numeric capture time are kept)
       const img = typeof e.image_id === 'string' && /^[\w:.\-\/]{1,100}$/.test(e.image_id) && !e.image_id.includes('..') ? { image_id: e.image_id, image_ts: num(e.image_ts) ? e.image_ts : null } : { image_id: null, image_ts: null };
       return { ...e, lo, hi, wide: !!e.wide || hi - lo > CAMJ_WIDE, ir: e.ir === true, uncertain: e.uncertain === true, ...img }; }) : [];
+  const moves = d && Array.isArray(d.events) ? d.events.filter(e => e && (e.test !== true || CAMJ_TEST_OK) && e.kind === 'crate_activity' && e.status === 'active' && num(e.lo) && num(e.hi) && e.hi > e.lo && e.hi - e.lo <= 6*3600000)
+    .map(e => ({from: e.lo, to: e.hi})).sort((a, b) => a.from - b.from) : [];
   const cov = d && Array.isArray(d.coverage) ? d.coverage.filter(r => r && num(r.from) && num(r.to) && r.from <= r.to).map(r => [r.from, r.to]) : [];
   const doors = d && Array.isArray(d.door_spans) ? d.door_spans.filter(r => r && num(r.from) && num(r.to) && r.from <= r.to && (r.value === 'open' || r.value === 'closed')).map(r => ({ from: r.from, to: r.to, value: r.value })) : [];
-  return { ev, cov, doors };
+  return { ev, cov, doors, moves };
 }
 const CAMJ_KIND = { crate_entry: 'כניסה לכלוב', crate_exit: 'יציאה מהכלוב', sleep_onset: 'נרדמה', sleep_wake: 'התעוררה', food_seen: 'אכלה', water_seen: 'שתתה' };
 let CAMJ_HIDE = null;   // §18: one event's answer hidden while asking whether it would be pending without it
@@ -4487,7 +4518,7 @@ function camjSub(){
   }, () => { CAMJ.unsubS = () => {}; });   // no access / no doc: nothing (tonight's state)
   if(!CAMJ.unsub) CAMJ.unsub = fb.camDoc(camjDoc(), (d, cache) => {
     if(!cache) camsUse(JSON.stringify(d || {}).length);
-    const v = camjValid(d); CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
+    const v = camjValid(d); CAM_MOVES = v.moves || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
   }, e => { CAMJ.retryAt = Date.now() + (e && e.code === 'permission-denied' ? 3600000 : 60000); if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } });
   if(!CAMJ.unsubF && MODE === 'live') CAMJ.unsubF = fb.camDoc('feedback', d => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; camjPaint(); }, () => { CAMJ.unsubF = () => {}; });   // no access yet: decisions stay on this device
 }
@@ -5237,8 +5268,8 @@ function camjOccNow(p){
 }
 function nowState(p){
   const S = V[p], now = Date.now(), sl = S.sleep || {}, cr = S.crate || {}, aw = PETS[p].cycle ? awakeSince(p) : 0;
-  if(sl.start) return { w: sl.assumed ? 'ישנה כנראה' : 'ישנה', t: sl.start };
-  if(cr.start) return { w: 'בכלוב · ערה', t: cr.start };
+  if(sl.start && !sl.quiet) return { w: sl.assumed ? 'ישנה כנראה' : 'ישנה', t: sl.start };
+  if(cr.start) return !sl.quiet && awakeNow(p, cr.start) ? { w: 'בכלוב · ערה', t: cr.start } : { w: 'בכלוב · לא ידוע אם ישנה', t: cr.start, unk: true };
   const occ = camjOccNow(p); if(occ && (!aw || occ > aw)) return { w: 'בכלוב · ישנה או ערה?', t: occ, unk: true };   // evidence of where, not of awake
   const af = PETS[p].cycle ? awakeFrom(p) : aw;   // reduced logging (27.11): awake only along an unbroken chain of signs
   if(aw && PETS[p].cycle && !af && now - aw < 12*3600000) return { w: 'לא נרשמה שינה מאז', t: aw, unk: true, clk: true };   // a time of day, no running timer
@@ -5249,7 +5280,7 @@ function nowState(p){
 function nowWhat(p){
   const S = V[p], asleep = !!(S.sleep && S.sleep.start), inCrate = !!(S.crate && S.crate.start), wb = asleep && wakeBy(p), rt = retry(p), tap = routineTap(p);
   const B = (act, k, label) => `<button class="go" data-act="${act}" data-k="${k}">${label}</button>`;
-  if(wb && wb.past) return { t: 'להעיר ולצאת לחצץ', s: wb.why, b: B('dur', 'gravel', ITEMS.gravel.start) };
+  if(wb && wb.past) return { t: sleepQuiet(p) ? 'לצאת לחצץ (אם היא ישנה, להעיר)' : 'להעיר ולצאת לחצץ', s: wb.why, b: B('dur', 'gravel', ITEMS.gravel.start) };
   if(rt && !asleep) return { t: 'ניסיון חוזר: לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   if(!asleep && pottyDue(p)) return { t: 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   const k = tap[0];
@@ -5257,7 +5288,7 @@ function nowWhat(p){
   if(!asleep && k === 'crate' && !inCrate) return { t: 'לכלוב', s: '', b: B('dur', 'crate', ITEMS.crate.start) };
   if(!asleep && k === 'food') return { t: 'זמן אוכל', s: '', b: B('pt', 'food', ITEMS.food.btn) };
   if(!asleep && (k === 'pee' || k === 'none')) return { t: 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
-  if(wb) return { t: `לתת לה לישון עד ${clock(wb.t)}`, s: '', b: '' };
+  if(wb && !sleepQuiet(p)) return { t: `לתת לה לישון עד ${clock(wb.t)}`, s: '', b: '' };
   const a = advice(p); return { t: a.level === 'none' ? '' : a.text, s: '', b: '' };
 }
 function nowNext(p){
@@ -5389,10 +5420,10 @@ function nowAssess(p){
   if(red) todo = red.k === 'food' ? 'להציע לה אוכל (ההתראה למעלה)' : 'לבדוק אותה ולשקול להתקשר לווטרינר (ההתראה למעלה)';
   else if(un.length) todo = `לבדוק אותה: ${un.join(' ו')} ${un.length > 1 ? 'לא תועדו' : 'לא תועד'} מאז הרישום האחרון${un.includes('האוכל') ? ' · אם לא אכלה, להציע לה אוכל' : ''}`;
   else if(unT.length) todo = `לבדוק אותה: ${unT.join(' ו')} בזמן לא ידוע, ייתכן שעבר הרבה זמן (ההסבר בכרטיס למעלה)`;
-  else if(wb && wb.past){ todo = `${wb.iv ? 'לשקול ' : ''}להעיר אותה ולצאת לחצץ · ${wb.why}`; btn = B('dur', 'gravel', ITEMS.gravel.start); }
+  else if(wb && wb.past){ todo = sleepQuiet(p) ? `לצאת לחצץ (אם היא ישנה, להעיר) · ${wb.why}` : `${wb.iv ? 'לשקול ' : ''}להעיר אותה ולצאת לחצץ · ${wb.why}`; btn = B('dur', 'gravel', ITEMS.gravel.start); }
   else if(S.gravel && S.gravel.start) todo = 'בחצץ: לסמן מה יצא, ואז ״סיום״';
   else if(retry(p) && !asleep){ todo = 'ניסיון חוזר: לחצץ'; btn = B('dur', 'gravel', ITEMS.gravel.start); }
-  else if(G.mode === 'rest') todo = `${cs.basis === 'logged' || cs.basis === 'camera-confirmed' ? 'לתת לה לישון' : 'אם היא ישנה, לתת לה לישון'}${wb ? ` (עד <bdi dir="ltr">${clock(wb.t)}</bdi> לכל המאוחר)` : ''}`;
+  else if(G.mode === 'rest') todo = sleepQuiet(p) ? 'אין צורך לעשות דבר כרגע. אם היא ישנה, לא להעיר' : `${cs.basis === 'logged' || cs.basis === 'camera-confirmed' ? 'לתת לה לישון' : 'אם היא ישנה, לתת לה לישון'}${wb ? ` (עד <bdi dir="ltr">${clock(wb.t)}</bdi> לכל המאוחר)` : ''}`;
   else if(G.mode === 'crate') todo = 'אם היא בכלוב ונרדמה, אפשר להשאיר אותה';   // the question itself is in this card — the pointer to it is said once, in the wheel's box
   else if(G.mode === 'stale') todo = 'לבדוק מה היא עושה. אם היא ערה: קודם לחצץ. אם היא ישנה, לא מעירים';
   else if(G.mode === 'unknown'){ const w = nowWhat(p); todo = `לבדוק מה היא עושה${w.t ? `. אם היא ערה ומחוץ לכלוב: ${esc(w.t)}` : ''}`; }
@@ -6029,7 +6060,7 @@ function renderView(){
       // "עוד" (new design): the reference lines (class `x`) fold away until asked for; the old design shows them as always.
       h = h.replace('MOREBTN', '');   // no "עוד" (owner, 25.11): it only ever hid a line or two
     } else {
-      const d = S[k] || {}, live = !!d.start, tt = todayTotal(pet,k);
+      const d = k === 'sleep' && S.sleep && S.sleep.quiet ? {lastStart: S.sleep.lastStart, lastEnd: S.sleep.lastEnd} : S[k] || {}, live = !!d.start, tt = todayTotal(pet,k);
       let lbl, big, sub;
       if(live){
         lbl = `<span class="dot"></span>${it.live}${d.assumed ? ' כנראה' : ''} כבר`;
@@ -6280,7 +6311,7 @@ function cycleHTML(p){
     ${ft && ft.phase !== 'run' && !inCrate ? `<div class="frm">${ico('paw','s')}<span>זמן החופש נגמר (${FREE.min} דקות מהפיפי) · חזרה לשגרה</span></div>` : ''}
     ${over ? `<div class="duemsg">${ico('crate','s')}<span>${awakeNow(p, S.crate.start) ? 'ערה בכלוב' : 'בכלוב'} יותר מ${words(CRATE_MAX)} · מ־<bdi dir="ltr">${clock(S.crate.start)}</bdi>${awakeNow(p, S.crate.start) ? '' : ' · לא תועד אם ישנה'}</span></div>` : ''}
     ${due && !long3 ? `<div class="duemsg">${ico('pee','s')}<span>${unk ? 'אם היא ערה, ' : ''}זמן להוציא לצרכים · ${due.why}, לפני <span data-words="${due.t}">${words(now-due.t)}</span></span></div>` : ''}
-    ${asleep ? `<div class="zz">${ico('sleep','s')}<span>ישנה ${S.sleep.assumed ? 'כנראה ' : ''}מ־<bdi dir="ltr">${clock(S.sleep.start)}</bdi> · ${wb && wb.past ? (wb.iv ? wb.why : wb.unc ? `לא תועד אם ${wb.unc} מאז מה שנרשם` : 'כדאי להעיר אותה') : wb ? `נותנים לה לישון עד <bdi dir="ltr">${clock(wb.t)}</bdi>` : 'נותנים לה לישון'}${(() => { const we = !(wb && wb.past) && wakeExpect(p, now); return we && we.likely ? ` · כנראה תתעורר בין <bdi dir="ltr">${clock(we.likely.from)}–${clock(we.likely.to)}</bdi>` : ''; })()}${S.sleep.assumed ? ' <small>(הנחה: נרדמת בכלוב תוך כמה דקות)</small>' : ''}</span><button class="lnk" data-act="notasleep">לא נרדמה</button></div>` : ''}
+    ${asleep && sleepQuiet(p) ? `<div class="zz quiet">${ico('crate','s')}<span>${QUIET_TXT}${wb && wb.past ? ` · ${wb.why}` : ' · אם היא ישנה, לא מעירים בגלל אורך השינה'}</span><button class="lnk" data-act="notasleep">היא ערה</button></div>` : asleep ? `<div class="zz">${ico('sleep','s')}<span>ישנה ${S.sleep.assumed ? 'כנראה ' : ''}מ־<bdi dir="ltr">${clock(S.sleep.start)}</bdi> · ${wb && wb.past ? (wb.iv ? wb.why : wb.unc ? `לא תועד אם ${wb.unc} מאז מה שנרשם` : 'כדאי להעיר אותה') : wb ? `נותנים לה לישון עד <bdi dir="ltr">${clock(wb.t)}</bdi>` : 'נותנים לה לישון'}${(() => { const we = !(wb && wb.past) && wakeExpect(p, now); return we && we.likely ? ` · כנראה תתעורר בין <bdi dir="ltr">${clock(we.likely.from)}–${clock(we.likely.to)}</bdi>` : ''; })()}${S.sleep.assumed ? ' <small>(הנחה: נרדמת בכלוב תוך כמה דקות)</small>' : ''}</span><button class="lnk" data-act="notasleep">לא נרדמה</button></div>` : ''}
     <div class="cyc-n"><span class="nx"><b>מה עושים עכשיו?</b>${wakeGravelWhat(p)}${say}${pvGuideHTML(p)}${routineTap(p).length ? ` החלק המתאים למטה מסומן <span class="tagk">עכשיו בשגרה</span>.` : ''}</span>
       ${r && !r.brk && !inCrate ? `<button class="ghost" data-act="brk">${ico('none','s')}הפסקה בשגרה</button>` : ''}</div></div>`;
 }
@@ -6661,7 +6692,7 @@ function peeAsleep(p){
   const l = lastElim(p, 'pee'); return l && l.exact && Date.now() - l.t >= WAKE.sleepNoPee ? 'late' : 'wake';
 }
 function peeCardLines(p){   // the pee card's forecast: the window line + bar, or while she sleeps the one line
-  if(peeAsleep(p) === 'wake') return `<div class="sub fc wakepee">פיפי צפוי מיד כשהיא מתעוררת</div>`;
+  if(peeAsleep(p) === 'wake') return `<div class="sub fc wakepee">${sleepQuiet(p) ? 'אם היא ישנה: פיפי צפוי מיד כשהיא מתעוררת' : 'פיפי צפוי מיד כשהיא מתעוררת'}</div>`;
   const aw = PETS[p].cycle && V[p] ? pottyExpect(p).pee : null;   // §12d: the waking is a window -> the pee after it is a range
   if(aw && aw.afterWake && aw.afterWake.range) return `<div class="sub fc wakepee">התעוררה בין <bdi dir="ltr">${clock(aw.afterWake.from)}</bdi> ל־<bdi dir="ltr">${clock(aw.afterWake.to - PEE_WAKE)}</bdi> · פיפי צפוי עד <bdi dir="ltr">${clock(aw.afterWake.from + PEE_WAKE)}–${clock(aw.afterWake.to)}</bdi></div>` + forecastLine(p) + (V2 ? gaugeHTML(peeWindow(p), 'לחלון', 'הפיפי האחרון ב־') : '');
   return forecastLine(p) + (V2 ? gaugeHTML(peeWindow(p), 'לחלון', 'הפיפי האחרון ב־') : '');
@@ -7281,7 +7312,7 @@ function planKish(from, to, fresh, X, groom){
     ph.push({k, a: from, b});
     cur = cratePhase(b, 0, false, null, true);
   } else if(S.crate && S.crate.start){
-    const c = S.crate.start, safe = planSafeStay(c, from), seen = !!(S.sleep && S.sleep.start), L = state.log.filter(e => e.p===p && e.t <= from);
+    const c = S.crate.start, safe = planSafeStay(c, from), seen = !!(S.sleep && S.sleep.start && !S.sleep.quiet), L = state.log.filter(e => e.p===p && e.t <= from);
     if(seen){
       const w = planWakeNow(now, X.morning) || {from: from + 5*PL_M, to: from + 20*PL_M, src: 'estimate'};
       let wf = Math.max(w.from, from + PL_M), wt = Math.max(w.to, wf);
@@ -7300,7 +7331,7 @@ function planKish(from, to, fresh, X, groom){
       cur = cratePhase(from, 0, false, onset);
       const sl = sleeps[sleeps.length-1]; Object.assign(sl, {c, cur: true, safe, peeTo: X.pee.to, alone: c + alone, prep: {now: true, asleep: false, c}, unsafe: safe ? 'קישמיש בכלוב ועוד לא נרדמה' : 'קישמיש נכנסה לכלוב בלי פיפי בחצץ'});
     }
-  } else if(S.sleep && S.sleep.start){
+  } else if(S.sleep && S.sleep.start && !S.sleep.quiet){
     const w = planWakeNow(now, X.morning) || {from: from + 5*PL_M, to: from + 20*PL_M, src: 'estimate'};
     const wf = Math.max(w.from, from + PL_M), wt = Math.max(w.to, wf), mid = (wf + wt) / 2;
     ph.push({k: 'sleep', a: from, b: mid, outside: true, cur: true});
@@ -7863,8 +7894,8 @@ function sheet(title, body, footL, onOk, onChip){
 const cancelBtn = '<button class="btn" id="cancel">ביטול</button>';
 
 function openSheet(p, k){
-  if(k === 'sleep' && V[p].sleep.assumed && V[p].sleep.start){ assumeSheet(V[p].sleep.stay, V[p].sleep.start); return; }
-  const it = ITEMS[k], name = PETS[p].name, start = V[p][k] && V[p][k].start;
+  if(k === 'sleep' && V[p].sleep.assumed && V[p].sleep.start && !V[p].sleep.quiet){ assumeSheet(V[p].sleep.stay, V[p].sleep.start); return; }
+  const it = ITEMS[k], name = PETS[p].name, start = V[p][k] && V[p][k].start && !(k === 'sleep' && V[p].sleep.quiet) ? V[p][k].start : undefined;
   const running = () => state.log.filter(e => e.p===p && e.k===k && e.end == null);
   if(!it.dur){
     sheet(`${name} · ${it.log} — מתי?`, chips([5,10,15,30,60,120,180]) + `<div class="sub" style="margin:4px 0 8px">או ביום ובשעה:</div>${dayPick()}<label class="field">בשעה ${timeField("tIn", nowStr())}</label>`,

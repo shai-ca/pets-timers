@@ -28,7 +28,7 @@
     ASK_WHEN = false;
     // an estimated sleep in the crate counts too
     seed([{...K0, k:'pee', t: now - 160*MIN, w:'gravel'}, {...K0, k:'crate', t: st - 2*MIN}]);
-    ok('an estimated sleep (in the crate) past her usual nap: the card too', K().sleep.assumed && (!!card() || Date.now() < K().sleep.start + nap()));
+    ok('a quiet crate stay is not known to be sleep: "still asleep?" is not asked about it (owner, 30.11)', K().sleep.quiet === true && !card());
     // past wake-by: no question, "wake her" stays
     seed([{...K0, k:'pee', t: now - 250*MIN, w:'gravel'}, {...K0, k:'food', t: now - 60*MIN, m:'meal'}, {...K0, k:'sleep', t: now - nap() - 10*MIN}]);
     ok('past wake-by (4 h from the pee): no card, "כדאי להעיר אותה" instead', !card() && wakeBy('kishmish').past && $q('#sec-rest').textContent.includes('כדאי להעיר אותה'));
