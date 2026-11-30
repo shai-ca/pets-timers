@@ -44,6 +44,51 @@
   ok('nothing logged: the newest sighting, as before', camNoCurrent('kishmish') === null && camsMeta(obsLast('kishmish')).cam === 'cam2' && dogLoc('kishmish').loc === 'puppy_pen');
   scene([['food', 90]], [img('cam1', 'crate', 40, 'kishmish', 'cam1_live')]);
   ok('merely old and not contradicted: still shown, with the old mark', camNoCurrent('kishmish') === null && dogLoc('kishmish').status === 'stale');
+  // ---- the outing's plain CAM 3 picture (30.11): no detection, no identity, both dogs ----
+  const IMG = '/9j/' + 'A'.repeat(96), BYTES = { toBase64: () => IMG, toUint8Array: () => ({ length: 75 }) };
+  const raw = (o = {}) => ({ schema:'cam-snapshot/1', image: BYTES, image_type:'image/jpeg', view:'full', w:640, h:360, bytes:75, capture_ts: T - 20000, published_at: T - 15000, ir:false, trigger:'periodic', request_ts:0, sha256_16:'0123456789abcdef', ...o });
+  ok('validator: the old 13 fields, and an optional camera of cam1 / cam3 only', !!camsSnapValid(raw()) && !!camsSnapValid(raw({ camera:'cam3' })) && !!camsSnapValid(raw({ camera:'cam1' })) && !camsSnapValid(raw({ camera:'cam9' })) && !camsSnapValid(raw({ other: 1 })));
+  const withSnap = (s, log, docs = []) => { scene(log, docs); CAMS.snap = s && camsSnapValid(s); render(); };
+  withSnap(raw({ camera:'cam3' }), incident, [crateImg()]);
+  let h = crateCamRowHTML('kishmish', 'img');
+  ok('Kishmish outing: the plain CAM 3 picture is the card picture', camsFor('kishmish') === CAMS.snap && camNoCurrent('kishmish') === null && h.includes(IMG));
+  ok('...said as a plain picture, not a sighting, without the old crate words under it', h.includes('צילום רגיל · לא זיהוי של כלב') && h.includes('CAM3') && !h.includes('class="obs'));
+  ok('...and it places nobody', dogLoc('kishmish').loc !== 'gravel');
+  withSnap(raw({ camera:'cam3' }), [['gravel', 90]], []);
+  ok('a long outing (90 min) keeps its picture', camsFor('kishmish') === CAMS.snap);
+  withSnap(raw({ camera:'cam3' }), incident, [img('cam3', 'gravel', 0.1, null, 'cam3_live')]);
+  ok('a newer CAM 3 dog observation comes before the plain picture', !camsFor('kishmish').snap && camsMeta(camsFor('kishmish')).cam === 'cam3');
+  withSnap(raw({ camera:'cam3', capture_ts: T - 4*MIN, published_at: T - 4*MIN }), [['gravel', 30]], []);
+  ok('a plain picture older than 3 minutes is not shown as the current one', !camPlain('kishmish') && !!camNoCurrent('kishmish'));
+  withSnap(raw(), incident, [crateImg()]);
+  ok('an unlabelled snapshot is never taken for the gravel picture', !camPlain('kishmish') && !!camNoCurrent('kishmish'));
+  // return indoors: the timer ended
+  withSnap(raw({ camera:'cam3' }), [['gravel', 10, 1]], [crateImg()]);
+  ok('after the outing the plain CAM 3 picture leaves the card', !camPlain('kishmish') && !camsFor('kishmish').snap && camsMeta(camsFor('kishmish')).cam === 'cam1');
+  withSnap(raw({ camera:'cam3' }), [['food', 90]], []);
+  ok('no outing: a CAM 3 plain frame is not the card picture at all', !(camsShown() || {}).snap);
+  withSnap(raw({ camera:'cam1' }), [['food', 90]], []);
+  ok('the indoor plain picture works as before, under its old title', camsFor('kishmish') === CAMS.snap && camsCardHTML().includes('תמונה עדכנית מהמצלמה'));
+  // Kochik
+  const koch = (s, log, docs = []) => { scene([], []); reset('shai', 'kochik'); KEEP(); seed(log.map(([k, a, b]) => ({ p:'kochik', k, t: T - a*MIN, ...(b != null ? { end: T - b*MIN } : {}) }))); pet = 'kochik'; obsReset(); CAMS.doc = null; for(const d of docs){ obsTake(d); CAMS.doc = d; } fb.camReq = async () => {}; CAMS.snap = s && camsSnapValid(s); render(); };
+  koch(null, [['gravel', 2]]);
+  ok('Kochik outing: her card watches for the picture even before one exists', camCardHTML('kochik').includes('cams-slot'));
+  koch(raw({ camera:'cam3' }), [['gravel', 2]]);
+  h = camCardHTML('kochik');
+  ok('Kochik outing: the plain CAM 3 picture is on her screen, not a sighting', h.includes(IMG) && h.includes('צילום רגיל · לא זיהוי של כלב') && h.includes('data-act="camreq"') && dogLoc('kochik').loc === null);
+  koch(null, [['gravel', 2]], [img('cam3', 'gravel', 1, null, 'cam3_live')]);
+  ok('Kochik outing: an unnamed CAM 3 dog picture is on her screen, identity unknown', camCardHTML('kochik').includes('<img') && obsHTML('kochik').includes('לא ידוע איזו כלבה זו'));
+  koch(raw({ camera:'cam3' }), [['gravel', 20, 5]], [img('cam3', 'gravel', 6, null, 'cam3_live')]);
+  ok('Kochik after her outing: neither picture stays', !camCardHTML('kochik').includes('<img'));
+  koch(raw({ camera:'cam3' }), [['food', 30]], [img('cam3', 'gravel', 1, null, 'cam3_live')]);
+  ok('Kochik with no outing: unnamed gravel pictures never reach her screen', camCardHTML('kochik') === '');
+  pet = 'kishmish';
+  // brightening: on this device only
+  let asked = 0; withSnap(raw({ camera:'cam3' }), incident, []); fb.camReq = async () => { asked++; };
+  try { localStorage.removeItem(CAMS_BRIGHT_KEY); } catch(e){} camsBrightApply();
+  const bb = document.createElement('div'); bb.innerHTML = camsBrightBtn(); document.body.appendChild(bb); bb.firstElementChild.click();
+  ok('brightening: a class on this device, remembered, and no camera request', document.body.classList.contains('cam-bright') && camsBright() && asked === 0);
+  bb.firstElementChild.click(); ok('...and off again', !document.body.classList.contains('cam-bright') && !camsBright()); bb.remove();
   ok('logging did not change', state.log.every(e => e.k !== 'camera'));
   CAM_PRES = []; done();
 } catch(e){ ok('ran to the end: ' + (e && e.stack || e), false); done(); } })();

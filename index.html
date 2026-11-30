@@ -757,6 +757,7 @@
   .cam-th{width:100%;aspect-ratio:1099/873;max-height:46vh;border-radius:14px;overflow:hidden;background:var(--seg);display:grid;place-items:center;color:var(--muted)}
   .cam-th:not(:has(img)){aspect-ratio:auto;height:44px}
   .cams-slot{height:1px;margin:0;overflow:hidden}
+  body.cam-bright .camc img, body.cam-bright img.cam-big, body.cam-bright .cam-asked img{filter:brightness(1.5) contrast(.92)} .cam-plain{font-weight:600}
   .cam-asked img{max-width:45%;border-radius:10px;display:block} .cam-asked small{color:var(--muted);font-size:12px} .obs{display:flex;flex-direction:column;gap:1px;min-width:0;overflow-wrap:anywhere} .card.tfix{display:flex;flex-direction:column;gap:4px} .card.tfix small{color:var(--muted)} .nt-l[hidden]{display:none} .obs-w{font-size:22px;font-weight:700;line-height:1.3} .crcam > .obs{padding:0 4px} .cam-sheet .cam-meta .obs{margin-bottom:4px}
   .cr-more{width:100%} .cr-more>summary{cursor:pointer;color:var(--muted);font-size:14px;padding:6px 0;list-style:none} .cr-more>summary::-webkit-details-marker{display:none}
   .cr-more>summary::before{content:'▸ '} .cr-more[open]>summary::before{content:'▾ '} .cr-more .acts{margin-top:6px}
@@ -1323,7 +1324,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // 10 = a camera sighting outside the crate (or Kochik's) no longer supersedes the camera's "not in the crate" reading (camCN).
 // 11 = one consolidated per-dog sighting (dogLoc) shown as the current place; an empty frame never replaces a sighting.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
-const LOGIC_VERSION = 13;
+const LOGIC_VERSION = 14;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -4319,8 +4320,10 @@ function camStatusHTML(){
 // SHARED card that every caregiver gets with no setting and no Tailscale — also on a device where a private address
 // is set but not reachable right now (e.g. the iPhone with Tailscale off). Never both.
 function camCardHTML(p){
-  if(p === 'kochik'){
-    return obsHTML(p) ? camsCardHTML() : '';
+  if(p === 'kochik'){   // her card: her sightings, and during HER gravel timer the plain CAM 3 picture (the slot is watched so it arrives)
+    const out = (camContext(p) || {}).loc === 'gravel';
+    if(!obsHTML(p) && !camPlain(p)) return out && fb && fb.camDoc && !CAMS.denied ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
+    return camsCardHTML();
   }
   if(p !== 'kishmish') return '';
   const priv = camPrivWins();
@@ -5781,7 +5784,7 @@ function crateCamRowHTML(p, part){
   const st = CAMS.status, cn = camCN(), now = Date.now(), priv = camPrivWins();
   const sn = !priv && camsShown(), snap = sn && sn.snap ? sn : null;   // a snapshot on the card: its own line, no occupancy words
   const shot = snap ? null : priv ? CAM.data && CAM.data.ls && CAM.data.ls.capture_ts : CAMS.doc && CAMS.doc.capture_ts;
-  const seenBlock = priv ? '' : obsHTML(p, now);
+  const seenBlock = priv || (snap && snap.camera === 'cam3' && obsLast(p, now) && !camFits(p, obsLast(p, now))) ? '' : obsHTML(p, now);
   const fresh = cn && typeof cn.capture_ts === 'number' && now - cn.capture_ts <= 5*60000;
   const pe = camjPlan(state.log, now).rv.live[0], older = pe && shot && shot < pe.ev.ts - 60000;
   const line = st && !camjCamOk() ? `המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi>` : older ? `התמונה מ־<bdi dir="ltr">${clock(shot)}</bdi>, לפני הזיהוי ב־<bdi dir="ltr">${clock(pe.ev.ts)}</bdi>`
@@ -5789,7 +5792,7 @@ function crateCamRowHTML(p, part){
   const rq = priv ? '' : camsReqHTML();   // "תמונה חדשה" replaces the plain re-read icon while the listener is live
   const none = priv ? null : camNoCurrent(p, now);
   if(none && !(snap && !camContext(p))) return camNoneHTML(p, none, `<div class="crcam-img">${card}<div class="crcam-ov">${snap ? `<span>${camsSnapWhen(snap, now)}</span>` : ''}${rq ? '' : '<button class="icob" data-act="camrefresh" aria-label="רענון">↻</button>'}</div></div>${seenBlock}${camsAskedHTML(p)}${line ? `<div class="crcam-l">${line}</div>` : ''}`, rq, act, top, now);
-  return `<div class="crcam${top}"><div class="crcam-img">${card}<div class="crcam-ov">${snap ? `<span>${camsSnapWhen(snap, now)}</span>` : ''}${rq ? '' : '<button class="icob" data-act="camrefresh" aria-label="רענון">↻</button>'}</div></div>${seenBlock}${priv ? '' : camsAskedHTML(p)}${line ? `<div class="crcam-l">${line}</div>` : ''}${rq}${act}</div>`;
+  return `<div class="crcam${top}"><div class="crcam-img">${card}<div class="crcam-ov">${snap ? `<span>${camsSnapWhen(snap, now)}${snap.camera === 'cam3' ? ' · CAM3 · ' + CAMS_PLAIN_NOTE : ''}</span>` : ''}${rq ? '' : '<button class="icob" data-act="camrefresh" aria-label="רענון">↻</button>'}</div></div>${seenBlock}${priv ? '' : camsAskedHTML(p)}${line ? `<div class="crcam-l">${line}</div>` : ''}${rq}${act}</div>`;
 }
 function camBlockHTML(p){
   if(p !== CAMJ_P) return p === 'kochik' ? nowCamHTML(p) : '';
@@ -5929,13 +5932,14 @@ const camsInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 const camsPriv = () => !!camBase() && (CAM.st === 'ok' || CAM.st === 'stale');
 // …except while her newest, fresh sighting is OUTSIDE the crate: the direct connection only sees the crate camera.
 function camPrivWins(){
-  if(!camsPriv()) return false;
+  if(!camsPriv() || camPlain(CAMJ_P)) return false;
   const d = fb && fb.camDoc && !CAMS.denied ? obsLast(CAMJ_P) : null, m = d && camsMeta(d);
   return !(m && m.loc && m.loc !== 'crate' && Date.now() - obsT(d) <= OBS_FRESH_MS);
 }
 function camsSnapValid(d){   // exactly the camera side's shape; anything else is ignored
   if(!d || typeof d !== 'object') return null;
-  const ks = Object.keys(d); if(ks.length !== CAMS_SNAP_KEYS.length || !ks.every(k => CAMS_SNAP_KEYS.includes(k))) return null;
+  const ks = Object.keys(d).filter(k => k !== 'camera'); if(ks.length !== CAMS_SNAP_KEYS.length || !ks.every(k => CAMS_SNAP_KEYS.includes(k))) return null;
+  if('camera' in d && !['cam1', 'cam3'].includes(d.camera)) return null;   // optional: which camera the plain frame is from
   if(d.schema !== 'cam-snapshot/1' || d.image_type !== 'image/jpeg' || d.view !== 'full' || !camsInt(d.w, 1, 1920) || !camsInt(d.h, 1, 1080) || !camsInt(d.bytes, 1, 61440)
     || !camsInt(d.capture_ts, 1, Date.now() + 5*60000) || !camsInt(d.published_at, 1, Infinity) || typeof d.ir !== 'boolean' || !['periodic', 'on_demand'].includes(d.trigger)
     || !camsInt(d.request_ts, 0, d.published_at) || typeof d.sha256_16 !== 'string' || d.sha256_16.length !== 16) return null;
@@ -5957,15 +5961,27 @@ function camsSnapSub(){
 // Her newest SIGHTING is the picture, however old (the card then says it is old). A plain frame — which may well show an
 // empty crate — appears in its place only when there is no sighting of her at all. A frame she asked for is shown beside
 // it, labelled (`camsAskedHTML`).
+// THE OUTING'S PLAIN PICTURE (owner, 30.11): while the list has a gravel timer running for a dog, a plain CAM 3 frame is
+// that dog's picture, with or without any detection. It is never a sighting: it names nobody and places nobody (`dogLoc`
+// does not read it). A newer fitting sighting still comes first.
+const CAMS_PLAIN_FRESH_MS = 3*60000;
+function camPlain(p, now = Date.now()){
+  const s = CAMS.snapDenied || !fb || !fb.camDoc || CAMS.denied ? null : CAMS.snap, c = s && s.camera === 'cam3' && camContext(p);
+  if(!c || c.loc !== 'gravel' || s.capture_ts < c.since - CAM_CTX_SLACK || now - s.capture_ts > CAMS_PLAIN_FRESH_MS) return null;
+  const d = obsList(p, now)[0];
+  return d && camFits(p, d) && obsT(d) >= s.capture_ts ? null : s;
+}
 function camsShown(){
+  const plain = camPlain(CAMJ_P); if(plain) return plain;
   const seen = obsLast(CAMJ_P); if(seen) return seen;
-  const s = CAMS.snapDenied ? null : CAMS.snap;
+  const s = CAMS.snapDenied || (CAMS.snap && CAMS.snap.camera === 'cam3') ? null : CAMS.snap;   // a CAM 3 frame has no place outside her outing
   return s || CAMS.doc;
 }
 function camsAskedHTML(p){
   const s = CAMS.snap, r = CAMS.req, now = Date.now();
-  if(p !== CAMJ_P || !s || CAMS.snapDenied || !r.at || s.trigger !== 'on_demand' || !(s.request_ts >= r.at) || now - r.at > 5*60000 || !obsLast(p, now)) return '';
-  return `<div class="cam-asked"><img src="data:image/jpeg;base64,${s.b64}" alt="תמונה שביקשת ממצלמת הכלוב"><small>התמונה שביקשת ממצלמת הכלוב · <bdi dir="ltr">${clock(s.capture_ts)}</bdi> · לא תצפית על הכלבה</small></div>`;
+  if(p !== CAMJ_P || !s || s === camPlain(p) || CAMS.snapDenied || !r.at || s.trigger !== 'on_demand' || !(s.request_ts >= r.at) || now - r.at > 5*60000 || !obsLast(p, now)) return '';
+  const from = s.camera === 'cam3' ? 'מ־CAM3 (חצץ)' : 'ממצלמת הכלוב';
+  return `<div class="cam-asked"><img src="data:image/jpeg;base64,${s.b64}" alt="תמונה שביקשת ${from}"><small>התמונה שביקשת ${from} · <bdi dir="ltr">${clock(s.capture_ts)}</bdi> · לא תצפית על הכלבה</small></div>`;
 }
 // "תמונה עדכנית מהמצלמה · HH:MM · לפני N" (+ night vision); after 20 min calmly "התמונה לא עדכנית (לפני N)".
 function camsSnapWhen(d, now){
@@ -6063,7 +6079,11 @@ let OBS_SEEN = {};   // memory only: no camera picture is ever stored on the dev
 function obsReset(){ OBS_SEEN = {}; }
 function obsTake(d){
   if(!d || d.snap || !d.b64 || typeof d.capture_ts !== 'number') return;
-  const m = camsMeta(d), by = OBS_SEEN[m.screen] || (OBS_SEEN[m.screen] = {}), k = m.cam || 'unknown', prev = by[k];
+  const m = camsMeta(d);
+  for(const screen of m.cam === 'cam3' && !m.dog ? [m.screen, 'kochik'] : [m.screen]) obsKeep(screen, m, d);
+}
+function obsKeep(screen, m, d){
+  const by = OBS_SEEN[screen] || (OBS_SEEN[screen] = {}), k = m.cam || 'unknown', prev = by[k];
   if(prev && (obsT(prev) > obsT(d) || (obsT(prev) === obsT(d) && prev.capture_ts > d.capture_ts))) return;   // stale (the same frame republished replaces)
   by[k] = d;
 }
@@ -6098,10 +6118,12 @@ function camOver(p, d){
 function obsList(p, now = Date.now()){   // her sightings, one per camera: a fresh one that fits first, then newest first
   obsTake(CAMS.doc);
   const rank = d => now - obsT(d) <= OBS_FRESH_MS && camFits(p, d) ? 1 : 0;
-  return Object.values(OBS_SEEN[p] || {}).filter(d => d && typeof d.capture_ts === 'number' && now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000).sort((a, b) => rank(b) - rank(a) || obsT(b) - obsT(a));
+  const mine = d => p === CAMJ_P || (m => m.cam !== 'cam3' || !!m.dog || camFits(p, d))(camsMeta(d));   // unnamed gravel: on Kochik's screen only during HER outing
+  return Object.values(OBS_SEEN[p] || {}).filter(d => d && typeof d.capture_ts === 'number' && now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000 && mine(d)).sort((a, b) => rank(b) - rank(a) || obsT(b) - obsT(a));
 }
 // null, or why the only picture left must NOT be shown as the current one
 function camNoCurrent(p, now = Date.now()){
+  if(camPlain(p, now)) return null;   // there is a current picture from the place (a plain one: it says nothing about her)
   const L = fb && fb.camDoc && !CAMS.denied ? obsList(p, now) : [], c = camContext(p), d = L[0] || null;
   if(d && now - obsT(d) <= OBS_FRESH_MS && !camOver(p, d)) return null;
   if(c) return { loc: c.loc, d };
@@ -6147,9 +6169,20 @@ function obsHTML(p, now = Date.now()){   // the section's words, for this dog's 
     <span class="cam-t obs-id">${obsIdText(m)}</span>${CALM && V2 ? `<span class="cam-t obs-short">${m.dog && m.src ? `כנראה ${PETS[m.dog].name} (לא זוהתה בתמונה)` : 'לא ידוע איזו כלבה זו'} · לא מאומת${r.status === 'seen' ? ' · אולי כבר לא שם' : ''}</span>` : ''}
     <span class="cam-t obs-note">${r.status === 'stale' ? '<span class="cam-old">תצפית לא עדכנית</span> · לא ידוע איפה היא עכשיו' : r.status === 'conflict' ? '<span class="cam-old">המצלמות לא מסכימות</span> · לא ידוע איפה היא עכשיו' : r.status === 'left' ? `<span class="cam-old">מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה</span> · לא ידוע איפה היא עכשיו` : old ? 'לא ידוע איפה היא עכשיו' : 'זו תצפית מאותה שעה, לא בהכרח המקום עכשיו'}</span></span>`;
 }
+const CAMS_PLAIN_NOTE = 'צילום רגיל · לא זיהוי של כלב';
+const camsSnapTitle = d => d.camera === 'cam3' ? 'תמונה מהחצץ · CAM3' : 'תמונה עדכנית מהמצלמה';
+// Brightening is for the eyes only: a CSS filter on this device. No new picture is asked for, nothing is sent or analysed.
+const CAMS_BRIGHT_KEY = 'pets-timers-v1-cambright';
+function camsBright(){ try { return localStorage.getItem(CAMS_BRIGHT_KEY) === '1'; } catch(e){ return false; } }
+function camsBrightApply(){ if(document.body) document.body.classList.toggle('cam-bright', camsBright()); }
+const camsBrightBtn = () => `<button class="lnk" data-act="cambright" aria-pressed="${camsBright()}">☀ ${camsBright() ? 'בלי הבהרה' : 'הבהרת תמונה'}</button>`;
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-act=cambright]'); if(!b) return; e.stopPropagation();
+  try { localStorage.setItem(CAMS_BRIGHT_KEY, camsBright() ? '0' : '1'); } catch(x){}
+  camsBrightApply(); b.outerHTML = camsBrightBtn(); });
+camsBrightApply();
 // the picture for a dog's screen: a snapshot is Kishmish's camera view and says nothing about whom it shows, so it never
 // goes on Kochik's screen; hers is only the camera/latest frame whose note names her
-const camsFor = p => p === CAMJ_P ? camsShown() : obsLast(p);
+const camsFor = p => p === CAMJ_P ? camsShown() : camPlain(p) || obsLast(p);
 function camsCardHTML(){
   if(!fb || !fb.camDoc || CAMS.denied) return '';
   const d = camsFor(pet), sn = !!(d && d.snap);
@@ -6157,16 +6190,16 @@ function camsCardHTML(){
   const st = CAMS.status, now = Date.now(), fresh = st && typeof st.checked_at === 'number' && now - st.checked_at < CAMS_FRESH_MS;
   const obs = obsHTML(pet, now);
   // the newest sighting is the other dog's: no picture here — but keep the watched slot, so the next one still arrives
-  if(!sn && !obs) return pet === CAMJ_P ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
+  if(!sn && !obs) return pet === CAMJ_P || (camContext(pet) || {}).loc === 'gravel' ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
   const look = !st ? '' : fresh ? `<span class="cam-t">המצלמה פעילה · בדקה לפני <span data-words="${st.checked_at}">${words(now - st.checked_at)}</span></span>`
     : `<span class="cam-t cam-err">אין עדכון מהמצלמה מאז <bdi dir="ltr">${typeof st.checked_at === 'number' ? clock(st.checked_at) : '—'}</bdi></span>`;
   const refBtn = camsUsed() < CAMS_HARD_BYTES ? `<button class="lnk" data-cams="refresh">↻ רענון</button>` : '';
   const cap = CAMS.stopped ? `<span class="cam-t cam-dim">עדכון אוטומטי נעצר להיום, כדי לשמור על המכסה החינמית${refBtn ? ' · ' + refBtn : ''}</span>` : (refBtn ? `<span class="cam-t">${refBtn}</span>` : '');
   return `<div class="card camc cams${sn ? ' cams-snap' : ''}" role="button" tabindex="0" data-cams="open">
     <span class="cam-th"${Number.isInteger(d.w) && Number.isInteger(d.h) && d.w > 0 && d.h > 0 ? ` style="aspect-ratio:${d.w}/${d.h}"` : ''}><img src="data:image/jpeg;base64,${d.b64}" alt="תמונה מהמצלמה"></span>
-    <span class="cam-b">${sn ? `<span class="cam-h"><b>תמונה עדכנית מהמצלמה</b><small>ניסיוני</small></span>
-      <span class="cam-t">${camsSnapWhen(d, now)}</span>` : ''}${obs}
-      ${look}${cap}</span></div>`;
+    <span class="cam-b">${sn ? `<span class="cam-h"><b>${camsSnapTitle(d)}</b><small>ניסיוני</small></span>
+      <span class="cam-t">${camsSnapWhen(d, now)}</span>${d.camera === 'cam3' ? `<span class="cam-t cam-plain">${CAMS_PLAIN_NOTE}</span>` : ''}` : ''}${sn && d.camera === 'cam3' && obsLast(pet) && !camFits(pet, obsLast(pet)) ? '' : obs}
+      ${look}${cap}${pet !== CAMJ_P && (camContext(pet) || {}).loc === 'gravel' ? camsReqHTML() : ''}</span></div>`;
 }
 function camsPaint(){ dogLocPatch();
   const el = document.querySelector('.camc'); if(!el) return;
@@ -6189,12 +6222,12 @@ function camsRowPatch(){
 function camsSheet(){
   const d = camsFor(pet); if(!d) return;
   if(d.snap){   // a plain frame: its own words, never occupancy
-    sh.innerHTML = `<div class="cam-sheet"><h3>תמונה עדכנית מהמצלמה <small class="cam-x">ניסיוני</small></h3>
+    sh.innerHTML = `<div class="cam-sheet"><h3>${camsSnapTitle(d)} <small class="cam-x">ניסיוני</small></h3>
     <img class="cam-big" src="data:image/jpeg;base64,${d.b64}" alt="תמונה מהמצלמה">
     <div class="cam-meta">${dayLabel(d.capture_ts)} <bdi dir="ltr">${new Date(d.capture_ts).toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</bdi> · לפני ${words(Date.now() - d.capture_ts)}${d.ir ? ' · <span class="cam-ir" title="IR">ראיית לילה</span>' : ''}</div>
     ${Date.now() - d.capture_ts > CAMS_SNAP_STALE_MS ? '<div class="cam-meta">התמונה לא עדכנית</div>' : ''}
-    <details class="cam-how"><summary>מה זו התמונה</summary><div>כל שדה הראייה של המצלמה, מוקטן — ${d.trigger === 'on_demand' ? 'צולמה לפי בקשה' : 'נשלחת כל כמה דקות'}. זו רק תמונה: לא זיהוי ולא קביעה איפה היא. שום דבר ממנה לא נכנס ליומן, לעצות או לחישובים.</div></details>
-    <div class="foot">${CAMJ.ready ? '<button class="lnk" data-camj="review">מה המצלמה ראתה</button>' : ''}<button class="btn" id="camX">סגירה</button></div></div>`;
+    <details class="cam-how"><summary>מה זו התמונה</summary><div>כל שדה הראייה של המצלמה, מוקטן — ${d.trigger === 'on_demand' ? 'צולמה לפי בקשה' : 'נשלחת כל כמה דקות'}${d.camera === 'cam3' ? ' · ממצלמת החצץ, בזמן טיימר חצץ' : ''}. זו רק תמונה: לא זיהוי ולא קביעה איפה היא. שום דבר ממנה לא נכנס ליומן, לעצות או לחישובים.</div></details>
+    <div class="foot">${camsBrightBtn()}${CAMJ.ready ? '<button class="lnk" data-camj="review">מה המצלמה ראתה</button>' : ''}<button class="btn" id="camX">סגירה</button></div></div>`;
     sh.querySelector('#camX').onclick = close; bg.classList.add('show'); return;
   }
   const seen = obsHTML(pet); if(!seen) return;
@@ -6203,12 +6236,13 @@ function camsSheet(){
     <div class="cam-meta">${seen}</div>
     <div class="cam-meta">התמונה צולמה ב־<bdi dir="ltr">${new Date(d.capture_ts).toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</bdi> · ${dayLabel(d.capture_ts)}</div>
     <details class="cam-how"><summary>איך זה מחושב</summary><div>התצפית האחרונה ששלחה המצלמה במק (${esc(String(d.model_version || ''))})${d.view === 'full' ? ' — כל שדה הראייה של המצלמה, מוקטן' : ', חתוכה לאזור'}. המקום לפי המצלמה שצילמה. אף מקור לא מזהה את הכלבה לפי מראה, ולכן הזהות היא הנחה או לא ידועה. המצלמה רק מציגה: שום דבר ממנה לא נכנס ליומן, לעצות או לחישובים.</div></details>
-    <div class="foot">${CAMJ.ready ? '<button class="lnk" data-camj="review">מה המצלמה ראתה</button>' : ''}<button class="btn" id="camX">סגירה</button></div></div>`;
+    <div class="foot">${camsBrightBtn()}${CAMJ.ready ? '<button class="lnk" data-camj="review">מה המצלמה ראתה</button>' : ''}<button class="btn" id="camX">סגירה</button></div></div>`;
   sh.querySelector('#camX').onclick = close;
   bg.classList.add('show');
 }
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-cams]'); if(!t) return;
+  if(e.target.closest('[data-act=camreq], [data-act=cambright]')) return;   // a button on the card asks for its own thing, not the large view
   if(t.dataset.cams === 'refresh'){ e.stopPropagation(); camsRefresh(); } else camsSheet();
 });
 // Tap the card: the image large, time, place; the model behind "איך זה מחושב"; "תיוג" one tap further.
