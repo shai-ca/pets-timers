@@ -30,7 +30,7 @@
     onServer(S.read()); await wait();
     const other = { state: clone(state), base: clone(base) };
     const target = state.log.find(e => e.id === 'x3');
-    openEntrySheet(state.log.indexOf(target)); sh.querySelector('[data-w=pad]').click(); sh.querySelector('#ok').click(); await wait();
+    openEntrySheet(state.log.indexOf(target)); sh.querySelector('[data-w=penpad]').click(); sh.querySelector('#ok').click(); await wait();
     const mineS = state, mineB = base;
     use(other.state, other.base);
     openEntrySheet(state.log.findIndex(e => e.id === 'x3')); sh.querySelector('#tIn').value = clock(now - 30*MIN); sh.querySelector('#ok').click(); await wait();

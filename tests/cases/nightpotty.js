@@ -15,7 +15,7 @@
     const noDay = what => {
       const t = txt();
       ok(what + ': no play step / play text', !t.includes('זמן משחק') && !$q('.sg.cur[data-go=play]') && !$q('.card.playc.nowt') && !$q('#sec-play.now') && !$q('#sec-food.now'));
-      ok(what + ': no "ערה כבר … · לכלוב לישון" / 3-hours note / free time', !t.includes('· לכלוב לישון') && !t.includes('להוציא לחצץ') && !$q('.card.free') && !$q('.frm'));
+      ok(what + ': no "ערה כבר … · לנוח, בכלוב או בגדר" / 3-hours note / free time', !/לנוח, בכלוב או בגדר|לנוח או לשחק בגדר|לנוח בכלוב/.test(t) && !t.includes('להוציא לחצץ') && !$q('.card.free') && !$q('.frm'));
       ok(what + ': no daytime sleep window (no "לשינה" bar), no orange awake tile', sleepWindow('kishmish') === null && ![...document.querySelectorAll('.gauge small')].some(s => s.textContent.includes('לשינה')) && !$q('.card.item.warn'));
     };
     // 1. at night, potty only — no crate entry, no sleep entry
@@ -28,9 +28,9 @@
     ok('…nothing invented: no crate / sleep entry written, not asleep, not in the crate', state.log.length === before && !K().crate.start && !K().sleep.start);
     // awake an hour+ / three hours since the pee, by the list: daytime notes by day, none after a night potty
     const long = [{ ...K0, k:'food', t: now - 5*HOUR, m:'meal' }, { ...K0, k:'crate', t: now - 6*HOUR, end: now - 3*HOUR - 40*MIN }, { ...K0, k:'pee', t: now - 3*HOUR - 30*MIN, w:'gravel' }];
-    const sod0 = now - 3*HOUR - 40*MIN >= midnight();   // "לכלוב לישון" counts only an awake time that began today
-    seed(long); ok('3.5 h after a night potty: no "לכלוב לישון", no "להוציא לחצץ", no take-out reminder', routine('kishmish').night && !txt().includes('· לכלוב לישון') && !txt().includes('להוציא לחצץ') && !txt().includes('זמן להוציא'));
-    FAKE_HOUR = 12; render(); ok('…the same list at midday: the 3-hours note is there' + (sod0 ? ' and "לכלוב לישון"' : ''), txt().includes('להוציא לחצץ') && (!sod0 || txt().includes('לכלוב לישון')));
+    const sod0 = now - 3*HOUR - 40*MIN >= midnight();   // "לנוח, בכלוב או בגדר" counts only an awake time that began today
+    seed(long); ok('3.5 h after a night potty: no "לנוח, בכלוב או בגדר", no "להוציא לחצץ", no take-out reminder', routine('kishmish').night && !/לנוח, בכלוב או בגדר|לנוח או לשחק בגדר|לנוח בכלוב/.test(txt()) && !txt().includes('להוציא לחצץ') && !txt().includes('זמן להוציא'));
+    FAKE_HOUR = 12; render(); ok('…the same list at midday: the 3-hours note is there' + (sod0 ? ' and "לנוח, בכלוב או בגדר"' : ''), txt().includes('להוציא לחצץ') && (!sod0 || txt().includes('לנוח, בכלוב או בגדר')));
     FAKE_HOUR = 1; seed(night());
     // the slim night screen itself is unchanged (no wheel there)
     nightFull = false; render(); ok('the slim night screen: still no wheel, its usual cards', !$q('.cyc') && !!$q('.nightc') && $n('#main .card.item') === 3); nightFull = true;

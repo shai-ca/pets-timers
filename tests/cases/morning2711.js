@@ -38,13 +38,14 @@
     { const t = dayParts(p, a0, now).tot;
       ok('4. sleep + crate + out + inferred + unknown = since midnight; unknown is most of the night', Math.abs(t.sleep + t.crate + t.out + t.outi + t.unk - (now - a0)) < 1000 && t.unk > 4.5*HOUR && t.out + t.outi < 40*MIN);
       if(V2){ const rb = $q('.ribbon');
-        ok('4. ribbon: "לא תועד" part, total and legend; "בחוץ" no longer 81%', !!rb.querySelector('.pt.unk') && rb.querySelector('.rtot .unk').textContent.includes(hmm(t.unk)) && rb.querySelector('.rlg2').textContent.includes('לא תועד') && !rb.querySelector('.rtot .out').textContent.includes('81%') && !!rb.querySelector('.pt.outi'));
-        const pcs = [...rb.querySelectorAll('.rtot small')].map(x => parseInt(x.textContent, 10));
-        ok('4. the percentages add up to about 100 (' + pcs.join('+') + ')', Math.abs(pcs.reduce((x, y) => x + y, 0) - 100) <= 2);
-        ok('4. the unknown part is drawn hatched (not a colour only) and says so on tap', getComputedStyle(rb.querySelector('.pt.unk')).backgroundImage.includes('repeating-linear-gradient') && rb.querySelector('.pt.unk').dataset.tip.startsWith('לא תועד'));
-        // phone layout (520): four totals in one row, nothing overflows, no horizontal page scroll
-        const boxes = [...rb.querySelectorAll('.rtot > div')], top = boxes.map(b => b.getBoundingClientRect().top);
-        ok('4. phone (' + innerWidth + ' px, isPhone ' + isPhone() + '): four totals in a row, nothing sticks out', isPhone() && boxes.length === 4 && top.every(x => Math.abs(x - top[0]) < 2) && boxes.every(b => b.scrollWidth <= b.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth + 1 && rb.querySelector('.rlg2').getBoundingClientRect().right <= innerWidth + 1); } }
+        const ax = dayAxes('kishmish', a0, Date.now()), M = Math.round((Date.now() - a0) / 60000), mins = cls => [...rb.querySelectorAll('.' + cls + ' b')].reduce((n, e) => { const [h, m] = e.textContent.split(':').map(Number); return n + h*60 + m; }, 0);
+        ok('4. day card: unknown is its own part, total and note, and most of the night', !!rb.querySelector('.pbar:not(.locbar) .pt.unk') && rb.querySelector('.rbeh .unk').textContent.includes('לא ידוע') && rb.querySelector('.rlg2').textContent.includes('לא נספר כשינה ולא כערות') && ax.beh.tot.unk > 4.5*HOUR);
+        ok('4. each row adds up to the time since midnight (' + mins('rloc') + ', ' + mins('rbeh') + ' / ' + M + ')', Math.abs(mins('rloc') - M) <= 1 && Math.abs(mins('rbeh') - M) <= 1);
+        const un = rb.querySelector('.pbar:not(.locbar) .pt.unk');
+        ok('4. the unknown part is drawn hatched (not a colour only) and says so on tap', getComputedStyle(un).backgroundImage.includes('repeating-linear-gradient') && un.dataset.tip.startsWith('לא '));
+        // phone layout (520): nothing overflows, no horizontal page scroll
+        const boxes = [...rb.querySelectorAll('.rtot > div')];
+        ok('4. phone (' + innerWidth + ' px, isPhone ' + isPhone() + '): nothing sticks out', isPhone() && boxes.every(b => b.scrollWidth <= b.clientWidth + 1) && document.documentElement.scrollWidth <= innerWidth + 1 && rb.querySelector('.rlg2').getBoundingClientRect().right <= innerWidth + 1); } }
     // 5. reminders and predictions: as at 06:15, before the 06:19 outing (the same list without its last three entries)
     seed(L.filter(e => e.t < at(-11)));
     ok('5. at 06:15: no awake timer, "לא נרשמה שינה מאז 01:07 · נראתה ערה לאחרונה ב־04:44"', awakeUnknown(p) && tileS().textContent.includes('לא נרשמה שינה מאז') && tileS().textContent.includes(clock(at(-105))) && !tileS().querySelector('.big[data-since]') && !tileS().classList.contains('warn'));

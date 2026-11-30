@@ -10,10 +10,10 @@
     ok('awake: the sleep tile counts from when she woke up', awakeSince('kishmish') === now - 30*MIN && sleepTile().textContent.includes('ערה כבר') && +sleepTile().querySelector('[data-since]').dataset.since === now - 30*MIN && !sleepTile().classList.contains('warn'));
     // (release 5, reduced logging: the claim needs something showing her awake in the last AWAKE.seen — here a play)
     seed([{ ...K0, k:'crate', t: now - 120*MIN, end: now - 50*MIN }, { ...K0, k:'pee', t: now - 48*MIN, w:'pad' }, { ...K0, k:'play', t: now - 10*MIN, y:'rope' }]);
-    ok('45 minutes awake: the tile turns orange, no "crate to sleep" yet', sleepTile().classList.contains('warn') && !$q('.cyc').textContent.includes('לכלוב לישון'));
+    ok('45 minutes awake: the tile turns orange, no "crate to sleep" yet', sleepTile().classList.contains('warn') && !/לנוח, בכלוב או בגדר|לנוח או לשחק בגדר|לנוח בכלוב/.test($q('.cyc').textContent));
     // (27.11: an unbroken chain — each sign within 45 min of the one before; a play 10 min ago after a pee 60 min ago left 5 min undocumented)
     seed([{ ...K0, k:'crate', t: now - 150*MIN, end: now - 65*MIN }, { ...K0, k:'pee', t: now - 60*MIN, w:'pad' }, { ...K0, k:'play', t: now - 20*MIN, y:'rope' }]);
-    ok('an hour awake: "crate to sleep"', sleepTile().classList.contains('warn') && $q('.cyc').textContent.includes('לכלוב לישון'));
+    ok('an hour awake: "crate to sleep"', sleepTile().classList.contains('warn') && $q('.cyc').textContent.includes('לנוח, בכלוב או בגדר'));
     seed([{ ...K0, k:'crate', t: now - 150*MIN, end: now - 65*MIN }, { ...K0, k:'none', t: now - 60*MIN }, { ...K0, k:'crate', t: now - 55*MIN, end: now - 40*MIN }, { ...K0, k:'pee', t: now - 38*MIN, w:'gravel' }]);
     ok('a retry wait is not a sleep: the awake timer keeps running through it', awakeSince('kishmish') === now - 65*MIN);
     seed([{ ...K0, k:'crate', t: now - 30*MIN }]);
@@ -23,7 +23,7 @@
     seed([{ ...K0, k:'crate', t: now - 120*MIN, end: now - 5*MIN }]);
     const order = () => [...$q('#side').children].map(el => el.id || el.className.split(' ').slice(0, 2).join('.'));
     ok('just out of the crate, on a phone: the potty group is at the top, above the wheel', !!$q('#side #sec-potty') && !$q('#main #sec-potty') && order().indexOf('sec-potty') < order().indexOf('card.cyc') && $n('#sec-potty') === 1);
-    tile('pee').click(); sh.querySelector('[data-w=pad]').click();
+    tile('pee').click(); sh.querySelector('[data-w=penpad]').click();
     ok('after a pee it goes back to its place', !$q('#side #sec-potty') && !!$q('#main #sec-potty'));
     seed([{ ...K0, k:'sleep', t: now - 60*MIN, end: now - 5*MIN }]);
     ok('the same after "woke up"', !!$q('#side #sec-potty'));

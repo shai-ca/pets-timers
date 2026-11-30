@@ -50,7 +50,7 @@ function camLoad(doc, status, sug){
     ok('2. no camera: currentState unknown, basis none, since her last sign (16:35)', cs.state === 'unknown' && cs.basis === 'none' && clock(cs.since) === '16:35');
     ok('2. the wheel keeps the planned stage (play) but says the state is unknown and what was not logged', routine(p).i === 2 && !!$q('.sg.cur[data-go=play]') && what().includes('לא ידוע אם קישמיש ערה, ישנה או בכלוב') && what().includes('לא נרשם אם שיחקה או אכלה') && $q('.gd .gd-a').textContent.includes('לא ידוע'));
     ok('2. play is only conditional ("אם היא ערה ומחוץ לכלוב: זמן משחק…"), never a bare instruction', what().indexOf('זמן משחק') > what().indexOf('אם היא ערה ומחוץ לכלוב'));
-    ok('4. …and the wheel\'s hour note: "שינה אחרונה שנרשמה 13:50 · אם היא ערה, לכלוב לישון"', cyc().includes('שינה אחרונה שנרשמה 13:50 · אם היא ערה, לכלוב לישון'));
+    ok('4. …and the wheel\'s hour note: "שינה אחרונה שנרשמה 13:50 · אם היא ערה, לנוח, בכלוב או בגדר"', cyc().includes('שינה אחרונה שנרשמה 13:50 · אם היא ערה, לנוח, בכלוב או בגדר'));
     camLoad(X.events, X.status);
     // 3. the contract
     cs = currentState(p);

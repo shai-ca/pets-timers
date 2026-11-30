@@ -84,8 +84,8 @@
     tapPoint('kishmish', 'food');
     ok('eating does not take her out of the crate: the wait and its countdown go on', !!K().crate.start && stays().length === 2 && !stays()[1].end && card().classList.contains('due'));
     seed([{ ...K0, k:'crate', t: now - 300*MIN, end: now - 15*MIN }, pee(170), { ...K0, k:'none', t: now - 12*MIN }, { ...K0, k:'crate', t: now - 12*MIN + 1 }]);
-    tapPoint('kishmish', 'pee'); sh.querySelector('[data-w=pad]').click();
-    ok('pee on the pad ends the retry too, with no free time, counted as a miss', !card() && !$q('.card.slim.free') && $q('#main').textContent.includes('פספוסים 1'));
+    tapPoint('kishmish', 'pee'); sh.querySelector('[data-w=penpad]').click();
+    ok('pee on the pen pad ends the retry too, with no free time; it is named as the pad in the pen (intermediate), not as a miss', !card() && !$q('.card.slim.free') && $q('#main').textContent.includes('פד בגדר 1') && !$q('#main').textContent.includes('פספוסים'));
     seed([{ ...K0, k:'none', t: now - 190*MIN }]);
     ok('a "nothing" from more than three hours ago no longer counts', !card());
     // old data from the first version still reads sensibly
