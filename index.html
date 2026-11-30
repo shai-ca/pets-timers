@@ -1324,7 +1324,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // 10 = a camera sighting outside the crate (or Kochik's) no longer supersedes the camera's "not in the crate" reading (camCN).
 // 11 = one consolidated per-dog sighting (dogLoc) shown as the current place; an empty frame never replaces a sighting.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
-const LOGIC_VERSION = 15;
+const LOGIC_VERSION = 16;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -3819,8 +3819,20 @@ function actualText(cs){
     if(cs.src === 'live') return cs.fresh ? `נראית בכלוב מ־${at(cs.since)}${nn} · ${cam}` : `המצלמה זיהתה כניסה לכלוב ב־${at(cs.since)}${nn} · לא אושר · עכשיו לא ברור`;
     return cs.quiet ? `בכלוב מ־${at(cs.since)} · לא ידוע אם ישנה` : `בכלוב מ־${at(cs.since)}`;
   }
-  if(cs.state === 'out') return cs.awake ? (cs.basis === 'logged' ? 'ערה, מחוץ לכלוב' : `כנראה ערה מחוץ לכלוב · נראתה ערה מ־${at(cs.since)}`) : `לא בכלוב · ${cam} · לא ידוע אם ערה`;
+  if(cs.state === 'out') return cs.awake ? (cs.basis === 'logged' ? 'ערה, מחוץ לכלוב' + listOnlyText(CAMJ_P, cs) : `כנראה ערה מחוץ לכלוב · נראתה ערה מ־${at(cs.since)}`) : `לא בכלוב · ${cam} · לא ידוע אם ערה`;
   return 'לא ידוע';
+}
+// PROVENANCE OF A LIST-ONLY STATE (owner, 30.11 20:30): with the camera feature on and no fresh camera reading, "awake,
+// outside the crate" comes from her list alone and must not read as a current observation. Say where it comes from and
+// how old it is; when the running timer is older than a later crate stay, the newer list sign is named instead.
+function listOnlyText(p, cs){
+  const at = t => `<bdi dir="ltr">${clock(t)}</bdi>`, now = Date.now();
+  if(p !== CAMJ_P || !cs || cs.basis !== 'logged') return '';
+  const camOn = !!(fb && fb.camDoc) && typeof camjCamOk === 'function';
+  const lastCrateEnd = state.log.filter(e => e.p === p && e.k === 'crate' && e.end != null && e.end <= now && !isTU(e)).reduce((m, e) => Math.max(m, e.end), 0);
+  const place = cs.what === 'gravel' ? 'בחצץ' : cs.what === 'pen' ? 'בגדר' : cs.what === 'carrier' ? 'במנשא' : '';
+  const src = cs.since && lastCrateEnd > cs.since ? `לפי הרשימה: יצאה מהכלוב ב־${at(lastCrateEnd)}` : place ? `לפי הרשימה: ${place} מ־${at(cs.since)}` : 'לפי הרשימה';
+  return ` · ${src}${camOn && !camjCamOk() ? ' · אין עכשיו תמונת מצב מהמצלמה' : ''}`;
 }
 // What was not logged since a stage began: the guidance names it instead of assuming it happened or did not (owner).
 const GD_MISS = {1: 'עשתה צרכים', 2: 'שיחקה או אכלה', 4: 'עשתה צרכים אחרי האוכל'};
@@ -4302,6 +4314,7 @@ function camUrl(path){   // only ever a path on the configured service: an `img`
   try { const u = new URL(path, b + '/'); return u.origin === new URL(b).origin ? u.href : null; } catch(e){ return null; }
 }
 async function camToken(){
+  if(fb && fb.auth && fb.auth.authStateReady) try { await fb.auth.authStateReady(); } catch(e){}
   const u = fb && fb.auth && fb.auth.currentUser; if(!u || !u.getIdToken) return null;
   try { return await u.getIdToken(); } catch(e){ return null; }
 }
@@ -4986,11 +4999,22 @@ function camjSub(){
     if(!cache) camsUse(JSON.stringify(d || {}).length);
     const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
   }, e => { CAMJ.retryAt = Date.now() + (e && e.code === 'permission-denied' ? 3600000 : 60000); if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } });
+  // camera/status (~400 B, <= 1/min) is a STATE input (owner, 30.11 20:32: the card showed "in the crate" while the state,
+  // routine and timers kept the list's "out"): its own listener whenever signed in and visible — not tied to the picture
+  // card being on screen and not stopped by the picture byte cap — and every change re-derives the state like camera/events.
+  if(!CAMJ.unsubT) CAMJ.unsubT = fb.camDoc('status', (d, cache) => {
+    if(!cache) camsUse(400);
+    const prev = CAMS.status; CAMS.status = d && typeof d.checked_at === 'number' ? d : null;
+    if(camsStateKey(prev) !== camsStateKey(CAMS.status)){ setState(state); camjLast = ''; }
+    camsPaint(); camjPaint();
+  }, () => { CAMJ.unsubT = () => {}; });
   if(!CAMJ.unsubF && MODE === 'live') CAMJ.unsubF = fb.camDoc('feedback', d => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; camjPaint(); }, () => { CAMJ.unsubF = () => {}; });   // no access yet: decisions stay on this device
 }
-function camjStop(){ if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } if(CAMJ.unsubF){ CAMJ.unsubF(); CAMJ.unsubF = null; } if(CAMJ.unsubS){ CAMJ.unsubS(); CAMJ.unsubS = null; } }
+// what in camera/status can change the state (not checked_at alone: the freshness is re-read by the minute tick)
+function camsStateKey(st){ const cn = st && st.crate_now; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value].join('|') : ''; }
+function camjStop(){ if(CAMJ.unsubT){ CAMJ.unsubT(); CAMJ.unsubT = null; } if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } if(CAMJ.unsubF){ CAMJ.unsubF(); CAMJ.unsubF = null; } if(CAMJ.unsubS){ CAMJ.unsubS(); CAMJ.unsubS = null; } }
 document.addEventListener('visibilitychange', () => { if(document.hidden) camjStop(); else camjSub(); });
-setInterval(() => { if(!document.hidden){ camjSub(); camjApply(); } }, CAMJ_SEC);
+setInterval(() => { if(!document.hidden){ camjSub(); camjApply(); const k = String(camjCamOk()) + '|' + JSON.stringify(V && V[CAMJ_P] ? camCrateNow(CAMJ_P) : null); if(k !== CAMJ.okKey){ CAMJ.okKey = k; setState(state); } } }, CAMJ_SEC);
 // Coverage: was the camera really watching the crate at t? null = no data for that time.
 function camjCov(t){
   if(!CAMJ.ready || !CAMJ.cov.length || t < Math.min(...CAMJ.cov.map(r => r[0]))) return null;
@@ -5982,7 +6006,6 @@ function camsSub(){
       if(!cache && camsUse(camsSize(d) + 600) >= CAMS_DAY_BYTES){ CAMS.stopped = true; camsUnsub(); }
       CAMS.doc = camsValid(d); obsTake(CAMS.doc); camsPaint();
     }, fail);
-    CAMS.unsubS = fb.camDoc('status', (d, cache) => { if(!cache) camsUse(400); CAMS.status = d && typeof d.checked_at === 'number' ? d : null; camsPaint(); camjPaint(); }, fail);
   }
   if(CAMS.unsub) camsSnapSub();
 }
@@ -6462,6 +6485,8 @@ document.addEventListener('keydown', e => { if((e.key === 'Enter' || e.key === '
 document.addEventListener('visibilitychange', () => { if(!document.hidden && Date.now() - CAM.at > 5000) camPoll(); });
 setInterval(() => { if(!document.hidden && camBase()) camPoll(); }, CAM_POLL_MS);
 setTimeout(() => { if(camBase()) camPoll(); }, 0);
+// sign-in restored after the first poll (it ran before Firebase loaded -> 'noauth'): poll again at once, not 30 s later
+(function camAuthRepoll(n){ if(fb && fb.auth){ if(fb.auth.onAuthStateChanged) fb.auth.onAuthStateChanged(u => { if(u && camBase() && (CAM.st === 'noauth' || CAM.st === 'wait' || CAM.st === 'off')) camPoll(); }); return; } if(n < 120) setTimeout(() => camAuthRepoll(n + 1), 500); })(0);
 // ---------- end camera ----------
 
 // ---------- the crate toy (27.11): one quiet line under "קיבלה בכלוב" in the crate card ----------

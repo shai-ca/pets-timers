@@ -170,7 +170,10 @@
 
     // the manual refresh after the daily cap reads both, counted; the cap is shared
     CAMS_DAY_BYTES = used() + 10; await give(SNAP({ capture_ts: Date.now() - 30000 })); render(); await settle();
-    ok('a snapshot download reaching the shared daily cap stops ALL automatic updates', CAMS.stopped && !subs.latest && !subs.snapshot && !subs.status && txt().includes('עדכון אוטומטי נעצר להיום'));
+    // logic 16 (owner 30.11 20:32): camera/status is a STATE input with its own small listener; the picture byte cap stops
+    // only the pictures (latest, snapshot), never the state's camera reading
+    ok('a snapshot download reaching the shared daily cap stops the automatic PICTURE updates', CAMS.stopped && !subs.latest && !subs.snapshot && txt().includes('עדכון אוטומטי נעצר להיום'));
+    ok('the cap never closes camera/status (state input, logic 16)', !CAMS.unsubS);
     ok('…and the request button is hidden (no listener to receive an answer); the cap refresh stays', !rq() && !!row().querySelector('[data-act=camrefresh]'));
     const g0 = gets; row().querySelector('[data-act=camrefresh]').click(); await pause(10); await wait(4);
     ok('manual refresh: latest and snapshot read once each, counted, never re-listening', gets === g0 + 2 && names.slice(-2).join() === 'get:latest,get:snapshot' && !subs.snapshot);
