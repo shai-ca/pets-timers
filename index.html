@@ -933,21 +933,48 @@
   .h-next.out .card.gravel b{font-size:17px} .h-next.out .card.gravel small{font-size:13px}
   .h-next.out .h-why,.h-next.out .h-more{padding:0 8px}
   /* the camera sighting: a compact row; the picture opens the usual sheet with every detail */
-  .h-cam .crcam{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:12px;align-items:center;margin:0;padding:8px 12px;background:var(--card);border:0;border-radius:18px}
+  .h-cam .crcam{display:flex;flex-direction:column;gap:6px;margin:0;padding:8px 8px 10px;background:var(--card);border:0;border-radius:18px}
   .h-cam .crcam.slot{display:block;padding:0;background:none}
-  .h-cam .crcam-img{grid-column:1;grid-row:1;width:72px;height:56px;overflow:hidden;border-radius:12px;position:relative}
-  .h-cam .crcam-img .card{padding:0;margin:0;border:0;border-radius:0;height:56px;display:block;overflow:hidden}
-  .h-cam .crcam-img .card>*:not(.cam-th){display:none!important}
-  .h-cam .crcam-img .cam-th{display:block;width:72px;height:56px;margin:0;border-radius:0}
-  .h-cam .crcam-img .cam-th img{width:100%;height:100%;object-fit:cover}
-  .h-cam .crcam-ov{display:none}
-  .h-cam .crcam>.obs{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;padding:0;margin:0;border:0;text-align:start}
+  .h-cam .crcam-img{position:relative}
+  .h-cam .crcam-img .card{padding:0;margin:0;border:0;border-radius:0;display:block;cursor:pointer}
+  .h-cam .crcam-img .card>.cam-b{display:none}
+  .h-cam .crcam-img .card:not(.cams)>.cam-b{display:flex;flex-direction:column;gap:2px;padding:6px 8px 0;font-size:13px}   /* the private card has no other words: its time must show */
+  .h-cam .cam-th{display:block;width:100%;height:auto;max-height:min(46vh,440px);margin:0;border-radius:12px;overflow:hidden;position:relative;background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .h-cam .crcam-img .cam-th img,.h-cam>.card .cam-th img{display:block;width:100%;height:auto;max-height:min(46vh,440px);object-fit:contain;background:transparent}   /* never cropped */
+  .h-cam .crcam-img .cam-th[style] img,.h-cam>.card .cam-th[style] img{height:100%}
+  .h-cam .crcam-ov{display:flex} .h-cam .crcam-ov:empty{display:none}   /* the snapshot's own time, and the manual re-read */
+  .h-cam .crcam-ov .icob{min-width:36px;min-height:32px}
+  .h-cam .cam-asked img{max-width:100%;width:100%}
+  /* an old picture says so on the picture itself */
+  .h-cam .crcam:has(>.obs.old) .crcam-img:not(:has(.cams-snap)) img,.h-cam .crcam-img:has(.crcam-ov .cam-old) img,.h-cam .crcam-img:has(.cam-aged) img,.h-cam>.card:not(.cams-snap):has(.obs.old) .cam-th img{filter:grayscale(.8)}
+  .h-cam .crcam:has(>.obs.old) .crcam-img:not(:has(.cams-snap))::before,.h-cam .crcam-img:has(.crcam-ov .cam-old)::before,.h-cam .crcam-img:has(.cam-aged)::before,.h-cam>.card:not(.cams-snap):has(.obs.old) .cam-th::before{content:"תמונה ישנה · לא המצב עכשיו";position:absolute;z-index:1;top:8px;inset-inline-start:8px;max-width:calc(100% - 16px);padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:rgba(140,68,0,.94);pointer-events:none}
+  .h-cam .crcam:has(.cams-snap)>.obs .cam-h b::after{content:" · לא מהתמונה שלמעלה"}
+  .h-cam>.card.camc{padding:8px 8px 10px;gap:6px}
+  /* the caption: place and time on one line where they fit, then who it may be; right-aligned, full width */
+  .h-cam .crcam>.obs,.h-cam>.card .obs{flex-direction:row;flex-wrap:wrap;align-items:baseline;align-self:stretch;width:100%;column-gap:6px;row-gap:0}
+  .h-cam .obs>.cam-t:not(.obs-short):not(.obs-note){flex-basis:auto}
+  .h-cam .obs>.obs-short,.h-cam .obs>.obs-note{flex-basis:100%}
+  @media (max-width:759px){
+    .h-a>.h-now{padding:8px 16px 6px}
+    .h-a>.h-next{padding:6px 16px 8px;gap:4px} .h-a>.h-next .h-cta .go,.h-a>.h-next .h-cta .h-btn{min-height:46px}
+    .h-cam .crcam{padding:6px 6px 8px;gap:4px}
+  }
+  .h-cam .crcam-none{padding:12px 16px;gap:6px}
+  .h-cam .crcam-none .cam-none{font-size:17px;line-height:1.35}
+  .h-cam .crcam-none .cam-why{font-size:13px;line-height:1.45;color:var(--muted)}
+  .h-cam .cam-hist>summary{min-height:44px;display:flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;color:var(--btn);font-weight:600}
+  .h-cam .cam-hist[open]{display:flex;flex-direction:column;gap:6px}
+  .h-cam .cam-hist .crcam-img img{filter:grayscale(.8)}
+  .h-cam .crcam .cam-hist .crcam-img::before{content:"תצפית קודמת · לא המצב עכשיו";position:absolute;z-index:1;top:8px;inset-inline-start:8px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:rgba(140,68,0,.94);pointer-events:none}
+  .cam-hist>summary{cursor:pointer}
+  .h-live{display:block;min-height:32px;padding:6px 12px 0;font-size:13px;color:var(--btn);text-decoration:none}
+  .h-cam .crcam>.obs{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;padding:0 8px;margin:0;border:0;text-align:start}
   .h-cam .obs .cam-h{display:contents} .h-cam .obs .cam-h b{font-size:13px;color:var(--muted);font-weight:500} .h-cam .obs .cam-h small{display:none}
   .h-cam .obs .obs-w{font-size:15px;margin:0;line-height:1.3}
   .h-cam .obs>.cam-t{font-size:13px;flex-basis:100%;line-height:1.4;margin:0;color:var(--muted)}
   .h-cam .obs .obs-id,.h-cam .obs .obs-note{display:none}
   .h-cam .obs.old .obs-note{display:block;color:var(--ink)}
-  .h-cam .crcam>:not(.crcam-img):not(.obs){grid-column:1/-1;font-size:13px}
+  .h-cam .crcam>:not(.crcam-img):not(.obs){font-size:13px}
   .h-cam .crcam>.cams-req,.h-cam .crcam>.camsr{display:none}
   .obs-short{display:none} .calmhome .h-cam .obs>.obs-short{display:block}
   .h-cam>.card{margin:0;border-radius:18px}
@@ -987,7 +1014,7 @@
   .h-links button::after{content:"‹";color:var(--faint);font-size:22px}
   .h-info:focus-visible,.h-btn:focus-visible,.h-links button:focus-visible,.h-lnk:focus-visible{outline:2px solid var(--btn);outline-offset:-2px}
   /* Kochik: medicines first; the treat row */
-  .h>.card{margin:0;border:0;border-radius:18px}
+  .h>.card,.h>.h-col>.card{margin:0;border:0;border-radius:18px}
   .h .medc .meds-h b{font-size:17px} .h .med{min-height:56px;border-radius:12px} .h .med b{font-size:15px} .h .med small{font-size:13px}
   .h .lnk.medoff{min-height:32px;color:var(--muted)}
   .h .treatc{grid-template-columns:28px minmax(0,1fr);gap:8px 12px;padding:12px 16px}
@@ -1018,6 +1045,43 @@
   .h-reason{font-size:13px;color:var(--muted);line-height:1.4}
   .h-attn~.h-next.out .card.gravel .rt-a .go{background:color-mix(in srgb,var(--btn) 14%,transparent);color:var(--btn)}
   .night .h-attn~.h-next.out .card.gravel .rt-a .go,.night .h-attn~.h-next .h-cta .go{color:var(--ink)}
+  /* ---- Calm, owner's refinement 30.11: one group, one wake button, quiet old rows; two columns from 760px ---- */
+  .h-col{display:flex;flex-direction:column;gap:10px;min-width:0} .h-col:empty{display:none}
+  /* one card: what she is doing, the sleep question, the next step; the picture follows it */
+  .h-a>.h-now{order:1;background:var(--card);padding:12px 16px 10px;border-radius:18px 18px 0 0}
+  .h-a>.h-ask{order:2;margin-top:-10px;background:var(--card);padding:0 8px 8px}
+  .h-a>.h-next{order:3;margin-top:-10px;background:var(--card);border-radius:0 0 18px 18px;border-top:.5px solid var(--line);padding:10px 16px 12px}
+  .h-a>.h-next.out{padding:8px}
+  .h-a:not(:has(>.h-ask,>.h-next))>.h-now{border-radius:18px}
+  .h-a:not(:has(>.h-next))>.h-ask{border-radius:0 0 18px 18px}
+  .h-a>.h-cam{order:4}
+  /* the grouped card already offers it: the sleep row does not repeat the same button */
+  .h:has(.h-ask [data-act=wokeup],.h-ask [data-act=dur][data-k=sleep],.h-next [data-act=dur][data-k=sleep]) .h-row[data-row=sleep] .h-act>[data-act=dur][data-k=sleep]{display:none}
+  /* old and nothing to do about it: still there, still loggable */
+  .h-row.old .h-v{font-size:13px;font-weight:400;color:var(--muted)}
+  .h-row.old .h-ic{color:var(--muted)}
+  .h-row.old .h-btn{background:none;color:var(--muted);font-weight:500;box-shadow:inset 0 0 0 1px var(--line)}
+  .calmui header .hr{display:flex;align-items:center;gap:8px} .calmui.night header .hr::before{color:var(--ink)}
+  .calmui header .hr::before{content:"● Calm";font-size:13px;font-weight:600;white-space:nowrap;color:var(--btn);background:color-mix(in srgb,var(--btn) 10%,transparent);border-radius:12px;padding:3px 10px}
+  @media (min-width:760px){
+    body.calmhome{padding:20px 20px 48px}
+    .calmhome .wrap{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:20px;row-gap:12px;align-items:center;align-content:start;max-width:1120px}
+    .calmhome header{display:contents}
+    .calmhome header .hr{grid-column:1/-1;grid-row:1;justify-self:end;margin:0}
+    .calmhome .wrap>.seg{grid-column:1;grid-row:2;margin:0;max-width:none} .calmhome .wrap>.seg.sm{grid-column:2;grid-row:2}
+    .calmhome .wrap>.shell,.calmhome .wrap>.calmbar,.calmhome .wrap>.dsw{grid-column:1/-1}
+    .calmhome #main.home{max-width:none}
+    .calmhome .h{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:20px;row-gap:10px;align-items:start}
+    .calmhome .h>.h-col{grid-column:1}
+    .calmhome .h>.h-a{grid-row:1} .calmhome .h>.h-a2{grid-row:2} .calmhome .h>.h-b{grid-column:2;grid-row:1/3}
+    .calmhome .h>.h-links{grid-column:1/-1;grid-row:3;display:flex}
+    .calmhome .h>.h-links li{flex:1;min-width:0} .calmhome .h>.h-links li+li::before{inset:12px 0;inset-inline-end:auto;width:.5px;height:auto}
+    .calmhome .h-cam .cam-th,.calmhome .h-cam .crcam-img .cam-th img,.calmhome .h-cam>.card .cam-th img{max-height:min(52vh,460px)}
+    /* tap the picture: on a computer it opens large */
+    .calmui .sheet:has(.cam-big){max-width:min(960px,94vw);max-height:94vh;overflow:auto}
+    .calmui .sheet .cam-big{max-height:68vh;height:auto}
+  }
+  @media (min-width:1000px){ body.calmhome{padding:24px 32px 64px} }
 </style>
 </head>
 <body>
@@ -4275,7 +4339,7 @@ function camPrivHTML(p){
       <span class="cam-t">${d.latest && d.latest.capture_ts ? `התמונה האחרונה לפני <span data-words="${d.latest.capture_ts}">${words(Date.now() - d.latest.capture_ts)}</span>` : 'אין עדיין תמונות'}</span>`;
   else body = `<span class="cam-w">—</span>`;
   const now = d && d.detector && d.detector.crate_now && CAM_NOW[d.detector.crate_now.status];
-  return `<div class="card camc" role="button" tabindex="0" data-cam="open">
+  return `<div class="card camc${ls && live && Date.now() - ls.capture_ts <= OBS_FRESH_MS ? '' : ' cam-aged'}" role="button" tabindex="0" data-cam="open">
     <span class="cam-th">${CAM.thumb && ls && live ? `<img src="${CAM.thumb}" alt="">` : ico('crate')}</span>
     <span class="cam-b"><span class="cam-h"><b>נצפתה לאחרונה</b><small>ניסיוני · לא מאומת</small></span>${body}
       ${now && live ? `<span class="cam-t">עכשיו לפי המודל: ${now}</span>` : ''}${live ? camDoorHTML() : ''}${ls && live && !CAM.thumb && CAM.imgErr ? `<span class="cam-t cam-err">התמונה לא נטענה · ${esc(CAM.imgErr)}</span>` : ''}${camStatusHTML()}</span></div>`;
@@ -5698,6 +5762,15 @@ document.addEventListener('click', e => {
 // No part = both together (not used by the page since then).
 // the picture's time, only when it is a crate sighting ("נראתה בכלוב")
 const camsCrateShot = () => CAMS.doc && camsMeta(CAMS.doc).loc === 'crate' && camsMeta(CAMS.doc).screen === CAMJ_P ? obsT(CAMS.doc) : null;
+const CAM_PLACE = { gravel: 'מהחצץ', crate: 'מהכלוב', puppy_pen: 'מגדר הגורים' };
+function camNoneHTML(p, none, older, rq, act, top, now){
+  const d = none.d, t = d ? obsT(d) : 0, where = d ? camsMeta(d).where : '';
+  // CAM 3 may be seeing a dog without having sent a picture of it: said as it is, who it is stays unknown
+  const here = none.loc === 'gravel' && typeof gravelSeen === 'function' && gravelSeen(p);
+  const why = here ? gravelLocText(p, now) + ' · אין עדיין תמונה ממה שהיא רואה' : none.loc ? 'לפי הרשימה היא שם עכשיו, ואין תמונה מהדקות האחרונות משם' : 'לפי הרשימה היא כבר לא במקום שבתמונה האחרונה';
+  return `<div class="crcam crcam-none${top}"><b class="cam-none">אין תמונה עדכנית${none.loc ? ' ' + CAM_PLACE[none.loc] : ''}</b><div class="cam-why">${why}</div>${rq}
+    <details class="cam-hist" data-f="camhist"${FOLD.has('camhist') ? ' open' : ''}><summary>תצפית קודמת${d ? `: ${where} · <bdi dir="ltr">${clock(t)}</bdi>` : ''}</summary>${older}</details>${act}</div>`;
+}
 function camTop(p){ return p === CAMJ_P && view === 'now'; }
 function crateCamRowHTML(p, part){
   if(p !== CAMJ_P) return '';
@@ -5714,6 +5787,8 @@ function crateCamRowHTML(p, part){
   const line = st && !camjCamOk() ? `המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi>` : older ? `התמונה מ־<bdi dir="ltr">${clock(shot)}</bdi>, לפני הזיהוי ב־<bdi dir="ltr">${clock(pe.ev.ts)}</bdi>`
     : fresh && cn.status === 'negative' && camjOccNow(p) ? 'המודל לא מזהה אותה, לפי התיוג שלך היא בכלוב' : '';
   const rq = priv ? '' : camsReqHTML();   // "תמונה חדשה" replaces the plain re-read icon while the listener is live
+  const none = priv ? null : camNoCurrent(p, now);
+  if(none && !(snap && !camContext(p))) return camNoneHTML(p, none, `<div class="crcam-img">${card}<div class="crcam-ov">${snap ? `<span>${camsSnapWhen(snap, now)}</span>` : ''}${rq ? '' : '<button class="icob" data-act="camrefresh" aria-label="רענון">↻</button>'}</div></div>${seenBlock}${camsAskedHTML(p)}${line ? `<div class="crcam-l">${line}</div>` : ''}`, rq, act, top, now);
   return `<div class="crcam${top}"><div class="crcam-img">${card}<div class="crcam-ov">${snap ? `<span>${camsSnapWhen(snap, now)}</span>` : ''}${rq ? '' : '<button class="icob" data-act="camrefresh" aria-label="רענון">↻</button>'}</div></div>${seenBlock}${priv ? '' : camsAskedHTML(p)}${line ? `<div class="crcam-l">${line}</div>` : ''}${rq}${act}</div>`;
 }
 function camBlockHTML(p){
@@ -5992,9 +6067,45 @@ function obsTake(d){
   if(prev && (obsT(prev) > obsT(d) || (obsT(prev) === obsT(d) && prev.capture_ts > d.capture_ts))) return;   // stale (the same frame republished replaces)
   by[k] = d;
 }
-function obsList(p, now = Date.now()){   // her sightings, one per camera, newest first
+// ---- which picture FITS (owner, 30.11: during a gravel outing the card showed a 5-minute-old crate frame) ----
+// What the list says she is doing now names the place; a picture can be the current one only if it fits it. A logged
+// departure retires older pictures of that place. A fit is about the PLACE only: it never says who is in the picture.
+const CAM_CTX = [['gravel', 'gravel'], ['crate', 'crate'], ['pen', 'puppy_pen']];   // [journal timer, camera place]
+const CAM_CTX_SLACK = 2*60000;   // she is often logged a little after she got there
+function camContext(p){
+  const S = (typeof V !== 'undefined' && V[p]) || {};
+  const on = CAM_CTX.filter(([k]) => S[k] && S[k].start).map(([k, loc]) => ({ loc, since: S[k].start })).sort((a, b) => b.since - a.since);
+  return on[0] || null;
+}
+function camRetired(p, loc, t){   // the list says she left that place after the picture
+  const S = (typeof V !== 'undefined' && V[p]) || {};
+  return CAM_CTX.some(([k, l]) => l === loc && S[k] && !S[k].start && S[k].lastEnd > t + 60000);
+}
+function camFits(p, d){
+  const m = camsMeta(d), t = obsT(d), c = camContext(p);
+  if(c) return m.loc === c.loc && t >= c.since - CAM_CTX_SLACK;
+  if(m.cam === 'cam3' && !m.dog) return false;   // an unidentified gravel picture places nobody unless the list has her there
+  return !camRetired(p, m.loc, t);
+}
+// overtaken: it cannot stand for "now". A recent picture taken DURING the current activity at another place is not
+// overtaken: it disagrees with the list, and she should see that (a fitting one still comes first).
+function camOver(p, d){
+  if(camFits(p, d)) return false;
+  const m = camsMeta(d), t = obsT(d), c = camContext(p);
+  if(m.cam === 'cam3' && !m.dog && !c) return true;
+  return c ? t < c.since + (m.loc === c.loc ? -CAM_CTX_SLACK : CAM_CTX_SLACK) : camRetired(p, m.loc, t);
+}
+function obsList(p, now = Date.now()){   // her sightings, one per camera: a fresh one that fits first, then newest first
   obsTake(CAMS.doc);
-  return Object.values(OBS_SEEN[p] || {}).filter(d => d && typeof d.capture_ts === 'number' && now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000).sort((a, b) => obsT(b) - obsT(a));
+  const rank = d => now - obsT(d) <= OBS_FRESH_MS && camFits(p, d) ? 1 : 0;
+  return Object.values(OBS_SEEN[p] || {}).filter(d => d && typeof d.capture_ts === 'number' && now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000).sort((a, b) => rank(b) - rank(a) || obsT(b) - obsT(a));
+}
+// null, or why the only picture left must NOT be shown as the current one
+function camNoCurrent(p, now = Date.now()){
+  const L = fb && fb.camDoc && !CAMS.denied ? obsList(p, now) : [], c = camContext(p), d = L[0] || null;
+  if(d && now - obsT(d) <= OBS_FRESH_MS && !camOver(p, d)) return null;
+  if(c) return { loc: c.loc, d };
+  return d && camOver(p, d) ? { loc: null, d } : null;   // merely old, nothing against it: the usual "old picture" mark
 }
 const obsLast = (p, now = Date.now()) => obsList(p, now)[0] || null;
 // status: seen (fresh, one place) · stale · conflict (cameras disagree) · left (the crate camera stopped seeing her after
@@ -6005,6 +6116,7 @@ function dogLoc(p, now = Date.now()){
   const d = L[0], m = camsMeta(d), t = obsT(d), base = { loc: null, last: m.loc, t, cam: m.cam, assumed: !!(m.dog && m.src) };
   const st = p === CAMJ_P ? CAMS.status : null, cn = st && st.crate_now, ct = cn && typeof cn.capture_ts === 'number' && cn.capture_ts <= now + 5*60000 ? cn.capture_ts : null;
   if(now - t > OBS_FRESH_MS) return { ...base, status: 'stale' };
+  if(camOver(p, d)) return { ...base, status: 'unknown' };
   if(!m.loc) return { ...base, status: 'unknown' };
   if(L.slice(1).some(x => { const o = camsMeta(x); return o.loc && o.loc !== m.loc && t - obsT(x) <= OBS_CLASH_MS; })) return { ...base, status: 'conflict' };
   // the crate camera positively sees a dog at / after the moment she was seen elsewhere. An EMPTY crate reading never counts here.
@@ -6422,7 +6534,8 @@ function hmCrate(p){
 function hmCry(p){
   const d = V[p].cry || {}, now = Date.now();
   const val = d.start ? `<span data-words="${d.start}">${words(now - d.start)}</span>` : d.lastEnd ? hmAgo(d.lastEnd) : 'לא נרשם';
-  return hmRow('cry', d.start ? 'בוכה כבר' : 'בכי', val, [d.start ? `מ־${hmTime(d.start)}` : ''], hmBtn('dur', 'cry', d.start ? ITEMS.cry.stop : ITEMS.cry.start), '', 'rest');
+  const row = hmRow('cry', d.start ? 'בוכה כבר' : 'בכי', val, [d.start ? `מ־${hmTime(d.start)}` : ''], hmBtn('dur', 'cry', d.start ? ITEMS.cry.stop : ITEMS.cry.start), '', 'rest');
+  return !d.start && !(d.lastEnd > now - 2 * DAY) ? row.replace('class="h-row"', 'class="h-row old"') : row;   // old and not actionable: quieter on wide screens
 }
 function hmTreat(p){
   const L = treatsOf(p), last = L[L.length-1], from = sod(Date.now()).getTime(), td = L.filter(e => e.t >= from), fat = td.filter(e => e.q === 'fat').length;
@@ -6486,6 +6599,12 @@ function hmMore(p){
   const link = (go, icon, label, sub = '') => `<li><button data-calm="go" data-go2="${go}"><span class="h-ic">${ico(icon)}</span><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></button></li>`;
   return `<ul class="h-list h-links">${link('top', 'paw', PETS[p].cycle ? 'שגרה, תחזיות וכל הפרטים' : 'כל הפרטים')}${link('hist', 'clock', 'היסטוריה')}${PETS[p].bath ? link('bath', 'bath', 'טיפוח', [nb ? `<b class="h-warn">לא לקלח עד ${dayName(nb)} ${hmTime(nb)}</b>` : '', due ? `${due} לטיפול` : ''].filter(Boolean).join(' · ')) : ''}${link('notes', 'plus', 'הערות לווטרינר', notes ? `${notes} פתוחות` : '')}</ul>`;
 }
+// A plain link, no check and no polling. The video exists only on the Mac that runs the cameras, so it is never offered on a phone
+// or tablet, and the words say where it works. It opens the dashboard (its "שידור חי" button): the live page itself refuses outside links.
+const onMacDesk = () => !isPhone() && /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
+const hmLive = () => onMacDesk() ? '<a class="h-live" href="http://127.0.0.1:8787/" target="_blank" rel="noopener">שידור חי דרך לוח המצלמות · רק במק של המצלמות ›</a>' : '';
+// The two columns of the home; on a narrow screen they simply follow each other.
+const hmCol = (c, html) => `<div class="h-col ${c}">${html}</div>`;
 function homeHTML(p, parts){
   const P = PETS[p];
   const list = rows => `<ul class="h-list">${rows.filter(Boolean).join('')}</ul>`;
@@ -6494,7 +6613,7 @@ function homeHTML(p, parts){
     const rows = [hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn)), hmWater(p), hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')), hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי'))];
     if(P.treats) rows.splice(2, 0, hmTreat(p));
     const extra = [P.items.includes('gel') ? hmPoint(p, 'gel', 'ג׳ל לאוזן', hmBtn('pt', 'gel', ITEMS.gel.btn)) : '', P.items.includes('vomit') ? hmPoint(p, 'vomit', 'הקאה', hmBtn('pt', 'vomit', ITEMS.vomit.btn)) : ''];
-    return `<div class="h">${sprayCardHTML(p)}${parts.medHTML}${adviceHTML(p)}${pvq}${list(rows)}${list(extra)}${camCardHTML(p) ? `<div class="h-cam">${camCardHTML(p)}</div>` : ''}${hmMore(p)}</div>`;
+    return `<div class="h">${hmCol('h-a', `${sprayCardHTML(p)}${parts.medHTML}${adviceHTML(p)}${pvq}`)}${hmCol('h-b', list(rows) + list(extra))}${hmCol('h-a2', camCardHTML(p) ? `<div class="h-cam">${camCardHTML(p)}${hmLive()}</div>` : '')}${hmMore(p)}</div>`;
   }
   const A = hmAlerts(p), cs = currentState(p), now = nowAssess(p, true);
   const bits = now.doing.split(' · '), cam = camTop(p) ? crateCamRowHTML(p, 'img') : '';
@@ -6507,7 +6626,7 @@ function homeHTML(p, parts){
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>`, '', 'potty');
-  return `<div class="h">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${cam ? `<div class="h-cam">${cam}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${tfixCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.html}${list(rows)}${list([gravel, hmCrate(p), hmCry(p)])}${hmMore(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${tfixCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.html}</div>${hmCol('h-b', list(rows) + list([gravel, hmCrate(p), hmCry(p)]))}${hmMore(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;

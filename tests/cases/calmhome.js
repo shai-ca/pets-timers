@@ -74,7 +74,9 @@
 
   // ---- Kochik ----
   reset('shai', 'kochik'); KEEP(); seed([{ p:'kochik', k:'food', t: Date.now() - 150*MIN }, { p:'kochik', k:'pee', t: Date.now() - 140*MIN, w:'outside' }]);
-  ok('Kochik: medicines first', H().firstElementChild.matches('.medc'));
+  ok('Kochik: medicines first', H().firstElementChild.matches('.h-a') && H().firstElementChild.firstElementChild.matches('.medc'));
+  // owner's refinement 30.11: two columns exist in the markup; the cry row is quiet only when old and not running
+  ok('the home has its two columns', !!H().querySelector(':scope > .h-col.h-a') && !!H().querySelector(':scope > .h-col.h-b'));
   ok('Kochik: the same actions', ['[data-act=med][data-k=am]', '[data-act=med][data-k=pm]', '[data-act=dur][data-k=medoff]', '[data-act=pt][data-k=food]', '[data-act=pt][data-k=water]', '[data-act=pt][data-k=pee]', '[data-act=pt][data-k=poop]', '[data-act=pt][data-k=gel]', '[data-act=pt][data-k=vomit]', '[data-act=treat][data-k=reg]', '[data-act=treat][data-k=fat]'].every(s => vis(H().querySelector(s))));
   ok('Kochik: no sleep / crate rows of the puppy', !H().querySelector('.h-row[data-row=sleep], .h-row[data-row=crate]'));
 
