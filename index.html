@@ -858,6 +858,166 @@
   .card.item .crtoy > span{display:flex;align-items:center;gap:6px;min-width:0}
   .card.item .crtoy.on > span{color:var(--ink)}
   .card.item .crtoy .btn{padding:8px 12px;font-size:13.5px}
+  .calmbar{display:flex;justify-content:space-between;gap:8px;margin:4px 0 10px}
+  .calmbar[hidden]{display:none}
+  .calmbar button{min-height:44px;border:0;background:none;color:var(--btn);font:600 15px inherit;font-family:inherit;padding:0 4px;cursor:pointer}
+  .calmbar .h-keep{color:var(--muted);font-weight:500}
+  /* ================= CALM: the home layer of v2. 4 type sizes (13 / 15 / 17 / 22), 2 radii (12 / 18), 8-pt rhythm ================= */
+  .calmui, .calmui body, .calmui button{font-family:-apple-system,BlinkMacSystemFont,"SF Hebrew",system-ui,Heebo,sans-serif}
+  .calmui.p-kishmish{--muted:#72614f}
+  .calmui.p-kochik{--muted:#5f656d}
+  .calmui.night.p-kishmish{--muted:#c7b6a2}
+  .calmui.night.p-kochik{--muted:#b8bdc5}
+  .calmui header{margin-bottom:8px;justify-content:flex-end} .calmui header .brand{display:none} .calmui header .hr{margin-inline-start:auto}
+  .calmui .seg button small.age{display:none}
+  .calmui:not(.night) .card.alertc:not(.calm)>span>b{color:color-mix(in srgb,var(--alert) 82%,#000)}   /* small red and green text to 4.5:1 */
+  .calmui:not(.night) .med.done small{color:color-mix(in srgb,var(--ok) 78%,#000)}
+  .calmui.night .seg button.on[data-pet]{color:var(--ink)}   /* the pet colour was unreadable on the dark pill (contrast 1.3) */
+  .calmui .seg:not(.sm) button{font-size:17px;min-height:40px}
+  @media (max-width:759px){
+    body.calmui{padding-top:calc(env(safe-area-inset-top) + 8px);padding-bottom:calc(env(safe-area-inset-bottom) + 112px)}
+    .calmui .seg.sm{position:fixed;inset-inline:0;bottom:0;z-index:5;margin:0;border-radius:0;gap:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:.5px solid var(--line);padding:4px 8px calc(env(safe-area-inset-bottom) + 4px)}
+    .calmui .seg.sm button{min-height:48px;font-size:15px;background:none;box-shadow:none;color:var(--muted)}
+    .calmui .seg.sm button.on{background:none;box-shadow:none;color:var(--btn);font-weight:700}
+    .calmui .toast{bottom:calc(env(safe-area-inset-bottom) + 72px)}
+  }
+  .calmhome #side{display:none}
+  .calmhome #shell{display:block}
+  .calmhome #main.home{display:block;max-width:520px;margin:0 auto}
+  .h{display:flex;flex-direction:column;gap:12px;padding-top:4px}
+  .h p,.h h2{margin:0}
+  .h .lnk{font-size:13px;min-height:24px;color:var(--btn)}
+  /* now */
+  .h-now{padding:4px 4px 0}
+  .h-state{font-size:22px;font-weight:700;line-height:1.3;letter-spacing:-.2px;text-wrap:balance}
+  .h-sub{font-size:13px;color:var(--muted);line-height:1.45;margin-top:2px!important}
+  /* attention: one container, the most urgent first */
+  .h-attn{border-radius:18px;overflow:hidden;background:var(--card);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--alert) 45%,transparent)}
+  .h-attn.soft{box-shadow:0 0 0 1px color-mix(in srgb,var(--warn) 45%,transparent)}
+  .h-attn .card.alertc{margin:0;border:0;border-radius:0;box-shadow:none;display:flex;gap:12px;padding:12px 16px;background:var(--card)}
+  .h-attn .card.alertc+.card.alertc{border-top:.5px solid var(--line)}
+  .h-attn .card.alertc .ic{width:28px;height:28px;flex:none;background:none;color:var(--warn);box-shadow:none}
+  .h-attn .card.alertc:not(.calm) .ic{color:var(--alert)}
+  .h-attn .card.alertc>span{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+  .h-attn .card.alertc b{font-size:15px;line-height:1.35;color:var(--ink)}
+  .h-attn .card.alertc small,.h-attn .card.alertc .sub{font-size:13px;line-height:1.45;color:var(--ink);opacity:1;margin:0}
+  .h-attn .card.alertc.first{background:var(--alert-soft)} .h-attn .card.alertc.first.calm{background:var(--warn-soft)}
+  .h-attn .card.alertc.first b{font-size:17px}
+  .h-attn .card.alertc.first:not(.calm) b{color:var(--alert)}
+  .h-aa{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .h-aa .ghost{min-height:44px;font-size:15px;padding:0 8px;color:var(--ink);background:none;border:0;display:inline-flex;align-items:center;gap:6px}
+  .h-attn .card:not(.first) .h-aa{margin-top:4px}
+  /* buttons: one filled (the recommendation), everything else tinted */
+  .h-btn{min-width:76px;min-height:44px;border:0;border-radius:12px;padding:0 14px;font-size:15px;font-weight:600;cursor:pointer;background:color-mix(in srgb,var(--btn) 12%,transparent);color:var(--btn)}
+  .night .h-btn{background:color-mix(in srgb,var(--btn) 22%,transparent);color:var(--ink)}
+  .h-attn .first .h-btn{background:var(--btn);color:var(--on-btn)}
+  .h-lnk{border:0;background:none;color:var(--muted);font-size:13px;min-height:44px;padding:0 4px;cursor:pointer;white-space:nowrap}
+  /* the one recommendation */
+  .h-next{background:var(--card);border-radius:18px;padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+  .h-next.idle{background:none;padding:0 4px}
+  .h-next.out{padding:0;background:none}
+  .h-next h2{font-size:17px;line-height:1.4;font-weight:700}
+  .h-why{font-size:13px;line-height:1.45;color:var(--warn);font-weight:600} .h-why span{color:inherit}
+  .h-cta{display:flex;gap:8px}
+  .h-cta .go{flex:1;min-height:50px;border:0;border-radius:12px;background:var(--btn);color:var(--on-btn);font-size:17px;font-weight:700;cursor:pointer}
+  .h-cta .h-btn{min-height:50px}
+  .h-attn~.h-next .h-cta .go{background:color-mix(in srgb,var(--btn) 14%,transparent);color:var(--btn)}
+  .h-more{font-size:13px;color:var(--muted)}
+  .h-more summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:32px;cursor:pointer;list-style:none}
+  .h-more summary::-webkit-details-marker{display:none}
+  .h-more summary i{font-style:normal;color:var(--btn);font-weight:600;white-space:nowrap;padding:6px 0 6px 8px}
+  .h-more>div{color:var(--ink);line-height:1.55;padding:4px 0 6px}
+  .h-next.out .card.slim.gravel{margin:0;border:0;border-radius:18px;padding:12px 16px}
+  .h-next.out .card.gravel .rt-a{width:100%;display:flex;gap:8px;flex-wrap:wrap}
+  .h-next.out .card.gravel .rt-a button{flex:1;min-height:48px;border-radius:12px;font-size:15px}
+  .h-next.out .card.gravel b{font-size:17px} .h-next.out .card.gravel small{font-size:13px}
+  .h-next.out .h-why,.h-next.out .h-more{padding:0 8px}
+  /* the camera sighting: a compact row; the picture opens the usual sheet with every detail */
+  .h-cam .crcam{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:12px;align-items:center;margin:0;padding:8px 12px;background:var(--card);border:0;border-radius:18px}
+  .h-cam .crcam.slot{display:block;padding:0;background:none}
+  .h-cam .crcam-img{grid-column:1;grid-row:1;width:72px;height:56px;overflow:hidden;border-radius:12px;position:relative}
+  .h-cam .crcam-img .card{padding:0;margin:0;border:0;border-radius:0;height:56px;display:block;overflow:hidden}
+  .h-cam .crcam-img .card>*:not(.cam-th){display:none!important}
+  .h-cam .crcam-img .cam-th{display:block;width:72px;height:56px;margin:0;border-radius:0}
+  .h-cam .crcam-img .cam-th img{width:100%;height:100%;object-fit:cover}
+  .h-cam .crcam-ov{display:none}
+  .h-cam .crcam>.obs{grid-column:2;grid-row:1;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;padding:0;margin:0;border:0;text-align:start}
+  .h-cam .obs .cam-h{display:contents} .h-cam .obs .cam-h b{font-size:13px;color:var(--muted);font-weight:500} .h-cam .obs .cam-h small{display:none}
+  .h-cam .obs .obs-w{font-size:15px;margin:0;line-height:1.3}
+  .h-cam .obs>.cam-t{font-size:13px;flex-basis:100%;line-height:1.4;margin:0;color:var(--muted)}
+  .h-cam .obs .obs-id,.h-cam .obs .obs-note{display:none}
+  .h-cam .obs.old .obs-note{display:block;color:var(--ink)}
+  .h-cam .crcam>:not(.crcam-img):not(.obs){grid-column:1/-1;font-size:13px}
+  .h-cam .crcam>.cams-req,.h-cam .crcam>.camsr{display:none}
+  .obs-short{display:none} .calmhome .h-cam .obs>.obs-short{display:block}
+  .h-cam>.card{margin:0;border-radius:18px}
+  /* questions waiting for her */
+  .h-ask{display:flex;flex-direction:column;gap:8px}
+  .h-ask .h-q,.h-ask>.crcam,.h-ask>.card{margin:0;background:var(--card);border:0;border-radius:18px;padding:12px 16px;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--btn) 35%,transparent)}
+  .h-ask>.crcam .camjt{margin:0;padding:0;border:0;background:none}
+  .h-ask .rt-a{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:8px}
+  .h-ask .rt-a>button{flex:1 1 40%;min-height:44px;border-radius:12px;font-size:15px}
+  .h-ask .rt-a>.go{background:color-mix(in srgb,var(--btn) 12%,transparent);color:var(--btn);border:0}
+  .h-ask .rt-a>.btn{background:color-mix(in srgb,var(--btn) 12%,transparent);color:var(--btn);border:0}
+  .night .h-ask .rt-a>button{color:var(--ink)}
+  .h-ask b{font-size:15px} .h-ask small{font-size:13px;line-height:1.45}
+  /* the list: timers and the one place to log, grouped and inset */
+  .h-list{list-style:none;margin:0;padding:0;background:var(--card);border-radius:18px;overflow:hidden}
+  .h-list:empty{display:none}
+  .h-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;padding:6px 0;padding-inline-end:12px;position:relative}
+  .h-row+.h-row::before,.h-links li+li::before{content:"";position:absolute;top:0;inset-inline-start:56px;inset-inline-end:0;height:.5px;background:var(--line)}
+  .h-info{display:flex;align-items:center;gap:12px;min-height:48px;min-width:0;border:0;background:none;color:inherit;text-align:start;padding:0;padding-inline-start:16px;cursor:pointer}
+  .h-ic{width:28px;height:28px;flex:none;display:grid;place-items:center;color:var(--btn)}
+  .night .h-ic{color:var(--acc)}
+  .h-txt{display:flex;flex-direction:column;min-width:0}
+  .h-l{font-size:13px;color:var(--muted);line-height:1.3}
+  .h-v{font-size:17px;font-weight:600;line-height:1.35;font-variant-numeric:tabular-nums}
+  .h-d,.h-d .sub{font-size:13px;color:var(--muted);line-height:1.4;margin:0;opacity:1}
+  .h-d .sub b,.h-d .unkc,.h-warn{color:var(--warn);font-weight:600}
+  .h-d:empty{display:none}
+  .h-act{display:flex;flex-direction:column;align-items:center;gap:0}
+  .h-act .h-lnk{min-height:32px}
+  .h-x{grid-column:1/-1;padding:0;padding-inline-start:56px}
+  .h-x .incr{border:0;margin:0;padding:4px 0 6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+  .h-x .incr button{min-height:44px;border-radius:12px;font-size:15px}
+  .h-links li{position:relative}
+  .h-links button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border:0;background:none;color:inherit;font-size:15px;text-align:start;padding:4px 16px;cursor:pointer}
+  .h-links button>span:nth-child(2){flex:1;display:flex;flex-direction:column}
+  .h-links small{font-size:13px;color:var(--muted)}
+  .h-links button::after{content:"‹";color:var(--faint);font-size:22px}
+  .h-info:focus-visible,.h-btn:focus-visible,.h-links button:focus-visible,.h-lnk:focus-visible{outline:2px solid var(--btn);outline-offset:-2px}
+  /* Kochik: medicines first; the treat row */
+  .h>.card{margin:0;border:0;border-radius:18px}
+  .h .medc .meds-h b{font-size:17px} .h .med{min-height:56px;border-radius:12px} .h .med b{font-size:15px} .h .med small{font-size:13px}
+  .h .lnk.medoff{min-height:32px;color:var(--muted)}
+  .h .treatc{grid-template-columns:28px minmax(0,1fr);gap:8px 12px;padding:12px 16px}
+  .h .treatc .ic{width:28px;height:28px;background:none;color:var(--btn)} .h .treatc .big{font-size:17px} .h .treatc .lbl,.h .treatc .sub{font-size:13px}
+  .h .treatc .acts{grid-column:1/-1;flex-direction:row;gap:8px}
+  .h .treatc .acts .go{flex:1;min-height:44px;border-radius:12px;font-size:15px;background:color-mix(in srgb,var(--btn) 12%,transparent);color:var(--btn)}
+  .night .h .treatc .acts .go{color:var(--ink)}
+  /* מסך יונתן, calmer: the same controls, bigger, fewer words */
+  .calmui .simple .smp-h small{display:none}
+  .calmui .simple .card{border:0;border-radius:18px}
+  .h-main{min-width:0}
+  .h-main>.h-d{padding-inline-start:56px;padding-bottom:2px}
+  .h-info{width:100%}
+  .h-pair{display:flex;gap:6px} .h-pair .h-btn{min-width:56px;padding:0 10px}
+  .h-eyebrow{display:block;font-size:13px;color:var(--muted);line-height:1.2}
+  .h-attn .card.alertc:not(.calm) b{color:var(--alert)}
+  .h-ask .camjt,.h-ask .h-q>*{background:none!important;border:0!important;padding:0!important;margin:0;box-shadow:none}
+  .h-ask>.crcam:empty,.h-ask>.crcam.slot{display:none}
+  .h-row{padding-block:2px}
+  .h-cam .crcam{padding-block:8px}
+  .calmui header .me,.calmui header .sync{min-height:28px}
+  .calmui header{margin-bottom:6px} .calmui .seg{margin-bottom:8px}
+  .h{gap:10px;padding-top:0}
+  .h-next{padding-block:10px;gap:6px}
+  .h-attn .card.alertc:not(.first)>span{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center}
+  .h-attn .card.alertc:not(.first)>span>*{grid-column:1}
+  .h-attn .card.alertc:not(.first)>span>.h-aa{grid-column:2;grid-row:1/span 6;margin:0;flex-direction:column;align-items:stretch}
+  .h-reason{font-size:13px;color:var(--muted);line-height:1.4}
+  .h-attn~.h-next.out .card.gravel .rt-a .go{background:color-mix(in srgb,var(--btn) 14%,transparent);color:var(--btn)}
+  .night .h-attn~.h-next.out .card.gravel .rt-a .go,.night .h-attn~.h-next .h-cta .go{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -875,6 +1035,7 @@
     <button data-view="sum">סיכום</button>
     <button data-view="plan">תכנון</button>
   </div>
+  <div class="calmbar" id="calmBar" hidden></div>
   <div class="shell" id="shell"><aside id="side"></aside><main id="main"></main></div>
   <div class="dsw" id="dsw"></div>
 </div>
@@ -5582,9 +5743,9 @@ function quickHTML(p){
 //  (b) what to do now, if anything — the red alert's hint, wake-by, the retry / outing, else `guidance` (rest / crate /
 //      stale / unknown), else the routine's own next tap (`nowWhat`), else the calm `advice` line, else nothing to do;
 //  (c) one camera question (`camjActHTML`: the newest episode of the capped queue), else nothing.
-function nowAssess(p){
+function nowAssess(p, noAlerts){
   const S = V[p], cs = currentState(p), G = guidance(p), now = Date.now(), r = G.plan;
-  const asleep = !!(S.sleep && S.sleep.start), wb = asleep && wakeBy(p), al = alerts(p), red = al.find(a => !a.calm);
+  const asleep = !!(S.sleep && S.sleep.start), wb = asleep && wakeBy(p), al = noAlerts ? [] : alerts(p), red = al.find(a => !a.calm);
   // nothing known now: the camera's latest crate event (≤ 1 h, unanswered) is said as what it is — an observation, not a state
   const lx = cs.state === 'unknown' && !cs.conflicts.length && p === CAMJ_P && typeof CAMJ !== 'undefined' && CAMJ.ready ? CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && !camjCtx(e) && now - e.ts <= 3600000 && e.ts <= now && !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected')).sort(byTs).pop() : null;
   const doing = actualText(cs) + (cs.state === 'out' && cs.basis === 'logged' ? ' · לפי הרישום' : '') + (lx ? ` · המצלמה: ${lx.kind === 'crate_exit' ? 'יצאה מהכלוב' : 'נכנסה לכלוב'} ב־<bdi dir="ltr">${clock(lx.ts)}</bdi> (לא אושר)` : '');
@@ -5602,10 +5763,11 @@ function nowAssess(p){
   else if(G.mode === 'stale') todo = 'לבדוק מה היא עושה. אם היא ערה: קודם לחצץ. אם היא ישנה, לא מעירים';
   else if(G.mode === 'unknown'){ const w = nowWhat(p); todo = `לבדוק מה היא עושה${w.t ? `. אם היא ערה ומחוץ לכלוב: ${esc(w.t)}` : ''}`; }
   else { const w = nowWhat(p); if(w.t){ todo = esc(w.t); btn = w.b; } }
-  if(!todo){ const a = advice(p); todo = a.level !== 'none' ? esc(a.text) : 'אין צורך לעשות דבר כרגע'; }
-  if(!red && !un.length && !unT.length && gravelHere(p) && (/לחצץ/.test(todo) || /data-k="gravel"/.test(btn))){ todo = HERE_TODO; btn = ''; }
+  let idle = false;
+  if(!todo){ const a = advice(p); idle = a.level === 'none'; todo = !idle ? esc(a.text) : 'אין צורך לעשות דבר כרגע'; }
+  if(!red && !un.length && !unT.length && gravelHere(p) && (/לחצץ/.test(todo) || /data-k="gravel"/.test(btn))){ todo = HERE_TODO; btn = ''; idle = false; }
   const ask = p === CAMJ_P && typeof camjActHTML === 'function' ? camjActHTML() : '';
-  return { cs, mode: G.mode, doing, todo, btn, ask };
+  return { cs, mode: G.mode, doing, todo, btn, ask, idle };
 }
 // ---------- one-time journal time corrections from video (owner, 29.11) ----------
 // Frame-verified recovery evidence; the owner asked for them to be applied together. It runs in a signed-in caregiver's
@@ -5870,7 +6032,7 @@ function obsHTML(p, now = Date.now()){   // the section's words, for this dog's 
   return `<span class="obs${old ? ' old' : ''}"><span class="cam-h"><b>נצפתה לאחרונה</b><small>${m.badge ? m.badge + ' · ' : ''}ניסיוני · לא מאומת</small></span>
     <b class="obs-w">${m.where}</b>
     <span class="cam-t">${at(t)}${dayLabel(t) === 'היום' ? '' : ' · ' + dayLabel(t)} · לפני <span data-words="${t}">${words(now - t)}</span>${d.capture_ts - t > 60000 ? ` · התמונה עצמה מ־${at(d.capture_ts)}` : ''}</span>
-    <span class="cam-t obs-id">${obsIdText(m)}</span>
+    <span class="cam-t obs-id">${obsIdText(m)}</span>${CALM && V2 ? `<span class="cam-t obs-short">${m.dog && m.src ? `כנראה ${PETS[m.dog].name} (לא זוהתה בתמונה)` : 'לא ידוע איזו כלבה זו'} · לא מאומת${r.status === 'seen' ? ' · אולי כבר לא שם' : ''}</span>` : ''}
     <span class="cam-t obs-note">${r.status === 'stale' ? '<span class="cam-old">תצפית לא עדכנית</span> · לא ידוע איפה היא עכשיו' : r.status === 'conflict' ? '<span class="cam-old">המצלמות לא מסכימות</span> · לא ידוע איפה היא עכשיו' : r.status === 'left' ? `<span class="cam-old">מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה</span> · לא ידוע איפה היא עכשיו` : old ? 'לא ידוע איפה היא עכשיו' : 'זו תצפית מאותה שעה, לא בהכרח המקום עכשיו'}</span></span>`;
 }
 // the picture for a dog's screen: a snapshot is Kishmish's camera view and says nothing about whom it shows, so it never
@@ -6172,15 +6334,257 @@ function nightCardsHTML(p, tileOf, gravelRow){
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
 function render(){ try { return renderView(); } finally { clipMount(); glWatch(); } }
+// ================= THE CALM HOME (30.11): the simplified home layer of design v2 =================
+// Presentation only. It reads the same derived view and reuses the same renderers for every alert, question and warning,
+// and every button carries the same `data-act` as the full screen, so logging, undo and camera answers are one code path.
+// The full v2 screen is its "פרטים" level, one tap away. Off in the old design, at night and on "מסך יונתן".
+let CALM = true;
+let CALM_DETAIL = false;   // looking at the full screen from the home (this visit only)
+const calmFull = () => { try { return localStorage.getItem(LS_KEY+'-calmfull') === '1'; } catch(_){ return false; } };   // this phone prefers the full screen
+function calmSetFull(on){ try { on ? localStorage.setItem(LS_KEY+'-calmfull', '1') : localStorage.removeItem(LS_KEY+'-calmfull'); } catch(_){} }
+const calmShell = slim => CALM && V2 && !slim;
+const calmHomeOn = (slim, smp) => calmShell(slim) && view === 'now' && !smp && !CALM_DETAIL && !calmFull();
+const hmTime = t => `<bdi dir="ltr">${clock(t)}</bdi>`;
+const hmDay = t => dayLabel(t) === 'היום' ? '' : dayLabel(t) + ' ';
+const hmAgo = t => `לפני <span data-words="${t}">${words(Date.now() - t)}</span>`;
+const hmBtn = (act, k, label, cls = '') => `<button class="h-btn ${cls}" data-act="${act}" data-k="${k}">${label}</button>`;
+// The wake-by reason starts with its own time ("ב־15:57 יעברו …"); the home says that time once.
+const hmWhy = wb => wb.why.replace('ב־' + clock(wb.t) + ' ', 'אז ');
+// One row = one timer and its one place to log. `val` is the answer; `det` carries place, doubt and warnings only.
+function hmRow(k, lbl, val, det, acts, extra = '', go = k){
+  const D = det.filter(Boolean), meta = D.length && !/<(button|div|b)\b/.test(D[0]) && D[0].replace(/<[^>]+>/g, '').length <= 30 ? D.shift() : '';
+  return `<li class="h-row" data-row="${k}"><div class="h-main"><button class="h-info" data-calm="go" data-go2="${go}" aria-label="${(ITEMS[k] && ITEMS[k].lbl) || lbl}: פרטים"><span class="h-ic">${ico(iconOf(k))}</span><span class="h-txt"><span class="h-l">${lbl}${meta ? ` · ${meta}` : ''}</span><b class="h-v">${val}</b></span></button>${D.map(d => `<div class="h-d">${d}</div>`).join('')}</div><span class="h-act">${acts}</span>${extra ? `<div class="h-x">${extra}</div>` : ''}</li>`;
+}
+// A point event (food, pee, poop, vomit, gel): the same certainty rules as its card (`pointRead`).
+function hmPoint(p, k, name, btn){
+  const t = V[p][k], cyc = !!PETS[p].cycle, { tun, unc } = pointRead(p, k, t), now = Date.now();
+  const lbl = tun ? `${name} · זמן לא ידוע` : unc ? `${name} · לפי הרישום האחרון` : name;
+  const val = tun ? `<bdi dir="ltr"><span data-since="${tun.tu[1]}">${dur(now - tun.tu[1])}</span>–<span data-since="${tun.tu[0]}">${dur(now - tun.tu[0])}</span></bdi>`
+    : !t ? 'עוד לא נרשם' : unc ? `${hmDay(t)}ב־${hmTime(t)}` : ITEMS[k].slow ? `לפני ${wordsLong(now - t)}` : hmAgo(t);
+  const det = [];
+  if(t){
+    const tail = (whereOf(p, k, t) || (hasWhere(k) ? ` · <button class="lnk" data-act="where" data-k="${k}">איפה?</button>` : '')) + (k === 'poop' || k === 'vomit' ? typeOf(p, k, t) : '') + (cyc && k === 'food' ? camOkd(p, t) : '');
+    if(unc){ const u = unobserved(p, t, now); det.push(`<b class="unkc">${u >= (now - t) / 2 ? 'לא תועד מאז' : 'תיעוד חלקי מאז'}</b>${tail}`); }
+    else { det.push(`${tun ? 'בשעה ידועה לאחרונה: ' : ''}${hmDay(t)}${hmTime(t)}${tail.replace(/ · <button[\s\S]*?<\/button>/g, '')}`);
+      const links = tail.match(/<button[\s\S]*?<\/button>/g); if(links) det.push(links.join(' · ')); }
+  }
+  if(hasWhere(k)) det.push(unknownLine(p, k));
+  if(cyc && k === 'food' && V[p].bite > (V[p].food || 0)) det.push(`ביס אחרון ב־${hmTime(V[p].bite)}`);
+  if(cyc && k === 'pee' && !tun){   // only what asks for attention: waking, due now, or the window passed
+    const f = peeForecast(p);
+    if(peeAsleep(p) === 'wake') det.push('פיפי צפוי מיד כשהיא מתעוררת');
+    else if(f && f.state === 'now') det.push(`הפיפי הבא צפוי עכשיו · עד ${hmTime(f.to)}`);
+    else if(f && f.state !== 'soon') det.push(winPast(f.from, f.to, 'פיפי', !coveredSince(p, f.last), p));
+  }
+  if(cyc && k === 'poop') det.push(mealPoopHTML(p));
+  return hmRow(k, lbl, val, det, btn, '', k);
+}
+function hmWater(p){
+  const lw = V[p].water;
+  return hmRow('water', 'מים', lw ? hmAgo(lw) : 'עוד לא נרשם', [lw ? `${hmDay(lw)}${hmTime(lw)}${PETS[p].cycle && !coveredSince(p, lw) ? ' · <b class="unkc">לא תועד מאז</b>' : ''}` : ''], hmBtn('pt', 'water', 'שתתה'), '', 'water');
+}
+function hmSleep(p, said = {}){
+  const d = V[p].sleep || {}, r = durRead(p, 'sleep'), det = [], now = Date.now();
+  let lbl = 'שינה', val, acts;
+  if(d.quiet){   // being in the crate is not sleep (owner, 30.11): no duration, no wake-by; her sleep button, and an optional "she is awake"
+    val = 'לא ידוע אם ישנה';
+    if(d.lastEnd) det.push(`שינה אחרונה ${hmAgo(d.lastEnd)}`);
+    det.push(sleepPeeNote(p));
+    acts = hmBtn('dur', 'sleep', ITEMS.sleep.start) + `<button class="h-lnk" data-act="notasleep">היא ערה</button>`;
+  } else if(d.start){
+    lbl = r.lbl; val = `<span data-words="${d.start}">${words(now - d.start)}</span>`;
+    const how = d.assumed ? (d.cam ? 'הערכת מצלמה, לא מאומת' : 'לפי הנחה') : '';
+    det.push([said.since ? '' : `מ־${hmTime(d.start)}`, how].filter(Boolean).join(' · '));
+    const wb = wakeBy(p);
+    if(wb && !wb.past && !said.wake) det.push(`עד ${hmTime(wb.t)} לכל המאוחר · ${hmWhy(wb)}`);
+    else if(wb && wb.unc) det.push(`לפי מה שנרשם: ${wb.why} · מאז לא תועד אם ${wb.unc}`);
+    det.push(sleepPeeNote(p));
+    acts = hmBtn('dur', 'sleep', ITEMS.sleep.stop) + `<button class="h-lnk" data-act="notasleep">לא נרדמה</button>`;
+  } else {
+    if(r.kind === 'unk'){ lbl = r.lbl; val = `ב־${hmTime(awakeSince(p))}`; det.push(r.sub); }
+    else if(d.lastEnd){ val = hmAgo(d.lastEnd); det.push(`ישנה ${words(d.lastEnd - d.lastStart)}`); if(r.kind === 'again') det.push(r.gap); }
+    else val = 'עוד לא נרשם';
+    acts = hmBtn('dur', 'sleep', ITEMS.sleep.start);
+  }
+  return hmRow('sleep', lbl, val, det, acts, '', 'rest');
+}
+function hmCrate(p){
+  const d = V[p].crate || {}, now = Date.now(), det = [];
+  let lbl = 'כלוב', val;
+  if(d.start){
+    lbl = 'בכלוב כבר'; val = `<span data-words="${d.start}">${words(now - d.start)}</span>`;
+    det.push(`מ־${hmTime(d.start)}`); if(crateOver(p)) det.push(`<b class="h-warn">יותר מ${words(CRATE_MAX)}</b>`); det.push(crateAwakeNote(p));
+  } else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
+  const door = doorBtnHTML(p, !!d.start);
+  const extra = d.start ? `<div class="incr"><span>קיבלה בכלוב:</span><button class="btn" data-act="play" data-k="kong">${PLAY.kong}</button><button class="btn" data-act="play" data-k="lick">${PLAY.lick}</button><button class="btn" data-act="crfood">ארוחה</button>${door}</div>` : door ? `<div class="incr">${door}</div>` : '';
+  return hmRow('crate', lbl, val, det, hmBtn('dur', 'crate', d.start ? ITEMS.crate.stop : ITEMS.crate.start), extra, 'crate');
+}
+function hmCry(p){
+  const d = V[p].cry || {}, now = Date.now();
+  const val = d.start ? `<span data-words="${d.start}">${words(now - d.start)}</span>` : d.lastEnd ? hmAgo(d.lastEnd) : 'לא נרשם';
+  return hmRow('cry', d.start ? 'בוכה כבר' : 'בכי', val, [d.start ? `מ־${hmTime(d.start)}` : ''], hmBtn('dur', 'cry', d.start ? ITEMS.cry.stop : ITEMS.cry.start), '', 'rest');
+}
+function hmTreat(p){
+  const L = treatsOf(p), last = L[L.length-1], from = sod(Date.now()).getTime(), td = L.filter(e => e.t >= from), fat = td.filter(e => e.q === 'fat').length;
+  const today = !td.length ? 'היום בלי חטיפים' : `היום ${td.length === 1 ? 'חטיף אחד' : td.length + ' חטיפים'}${fat ? ` · שומניים: ${fat}` : ''}`;
+  return hmRow('treat', last ? `חטיף · ${[TREAT[last.q], esc(last.n)].filter(Boolean).join(' · ')}` : 'חטיף', last ? hmAgo(last.t) : 'עוד לא נרשם', [today],
+    `<span class="h-pair">${hmBtn('treat', 'reg', 'רגיל')}${hmBtn('treat', 'fat', 'שומני')}</span>`, '', 'food');
+}
+// One attention area. The alerts' own cards (their exact words), the most urgent first; each carries its log button, and
+// the list below leaves that item out, so nothing is said twice.
+function hmAlerts(p){
+  const al = alerts(p); if(!al.length) return { html: '', keys: new Set() };
+  const box = document.createElement('div'); box.innerHTML = alertsHTML(p);
+  const cards = [...box.children], keys = new Set(al.map(a => a.k));
+  const list = al.map((a, i) => ({ a, el: cards[i], i })).sort((x, y) => (!!x.a.calm - !!y.a.calm) || x.i - y.i);
+  list.forEach(({ a, el }, n) => {
+    if(n === 0) el.classList.add('first');
+    const body = el.querySelector(':scope > span') || el;
+    const extra = a.k === 'pee' || a.k === 'poop' ? unknownLine(p, a.k) : a.k === 'food' && V[p].bite > (V[p].food || 0) ? `<small>ביס אחרון ב־${hmTime(V[p].bite)}</small>` : '';
+    if(extra) body.insertAdjacentHTML('beforeend', extra);
+    const row = document.createElement('div'); row.className = 'h-aa';
+    row.innerHTML = hmBtn('pt', a.k, ITEMS[a.k].btn);
+    const off = body.querySelector('[data-act=nofood]'); if(off) row.appendChild(off);
+    body.appendChild(row);
+  });
+  return { html: `<section class="h-attn${list[0].a.calm ? ' soft' : ''}" aria-label="לשים לב">${list.map(x => x.el.outerHTML).join('')}</section>`, keys };
+}
+// The routine card's own warnings, "why" words and conflict line, taken from `cycleHTML` so they cannot drift apart.
+function hmRoutine(p, alKeys){
+  const box = document.createElement('div'); box.innerHTML = cycleHTML(p);
+  const asleep = !!(V[p].sleep || {}).start;
+  const warns = [...box.querySelectorAll('.duemsg, .zz, .frm')].filter(x => !(asleep && x.classList.contains('zz')))
+    .map(x => (x.querySelector(':scope > span') || x).innerHTML)
+    .filter(h => !(alKeys.has('pee') && /פיפי/.test(h.replace(/<[^>]+>/g, ''))));   // the pee alert already says it
+  const nx = box.querySelector('.cyc-n .nx'); let why = '';
+  if(nx){ const c = nx.cloneNode(true); const b = c.querySelector(':scope > b'); if(b) b.remove(); why = c.innerHTML.replace(/\s*החלק המתאים למטה מסומן[\s\S]*?<\/span>\./, ''); }
+  const G = guidance(p), r = routine(p);
+  const line = G.mode !== 'plan' ? G.planned : !r ? '' : r.brk ? 'בשגרה: הפסקה' : r.night ? 'לילה: חזרה לכלוב' : r.done ? 'בשגרה: הסבב הושלם' : r.free ? `בשגרה: ${FREE_LBL[r.free]}` : `בשגרה: ${CYCLE[r.i].n}${CYCLE[r.next] && r.next !== r.i ? ` · אחר כך ${CYCLE[r.next].n}` : ''}`;
+  const brk = box.querySelector('[data-act=brk]');
+  return { warns, why, line, brk: brk ? brk.outerHTML : '' };
+}
+// What to do now: at most one recommendation. A running outing or a retry IS the recommendation (the one gravel card).
+function hmNext(p, A, gravelCard){
+  const R = hmRoutine(p, A.keys), n = nowAssess(p, true);
+  const gv = !!(V[p].gravel || {}).start, outing = gv || !!retry(p) || glOpen(p);
+  let todo = n.idle ? '' : n.todo, btn = n.btn;
+  const key = (btn.match(/data-act="(\w+)" data-k="(\w+)"/) || []).slice(1).join(':');
+  if(key === 'pt:food' && A.keys.has('food')) todo = btn = '';
+  if(key === 'dur:sleep' && (sleepAsk(p) || stillAsleep(p))) todo = btn = '';   // the question card asks it
+  const wb = (V[p].sleep || {}).start ? wakeBy(p) : null, saysWake = !!(wb && !wb.past && todo.includes(clock(wb.t)));
+  const warns = R.warns.map(w => `<p class="h-why">${w}</p>`).join('') + (saysWake ? `<p class="h-reason">${hmWhy(wb)}</p>` : '');
+  const more = R.why || R.line ? `<details class="h-more"${FOLD.has('calmwhy') ? ' open' : ''} data-f="calmwhy"><summary><span>${R.line || 'הסבר'}</span><i>למה?</i></summary><div>${R.why}${R.brk}</div></details>` : '';
+  if(outing) return { gravel: true, wake: false, html: `<section class="h-next out">${gravelCard}${warns}${more}</section>` };
+  if(!todo && !warns) return { gravel: false, wake: false, html: more ? `<section class="h-next idle">${more}</section>` : '' };
+  const nothing = key === 'dur:gravel' ? hmBtn('pt', 'none', 'לא עשתה', 'second') : '';
+  return { gravel: key === 'dur:gravel', wake: saysWake, html: `<section class="h-next"><h2>${todo || 'לשים לב'}</h2>${warns}${btn || nothing ? `<div class="h-cta">${btn}${nothing}</div>` : ''}${more}</section>` };
+}
+function hmMore(p){
+  const notes = notesOf(p).filter(e => !e.done).length;
+  const due = PETS[p].bath ? ['brush', 'teeth', 'bath', 'flea', 'weight'].filter(k => /bathdue|הגיע הזמן|>עברו |כדאי לשקול שוב/.test(k === 'bath' ? bathLine(p) : groomLine(p, k))).length : 0;
+  const nb = PETS[p].bath ? noBathUntil(p) : 0;
+  const link = (go, icon, label, sub = '') => `<li><button data-calm="go" data-go2="${go}"><span class="h-ic">${ico(icon)}</span><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></button></li>`;
+  return `<ul class="h-list h-links">${link('top', 'paw', PETS[p].cycle ? 'שגרה, תחזיות וכל הפרטים' : 'כל הפרטים')}${link('hist', 'clock', 'היסטוריה')}${PETS[p].bath ? link('bath', 'bath', 'טיפוח', [nb ? `<b class="h-warn">לא לקלח עד ${dayName(nb)} ${hmTime(nb)}</b>` : '', due ? `${due} לטיפול` : ''].filter(Boolean).join(' · ')) : ''}${link('notes', 'plus', 'הערות לווטרינר', notes ? `${notes} פתוחות` : '')}</ul>`;
+}
+function homeHTML(p, parts){
+  const P = PETS[p];
+  const list = rows => `<ul class="h-list">${rows.filter(Boolean).join('')}</ul>`;
+  const pvq = pvRowHTML(p);
+  if(!P.cycle){
+    const rows = [hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn)), hmWater(p), hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')), hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי'))];
+    if(P.treats) rows.splice(2, 0, hmTreat(p));
+    const extra = [P.items.includes('gel') ? hmPoint(p, 'gel', 'ג׳ל לאוזן', hmBtn('pt', 'gel', ITEMS.gel.btn)) : '', P.items.includes('vomit') ? hmPoint(p, 'vomit', 'הקאה', hmBtn('pt', 'vomit', ITEMS.vomit.btn)) : ''];
+    return `<div class="h">${sprayCardHTML(p)}${parts.medHTML}${adviceHTML(p)}${pvq}${list(rows)}${list(extra)}${camCardHTML(p) ? `<div class="h-cam">${camCardHTML(p)}</div>` : ''}${hmMore(p)}</div>`;
+  }
+  const A = hmAlerts(p), cs = currentState(p), now = nowAssess(p, true);
+  const bits = now.doing.split(' · '), cam = camTop(p) ? crateCamRowHTML(p, 'img') : '';
+  const ask = [now.ask ? `<div class="h-q">${now.ask}</div>` : '', crateCamRowHTML(p, 'act'), camjFeedRowHTML(p, 'food'), CAM_FEATURES.drinkSuggest ? camjFeedRowHTML(p, 'water') : '', camjSugSleepRowHTML(p), pvq, sleepAskHTML(p), stillAsleepHTML(p)].join('');
+  const N = hmNext(p, A, parts.gravelCard);
+  const rows = [
+    A.keys.has('food') ? '' : hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn) + `<button class="h-lnk" data-act="nofood">לא אכלה</button>`),
+    hmWater(p),
+    A.keys.has('pee') ? '' : hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')),
+    A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
+    hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
+  const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>`, '', 'potty');
+  return `<div class="h">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${cam ? `<div class="h-cam">${cam}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${tfixCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.html}${list(rows)}${list([gravel, hmCrate(p), hmCry(p)])}${hmMore(p)}</div>`;
+}
+function calmBarPaint(show){
+  const el = document.getElementById('calmBar'); if(!el) return;
+  el.hidden = !show;
+  el.innerHTML = show ? `<button class="h-back" data-calm="home">‹ חזרה למסך הבית</button><button class="h-keep" data-calm="keep" aria-pressed="${calmFull()}">${calmFull() ? '✓ תמיד פרטים' : 'תמיד פרטים'}</button>` : '';
+}
+function calmGo(key){
+  CALM_DETAIL = true; render();
+  if(key === 'top'){ window.scrollTo(0, 0); return; }
+  const card = {food: 'pt', pee: 'pt', poop: 'pt', gel: 'pt', vomit: 'pt'}[key];
+  const target = card ? document.querySelector(`#shell .card [data-act=${card}][data-k=${key}]`) : key === 'water' ? document.querySelector('#shell .card.water') : null;
+  if(target){ const c = target.closest('.card'); c.scrollIntoView({ block: 'center' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 1500); }
+  else goSec(key);
+}
+document.addEventListener('click', e => {   // capture: switching dog or tab always lands on the home
+  if(e.target.closest && e.target.closest('.seg button')) CALM_DETAIL = false;
+}, true);
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-calm]'); if(!b) return;
+  if(e.target.closest('[data-act]')) return;   // a button inside a row's text ("איפה?") does its own thing
+  const a = b.dataset.calm;
+  if(a === 'go') calmGo(b.dataset.go2);
+  else if(a === 'home'){ CALM_DETAIL = false; calmSetFull(false); render(); window.scrollTo(0, 0); }
+  else if(a === 'keep'){ calmSetFull(!calmFull()); CALM_DETAIL = true; render(); }
+});
+
+// What a point card may claim: a range after an unknown-time event, or only a last-RECORDED time when what followed was not observed.
+function pointRead(p, k, t){
+  const tun = (k === 'pee' || k === 'poop') && tuNewer(p, k);   // a later elimination at an unknown time: the clock is a range
+  const unc = !tun && PETS[p].cycle && t && (k === 'pee' || k === 'poop' || k === 'food') && !coveredSince(p, t);
+  return { tun, unc };
+}
+// The head of a timer card (sleep / crate / cry): its label, its clock and the line under it.
+function durRead(pet, k){
+  const P = PETS[pet], S = V[pet], it = ITEMS[k], d = k === 'sleep' && S.sleep && S.sleep.quiet ? {lastStart: S.sleep.lastStart, lastEnd: S.sleep.lastEnd} : S[k] || {}, live = !!d.start;
+  const aw = P.cycle ? awakeSince(pet) : 0, af = P.cycle ? awakeFrom(pet) : aw;
+  let lbl, big, sub, kind = '', gap = '';
+    if(live){
+      lbl = `<span class="dot"></span>${it.live}${d.assumed ? ' כנראה' : ''} כבר`;
+      big = `<div class="big" data-since="${d.start}">${dur(Date.now()-d.start)}</div>`;
+      sub = `מ־${clock(d.start)}` + (d.assumed ? (d.cam ? ' · הערכת מצלמה, לא מאומת' : ' · לפי הנחה') : '') + (k === 'sleep' && !d.assumed && sinceCrate(pet, d.start) != null ? ` · ${sinceCrate(pet, d.start) < 60000 ? 'מיד' : words(sinceCrate(pet, d.start))} אחרי הכניסה לכלוב` : '');
+
+    } else if(k === 'sleep' && aw && Date.now() - aw < 6*3600000 && P.cycle && awakeUnknown(pet)){   // nothing shows her awake lately: no awake timer (reduced logging)
+      const seen = awakeSeen(pet);
+      lbl = 'שינה אחרונה שנרשמה';
+      big = `<div class="big txt"><bdi dir="ltr">${clock(aw)}</bdi></div>`;
+      kind = 'unk';
+      sub = `${dayLabel(aw) === 'היום' ? '' : dayLabel(aw) + ' · '}לא נרשמה שינה מאז · נראתה ערה לאחרונה ב־<bdi dir="ltr">${clock(seen)}</bdi> · ייתכן שישנה בלי רישום`;
+    } else if(k === 'sleep' && P.cycle && af > aw && Date.now() - af < 6*3600000){   // seen awake again after an undocumented stretch: count only from there (27.11)
+      lbl = 'נראתה ערה כבר'; kind = 'again'; gap = `בין <bdi dir="ltr">${clock(aw)}</bdi> ל־<bdi dir="ltr">${clock(af)}</bdi> לא תועד`;
+      big = `<div class="big" data-since="${af}">${dur(Date.now()-af)}</div>`;
+      sub = `מ־${clock(af)} · בין <bdi dir="ltr">${clock(aw)}</bdi> ל־<bdi dir="ltr">${clock(af)}</bdi> לא תועד` + (d.lastEnd ? ` · שינה אחרונה שנרשמה: ${words(d.lastEnd-d.lastStart)}` : '');
+    } else if(k === 'sleep' && aw && Date.now() - aw < 6*3600000){   // awake: how long for — it is what decides when she goes back to sleep
+      const ww = P.cycle ? wakeWin(pet) : null;
+      lbl = 'ערה כבר';
+      big = ww ? `<div class="big"><bdi dir="ltr"><span data-since="${ww.hi}">${dur(Date.now()-ww.hi)}</span><small class="rng">–</small><span data-since="${ww.lo}">${dur(Date.now()-ww.lo)}</span></bdi></div>`   /* shorter–longer, read in order */
+        : `<div class="big" data-since="${aw}">${dur(Date.now()-aw)}</div>`;
+      sub = (ww ? `התעוררה בין <bdi dir="ltr">${clock(ww.lo)}</bdi> ל־<bdi dir="ltr">${clock(ww.hi)}</bdi>` : `מ־${clock(aw)}`) + (d.lastEnd ? ` · ישנה לאחרונה ${words(d.lastEnd-d.lastStart)}` : '');
+    } else if(d.lastEnd){
+      lbl = it.lbl;
+      big = `<div class="big txt">${words(d.lastEnd-d.lastStart)}</div>`;
+      sub = `לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>`;
+    } else { lbl = it.lbl; big = `<div class="big none">–</div>`; sub = 'עוד לא נרשם'; }
+  return { lbl, big, sub, kind, gap };
+}
 function renderView(){
   { const ni = document.getElementById('noteIn'); if(ni){ noteDraft[ni.dataset.p] = ni.value; noteFocus = document.activeElement === ni; } }
   V = derive(state);   // also by the clock: an assumed sleep begins a couple of minutes after she goes in, with no tap
   const night = isNight(), slim = night && !nightFull && view === 'now';   // v3: Kochik has a slim night screen too
   document.body.className = document.documentElement.className = 'p-'+pet + (isDark() ? ' night' : '') + (V2 ? ' v2' : '');
+  const smp = simpleOn(), calm = calmShell(slim), home = calmHomeOn(slim, smp);
+  for(const el of [document.body, document.documentElement]){ el.classList.toggle('calmui', calm); el.classList.toggle('calmhome', home); }
+  calmBarPaint(calm && view === 'now' && !smp && !home);
   document.body.classList.toggle('planv', view === 'plan');   // planning is about both dogs together: no dog selector there (owner, 25.11)   // the colours follow the light (20:00 – sunrise); `night` above is the cut-down screen
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.pet===pet || b.dataset.view===view));
   document.querySelectorAll('.seg button[data-pet]').forEach(b => { b.innerHTML = `${PETS[b.dataset.pet].name}<small class="age">${ageText(ageOf(b.dataset.pet))}</small>`; });
-  const smp = simpleOn(), smpLink = view === 'now' && PETS[pet].cycle && !night ? `<button class="lnk smp-set" data-act="simple" data-k="${SIMPLE ? 0 : 1}">${SIMPLE ? 'מסך יונתן פעיל · למסך המלא' : 'מסך יונתן · רישום מהיר'}</button><br>` : '';   // the simple screen: Kishmish, by day
+  const smpLink = view === 'now' && PETS[pet].cycle && !night ? `<button class="lnk smp-set" data-act="simple" data-k="${SIMPLE ? 0 : 1}">${SIMPLE ? 'מסך יונתן פעיל · למסך המלא' : 'מסך יונתן · רישום מהיר'}</button><br>` : '';   // the simple screen: Kishmish, by day
   document.getElementById('dsw').innerHTML = smpLink + `<button class="lnk" data-act="v2">${V2 ? 'עיצוב חדש פעיל · חזרה לעיצוב הקודם' : 'לנסות את העיצוב החדש'}</button>` + (smp ? '' : camSetLinkHTML());   // camera (experimental): the per-device switch — not on the simple screen
   const side = document.getElementById('side'); side.innerHTML = '';
   document.getElementById('main').className = view === 'now' && !slim ? (PETS[pet].cycle ? 'grps' : 'grps solo') : '';
@@ -6223,8 +6627,7 @@ function renderView(){
     if(!it.dur){
       const t = S[k];
       // release 6b: a last-RECORDED time, not elapsed time since the event, when the time after it is not observed
-      const tun = (k === 'pee' || k === 'poop') && tuNewer(pet, k);   // a later elimination at an unknown time: the clock is a range
-      const unc = !tun && P.cycle && t && (k === 'pee' || k === 'poop' || k === 'food') && !coveredSince(pet, t);
+      const { tun, unc } = pointRead(pet, k, t);
       h += `<div class="card item ${nowt} ${openX.has(pet+k) ? 'open' : ''}${unc ? ' unc' : ''}">
         <div class="ic">${ico(k)}</div>
         <div><div class="lbl">${tun ? `מאז ה${it.log} (זמן לא ידוע)` : unc ? (k === 'food' ? 'ארוחה אחרונה שנרשמה' : `${it.log} אחרון שנרשם`) : P.cycle && k === 'food' ? 'מאז הארוחה האחרונה שנרשמה' : hasWhere(k) && unknownLine(pet, k) ? `מאז ה${it.log} האחרון שזמנו ידוע` : it.lbl}</div>   <!-- the clock counts from the last MEAL; a bite is the line under it -->
@@ -6240,32 +6643,7 @@ function renderView(){
       h = h.replace('MOREBTN', '');   // no "עוד" (owner, 25.11): it only ever hid a line or two
     } else {
       const d = k === 'sleep' && S.sleep && S.sleep.quiet ? {lastStart: S.sleep.lastStart, lastEnd: S.sleep.lastEnd} : S[k] || {}, live = !!d.start, tt = todayTotal(pet,k);
-      let lbl, big, sub;
-      if(live){
-        lbl = `<span class="dot"></span>${it.live}${d.assumed ? ' כנראה' : ''} כבר`;
-        big = `<div class="big" data-since="${d.start}">${dur(Date.now()-d.start)}</div>`;
-        sub = `מ־${clock(d.start)}` + (d.assumed ? (d.cam ? ' · הערכת מצלמה, לא מאומת' : ' · לפי הנחה') : '') + (k === 'sleep' && !d.assumed && sinceCrate(pet, d.start) != null ? ` · ${sinceCrate(pet, d.start) < 60000 ? 'מיד' : words(sinceCrate(pet, d.start))} אחרי הכניסה לכלוב` : '');
-
-      } else if(k === 'sleep' && aw && Date.now() - aw < 6*3600000 && P.cycle && awakeUnknown(pet)){   // nothing shows her awake lately: no awake timer (reduced logging)
-        const seen = awakeSeen(pet);
-        lbl = 'שינה אחרונה שנרשמה';
-        big = `<div class="big txt"><bdi dir="ltr">${clock(aw)}</bdi></div>`;
-        sub = `${dayLabel(aw) === 'היום' ? '' : dayLabel(aw) + ' · '}לא נרשמה שינה מאז · נראתה ערה לאחרונה ב־<bdi dir="ltr">${clock(seen)}</bdi> · ייתכן שישנה בלי רישום`;
-      } else if(k === 'sleep' && P.cycle && af > aw && Date.now() - af < 6*3600000){   // seen awake again after an undocumented stretch: count only from there (27.11)
-        lbl = 'נראתה ערה כבר';
-        big = `<div class="big" data-since="${af}">${dur(Date.now()-af)}</div>`;
-        sub = `מ־${clock(af)} · בין <bdi dir="ltr">${clock(aw)}</bdi> ל־<bdi dir="ltr">${clock(af)}</bdi> לא תועד` + (d.lastEnd ? ` · שינה אחרונה שנרשמה: ${words(d.lastEnd-d.lastStart)}` : '');
-      } else if(k === 'sleep' && aw && Date.now() - aw < 6*3600000){   // awake: how long for — it is what decides when she goes back to sleep
-        const ww = P.cycle ? wakeWin(pet) : null;
-        lbl = 'ערה כבר';
-        big = ww ? `<div class="big"><bdi dir="ltr"><span data-since="${ww.hi}">${dur(Date.now()-ww.hi)}</span><small class="rng">–</small><span data-since="${ww.lo}">${dur(Date.now()-ww.lo)}</span></bdi></div>`   /* shorter–longer, read in order */
-          : `<div class="big" data-since="${aw}">${dur(Date.now()-aw)}</div>`;
-        sub = (ww ? `התעוררה בין <bdi dir="ltr">${clock(ww.lo)}</bdi> ל־<bdi dir="ltr">${clock(ww.hi)}</bdi>` : `מ־${clock(aw)}`) + (d.lastEnd ? ` · ישנה לאחרונה ${words(d.lastEnd-d.lastStart)}` : '');
-      } else if(d.lastEnd){
-        lbl = it.lbl;
-        big = `<div class="big txt">${words(d.lastEnd-d.lastStart)}</div>`;
-        sub = `לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>`;
-      } else { lbl = it.lbl; big = `<div class="big none">–</div>`; sub = 'עוד לא נרשם'; }
+      let { lbl, big, sub } = durRead(pet, k);
       const cur = live ? Date.now()-d.start : (d.lastEnd ? d.lastEnd-d.lastStart : 0);
       if(tt > cur + 60000) sub += ` · סה״כ היום <span data-total="${k}">${words(tt)}</span>` + (k === 'sleep' && P.cycle && nightPart(pet) >= 60000 ? ` · כולל ${words(nightPart(pet))} מהלילה` : '');
       if(k === 'crate' && live && P.cycle && CRATES[crateAt(pet, Date.now())]) sub += ` · ${CRATES[crateAt(pet, Date.now())]}`;
@@ -6293,6 +6671,7 @@ function renderView(){
     }
     return h;
   };
+  if(!P.cycle && home){ const m = document.getElementById('main'); m.className = 'home'; m.innerHTML = homeHTML(pet, { medHTML }); camsWatch(); camjSub(); return; }
   if(!P.cycle && slim){ document.getElementById('main').innerHTML = nightCardsHTML(pet, tileOf, ''); return; }   // v3: Kochik's night screen
   if(!P.cycle){
     // By topic, each in its own box (the owner's grouping): food and water · pee and poop · medicines and ear gel · vomiting.
@@ -6319,6 +6698,7 @@ function renderView(){
             : `<b>יוצאים לחצץ?</b>${slim ? '' : tryNowHTML(pet)}<small>${uw && uw.n >= 3 ? `בדרך כלל עושה פיפי תוך ${words(uw.ms)}` : 'השעון מודד כמה זמן לקח ומה יצא'}${lastOutingText(pet)}</small>`}</span>
           <span class="rt-a"><button class="go" data-act="dur" data-k="gravel">${ITEMS.gravel.start}</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button></span></div>`)
       + pvRowHTML(pet);   // §18c: the completed visit's question, right under the gravel card (also on the night screen)
+    if(home){ const m = document.getElementById('main'); m.className = 'home'; m.innerHTML = homeHTML(pet, { gravelCard: gravelRow.replace(pvRowHTML(pet), '') }); camsWatch(); camjSub(); return; }
     if(slim){ camsWatch(); side.innerHTML = alertsHTML(pet) + nightRecheckHTML(pet) + sleepAskHTML(pet); /* v3 validation S5: no advice line on the slim night screen */ document.getElementById('main').innerHTML = nightCardsHTML(pet, tileOf, gravelRow); return; }
     h += sec('1', 'כלוב', tap.includes('crate'), tileOf('crate'), 'crate');
     const pottySec = sec('2 · 5', 'צרכים', tap.includes('pee') || !!rt, gravelRow + gravelRatesHTML(pet) + tileOf('pee') + tileOf('poop'), 'potty');

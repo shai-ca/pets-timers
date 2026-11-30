@@ -44,6 +44,12 @@ for path in sorted(glob.glob(os.path.join(here, 'cases', '*.js'))):
     # keeps internally but no longer says. What the app says and holds back is covered by crateactive.js, with it on.
     if re.search(r'^// @crate-estimate', case, re.M): page = page.replace(EST, 'let CRATE_LIVE_UNKNOWN = false;')
     page = page.replace(V2_READ, 'V2 = false; /*v2read*/')   # the plain copy is the old design; the .v2 copy below forces the new one
+    # the calm home (the simplified layer of the new design) is off in a case unless it asks for it: `// @calm`
+    CALM_DECL = 'let CALM = true;'
+    assert CALM_DECL in page, 'the calm switch line changed; update tests/build.py'
+    wants_calm = bool(re.search(r'^// @calm', case, re.M))
+    if wants_calm: page = page.replace('V2 = false; /*v2read*/', 'V2 = true; /*v2read*/')
+    else: page = page.replace(CALM_DECL, 'let CALM = false;')
     page = page.replace('</body>', '<script>\n' + lib + '\n</script>\n<script>\n' + case + '\n</script></body>')
     open(os.path.join(out, os.path.basename(path)[:-3] + '.html'), 'w', encoding='utf-8').write(page)
     # Every case runs again in the new design (the switch forced on), so both designs keep every action working.

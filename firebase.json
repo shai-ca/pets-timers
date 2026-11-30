@@ -13,6 +13,7 @@
       "BACKLOG.md",
       "firestore.rules",
       "tests/**",
+      "tools/**",
       "deploy.sh",
       "preview.sh",
       "preview/**"
