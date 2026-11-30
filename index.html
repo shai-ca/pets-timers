@@ -1324,7 +1324,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // 10 = a camera sighting outside the crate (or Kochik's) no longer supersedes the camera's "not in the crate" reading (camCN).
 // 11 = one consolidated per-dog sighting (dogLoc) shown as the current place; an empty frame never replaces a sighting.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
-const LOGIC_VERSION = 14;
+const LOGIC_VERSION = 15;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -1547,7 +1547,7 @@ const camUnc = e => !!(e && e.cam && e.cam.unc && /^cams?:/.test(e.id || ''));
 function sleepSamples(p, log, now){
   const L = log.filter(e => e.p===p && !isTU(e)), stays = L.filter(e => e.k==='crate' && !camUnc(e)), out = [];   // an uncertain camera time never teaches timing
   const setupPts = L.filter(x => SETUP_PT[x.k]).flatMap(x => x.end != null ? [x.t, x.end] : [x.t]);
-  for(const s of L.filter(e => e.k==='sleep' && !e.a)){
+  for(const s of L.filter(e => e.k==='sleep' && !e.a && !e.su)){
     const c = stays.filter(x => x.t <= s.t && (x.end == null ? now : x.end) >= s.t).sort((x,y) => x.t-y.t).pop(); if(!c) continue;
     const start = Math.max(c.t, ...L.filter(x => x.k==='cry' && x.end != null && x.end <= s.t && x.end >= c.t).map(x => x.end), ...L.filter(x => AWAKE_PT[x.k] && x.t >= c.t && x.t <= s.t).map(x => x.t), ...setupPts.filter(t => t >= c.t && t <= s.t));
     const lat = s.t - start;
@@ -1753,7 +1753,7 @@ function episodes(p, from, to, opts){
     : e.t <= b && (e.end == null ? now : e.end) >= a);
   const out = [];
   for(const x of sp){
-    const src = x.assumed ? 'estimated' : (ent.get(x.id) || {}).a ? 'mixed' : 'marked', piece = {t: x.t, end: x.end, src};
+    const src = x.assumed ? 'estimated' : (ent.get(x.id) || {}).a || (ent.get(x.id) || {}).su ? 'mixed' : 'marked', piece = {t: x.t, end: x.end, src};
     const l = out[out.length-1], lEnd = l ? (l.end == null ? Infinity : l.end) : 0;
     // a MARKED waking (the end of a sleep entry, also "התעוררה" on an estimate) is evidence she woke: never merged across
     const lp = l && l.pieces[l.pieces.length-1], woke = !!(lp && lp.src !== 'estimated' && lp.end != null && lp.end === lEnd);
@@ -2614,6 +2614,7 @@ function tapPoint(p, k, t, sure, extra){
     else if(hasType(p, k) && e.id && !e.q) typeSheet(e.id);   // vomiting: straight to "of what?"; a poop with its place given: "what was it like?"
   });
 }
+let QUICK_STOP = 60000;   // let: tests that tap start and stop back to back set it to 0 (tests/lib.js)
 function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("she went in 10 minutes ago and is still there")
   const now = Date.now(), running = !!(V[p][k] && V[p][k].start) && !(k === 'sleep' && sleepQuiet(p)), sl = V[p].sleep;
   // §18c: "יצאנו לחצץ" while the camera shows an open gravel visit = that visit: the outing starts at its t_start (one outing)
@@ -2624,6 +2625,16 @@ function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("
     if(pd){ camjAsk(pd, x => { tapDur(p, k, undefined, true); const o = state.log.filter(e => e.p === p && e.k === 'crate').sort((a, b) => a.t - b.t).pop();
       if(o) commit('', () => { const n = state.log.find(e => e.id === o.id); if(n) n.cam = { ...(n.cam || {}), ...(running ? { out: x.event_id, ot: x.ts, olo: x.lo, ohi: x.hi } : { in: x.event_id, it: x.ts, ilo: x.lo, ihi: x.hi }), src: 'manual' }; }, { quiet: true, cam: true }); }); return; }
   }
+  // 30.11 (her 16:10 sleeps of 4 and 7 seconds): a stop seconds after the start is almost always a second tap, not the event
+  if(running && !at && !camOk && V[p][k].start && now - V[p][k].start < QUICK_STOP && !(k === 'sleep' && sl.assumed)){
+    const st = V[p][k].start;
+    sh.innerHTML = `<h3>${PETS[p].name} · ${ITEMS[k].stop}?</h3><div class="sub" style="font-size:14.5px;margin-bottom:18px">״${ITEMS[k].start}״ נרשם רק לפני ${Math.max(1, Math.round((now - st) / 1000))} שניות.</div>
+      <div class="foot"><button class="btn" id="cancel">לא, להשאיר</button><button class="btn" id="del">למחוק את הרישום</button><button class="btn primary" id="ok">כן, ${ITEMS[k].stop}</button></div>`;
+    sh.querySelector('#cancel').onclick = close;
+    sh.querySelector('#del').onclick = () => { close(); commit(`${PETS[p].name} · נמחק`, () => { state.log = state.log.filter(e => !(e.p === p && e.k === k && e.end == null && e.t === st)); }); };
+    sh.querySelector('#ok').onclick = () => { close(); tapDur(p, k, undefined, true); };
+    bg.classList.add('show'); return;
+  }
   if(running && !at) commit(`${PETS[p].name} · ${ITEMS[k].stop}`, () => {
     // waking from a sleep the app only assumed: now it is known, so it becomes a real entry
     if(k === 'sleep' && sl.assumed) state.log.push({p, k, t: sl.start, end: Math.max(now, sl.start + 1), a: 1});   // `a`: its start was the app's estimate, not hers
@@ -2632,6 +2643,9 @@ function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("
   else commit(`${PETS[p].name} · ${ITEMS[k].start}`, () => {
     if(running) stopDur(p, k, at);          // starting "earlier" while one is running: close that one first
     if(k === 'crate') endGravel(p, at || now);
+    // 30.11 (her list: the pen timer from 15:54 stayed open through two crate stays, so the app kept saying "in the pen"):
+    // going into the crate takes her out of the pen or the carrier
+    if(k === 'crate' && PETS[p].cycle) for(const o of ['pen', 'carrier']) if(state.log.some(e => e.p === p && e.k === o && e.end == null && e.t <= (at || now))) stopDur(p, o, at || now);
     // A carrier walk or the pen takes her out of the crate at its start — a sleep goes on (she may sleep in the carrier).
     if((k === 'carrier' || k === 'pen') && PETS[p].cycle) stopDur(p, 'crate', at || now);
     // Going out to the gravel means she is out of the crate and awake: both end at that moment.
@@ -3095,7 +3109,7 @@ const NIGHT_AWAKE_PAD = 5*60000;   // initial value (owner, 27.11): "a few minut
 const isNightAt = t => { const h = (new Date(t).getHours() + (FAKE_HOUR != null ? FAKE_HOUR - new Date().getHours() + 24 : 0)) % 24; return h >= NIGHTS.screen.from || h < NIGHTS.screen.to; };
 const AWAKE_SEEN_KINDS = {gravel:1, cry:1};   // durations that are documented activity from start to end
 function awakeIvs(p, a, b){   // [{a, b, k:'seen'|'inf', at}] overlapping [a, b] (clipped); `at` = the sign it rests on
-  const now = Date.now(), out = [], add = (x, y, k, at) => { x = Math.max(x, a); y = Math.min(y, b, now); if(y > x) out.push({a:x, b:y, k, at: Math.max(at, a)}); };
+  const here = camCrateNow(p), now = Date.now(), out = [], add = (x, y, k, at, moved) => { x = Math.max(x, a); y = Math.min(y, b, now, here && !moved ? here.since : now); if(y > x) out.push({a:x, b:y, k, at: Math.max(at, a)}); };
   const sign = x => isNightAt(x) ? add(x - NIGHT_AWAKE_PAD, x + NIGHT_AWAKE_PAD, 'inf', x) : add(x, x + AWAKE.seen, 'inf', x);
   for(const e of state.log){
     if(e.p !== p || !MEANINGFUL[e.k] || isTU(e) || e.t > now) continue;
@@ -3103,7 +3117,7 @@ function awakeIvs(p, a, b){   // [{a, b, k:'seen'|'inf', at}] overlapping [a, b]
     sign(e.t); if(e.end != null && e.end <= now) sign(e.end);
   }
   for(const x of V[p].spans) if(x.end != null && x.end <= now) sign(x.end);   // a waking
-  for(const x of camMoves(p)) add(x.from, x.to + MOVE_FRESH, 'seen', x.from);   // moving in the crate; no hours of "awake" after it
+  for(const x of camMoves(p)) add(x.from, x.to + MOVE_FRESH, 'seen', x.from, true);   // moving in the crate; no hours of "awake" after it
   return out;
 }
 // awakeFrom(p): the start of the latest UNBROKEN chain of awake signs that still reaches now (observed or inferred
@@ -3345,6 +3359,14 @@ function unknownLine(p, k){
   const l = lastElim(p, k); if(!l || l.exact || Date.now() - l.u.t > 24*3600000) return '';
   return `<div class="sub hint tuline"><b>ה${ITEMS[k].log} האחרון שאושר: בזמן לא ידוע</b> · ${tuText(l.u)}${WHERE[l.u.w] ? ' · ' + WHERE[l.u.w] : ''}. השעון מראה טווח: לפחות ולכל היותר.</div>`;
 }
+// ASLEEP NOW, ONSET UNKNOWN (owner, 30.11: she found her asleep and did not know since when). A running sleep from the
+// moment it was confirmed, flagged `su`: counted only from then (a true lower bound), never used to learn how long she
+// takes to fall asleep or how long naps last, and said as "start unknown". Nothing earlier is filled in.
+function sleepUnknownStart(p){
+  const now = Date.now();
+  commit(`${PETS[p].name} · ישנה (לא ידוע ממתי)`, () => { const ne = newStay(p, 'sleep', now); ne.su = 1; state.log.push(ne); });
+}
+const sleepSU = p => { const st = V && V[p] && V[p].sleep && V[p].sleep.start; return !!st && state.log.some(e => e.p === p && e.k === 'sleep' && e.end == null && e.t === st && e.su); };
 function endDurAt(p, k, ts){   // "woke up / came out 10 minutes ago"
   const t = Math.min(ts, Date.now());
   const sl = V[p].sleep;
@@ -3504,7 +3526,7 @@ function gravelMiss(p, now = Date.now()){
   }
   return false;
 }
-const inPen = p => !!(V && V[p] && V[p].pen && V[p].pen.start);
+const inPen = p => !!(V && V[p] && V[p].pen && V[p].pen.start) && !camCrateNow(p);
 const penFirst = p => !!PETS[p].cycle && (inPen(p) || gravelMiss(p));
 const restWords = p => inPen(p) ? 'אפשר לתת לה לנוח בגדר' : gravelMiss(p) ? 'לנוח או לשחק בגדר' : 'לנוח, בכלוב או בגדר';
 
@@ -3525,9 +3547,17 @@ function gravelSeen(p, now = Date.now()){
 }
 const gravelHere = p => { const g = gravelSeen(p); return !!(g && g.holds); };
 const HERE_TODO = 'כלב בחצץ עכשיו לפי CAM3 · אם זו היא, אין צורך להוציא אותה';
+// WHO IT PROBABLY IS, FROM THE LIST (owner, 30.11 18:44: her gravel timer and her pee at 18:42, CAM3 saw a dog at 18:43, the
+// app said "not identified"). CAM3 is the only camera both dogs reach. Her running gravel timer while Kochik has none = it is
+// probably her, said as the list's inference, never as recognised in the picture. Both timers, or none: unidentified.
+function gravelWho(p, g){
+  const o = p === 'kishmish' ? 'kochik' : 'kishmish', run = d => { const x = V && V[d] && V[d].gravel; return !!(x && x.start && x.start <= g.to + 60000); };
+  return run(p) && !run(o) ? { p, since: V[p].gravel.start } : null;
+}
 function gravelLocText(p, now){
   const g = gravelSeen(p, now); if(!g) return '';
-  return `כנראה <b>בחצץ</b> · CAM3 רואה שם כלב, לפני <span data-words="${g.to}">${words(now - g.to)}</span> · לא זוהה איזו מהן${g.view !== 'aligned' ? ' · זווית המצלמה לא אומתה' : ''}${V[p].crate && V[p].crate.start ? ' · ברשימה רשום כלוב' : ''}`;
+  const who = gravelWho(p, g);
+  return `כנראה <b>בחצץ</b> · CAM3 רואה שם כלב, לפני <span data-words="${g.to}">${words(now - g.to)}</span> · ${who ? `כנראה ${PETS[p].name}: ברשימה בחצץ מ־<bdi dir="ltr">${clock(who.since)}</bdi> (לא זוהתה בתמונה)` : 'לא זוהה איזו מהן'}${g.view !== 'aligned' ? ' · זווית המצלמה לא אומתה' : ''}${V[p].crate && V[p].crate.start ? ' · ברשימה רשום כלוב' : ''}`;
 }
 function gravelWasText(p, now){   // just after: where a dog was, never where she is
   const x = p === 'kishmish' ? CAM_PRES[CAM_PRES.length - 1] : null;
@@ -3677,16 +3707,48 @@ function camExitAfter(since){   // an unrejected camera exit after `since` (as `
   if(typeof CAMJ === 'undefined' || !CAMJ.ready) return null; const now = Date.now();
   return CAMJ.ev.filter(e => e.status === 'active' && e.kind === 'crate_exit' && !e.disputed_by_labels && e.ts > since && now - e.ts <= CAMJ_TTL && !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected')).sort(byTs).pop() || null;
 }
+// ---- WHERE THE CAMERA SAYS SHE PROBABLY IS NOW (owner, 30.11 18:14: "unknown · pen since 15:54" an hour and a half after
+// the crate camera saw her go in and while it still held her there). ONE rule, read by the state, the awake time, the pen
+// words, the routine line and the picture choice. It writes nothing: the journal stays as it is, the entry stays unanswered.
+// NO TIME LIMITS — the order of two kinds of evidence:
+//  the list's sign: a moment it had her outside the crate (an outside timer's start — running or not —, a gravel / carrier /
+//  pen / crate end, a potty trip). It speaks for that moment; a running timer is not proof she is still there.
+//  the camera's ARRIVAL: an entry it reported (the crate was seen empty, then occupied — the camera side emits no entry
+//  without that), not answered "no", and its published reading now still "positive" or "uncertain" (the held stay).
+// An arrival AFTER the latest sign wins. Without a new arrival the camera adds no claim here: a crate that simply stays
+// occupied after she was listed out can be the other dog (14 of 30 such gravel timers in 8 days), so the older rules stand
+// (they show the disagreement). Measured 30.11: when she did leave, the crate read empty within 62 s of the tap.
+const HERE_OUTSIDE = {pee:1, poop:1, none:1, play:1, gravel:1, carrier:1, pen:1};   // a meal or water does not say where she was
+function listOutsideAt(p){
+  let at = 0; const now = Date.now(), S = V[p] || {};
+  for(const k of ['gravel', 'pen', 'carrier']) if(S[k] && S[k].start) at = Math.max(at, S[k].start);
+  for(const e of state.log){
+    if(e.p !== p || isTU(e) || e.t > now) continue;
+    const ended = e.end != null && e.end <= now ? e.end : 0;
+    if(e.k === 'crate'){ at = Math.max(at, ended); continue; }
+    if(HERE_OUTSIDE[e.k]) at = Math.max(at, e.t, e.k === 'gravel' || e.k === 'carrier' || e.k === 'pen' ? ended : 0);
+  }
+  return at;
+}
+function camCrateNow(p){
+  if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
+  const S = V[p], now = Date.now(); if((S.crate || {}).start || (S.sleep || {}).start) return null;
+  const st = CAMS.status, cn = st && st.crate_now;
+  if(!cn || !camjCamOk() || typeof cn.capture_ts !== 'number' || cn.capture_ts > now || now - cn.capture_ts > 5*60000 || (cn.status !== 'positive' && cn.status !== 'uncertain')) return null;
+  const last = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && !camjCtx(e) && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs).pop();
+  if(!last || last.kind !== 'crate_entry' || (camjDec(last.event_id) && camjDec(last.event_id).d === 'rejected') || !(last.ts > listOutsideAt(p))) return null;
+  return { since: last.ts, fresh: cn.status === 'positive' };
+}
 function currentState(p){
   const mk = (state, basis, since, x) => ({state, basis, since: since || 0, conflicts: [], occ: null, awake: null, ...(x || {})});
   if(!PETS[p] || !V || !V[p]) return mk('unknown', 'none', 0);
   const S = V[p], now = Date.now(), sl = S.sleep || {}, cr = S.crate || {};
-  if(!PETS[p].cycle) return sl.start ? mk('asleep', 'logged', sl.start) : mk('unknown', 'none', 0);   // Kochik: only a marked sleep is known
+  if(!PETS[p].cycle) return sl.start ? mk('asleep', 'logged', sl.start, {su: sleepSU(p)}) : mk('unknown', 'none', 0);   // Kochik: only a marked sleep is known
   const cam = p === CAMJ_P && typeof camjInferNow === 'function', rd = cam ? camNowReading() : null;
   const entry = (k, t) => state.log.find(e => e.p===p && e.k===k && e.t===t && e.end == null);
   if(sl.start && !sl.quiet){
     const e = !sl.assumed && entry('sleep', sl.start);
-    const r = mk('asleep', sl.assumed ? (sl.cam ? 'camera-unconfirmed' : 'inferred') : e && e.cam ? 'camera-confirmed' : 'logged', sl.start, {occ: cr.start ? 'in' : null});
+    const r = mk('asleep', sl.assumed ? (sl.cam ? 'camera-unconfirmed' : 'inferred') : e && e.cam ? 'camera-confirmed' : 'logged', sl.start, {occ: cr.start ? 'in' : null, su: !sl.assumed && sleepSU(p)});
     const x = cam && camExitAfter(Math.max(sl.start, cr.start || 0)), neg = cr.start && rd && rd.occ === 'out' && rd.t > sl.start;
     if(x) r.conflicts.push({src:'camera', state:'out', t:x.ts, conf: x.source === 'owner_label'}); else if(neg) r.conflicts.push({src:'camera', state:'out', t:rd.t});
     // an unconfirmed sleep (the app's assumption / a camera estimate) against the camera seeing her elsewhere: unknown
@@ -3710,6 +3772,8 @@ function currentState(p){
   const camIn = lab ? {t: lab, basis:'camera-confirmed', src:'label', fresh: !!(rd && rd.occ === 'in')}
     : pe && !peNeg ? {t: peT, basis:'camera-unconfirmed', src:'live', fresh: !!(rd && rd.occ === 'in'), n: pe.epN || 1}
     : rd && rd.occ === 'in' ? {t: 0, basis:'camera-unconfirmed', src:'now', fresh: true} : null;
+  const here = camCrateNow(p);   // newer camera evidence than the list's: she is PROBABLY in the crate (not recorded)
+  if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
   if(run && camIn) return mk('unknown', 'logged', Math.max(run.t, camIn.t), {occ: camIn.fresh ? 'in' : null, conflicts: [{src:'journal', state:'out', what: run.k, t: run.t}, {src:'camera', state:'in_crate', t: camIn.t, conf: camIn.basis === 'camera-confirmed'}]});
   if(camIn) return mk('in_crate', camIn.basis, camIn.t, {occ:'in', src: camIn.src, fresh: camIn.fresh, ...(camIn.n > 1 ? {n: camIn.n} : {})});
   if(peNeg && !run) return mk('unknown', 'camera-unconfirmed', peT, {occ: null, conflicts: [{src:'camera', state:'in_crate', t: peT, what:'entry'}, {src:'camera', state:'out', t: rd.t, what:'now'}]});
@@ -3745,8 +3809,10 @@ function actualText(cs){
     const c = C.state === 'out' ? `לא בכלוב (${at(C.t)}${C.conf ? ', מהתיוג שלך' : ', לא אושר'})` : `בכלוב${C.t ? ` מ־${at(C.t)}` : ''} (${C.conf ? 'מהתיוג שלך' : 'לא אושר'})`;
     return `לא ידוע · ברישום: ${j} · המצלמה: ${c}`;
   }
+  if(cs.state === 'asleep' && cs.su) return `ישנה · לא ידוע ממתי (נמצאה ישנה ב־${at(cs.since)})`;
   if(cs.state === 'asleep') return `${cs.basis === 'logged' || cs.basis === 'camera-confirmed' ? 'ישנה' : 'כנראה ישנה'} מ־${at(cs.since)} · ${cs.basis === 'logged' ? 'נרשם' : cs.basis === 'camera-confirmed' ? 'מהמצלמה, אושר' : cam || 'לפי הנחה'}${cs.conflicts.length ? ` · המצלמה זיהתה יציאה ב־${at(cs.conflicts[0].t)}` : ''}`;
   if(cs.state === 'in_crate'){
+    if(cs.listed) return `כנראה בכלוב${cs.src === 'live' ? ` מ־${at(cs.since)}` : ''} · ${cam} · ברשימה עדיין רשום: ${cs.listed.k === 'gravel' ? 'בחצץ' : cs.listed.k === 'pen' ? 'בגדר' : 'במנשא'} מ־${at(cs.listed.t)}`;
     if(cs.src === 'label') return `בכלוב מ־${at(cs.since)} · לפי התיוג שלך במצלמה · לא ידוע אם ישנה`;
     if(cs.src === 'now') return `נראית בכלוב עכשיו · ${cam}`;
     const nn = cs.n > 1 ? ` (${cs.n} זיהויים)` : '';
@@ -3779,7 +3845,7 @@ function guidance(p){
   if(cs.state === 'out' && cs.awake && !g.stale) return g;                        // awake out of the crate: the plan fits
   const wb = cs.state === 'asleep' && wakeBy(p); if(wb && wb.past && !wb.unc && !wb.iv) return g;     // safety: "כדאי להעיר אותה" speaks (not from an unobserved gap)
   const step = CYCLE[r.i].n, at = t => `<bdi dir="ltr">${clock(t)}</bdi>`;
-  g.planned = g.stale ? `השלב האחרון שנרשם: ${step}, ${at(r.t)}` : `בשגרה: ${step} מ־${at(r.t)}`; g.actual = `בפועל: ${actualText(cs)}`;
+  g.planned = g.stale || (cs.state === 'in_crate' && cs.basis === 'camera-unconfirmed') ? `השלב האחרון שנרשם: ${step}, ${at(r.t)}` : `בשגרה: ${step} מ־${at(r.t)}`; g.actual = `בפועל: ${actualText(cs)}`;
   const cont = g.stale ? 'קודם לחצץ, ואז ממשיכים בשגרה לפי מה שיצא' : `ממשיכים בשגרה מ״${step}״`;
   if(cs.state === 'asleep'){
     g.mode = 'rest';
@@ -6093,6 +6159,7 @@ function obsKeep(screen, m, d){
 const CAM_CTX = [['gravel', 'gravel'], ['crate', 'crate'], ['pen', 'puppy_pen']];   // [journal timer, camera place]
 const CAM_CTX_SLACK = 2*60000;   // she is often logged a little after she got there
 function camContext(p){
+  const here = typeof V !== 'undefined' && V[p] ? camCrateNow(p) : null; if(here) return { loc: 'crate', since: here.since };
   const S = (typeof V !== 'undefined' && V[p]) || {};
   const on = CAM_CTX.filter(([k]) => S[k] && S[k].start).map(([k, loc]) => ({ loc, since: S[k].start })).sort((a, b) => b.since - a.since);
   return on[0] || null;
@@ -6698,7 +6765,16 @@ function durRead(pet, k){
   const P = PETS[pet], S = V[pet], it = ITEMS[k], d = k === 'sleep' && S.sleep && S.sleep.quiet ? {lastStart: S.sleep.lastStart, lastEnd: S.sleep.lastEnd} : S[k] || {}, live = !!d.start;
   const aw = P.cycle ? awakeSince(pet) : 0, af = P.cycle ? awakeFrom(pet) : aw;
   let lbl, big, sub, kind = '', gap = '';
-    if(live){
+  const here = !live && (k === 'sleep' || k === 'crate') ? camCrateNow(pet) : null;
+    if(here && k === 'crate'){   // not a running timer: nothing is recorded until the question is answered
+      lbl = 'לפי המצלמה: כנראה בכלוב'; kind = 'unk';
+      big = `<div class="big txt"><bdi dir="ltr">${clock(here.since)}</bdi></div>`;
+      sub = `כניסה שזוהתה · לא אושר, לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>` : ''}`;
+    } else if(live && k === 'sleep' && sleepSU(pet)){
+      lbl = `<span class="dot"></span>${it.live}`; kind = 'unk';
+      big = `<div class="big txt">לא ידוע ממתי</div>`;
+      sub = `נמצאה ישנה ב־${clock(d.start)} · לפחות <span data-words="${d.start}">${words(Date.now()-d.start)}</span>`;
+    } else if(live){
       lbl = `<span class="dot"></span>${it.live}${d.assumed ? ' כנראה' : ''} כבר`;
       big = `<div class="big" data-since="${d.start}">${dur(Date.now()-d.start)}</div>`;
       sub = `מ־${clock(d.start)}` + (d.assumed ? (d.cam ? ' · הערכת מצלמה, לא מאומת' : ' · לפי הנחה') : '') + (k === 'sleep' && !d.assumed && sinceCrate(pet, d.start) != null ? ` · ${sinceCrate(pet, d.start) < 60000 ? 'מיד' : words(sinceCrate(pet, d.start))} אחרי הכניסה לכלוב` : '');
@@ -7109,7 +7185,7 @@ function sinceCrate(p, t){
   const c = state.log.filter(e => e.p===p && e.k==='crate' && e.t <= t && (e.end == null || t <= e.end)).pop();
   return c ? t - c.t : null;
 }
-const afterCrate = (p, e) => { const d = e.k === 'sleep' && !e.assumed ? sinceCrate(p, e.t) : null; return d == null ? '' : ` · נרדמה ${d < 60000 ? 'מיד' : words(d)} אחרי הכניסה לכלוב`; };
+const afterCrate = (p, e) => { const d = e.k === 'sleep' && !e.assumed && !e.su ? sinceCrate(p, e.t) : null; return d == null ? '' : ` · נרדמה ${d < 60000 ? 'מיד' : words(d)} אחרי הכניסה לכלוב`; };
 // Two numbers worth knowing, from the last 7 days: how often she usually pees (gaps between pees,
 // nights and long breaks left out) and how long after a meal she usually poops. Shown under the tiles
 // once there is enough data to mean something.
@@ -8488,8 +8564,12 @@ document.getElementById('shell').addEventListener('click', e => {
     if(d) askAgain(d, ITEMS[k].log, ask); else ask();
   }
   else if(a==='dur'){
-    const running = !!V[pet][k].start;
-    askWhen(`${PETS[pet].name} · ${running ? ITEMS[k].stop : ITEMS[k].start} — מתי?`, ts => running ? (ts ? endDurAt(pet, k, ts) : tapDur(pet, k)) : tapDur(pet, k, ts));
+    // 30.11 (her 16:10 taps): a QUIET crate stretch is not a running sleep. Reading it as one asked "התעוררה — מתי?" under
+    // a "נרדמה" button, and an earlier time wrote a finished estimated sleep. Same rule as tapDur.
+    const running = !!V[pet][k].start && !(k === 'sleep' && sleepQuiet(pet));
+    askWhen(`${PETS[pet].name} · ${running ? ITEMS[k].stop : ITEMS[k].start} — מתי?`, ts => running ? (ts ? endDurAt(pet, k, ts) : tapDur(pet, k)) : tapDur(pet, k, ts),
+      k === 'sleep' && !running && PETS[pet].cycle ? `<div class="sub" style="margin-bottom:8px"><button class="lnk" id="suGo">ישנה עכשיו, לא ידוע ממתי</button></div>` : '');
+    const su = sh.querySelector('#suGo'); if(su) su.onclick = () => { close(); sleepUnknownStart(pet); };
   }
   else if(a==='edit') k === 'weight' ? weightSheet(pet) : openSheet(pet, k);
   else if(a==='med'){ if(medsOf(pet)[k]) openMedSheet(pet, k); else setMed(pet, k, Date.now()); }

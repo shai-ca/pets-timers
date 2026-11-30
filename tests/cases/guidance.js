@@ -32,16 +32,22 @@
       const r0 = JSON.stringify(routine(p)), n0 = roundStarts(p).length; log0 = JSON.stringify(state.log);
       camSet([E('c1', 'crate_entry', now - 4*MIN)], 'positive'); cs = currentState(p);
       ok(tag + 'C. fresh positive + a live entry: in_crate, camera-unconfirmed, fresh', cs.state === 'in_crate' && cs.basis === 'camera-unconfirmed' && cs.fresh && cs.since === now - 4*MIN);
-      ok(tag + 'C. "בשגרה: משחק" · "בפועל: נראית בכלוב … לפי המצלמה, לא אושר"; box: if she sleeps, leave her; approve in the crate card', gd().querySelector('.gd-p').textContent.startsWith('בשגרה: משחק') && gda().includes('נראית בכלוב מ־') && gda().includes('לפי המצלמה, לא אושר') && what().includes('אם היא בכלוב ונרדמה, אפשר להשאיר אותה') && what().includes('לענות לשאלה מהמצלמה') && $q('.nowtop .nt-c [data-camans]') && !what().includes('זמן משחק'));
+      // 30.11 (owner, 18:14 screen): with the camera's crate entry newer than the list, the routine stage is the last RECORDED one, not "now"
+      ok(tag + `C. "השלב האחרון שנרשם: משחק" · "בפועל: … בכלוב … לא אושר" ("${gd().querySelector('.gd-p').textContent}" | "${gda()}"); box: if she sleeps, leave her; approve in the crate card`, gd().querySelector('.gd-p').textContent.startsWith('השלב האחרון שנרשם: משחק') && gda().includes('בכלוב') && gda().includes('לא אושר') && what().includes('אם היא בכלוב ונרדמה, אפשר להשאיר אותה') && what().includes('לענות לשאלה מהמצלמה') && $q('.nowtop .nt-c [data-camans]') && !what().includes('זמן משחק'));
       ok(tag + 'C. the camera never advances the routine, adds no round, writes nothing', JSON.stringify(routine(p)) === r0 && roundStarts(p).length === n0 && JSON.stringify(state.log) === log0);
       camSet([], 'positive'); cs = currentState(p);
       ok(tag + 'C. a fresh positive reading alone (a visit already answered): "נראית בכלוב עכשיו", still no cycle', cs.state === 'in_crate' && cs.src === 'now' && gda().includes('נראית בכלוב עכשיו') && JSON.stringify(routine(p)) === r0 && roundStarts(p).length === n0);
       // the camera entry after a door-open visit decision: no session, no cycle
       camSet([E('c2', 'crate_entry', now - 6*MIN)], null); CAMJ.fbLocal['c2'] = { d: 'visit', at: now - 5*MIN }; setState(state); render();
       ok(tag + 'C. a visit decision: no pending entry, no cycle, nothing written', !camjPendingEntry() && JSON.stringify(routine(p)) === r0 && roundStarts(p).length === n0 && JSON.stringify(state.log) === log0);
-      // D. conflict: the journal has her at the gravel, the camera has her in the crate → unknown, both shown
+      // D. 30.11 (owner): the camera SAW her enter the crate 5 min ago, after the gravel timer started 12 min ago: the newer
+      // observed arrival wins (CAM1 is hers alone); the list's place is still shown, nothing is written
       camSet(null, null); seed([{ ...K0, k:'crate', t: now - 3*HOUR, end: now - 2*HOUR }, { ...K0, k:'gravel', t: now - 12*MIN }]);
       camSet([E('c3', 'crate_entry', now - 5*MIN)], 'positive'); cs = currentState(p);
+      ok(tag + `D. newer observed crate entry: in the crate by the camera, unconfirmed; the list's gravel still shown ("${gda()}")`, cs.state === 'in_crate' && cs.basis === 'camera-unconfirmed' && cs.since === now - 5*MIN && gda().includes('לא אושר') && gda().includes('בחצץ') && state.log.length === 2);
+      // D2. a REAL conflict stays unknown: the camera's entry is OLDER than the gravel start (she was taken out after it) but the crate still reads occupied
+      camSet(null, null); seed([{ ...K0, k:'crate', t: now - 3*HOUR, end: now - 2*HOUR }, { ...K0, k:'gravel', t: now - 12*MIN }]);
+      camSet([E('c3', 'crate_entry', now - 20*MIN)], 'positive'); cs = currentState(p);
       ok(tag + 'D. gravel running + camera in the crate: unknown, both in conflicts, occupancy from the fresh camera', cs.state === 'unknown' && cs.conflicts.length === 2 && cs.conflicts[0].src === 'journal' && cs.conflicts[0].what === 'gravel' && cs.conflicts[1].src === 'camera' && cs.occ === 'in');
       ok(tag + 'D. both shown: "ברישום: בחצץ … · המצלמה: בכלוב … (לא אושר)"; the box says they disagree', guidance(p).mode === 'unknown' && gda().includes('ברישום: בחצץ') && gda().includes('המצלמה: בכלוב') && gda().includes('לא אושר') && what().includes('הרישום והמצלמה לא מסכימים'));
       camSet(null, null); seed([{ ...K0, k:'pee', t: now - 50*MIN, w:'gravel' }, { ...K0, k:'crate', t: now - 40*MIN }]);

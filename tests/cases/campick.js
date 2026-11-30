@@ -21,7 +21,8 @@
   ok('incident: the crate picture does not place her', dogLoc('kishmish').status !== 'seen' && !dogLoc('kishmish').loc);
   const row = crateCamRowHTML('kishmish', 'img');
   ok('incident: the card says there is no current gravel picture', row.includes('אין תמונה עדכנית מהחצץ'));
-  ok('incident: CAM 3 presence is said with the dog unidentified', row.includes('לא זוהה איזו מהן'));
+  // 30.11 18:44 (owner): her running gravel timer and none for Kochik -> "probably Kishmish", said as the list's inference
+  ok(`incident: CAM 3 presence names her only from the list, never as recognised ("${row.replace(/<[^>]+>/g, '').slice(0, 220)}")`, row.includes('כנראה קישמיש: ברשימה בחצץ') && row.includes('לא זוהתה בתמונה'));
   const box = document.createElement('div'); box.innerHTML = row;
   ok('incident: the earlier picture is kept, folded, below', !!box.querySelector('details.cam-hist img') && !box.querySelector('details.cam-hist[open]') && !box.querySelector('.crcam-none > .crcam-img'));
   // the same moment once a CAM 3 picture exists: it is the current one, and it names nobody
