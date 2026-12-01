@@ -594,3 +594,36 @@ async function evcTuSuite(tag){
   ok(D + 'the same id but another kind: still no picture', !imgs().includes(SRC) && !camsFor('kochik'));
   evcStop(); EVC.doc = {}; fb = null;
 }
+
+// LOGIC 29: Kishmish's real 01.12 17:13 (see wake1713.js). `R` = [kind, seconds before now, {e: end, w, tu}].
+async function wake1713Suite(tag, R){
+  const D = (V2 ? 'v2 ' : 'v1 ') + tag + ': ', pause = ms => new Promise(r => setTimeout(r, ms));
+  const mk = (shift = 0) => R.map(([k, s, x = {}]) => { const now = Date.now(), at = v => now - v*1000 - shift;
+    return { p: 'kishmish', k, t: at(s), ...(x.e != null ? { end: at(x.e) } : {}), ...(x.w ? { w: x.w } : {}), ...(x.tu ? { tu: x.tu.map(at) } : {}) }; });
+  const txt = () => ((document.getElementById('side') || {}).textContent || '') + ' ' + ((document.getElementById('main') || {}).textContent || '');
+  const topTxt = () => [...document.querySelectorAll('.nt-r')].map(e => e.textContent).join(' ');
+  const topGravelBtn = () => [...document.querySelectorAll('.nt-r [data-act=dur][data-k=gravel]')].length;
+  const show = async L => { reset('shai', 'kishmish'); seed(L); serverSeen = true; pet = 'kishmish'; view = 'now'; render(); await wait(3); render(); await pause(30); await wait(2); };
+  // 1. 17:13 exactly as she had it
+  await show(mk()); const S = V.kishmish, log0 = JSON.stringify(state.log), spans0 = JSON.stringify(S.spans), W0 = WRITE_CALLS;
+  ok(D + 'the replica: asleep (her own entry), last meal 13:11, bite 14:56, pee 16:57', !!(S.sleep && S.sleep.start && !S.sleep.assumed) && clock(S.food) === '13:11' && clock(S.bite) === '14:56' && clock(S.pee) === '16:57');
+  const wb = wakeBy('kishmish');
+  ok(D + 'the refusal at 17:10 holds the meal ceiling: not past, a food reason, next offer around 17:40 [' + JSON.stringify(wb && { t: clock(wb.t), k: wb.k, past: wb.past, why: wb.why }) + ']', !!wb && wb.k === 'food' && !wb.past && clock(wb.t) === '17:55' && wb.why.includes('לא רצתה') && wb.why.includes('17:40'));
+  ok(D + 'no "wake her" anywhere on the screen', !/להעיר (אותה|את קישמיש|ולצאת|ולהציע)/.test(txt()) && !txt().includes('כדאי להעיר'));
+  ok(D + 'no gravel instruction 16 min after a pee: none in the text, no gravel button in the top card', !txt().includes('ולצאת לחצץ') && !topGravelBtn());
+  ok(D + 'the refused meal did not move the meal time', clock(V.kishmish.food) === '13:11');
+  ok(D + 'nothing written; journal and sleep spans unchanged by rendering', JSON.stringify(state.log) === log0 && JSON.stringify(V.kishmish.spans) === spans0 && WRITE_CALLS === W0);
+  // 2. the same day 45 min later (17:58): the cooldown is over → wake her TO OFFER FOOD, no gravel, the elapsed time said
+  await show(mk(45*60000)); const w2 = wakeBy('kishmish');
+  ok(D + '17:58: past the cooldown, the meal reason: offer food (the red food card leads), never the gravel', !!w2 && w2.past && w2.k === 'food' && txt().includes('להציע לה אוכל') && !txt().includes('ולצאת לחצץ'));
+  ok(D + '…the reason says the elapsed time (4:47), with the 3:30 ceiling in brackets, and the refusal', w2.why.includes('4 שעות ו־47') && w2.why.includes('הסף') && w2.why.includes('לא רצתה'));
+  ok(D + '…no gravel button in the top card', !topGravelBtn());
+  // 3. without the refusal, 17:13: the ceiling (16:41) has passed → offer food, still no gravel
+  await show(mk().filter(e => e.k !== 'nofood')); const w3 = wakeBy('kishmish');
+  ok(D + 'no refusal: past the 3:30 ceiling → "wake her and offer food" with 4:02 elapsed, never the gravel', !!w3 && w3.past && w3.k === 'food' && w3.why.includes('4 שעות ו־2') && txt().includes('להציע לה אוכל') && !txt().includes('ולצאת לחצץ'));
+  // 4. the pee rule is independent: pee 4:10 ago, a meal 1 h ago, asleep → wake her and go to the gravel
+  const now = Date.now();
+  await show([{ p: 'kishmish', k: 'pee', t: now - 250*MIN, w: 'gravel' }, ...[235, 220, 205, 190, 175, 160, 145, 130, 115, 100, 85, 70].map(m => ({ p: 'kishmish', k: 'play', t: now - m*MIN, y: 'rope' })), { p: 'kishmish', k: 'food', t: now - 62*MIN, m: 'meal' }, { p: 'kishmish', k: 'sleep', t: now - 60*MIN }]);
+  const w4 = wakeBy('kishmish');
+  ok(D + 'the pee rule alone: 4:10 from the pee → "wake her and go to the gravel", elapsed shown', !!w4 && w4.past && w4.k === 'pee' && w4.why.includes('4 שעות ו־10') && txt().includes('ולצאת לחצץ'));
+}

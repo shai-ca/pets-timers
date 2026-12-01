@@ -1340,7 +1340,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 28;
+const LOGIC_VERSION = 29;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -3245,21 +3245,27 @@ function napMedian(p){
   const n = V[p].spans.filter(x => !x.cam && x.end != null && x.end <= now && x.t >= from && x.end - x.t >= WAKE.minNap && !touchesNight(x.t, x.end)).map(x => x.end - x.t);
   return n.length >= 3 ? quantile(n.sort((x,y) => x-y), WAKE.napQ) : 0;   // descriptive only
 }
+const wbDo = wb => wb && wb.k === 'food' ? 'ולהציע לה אוכל' : 'ולצאת לחצץ';   // the pee rule alone justifies the gravel
+const wbBtn = (wb, B) => wb && wb.k === 'food' ? B('pt', 'food', ITEMS.food.btn) : B('dur', 'gravel', ITEMS.gravel.start);
 function wakeBy(p){
   const S = V[p], st = S.sleep && S.sleep.start, now = Date.now();
   if(!PETS[p].cycle || !st || touchesNight(st, now)) return null;
   const c = [];
   const lp = lastElim(p, 'pee');
-  if(lp && lp.exact){ const at = lp.t + WAKE.sleepNoPee; c.push([at, now >= at ? `עברו ${words(WAKE.sleepNoPee)} מהפיפי של ${clock(lp.t)}` : `ב־${clock(at)} יעברו ${words(WAKE.sleepNoPee)} מהפיפי של ${clock(lp.t)}`, !coveredSince(p, lp.t) && 'עשתה פיפי']); }
+  if(lp && lp.exact){ const at = lp.t + WAKE.sleepNoPee; c.push([at, now >= at ? `עברו ${words(now - lp.t)} מהפיפי של ${clock(lp.t)} (הסף ${words(WAKE.sleepNoPee)})` : `ב־${clock(at)} יעברו ${words(WAKE.sleepNoPee)} מהפיפי של ${clock(lp.t)}`, !coveredSince(p, lp.t) && 'עשתה פיפי', false, 'pee']); }
   else if(lp){ const sure = now >= lp.hi + WAKE.sleepNoPee;   // unknown time: possible from the earliest, certain only from the latest
-    c.push([lp.lo + WAKE.sleepNoPee, sure ? `${words(WAKE.sleepNoPee)} לפחות מהפיפי (בזמן לא ידוע)` : `ייתכן שעברו ${words(WAKE.sleepNoPee)} מהפיפי, שזמנו לא ידוע`, '', !sure]); }
+    c.push([lp.lo + WAKE.sleepNoPee, sure ? `${words(WAKE.sleepNoPee)} לפחות מהפיפי (בזמן לא ידוע)` : `ייתכן שעברו ${words(WAKE.sleepNoPee)} מהפיפי, שזמנו לא ידוע`, '', !sure, 'pee']); }
   // the reason says WHEN the limit is reached and from which meal: "3.5 hours from the meal" read as time already gone (30.11)
-  if(S.food){ const at = S.food + ALERT.food; c.push([at, now >= at ? `עברו ${words(ALERT.food)} מהארוחה של ${clock(S.food)}` : `ב־${clock(at)} יעברו ${words(ALERT.food)} מהארוחה של ${clock(S.food)}`, !coveredSince(p, S.food) && 'אכלה']); }
+  // (owner 01.12, the 17:13 case) the meal ceiling asks for a FOOD OFFER, never a gravel outing; a "לא אכלה" since the
+  // meal holds it for the food card's own cooldown (ALERT.again) and never moves the meal's time
+  if(S.food){ const ceil = S.food + ALERT.food, no = state.log.filter(e => e.p === p && e.k === 'nofood' && e.t > S.food && e.t <= now).reduce((m, e) => Math.max(m, e.t), 0);
+    const at = no && no + ALERT.again > ceil ? no + ALERT.again : ceil, held = at > ceil;
+    c.push([at, held && now < at ? `הצעת לה אוכל ב־${clock(no)} והיא לא רצתה · להציע שוב בסביבות ${clock(no + 30*60000)}` : now >= at ? `עברו ${words(now - S.food)} מהארוחה של ${clock(S.food)} (הסף ${words(ALERT.food)})${no ? ` · ניסית ב־${clock(no)} והיא לא רצתה` : ''}` : `ב־${clock(at)} יעברו ${words(ALERT.food)} מהארוחה של ${clock(S.food)}`, !coveredSince(p, S.food) && 'אכלה', false, 'food']); }
   if(!c.length) return null;
   c.sort((x, y) => x[0] - y[0]);
   // unc (owner, 27.11): the gap since that last RECORDED event was not observed — the threshold is the same, but it is not
   // known that the event did not happen, so no instruction to wake her ("לפי מה שנרשם … לא תועד אם אכלה מאז")
-  return {t: c[0][0], why: c[0][1], past: now >= c[0][0], unc: c[0][2] || '', iv: !!c[0][3]};
+  return {t: c[0][0], why: c[0][1], past: now >= c[0][0], unc: c[0][2] || '', iv: !!c[0][3], k: c[0][4]};
 }
 // "היא עדיין ישנה?" (owner, 25.11; v3 timing; owner 26.11: fewer prompts). A predicted waking alone never asks. It asks
 // AT MOST ONCE PER SLEEP EPISODE (`stillDone`, this phone, nothing saved), by day only (not touching NIGHTS.learn or
@@ -6010,7 +6016,7 @@ function nowWhat(p){
   const S = V[p], asleep = !!(S.sleep && S.sleep.start), inCrate = !!(S.crate && S.crate.start), wb = asleep && wakeBy(p), rt = retry(p), tap = routineTap(p);
   const B = (act, k, label) => `<button class="go" data-act="${act}" data-k="${k}">${label}</button>`;
   if(gravelHere(p) && ((wb && wb.past) || (rt && !asleep) || (!asleep && (pottyDue(p) || tap[0] === 'pee' || tap[0] === 'none')))) return { t: HERE_TODO, s: '', b: '' };
-  if(wb && wb.past) return { t: sleepQuiet(p) ? 'לצאת לחצץ (אם היא ישנה, להעיר)' : 'להעיר ולצאת לחצץ', s: wb.why, b: B('dur', 'gravel', ITEMS.gravel.start) };
+  if(wb && wb.past) return { t: sleepQuiet(p) ? (wb.k === 'food' ? 'להציע לה אוכל (אם היא ישנה, להעיר)' : 'לצאת לחצץ (אם היא ישנה, להעיר)') : 'להעיר ' + wbDo(wb), s: wb.why, b: wbBtn(wb, B) };
   if(rt && !asleep) return { t: 'ניסיון חוזר: לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   if(!asleep && pottyDue(p)) return { t: 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   const k = tap[0];
@@ -6184,7 +6190,7 @@ function nowAssess(p, noAlerts){
   if(red) todo = red.k === 'food' ? 'להציע לה אוכל (ההתראה למעלה)' : 'לבדוק אותה ולשקול להתקשר לווטרינר (ההתראה למעלה)';
   else if(un.length) todo = `לבדוק אותה: ${un.join(' ו')} ${un.length > 1 ? 'לא תועדו' : 'לא תועד'} מאז הרישום האחרון${un.includes('האוכל') ? ' · אם לא אכלה, להציע לה אוכל' : ''}`;
   else if(unT.length) todo = `לבדוק אותה: ${unT.join(' ו')} בזמן לא ידוע, ייתכן שעבר הרבה זמן (ההסבר בכרטיס למעלה)`;
-  else if(wb && wb.past){ todo = sleepQuiet(p) ? `לצאת לחצץ (אם היא ישנה, להעיר) · ${wb.why}` : `${wb.iv ? 'לשקול ' : ''}להעיר אותה ולצאת לחצץ · ${wb.why}`; btn = B('dur', 'gravel', ITEMS.gravel.start); }
+  else if(wb && wb.past){ todo = sleepQuiet(p) ? `${wb.k === 'food' ? 'להציע לה אוכל' : 'לצאת לחצץ'} (אם היא ישנה, להעיר) · ${wb.why}` : `${wb.iv ? 'לשקול ' : ''}להעיר אותה ${wbDo(wb)} · ${wb.why}`; btn = wbBtn(wb, B); }
   else if(S.gravel && S.gravel.start) todo = 'בחצץ: לסמן מה יצא, ואז ״סיום״';
   else if(retry(p) && !asleep){ todo = 'ניסיון חוזר: לחצץ'; btn = B('dur', 'gravel', ITEMS.gravel.start); }
   else if(G.mode === 'rest') todo = sleepQuiet(p) ? 'אין צורך לעשות דבר כרגע. אם היא ישנה, לא להעיר' : `${cs.basis === 'logged' || cs.basis === 'camera-confirmed' ? 'לתת לה לישון' : 'אם היא ישנה, לתת לה לישון'}${wb ? ` (עד <bdi dir="ltr">${clock(wb.t)}</bdi> לכל המאוחר)` : ''}`;
@@ -7401,7 +7407,7 @@ function renderView(){
       if(k === 'crate' && live && P.cycle && CRATES[crateAt(pet, Date.now())]) sub += ` · ${CRATES[crateAt(pet, Date.now())]}`;
       if(k === 'crate' && !live && P.cycle) sub += crateMealHint(pet);   // after a meal: gravel before the crate (POTTY_CUE)
       if(k === 'sleep' && live && P.cycle){ const wb = wakeBy(pet);   // after the totals: until when, and what comes next
-        sub += wb ? (wb.past ? (wb.iv ? `<span class="wake"><b>${wb.why}</b><small>כדאי לשקול להעיר אותה ולצאת לחצץ</small></span>` : wb.unc ? `<span class="wake"><b>לפי מה שנרשם: ${wb.why}</b><small>מאז לא תועד אם ${wb.unc} · אם לא, כדאי להעיר אותה ולצאת לחצץ</small></span>` : `<span class="wake past"><b>כדאי להעיר אותה ולצאת לחצץ</b><small>עבר ${clock(wb.t)} · ${wb.why}</small></span>`)
+        sub += wb ? (wb.past ? (wb.iv ? `<span class="wake"><b>${wb.why}</b><small>כדאי לשקול להעיר אותה ${wbDo(wb)}</small></span>` : wb.unc ? `<span class="wake"><b>לפי מה שנרשם: ${wb.why}</b><small>מאז לא תועד אם ${wb.unc} · אם לא, כדאי להעיר אותה ${wbDo(wb)}</small></span>` : `<span class="wake past"><b>כדאי להעיר אותה ${wbDo(wb)}</b><small>עבר ${clock(wb.t)} · ${wb.why}</small></span>`)
           : `<span class="wake"><b>נותנים לה לישון עד ${clock(wb.t)} לכל המאוחר</b><small>${wb.why}</small></span>`) : '';
         if(sleepPeeNote(pet)) sub += `<span class="wake then">${sleepPeeNote(pet)}</span>`;
         if(napMedian(pet)) sub += `<span class="wake then">נמנום ארוך רגיל אצלה: כ־${words(napMedian(pet))}</span>`;
@@ -7594,7 +7600,7 @@ function cycleHTML(p){
   const tired = awake && !nightR && aw >= sod(now).getTime() && (unk ? now - aw >= AWAKE.max : af && now - af >= AWAKE.max);   // known: only an unbroken chain of awake signs (27.11)
   const pl = lastElim(p, 'pee'), long3 = awake && !nightR && pl && now - pl.lo >= 3*3600000 && !retry(p) && !gravelHere(p);
   const wb = asleep && wakeBy(p);
-  const what = wb && wb.past ? `כדאי ${wb.iv ? 'לשקול להעיר' : 'להעיר'} את ${nm} ולצאת לחצץ (${wb.why}).` : r && r.retry ? (asleep ? `נותנים לה לישון. כשהיא מתעוררת, ישר לחצץ.` : `ניסיון חוזר: עושים מה שכתוב בכרטיס שלמעלה, עד ש${nm} עושה פיפי.`)
+  const what = wb && wb.past ? `כדאי ${wb.iv ? 'לשקול להעיר' : 'להעיר'} את ${nm} ${wbDo(wb)} (${wb.why}).` : r && r.retry ? (asleep ? `נותנים לה לישון. כשהיא מתעוררת, ישר לחצץ.` : `ניסיון חוזר: עושים מה שכתוב בכרטיס שלמעלה, עד ש${nm} עושה פיפי.`)
     : nightR ? (asleep ? `לילה: ${nm} ישנה. אין מה לסמן עכשיו; כשהיא מתעוררת, ישר לחצץ.`
       : S.gravel && S.gravel.start ? `לילה: בחצץ. כשמסיימים, לוחצים <b>״סיום״</b> ומחזירים את ${nm} לכלוב לישון, בלי משחק ובלי אוכל.`
       : penFirst(p) ? `לילה: אחרי ניסיון בלי פיפי אפשר להשאיר את ${nm} בגדר לנוח, בלי משחק ובלי אוכל.`
