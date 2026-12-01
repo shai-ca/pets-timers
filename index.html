@@ -1340,7 +1340,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 29;
+const LOGIC_VERSION = 30;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -4287,14 +4287,28 @@ function pottyDue(p){
   const byMove = t => (state.log.some(e => e.p===p && (e.k==='water' || e.k==='carrier' || e.k==='pen') && e.t === t) && state.log.some(e => e.p===p && e.k==='crate' && e.end === t)) || !!selfExit(p, t);
   if(S.sleep && S.sleep.lastEnd && !byMove(S.sleep.lastEnd)){ const ww = PETS[p].cycle ? wakeWin(p) : null; c.push([S.sleep.lastEnd, 'אחרי שינה', ww && ww.lo === S.sleep.lastEnd ? ww.hi : 0]); }
   if(S.crate && S.crate.lastEnd && !byMove(S.crate.lastEnd)) c.push([S.crate.lastEnd, 'אחרי יציאה מהכלוב']);
-  if(typeof S.food === 'number') c.push([S.food, 'אחרי אוכל']);
+  if(typeof S.food === 'number') c.push(mealAfterPee(p) ? [S.food, POOP_CHECK, 0, 'poop'] : [S.food, 'אחרי אוכל']);
   const fc = peeForecast(p);
   if(fc && fc.state !== 'soon' && !nightPotty(p)) c.push([fc.from, 'לפי הקצב הרגיל שלה']);   // the day's rhythm, not after a night potty
   c.sort((a,b) => b[0]-a[0]);
   if(!c.length) return null;
   const done = Math.max(elimLo(p, 'pee'), elimLo(p, 'poop'), S.none || 0, S.out || 0);
-  if(done >= c[0][0] || Date.now() - Math.max(c[0][0], c[0][2] || 0) > DUE_MAX) return null;
-  return {t:c[0][0], why:c[0][1], ...(c[0][2] ? {hi: c[0][2]} : {})};
+  const live = x => done < x[0] && Date.now() - Math.max(x[0], x[2] || 0) <= DUE_MAX;
+  if(!live(c[0])) return null;
+  // A meal right after a pee asks only for a poop check (owner 01.12) — unless another reason is itself due now.
+  const x = c[0][3] === 'poop' ? c.slice(1).find(live) || c[0] : c[0];
+  return {t:x[0], why:x[1], ...(x[2] ? {hi: x[2]} : {}), ...(x[3] === 'poop' ? {poop: true} : {})};
+}
+// After a meal (owner, 01.12, option a): a pee with a known time 0–30 min BEFORE the meal → the meal asks only
+// "check whether she needs to poop", not a generic gravel outing. The one decision every surface reads (pottyDue,
+// nowWhat, the wheel's due line and its after-meal step). Display only: no clock, meal time or entry moves.
+const MEAL_PEE_BEFORE = 30*60000, POOP_CHECK = 'אחרי אוכל: לבדוק אם צריכה קקי';
+function mealAfterPee(p){
+  const S = V[p];
+  if(!PETS[p].cycle || typeof S.food !== 'number' || typeof S.pee !== 'number') return false;
+  const d = S.food - S.pee; if(d < 0 || d > MEAL_PEE_BEFORE || (S.none || 0) > S.food) return false;
+  // never over a pee that is itself due: her window open / past, or three hours (the wheel's long line)
+  const fc = peeForecast(p); return !(fc && fc.state !== 'soon') && Date.now() - S.pee < 3*3600000;
 }
 function dayKey(t){ const d=new Date(t); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
 function medsOf(p){ return V[p].meds[dayKey(Date.now())] || {}; }
@@ -6018,13 +6032,14 @@ function nowWhat(p){
   if(gravelHere(p) && ((wb && wb.past) || (rt && !asleep) || (!asleep && (pottyDue(p) || tap[0] === 'pee' || tap[0] === 'none')))) return { t: HERE_TODO, s: '', b: '' };
   if(wb && wb.past) return { t: sleepQuiet(p) ? (wb.k === 'food' ? 'להציע לה אוכל (אם היא ישנה, להעיר)' : 'לצאת לחצץ (אם היא ישנה, להעיר)') : 'להעיר ' + wbDo(wb), s: wb.why, b: wbBtn(wb, B) };
   if(rt && !asleep) return { t: 'ניסיון חוזר: לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
-  if(!asleep && pottyDue(p)) return { t: 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
+  const pd = !asleep && pottyDue(p);
+  if(pd) return { t: pd.poop ? POOP_CHECK : 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   const k = tap[0];
   if(!asleep && camjOccNow(p)) return { t: 'בכלוב לפי התיוג שלך', s: '', b: B('dur', 'sleep', ITEMS.sleep.start) };   // in the crate by her labels: the useful tap is "נרדמה"
   if(!asleep && k === 'crate' && !inCrate) return inPen(p) ? { t: 'אפשר להשאיר אותה בגדר', s: '', b: '' }
     : gravelMiss(p) ? { t: 'לגדר', s: '', b: B('dur', 'pen', ITEMS.pen.start) } : { t: 'לכלוב', s: '', b: B('dur', 'crate', ITEMS.crate.start) };
   if(!asleep && k === 'food') return { t: 'זמן אוכל', s: '', b: B('pt', 'food', ITEMS.food.btn) };
-  if(!asleep && (k === 'pee' || k === 'none')) return { t: 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
+  if(!asleep && (k === 'pee' || k === 'none')) return { t: mealAfterPee(p) ? POOP_CHECK : 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   if(wb && !sleepQuiet(p)) return { t: `לתת לה לישון עד ${clock(wb.t)}`, s: '', b: '' };
   const a = advice(p); return { t: a.level === 'none' ? '' : a.text, s: '', b: '' };
 }
@@ -7241,7 +7256,9 @@ function homeHTML(p, parts){
     const rows = [hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn)), hmWater(p), hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')), hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')), qPlayOn(p) ? hmPoint(p, 'play', 'משחק', hmBtn('qplay', 'play', 'משחק')) : ''];
     if(P.treats) rows.splice(2, 0, hmTreat(p));
     const extra = [P.items.includes('gel') ? hmPoint(p, 'gel', 'ג׳ל לאוזן', hmBtn('pt', 'gel', ITEMS.gel.btn)) : '', P.items.includes('vomit') ? hmPoint(p, 'vomit', 'הקאה', hmBtn('pt', 'vomit', ITEMS.vomit.btn)) : ''];
-    return `<div class="h">${hmCol('h-a', `${sprayCardHTML(p)}${parts.medHTML}${adviceHTML(p)}${pvq}`)}${hmCol('h-b', list(rows) + list(extra))}${hmCol('h-a2', camCardHTML(p) ? `<div class="h-cam">${camCardHTML(p)}${hmLive()}</div>` : '')}${hmMore(p)}</div>`;
+    // Her picture right under the pee / poop rows (owner, 01.12): on a phone it was below the fold at the very bottom.
+    const cam = camCardHTML(p) ? `<div class="h-cam">${camCardHTML(p)}${hmLive()}</div>` : '', pi = rows.findIndex(r => /data-row="poop"/.test(r)), cut = pi < 0 ? rows.length : pi + 1;
+    return `<div class="h">${hmCol('h-a', `${sprayCardHTML(p)}${parts.medHTML}${adviceHTML(p)}${pvq}`)}${hmCol('h-b', list(rows.slice(0, cut)) + cam + list(rows.slice(cut)) + list(extra))}${hmMore(p)}</div>`;
   }
   const A = hmAlerts(p), cs = currentState(p), now = nowAssess(p, true);
   const bits = now.doing.split(' · '), cam = camTop(p) ? crateCamRowHTML(p, 'img') : '';
@@ -7616,6 +7633,7 @@ function cycleHTML(p){
     : ci === 0 ? (crateSetup(p, now).door === 'open' ? `${nm} בכלוב, הדלת פתוחה: היא יכולה לצאת ולחזור בעצמה. ${camOut ? 'כשהיא יוצאת, המצלמה תציע לאשר בכרטיס הכלוב.' : 'כשהיא יוצאת, לוחצים <b>״יצאה מהכלוב״</b>.'}` : `${nm} בכלוב. ${camOut ? 'כשמוציאים אותה, המצלמה תציע לאשר בכרטיס הכלוב.' : 'כשמוציאים אותה, לוחצים <b>״יצאה מהכלוב״</b> בכרטיס הכלוב.'}`)
     : ci === 1 ? `מוציאים את ${nm} לצרכים, ואז לוחצים למטה מה קרה: <b>פיפי</b>, <b>קקי</b> או <b>״לא עשתה״</b>.`
     : ci === 2 ? `זמן משחק. אפשר לסמן במה שיחקה. כש${nm} אוכלת, לוחצים <b>״אכלה״</b>.`
+    : mealAfterPee(p) ? `${POOP_CHECK.replace('צריכה', `${nm} צריכה`)} (פיפי היה ב־<bdi dir="ltr">${clock(S.pee)}</bdi>, לפני האוכל). אם יוצאים לחצץ, לוחצים למטה מה קרה: <b>קקי</b> או <b>״לא עשתה״</b>.`
     : `אחרי האוכל מוציאים שוב לצרכים, ואז לוחצים <b>פיפי</b>, <b>קקי</b> או <b>״לא עשתה״</b>.`;
   // the third layer (owner, 27.11): the wheel keeps the planned stage; the words follow what is actually known
   const G = G0, say = G.what || G.prefix + what;
@@ -7628,7 +7646,7 @@ function cycleHTML(p){
     ${tired && G.mode !== 'crate' ? `<div class="zz">${ico('sleep','s')}<span>${awakeUnknown(p) ? `שינה אחרונה שנרשמה <bdi dir="ltr">${clock(aw)}</bdi> · ${p === CAMJ_P && camjPendingEntry() ? 'המצלמה: כנראה בכלוב' : `אם היא ערה, ${restWords(p)}`}` : `${af > aw ? 'נראתה ערה כבר' : 'ערה כבר'} ${p === CAMJ_P && af === aw && wakeWin(p) ? `${words(now - wakeWin(p).hi)}–${words(now - aw)}` : words(now - af)} · ${p === CAMJ_P && camjPendingEntry() ? 'המצלמה: כנראה בכלוב' : restWords(p)}`}</span></div>` : ''}
     ${ft && ft.phase !== 'run' && !inCrate ? `<div class="frm">${ico('paw','s')}<span>זמן החופש נגמר (${FREE.min} דקות מהפיפי) · חזרה לשגרה</span></div>` : ''}
     ${over ? `<div class="duemsg">${ico('crate','s')}<span>${awakeNow(p, S.crate.start) ? 'ערה בכלוב' : 'בכלוב'} יותר מ${words(CRATE_MAX)} · מ־<bdi dir="ltr">${clock(S.crate.start)}</bdi>${awakeNow(p, S.crate.start) ? '' : ' · לא תועד אם ישנה'}</span></div>` : ''}
-    ${due && !long3 ? `<div class="duemsg">${ico('pee','s')}<span>${unk ? 'אם היא ערה, ' : ''}זמן להוציא לצרכים · ${due.why}, לפני <span data-words="${due.t}">${words(now-due.t)}</span></span></div>` : ''}
+    ${due && !long3 ? `<div class="duemsg">${ico(due.poop ? 'poop' : 'pee','s')}<span>${unk ? 'אם היא ערה, ' : ''}${due.poop ? `פיפי כבר היה ב־<bdi dir="ltr">${clock(S.pee)}</bdi>, לפני האוכל · אכלה לפני <span data-words="${due.t}">${words(now-due.t)}</span>` : `זמן להוציא לצרכים · ${due.why}, לפני <span data-words="${due.t}">${words(now-due.t)}</span>`}</span></div>` : ''}
     ${asleep && sleepQuiet(p) ? `<div class="zz quiet">${ico('crate','s')}<span>${QUIET_TXT}${wb && wb.past ? ` · ${wb.why}` : ' · אם היא ישנה, לא מעירים בגלל אורך השינה'}</span><button class="lnk" data-act="notasleep">היא ערה</button></div>` : asleep ? `<div class="zz">${ico('sleep','s')}<span>ישנה ${S.sleep.assumed ? 'כנראה ' : ''}מ־<bdi dir="ltr">${clock(S.sleep.start)}</bdi> · ${wb && wb.past ? (wb.iv ? wb.why : wb.unc ? `לא תועד אם ${wb.unc} מאז מה שנרשם` : 'כדאי להעיר אותה') : wb ? `נותנים לה לישון עד <bdi dir="ltr">${clock(wb.t)}</bdi>` : 'נותנים לה לישון'}${(() => { const we = !(wb && wb.past) && wakeExpect(p, now); return we && we.likely ? ` · כנראה תתעורר בין <bdi dir="ltr">${clock(we.likely.from)}–${clock(we.likely.to)}</bdi>` : ''; })()}${S.sleep.assumed ? ' <small>(הנחה: נרדמת בכלוב תוך כמה דקות)</small>' : ''}</span><button class="lnk" data-act="notasleep">לא נרדמה</button></div>` : ''}
     <div class="cyc-n"><span class="nx"><b>מה עושים עכשיו?</b>${wakeGravelWhat(p)}${say}${pvGuideHTML(p)}${routineTap(p).length ? ` החלק המתאים למטה מסומן <span class="tagk">עכשיו בשגרה</span>.` : ''}</span>
       ${r && !r.brk && !inCrate ? `<button class="ghost" data-act="brk">${ico('none','s')}הפסקה בשגרה</button>` : ''}</div></div>`;

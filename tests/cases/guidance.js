@@ -14,7 +14,8 @@
     for(const phone of [true, false]){
       reset(); FAKE_PHONE = phone; const now = Date.now(), tag = (phone ? 'phone' : 'desktop') + (V2 ? ' v2' : ' v1') + ': ';
       // (release 6b: a stage older than ROUTINE_STALE (90 min) is "stale" — tested in staleroutine.js; here the stages are younger)
-      const base = [{ ...K0, k:'crate', t: now - 2*HOUR, end: now - 80*MIN }, { ...K0, k:'pee', t: now - 78*MIN, w:'gravel' }, { ...K0, k:'food', t: now - 70*MIN, m:'meal' }];
+      // (Logic 30: the pee is 35 min before the meal, so the generic after-meal words apply; the 8-min case is checked just below)
+      const base = [{ ...K0, k:'crate', t: now - 2*HOUR, end: now - 115*MIN }, { ...K0, k:'pee', t: now - 105*MIN, w:'gravel' }, { ...K0, k:'food', t: now - 70*MIN, m:'meal' }];
       // A. awake, out, the plan fits: the trainer's words as before, no extra line
       camSet(null, null); seed([{ ...K0, k:'crate', t: now - 2*HOUR, end: now - 20*MIN }, { ...K0, k:'pee', t: now - 15*MIN, w:'gravel' }]);
       let log0 = JSON.stringify(state.log), cs = currentState(p);
@@ -24,6 +25,9 @@
       ok(tag + 'B. stale step: unknown, basis none', cs.state === 'unknown' && cs.basis === 'none' && !cs.conflicts.length);
       { const r = routine(p); ok(tag + 'B. planned stage unchanged by the gap (no skip, no repeat): ' + JSON.stringify({ i: r.i, next: r.next }), r.i === 4 && r.next === 0 && !r.done);
         ok(tag + 'B. "לא נרשם אם עשתה צרכים אחרי האוכל", the instruction after "אם היא ערה ומחוץ לכלוב:"', what().includes('לא ידוע אם קישמיש ערה, ישנה או בכלוב') && what().includes('לא נרשם אם עשתה צרכים אחרי האוכל') && what().indexOf('אחרי האוכל מוציאים') > what().indexOf('אם היא ערה ומחוץ לכלוב') && gd().querySelector('.gd-p').textContent.startsWith('בשגרה: צרכים')); }
+      // Logic 30: the same stage with the pee 8 min before the meal → the conditional instruction is the poop check
+      seed([{ ...K0, k:'crate', t: now - 2*HOUR, end: now - 80*MIN }, { ...K0, k:'pee', t: now - 78*MIN, w:'gravel' }, { ...K0, k:'food', t: now - 70*MIN, m:'meal' }]);
+      ok(tag + 'B. pee 8 min before the meal: "לבדוק אם קישמיש צריכה קקי" after "אם היא ערה ומחוץ לכלוב:", not the generic outing', currentState(p).state === 'unknown' && what().indexOf('לבדוק אם קישמיש צריכה קקי') > what().indexOf('אם היא ערה ומחוץ לכלוב') && what().indexOf('אם היא ערה ומחוץ לכלוב') >= 0 && !what().includes('אחרי האוכל מוציאים') && state.log.length === 3);
       // the play step itself (pee, no meal yet), stale
       seed([{ ...K0, k:'crate', t: now - 2*HOUR, end: now - 80*MIN }, { ...K0, k:'pee', t: now - 75*MIN, w:'gravel' }]);
       ok(tag + 'B. stale play: never a bare "זמן משחק"', routine(p).i === 2 && what().indexOf('זמן משחק') > what().indexOf('אם היא ערה ומחוץ לכלוב') && what().includes('לא נרשם אם שיחקה או אכלה') && routineTap(p).join() === 'play,food');

@@ -627,3 +627,77 @@ async function wake1713Suite(tag, R){
   const w4 = wakeBy('kishmish');
   ok(D + 'the pee rule alone: 4:10 from the pee → "wake her and go to the gravel", elapsed shown', !!w4 && w4.past && w4.k === 'pee' && w4.why.includes('4 שעות ו־10') && txt().includes('ולצאת לחצץ'));
 }
+
+// LOGIC 30 (owner, 01.12): a pee with a known time 0–30 min before a meal → the meal asks only for a poop check.
+async function afterMealSuite(tag){
+  const D = (V2 ? 'v2 ' : 'v1 ') + tag + ': ', pause = ms => new Promise(r => setTimeout(r, ms)), P = 'kishmish';
+  const txt = () => ((document.getElementById('side') || {}).textContent || '') + ' ' + ((document.getElementById('main') || {}).textContent || '');
+  const show = async L => { reset('shai', P); seed(L); serverSeen = true; pet = P; view = 'now'; render(); await wait(3); render(); await pause(30); await wait(2); };
+  // out of the crate at -peeAt-10, a gravel pee `before` min before a meal 5 min ago
+  const day = (before, meal = 5) => { const n = Date.now(), M = m => n - m*MIN, pa = meal + before;
+    return [{ p: P, k: 'crate', t: M(pa + 70), end: M(pa + 10) }, { p: P, k: 'pee', t: M(pa), w: 'gravel' }, { p: P, k: 'food', t: M(meal), m: 'meal' }]; };
+  const same = async (what) => { const log0 = JSON.stringify(state.log), W0 = WRITE_CALLS, f0 = V[P].food, p0 = V[P].pee, sp0 = JSON.stringify(V[P].spans), fc0 = JSON.stringify(peeForecast(P)), pm0 = JSON.stringify(poopModel ? poopModel(P) : null);
+    render(); await pause(20); await wait(2);
+    ok(D + what + ': nothing written; meal time, pee clock, sleep spans and forecasts unchanged', JSON.stringify(state.log) === log0 && WRITE_CALLS === W0 && V[P].food === f0 && V[P].pee === p0 && JSON.stringify(V[P].spans) === sp0 && JSON.stringify(peeForecast(P)) === fc0 && JSON.stringify(poopModel ? poopModel(P) : null) === pm0); };
+  const check = async (before, poop) => {
+    await show(day(before)); const d = pottyDue(P), w = nowWhat(P), a = nowAssess(P), x = txt(), lbl = `pee ${before} min before the meal`;
+    ok(D + lbl + `: ${poop ? 'poop check' : 'generic after-meal potty'} [${JSON.stringify(d)} | ${w.t}]`, !!d && !!d.poop === poop && d.t === V[P].food && (poop ? d.why === POOP_CHECK && w.t === POOP_CHECK : d.why === 'אחרי אוכל' && w.t === 'לצאת לחצץ'));
+    ok(D + lbl + ': the top card says the same', poop ? a.todo.includes(POOP_CHECK) && !a.todo.includes('לצאת לחצץ') : a.todo.includes('לצאת לחצץ') && !a.todo.includes('לבדוק אם צריכה קקי'));
+    ok(D + lbl + ': the screen says it consistently, never both', poop ? x.includes('לבדוק אם') && !x.includes('זמן להוציא לצרכים') && (!document.querySelector('.duemsg') || x.includes('פיפי כבר היה ב־' + clock(V[P].pee))) : !x.includes('לבדוק אם') && (CALM_HOME_TXT(x) || x.includes('זמן להוציא לצרכים · אחרי אוכל')));
+    ok(D + lbl + ': the gravel button stays (the check is on the gravel)', /data-k="gravel"/.test(w.b));
+    ok(D + lbl + ': the after-meal poop note is kept', !!mealPoopHTML(P));
+    await same(lbl);
+  };
+  const CALM_HOME_TXT = x => document.body.classList.contains('calmhome');
+  await check(29, true);
+  await check(30, true);
+  await check(31, false);
+  // no pee before the meal at all
+  { const n = Date.now(); await show([{ p: P, k: 'crate', t: n - 120*MIN, end: n - 40*MIN }, { p: P, k: 'food', t: n - 5*MIN, m: 'meal' }]);
+    const d = pottyDue(P); ok(D + 'no pee before the meal: the existing after-meal guidance', !!d && !d.poop && d.why === 'אחרי אוכל' && nowWhat(P).t === 'לצאת לחצץ'); await same('no pee'); }
+  // past the reminder's hour the step still says the poop check (one decision, no flip to the generic text)
+  await show(day(20, 70)); ok(D + 'meal 70 min ago, pee 20 min before it: still the poop check [' + nowWhat(P).t + ']', !pottyDue(P) && nowWhat(P).t === POOP_CHECK);
+  // another reason due on its own: out of the crate between the pee and the meal → the generic reason, not suppressed
+  { const n = Date.now(), M = m => n - m*MIN; await show([{ p: P, k: 'pee', t: M(50), w: 'gravel' }, { p: P, k: 'crate', t: M(45), end: M(25) }, { p: P, k: 'food', t: M(22), m: 'meal' }]);
+    const d = pottyDue(P); ok(D + 'a crate exit after the pee is due on its own: generic, not suppressed [' + JSON.stringify(d) + ']', !!d && !d.poop && ['אחרי יציאה מהכלוב', 'אחרי שינה'].includes(d.why) && nowWhat(P).t === 'לצאת לחצץ'); await same('crate exit'); }
+  // genuinely overdue: pee 3:20 ago, meal 25 min after it → the 3-hour / pee-window instruction, never the poop check
+  { const n = Date.now(), M = m => n - m*MIN; await show([{ p: P, k: 'crate', t: M(260), end: M(210) }, { p: P, k: 'pee', t: M(200), w: 'gravel' }, { p: P, k: 'food', t: M(175), m: 'meal' }]);
+    const d = pottyDue(P), w = nowWhat(P);
+    ok(D + 'overdue (pee 3:20 ago): the potty instruction is not replaced by the poop check [' + JSON.stringify(d) + ' | ' + w.t + ']', (!d || !d.poop) && w.t !== POOP_CHECK && !mealAfterPee(P));
+    ok(D + 'overdue: the screen sends her to the gravel, no poop-check wording', V[P].pee === M(200) && txt().includes('לחצץ') && !txt().includes('לבדוק אם')); await same('overdue'); }
+}
+
+// LOGIC 30, B: Kochik's picture card right under her pee / poop rows in the calm home (owner, 01.12).
+async function kochikPicPosSuite(tag){
+  const D = (V2 ? 'v2 ' : 'v1 ') + tag + ': ', pause = ms => new Promise(r => setTimeout(r, ms));
+  const now = Date.now(), A = m => now - m*60000;
+  const IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=';
+  const BY = { toBase64: () => IMG, toUint8Array: () => ({ length: atob(IMG).length }) }, SRC = 'data:image/jpeg;base64,' + IMG;
+  const EV = (id, kind, t) => ({ schema: 'cam-evidence-latest/1', dog: 'kochik', entry_id: id, evidence_id: 'v3_t_' + id, kind, tier: 'verified', provenance: 'owner_review', capture_ts: t, published_at: now - 60000,
+    image: BY, image_type: 'image/jpeg', bytes: atob(IMG).length, w: 640, h: 360, sha256_16: ('h' + id + '0000000000000000').slice(0, 16), camera: 'cam3' });
+  const subs = {};
+  reset('shai', 'kochik'); ['pets-timers-v1-cam', 'pets-timers-v1-camb', 'pets-timers-v1-camr'].forEach(k => localStorage.removeItem(k));
+  evcStop(); EVC.doc = {}; EVC.denied = false; EVC.retryAt = 0; obskStop(); OBSK.doc = null; obsReset(); CAMS.snap = null; CAMS.doc = null; CAMS.denied = false; CAM.st = 'off';
+  fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'T' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camReq: async () => {} };
+  // the real shape of 01.12: an approved picture of an 11:32-like pee, a newer pee with no picture
+  const old = { id: 'kpOld001', p: 'kochik', k: 'pee', t: A(340), w: 'gravel', by: 'shai' }, neu = { id: 'kpNew001', p: 'kochik', k: 'pee', t: A(45), w: 'out', by: 'shai' };
+  seed([{ id: 'kf1', p: 'kochik', k: 'food', t: A(400) }, old, { id: 'kpp1', p: 'kochik', k: 'poop', t: A(330), w: 'out' }, neu]); serverSeen = true; pet = 'kochik'; view = 'now'; render(); await wait(3);
+  const log0 = JSON.stringify(state.log), W0 = WRITE_CALLS;
+  subs['ev_kochik_latest'](EV('kpOld001', 'pee', old.t), false); await wait(3); render(); await pause(40); await wait(3);
+  const calm = document.body.classList.contains('calmhome');
+  ok(D + 'the calm home is on', calm);
+  const cam = document.querySelector('.h .h-cam'), rows = [...document.querySelectorAll('.h .h-row')], poopRow = document.querySelector('.h .h-row[data-row=poop]');
+  ok(D + 'one picture block, with her approved picture', !!cam && document.querySelectorAll('.h .h-cam').length === 1 && [...cam.querySelectorAll('img')].some(i => i.getAttribute('src') === SRC));
+  ok(D + 'the picture comes right after the pee / poop rows (the list ends at "קקי")', !!poopRow && poopRow.parentElement.nextElementSibling === cam && poopRow === poopRow.parentElement.lastElementChild && !!poopRow.parentElement.querySelector('[data-row=pee]'));
+  ok(D + 'no picture column at the bottom any more', !document.querySelector('.h > .h-a2 .h-cam'));
+  const r = cam.getBoundingClientRect();
+  ok(D + `the picture starts inside the first screen (top ${Math.round(r.top)} < ${innerHeight})`, r.top < innerHeight - 40);
+  ok(D + 'no horizontal overflow', document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.h button')].every(b => { const q = b.getBoundingClientRect(); return q.width === 0 || (q.left >= -1 && q.right <= innerWidth + 1); }));
+  const ct = cam.textContent;
+  ok(D + 'the picture is of the older event, said with its own time', ct.includes(clock(old.t)) && camsFor('kochik') && camsFor('kochik').entry === 'kpOld001');
+  ok(D + 'the newer pee is separate and said to have no picture', ct.includes(`לאירוע של ${clock(neu.t)} אין תמונה`));
+  ok(D + 'nothing written', JSON.stringify(state.log) === log0 && WRITE_CALLS === W0);
+  pet = 'kishmish'; render(); await pause(40); await wait(3);
+  ok(D + 'Kishmish\'s screen: never Kochik\'s picture', ![...document.querySelectorAll('#side img, #main img')].some(i => i.getAttribute('src') === SRC) && ![...document.querySelectorAll('#side .evid, #main .evid')].some(e => e.dataset.evdog === 'kochik'));
+  evcStop(); EVC.doc = {}; fb = null;
+}
