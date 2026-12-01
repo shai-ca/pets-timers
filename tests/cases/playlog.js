@@ -6,7 +6,7 @@
   const now = Date.now();
   reset('shai', 'kishmish');
   seed([{ id:'k-c', p:'kishmish', k:'crate', t: now - 40*MIN }, { id:'k-s', p:'kishmish', k:'sleep', t: now - 30*MIN },
-    { id:'o-f', p:'kochik', k:'food', t: now - 2*HOUR }, { id:'k-r', p:'kishmish', k:'play', t: now - 3*HOUR, y:'rope' }, { id:'o-g', p:'kochik', k:'pee', t: now - 50*MIN, w:'gravel' }]);
+    { id:'o-f', p:'kochik', k:'food', t: now - 2*HOUR }, { id:'k-r', p:'kishmish', k:'play', t: now - 1*HOUR, y:'rope' }, { id:'o-g', p:'kochik', k:'pee', t: now - 50*MIN, w:'gravel' }]);
   const OLD = JSON.stringify(state.log.map(e => ({ ...e })));
   const plays = p => state.log.filter(e => e.p === p && e.k === 'play');
   const timers = () => JSON.stringify(['crate', 'sleep', 'gravel', 'pen'].map(k => [k, (V.kishmish[k] || {}).start || 0, (V.kochik[k] || {}).start || 0]));
