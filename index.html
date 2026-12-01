@@ -1340,7 +1340,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 27;
+const LOGIC_VERSION = 28;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -5785,7 +5785,7 @@ function evcLoad(){   // after every render: one listener per dog document while
 window.addEventListener('online', () => { if(!EVC.denied){ EVC.retryAt = 0; evcLoad(); } });
 document.addEventListener('visibilitychange', () => { if(document.hidden) evcStop(); else evcLoad(); });
 const evcOf = e => { const x = e && e.id && PETS[e.p] ? EVC.doc[e.p] : null; return x && x.dog === e.p && x.entry_id === e.id && x.kind === e.k ? x : null; };
-const evidCap = (e, prov) => `מהחצץ · <bdi dir="ltr">${clock(e.t)}</bdi> · ${EVID_PROV[prov]}`;   // source + the event's own time + how it is known
+const evidCap = (e, prov) => `מהחצץ · ${isTU(e) ? tuText(e) : `<bdi dir="ltr">${clock(e.t)}</bdi>`} · ${EVID_PROV[prov]}`;   // an unknown-time entry keeps its range, never an exact time   // source + the event's own time + how it is known
 function evidHTML(e, big){
   const cx = evcOf(e);
   if(cx) return `<span class="evid${big ? ' big' : ''}" data-evid="${esc(cx.evidence_id)}" data-evdog="${cx.dog}"><img class="camj-img evc-img" src="${cx.url}" alt="" data-ts="${e.t}"><small class="evp ${cx.provenance}">${evidCap(e, cx.provenance)}</small></span>`;
@@ -6357,7 +6357,7 @@ const CAMS_SNAP_OVER_MS = 5*60000;   // owner, 01.12 02:3x: the card kept a 28-m
 // the private /img route at home). Without one there is simply no event picture and the newest other picture stands.
 function evidPic(p, now = Date.now()){   // LOGIC 21: the newest own pee / poop that HAS a picture (cloud first, then the Mac's index)
   if(!PV_DOGS.includes(p)) return null;
-  const own = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && !isTU(e) && now - e.t < 24*3600000 && e.t <= now + 60000).sort((a, b) => b.t - a.t);
+  const own = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && (!isTU(e) || evcOf(e)) && now - e.t < 24*3600000 && e.t <= now + 60000).sort((a, b) => b.t - a.t);
   for(const e of own){
     let url = null, evx = null; const cx = evcOf(e);
     if(cx){ url = cx.url; evx = cx; }
@@ -6370,7 +6370,7 @@ function evidPic(p, now = Date.now()){   // LOGIC 21: the newest own pee / poop 
         if(c && c.url){ url = c.url; evx = x; } } }
     if(!url) continue;
     const newer = own.find(z => z.t > e.t);   // a newer own event without a picture: said, never hidden behind this one
-    return { snap: true, ev: true, url, capture_ts: e.t, evx, entry: e.id, kind: e.k, newer: newer ? newer.t : 0 };
+    return { snap: true, ev: true, url, capture_ts: e.t, evx, entry: e.id, kind: e.k, newer: newer ? newer.t : 0, ...(isTU(e) ? { tu: e.tu.slice() } : {}) };
   }
   return null;
 }
@@ -6400,7 +6400,7 @@ function camsSnapWhen(d, now){
   const ago = `<span data-words="${d.capture_ts}">${words(now - d.capture_ts)}</span>`, day = dayLabel(d.capture_ts) === 'היום' ? '' : ' · ' + dayLabel(d.capture_ts);
   const ir = d.ir ? ' <span class="cam-ir" title="IR">ראיית לילה</span>' : '';
   if(camsCrateFrame(d, now)) return `תמונה ממצלמת הכלוב · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago}${ir}`;   // its own source and time only
-  if(d.ev) return `מהחצץ · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago} · ${EVID_PROV[d.evx.provenance] || ''}${d.newer ? ` · לאירוע של <bdi dir="ltr">${clock(d.newer)}</bdi> אין תמונה` : ''}`;   // a past event of hers: never "now", never a place now
+  if(d.ev) return `מהחצץ · ${d.tu ? tuText({ t: d.capture_ts, tu: d.tu }) : `<bdi dir="ltr">${clock(d.capture_ts)}</bdi>`}${day} · לפני ${ago} · ${EVID_PROV[d.evx.provenance] || ''}${d.newer ? ` · לאירוע של <bdi dir="ltr">${clock(d.newer)}</bdi> אין תמונה` : ''}`;   // a past event of hers: never "now", never a place now
   return now - d.capture_ts > CAMS_SNAP_STALE_MS ? `<span class="cam-old">התמונה לא עדכנית (לפני ${ago})</span> · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day}${ir}`
     : `תמונה עדכנית מהמצלמה · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago}${ir}`;
 }
@@ -9365,7 +9365,7 @@ function openEntrySheet(i){
   const prevStay = isCrateE ? state.log.filter(x => x.p===e.p && x.k==='crate' && x.id !== e.id && x.end != null && x.end <= e.t && e.t - x.end <= 15*60000).sort((x,y) => x.t-y.t).pop() : null;
   const canReopen = !!it.dur && !(V[e.p][e.k] || {}).start && !state.log.some(x => x.p===e.p && x.k===e.k && x.end > e.end);
   sheet(`${name} · ${it.log} · ${dayLabel(e.t)} <bdi dir="ltr">${clock(e.t)}</bdi>`,
-    pt ? (isTU(e) ? `<div class="sub" style="margin-bottom:8px">${tuText(e)}</div>` : '') + (evidOf(e) ? `<div class="sub" style="margin-bottom:8px">${evidHTML(e, true)}</div>` : '') + `<label class="field">${isTU(e) ? 'מתי נמצא' : 'תיקון השעה'} ${timeField("tIn", clock(e.t))}</label>` +
+    pt ? (isTU(e) ? `<div class="sub" style="margin-bottom:8px">${tuText(e)}</div>` : '') + (evcOf(e) || evidOf(e) ? `<div class="sub" style="margin-bottom:8px">${evidHTML(e, true)}</div>` : '') + `<label class="field">${isTU(e) ? 'מתי נמצא' : 'תיקון השעה'} ${timeField("tIn", clock(e.t))}</label>` +
          ((e.k === 'food' || e.k === 'water' || camjIsVisit(e)) && e.cam && camjNote(e, true) ? `<div class="sub" style="margin:4px 0 8px">${camjNote(e, true).replace(/^ · /, '')}</div>` : '') +
          (hasWhere(e.k) ? `<div class="sub" style="margin:14px 0 8px">איפה?</div><div class="chips">${whereChipsHTML(e)}</div>` : '') +
          (PETS[e.p].cycle && waitOf({...e, g: 1}) != null ? `<div class="sub" style="margin:14px 0 8px">כמה זמן לקח בחצץ?${typeof e.g !== 'number' && waitOf(e) != null ? ' (נמדד: ' + words(waitOf(e)) + ')' : ''}</div><div class="chips">${GRAVEL_OPTS.map(m => `<button data-g="${m}" class="${e.g===m?'sel':''}">${m} דק׳</button>`).join('')}</div>` : '') +

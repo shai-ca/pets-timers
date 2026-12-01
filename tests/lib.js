@@ -545,3 +545,52 @@ async function sleepAssistSuite(tag){
   ok(D + 'nothing written (list unchanged, no write)', WRITE_CALLS === W0 && !state.log.some(e => e.k === 'sobs' && e.p === 'kochik'));
   CAM_FEATURES.cameraSleepState = camOn; CAMS.status = null; pet = 'kishmish';
 }
+
+// LOGIC 28 (owner 01.12): a Kochik pee logged at an UNKNOWN time ("לא ידוע מתי", tu) with its EXACT cloud picture
+// (camera/ev_kochik_latest) shows that picture on Kochik's main card and in the entry sheet, with the time range kept
+// (never an exact time); never on Kishmish's screen; an unknown-time entry with no matching document gets no picture.
+// Shared by evcloudtu.js (phone) and evcloudtucalm.js (calm). Invented ids, a 1-pixel JPEG.
+async function evcTuSuite(tag){
+  const D = (V2 ? 'v2 ' : 'v1 ') + tag + ': ', pause = ms => new Promise(r => setTimeout(r, ms));
+  const now = Date.now(), A = m => now - m*60000;
+  const IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=';
+  const BY = { toBase64: () => IMG, toUint8Array: () => ({ length: atob(IMG).length }) }, SRC = 'data:image/jpeg;base64,' + IMG;
+  const EV = (dog, id, kind, t) => ({ schema: 'cam-evidence-latest/1', dog, entry_id: id, evidence_id: 'v3_t_' + id, kind, tier: 'verified', provenance: 'owner_review', capture_ts: t, published_at: now - 60000,
+    image: BY, image_type: 'image/jpeg', bytes: atob(IMG).length, w: 640, h: 360, sha256_16: ('h' + id + '0000000000000000').slice(0, 16), camera: 'cam3' });
+  const subs = {};
+  const setup = async L => { reset('shai', 'kochik'); ['pets-timers-v1-cam', 'pets-timers-v1-camb', 'pets-timers-v1-camr'].forEach(k => localStorage.removeItem(k));
+    evcStop(); EVC.doc = {}; EVC.denied = false; EVC.retryAt = 0; obskStop(); OBSK.doc = null; obsReset(); CAMS.snap = null; CAMS.doc = null; CAMS.denied = false; CAM.st = 'off';
+    for(const k of Object.keys(subs)) delete subs[k];
+    fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'T' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camReq: async () => {} };
+    seed(L.map(e => ({ ...e }))); serverSeen = true; pet = 'kochik'; view = 'now'; render(); await wait(3); };
+  const send = async (n, d) => { subs[n](d, false); await wait(3); render(); await pause(40); await wait(3); };
+  const imgs = () => [...document.querySelectorAll('#side img, #main img')].map(i => i.getAttribute('src') || '');
+  const txt = () => (document.getElementById('side').textContent || '') + (document.getElementById('main').textContent || '');
+  const T = A(300), TU = [A(312), A(300)];
+  const tuE = { id: 'mxTU0001', p: 'kochik', k: 'pee', t: T, tu: TU.slice(), w: 'gravel', by: 'shai' };
+  // 1. the exact matching picture
+  await setup([tuE, { id: 'kz-k1', p: 'kishmish', k: 'pee', t: A(40), w: 'gravel' }]);
+  const log0 = JSON.stringify(state.log), W0 = WRITE_CALLS, pee0 = V.kochik.pee;
+  await send('ev_kochik_latest', EV('kochik', 'mxTU0001', 'pee', T));
+  ok(D + 'the document is accepted for Kochik', !!EVC.doc.kochik && EVC.doc.kochik.entry_id === 'mxTU0001');
+  const card = camsFor('kochik');
+  ok(D + 'Kochik\'s main card shows the unknown-time entry\'s own picture', imgs().includes(SRC) && !!card && card.ev && card.entry === 'mxTU0001');
+  ok(D + '…the card keeps the range, never an exact pee time', txt().includes('בזמן לא ידוע') && txt().includes(clock(TU[0])) && txt().includes('נמצא ב־' + clock(T)));
+  ok(D + 'the entry itself is unchanged (time, range, id); the pee clock still ignores it', JSON.stringify(state.log) === log0 && WRITE_CALLS === W0 && V.kochik.pee === pee0 && !V.kochik.pee);
+  openEntrySheet(state.log.findIndex(e => e.id === 'mxTU0001')); await wait(2);
+  const shimg = sh.querySelector('.evid[data-evdog=kochik] img');
+  ok(D + 'the entry sheet shows the same cloud picture', bg.classList.contains('show') && !!shimg && shimg.getAttribute('src') === SRC);
+  ok(D + '…captioned with the range, not an exact time', sh.querySelector('.evid .evp').textContent.includes('בזמן לא ידוע'));
+  close();
+  pet = 'kishmish'; render(); await pause(40); await wait(3);
+  ok(D + 'Kishmish\'s screen: never Kochik\'s picture', !imgs().includes(SRC) && ![...document.querySelectorAll('#side .evid, #main .evid')].some(e => e.dataset.evdog === 'kochik'));
+  // 2. no matching document → no picture
+  await setup([tuE]);
+  await send('ev_kochik_latest', EV('kochik', 'otherE01', 'pee', T));
+  ok(D + 'an unknown-time entry with no matching document: no picture on the card', !imgs().includes(SRC) && !camsFor('kochik'));
+  openEntrySheet(state.log.findIndex(e => e.id === 'mxTU0001')); await wait(2);
+  ok(D + '…and none in its sheet', !sh.querySelector('.evid img')); close();
+  await send('ev_kochik_latest', EV('kochik', 'mxTU0001', 'poop', T));
+  ok(D + 'the same id but another kind: still no picture', !imgs().includes(SRC) && !camsFor('kochik'));
+  evcStop(); EVC.doc = {}; fb = null;
+}
