@@ -692,6 +692,13 @@ async function kochikPicPosSuite(tag){
   ok(D + 'no picture column at the bottom any more', !document.querySelector('.h > .h-a2 .h-cam'));
   const r = cam.getBoundingClientRect();
   ok(D + `the picture starts inside the first screen (top ${Math.round(r.top)} < ${innerHeight})`, r.top < innerHeight - 40);
+  // the image AND its whole caption side by side, so the card is no taller than the taller of the two (owner, 01.12).
+  // The exact 390x844 fit (above the tab bar) is checked on production data by the screenshot harness: headless Chrome
+  // here is at least 500 px wide and this fixture's image is 1x1 (square), so only width-independent facts are asserted.
+  const th = cam.querySelector('.cam-th').getBoundingClientRect(), cb = cam.querySelector('.cam-b').getBoundingClientRect(), capB = Math.max(...[...cam.querySelectorAll('.cam-b *')].map(e => e.getBoundingClientRect().bottom));
+  const apart = th.right <= cb.left + 1 || cb.right <= th.left + 1;
+  ok(D + `image (${Math.round(th.width)}x${Math.round(th.height)}) beside its full caption (${Math.round(cb.width)} wide), tops aligned, card ${Math.round(r.height)} px`, apart && Math.abs(th.top - cb.top) <= 2 && th.height >= 60 && th.height <= 141 && r.height <= Math.max(th.height, capB - cb.top) + 24 && r.height <= 200);
+  ok(D + 'the image is never cropped (contain, its own aspect)', getComputedStyle(cam.querySelector('img')).objectFit === 'contain');
   ok(D + 'no horizontal overflow', document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.h button')].every(b => { const q = b.getBoundingClientRect(); return q.width === 0 || (q.left >= -1 && q.right <= innerWidth + 1); }));
   const ct = cam.textContent;
   ok(D + 'the picture is of the older event, said with its own time', ct.includes(clock(old.t)) && camsFor('kochik') && camsFor('kochik').entry === 'kpOld001');

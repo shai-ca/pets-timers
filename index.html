@@ -957,6 +957,13 @@
   .h-cam .crcam:has(>.obs.old) .crcam-img:not(:has(.cams-snap))::before,.h-cam .crcam-img:has(.crcam-ov .cam-old)::before,.h-cam .crcam-img:has(.cam-aged)::before,.h-cam>.card:not(.cams-snap):has(.obs.old) .cam-th::before{content:"תמונה ישנה · לא המצב עכשיו";position:absolute;z-index:1;top:8px;inset-inline-start:8px;max-width:calc(100% - 16px);padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:rgba(140,68,0,.94);pointer-events:none}
   .h-cam .crcam:has(.cams-snap)>.obs .cam-h b::after{content:" · לא מהתמונה שלמעלה"}
   .h-cam>.card.camc{padding:8px 8px 10px;gap:6px}
+  @media (max-width:759px){   /* Kochik's picture beside its caption on a phone (owner, 01.12): image AND full caption above the tab bar; nothing hidden */
+    .p-kochik .h-cam>.card.camc{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);column-gap:10px;row-gap:0;align-items:start}
+    .p-kochik #main .h-cam>.card.camc>.cam-th{grid-column:1;grid-row:1/span 9;max-height:140px}
+    .p-kochik #main .h-cam>.card.camc>.cam-th img{max-height:140px;object-fit:contain}
+    .p-kochik .h-cam>.card.camc>:not(.cam-th){grid-column:2;min-width:0}
+    .p-kochik .h-cam>.card.camc>.cam-b{display:flex;flex-direction:column;gap:2px;padding:0;font-size:13px;line-height:1.35}
+  }
   /* the caption: place and time on one line where they fit, then who it may be; right-aligned, full width */
   .h-cam .crcam>.obs,.h-cam>.card .obs{flex-direction:row;flex-wrap:wrap;align-items:baseline;align-self:stretch;width:100%;column-gap:6px;row-gap:0}
   .h-cam .obs>.cam-t:not(.obs-short):not(.obs-note){flex-basis:auto}
