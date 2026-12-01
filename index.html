@@ -6294,7 +6294,9 @@ function obsTake(d){
   for(const screen of m.cam === 'cam3' && !m.dog ? [m.screen, 'kochik'] : [m.screen]) obsKeep(screen, m, d);
 }
 function obsKeep(screen, m, d){
-  const by = OBS_SEEN[screen] || (OBS_SEEN[screen] = {}), k = m.cam || 'unknown', prev = by[k];
+  // an UNNAMED CAM 3 frame has its own slot (owner report 01.12 04:5x): Kochik's unnamed 04:43 gravel frame replaced
+  // Kishmish's own named 04:28 outing picture, because both shared the one 'cam3' slot on her screen
+  const by = OBS_SEEN[screen] || (OBS_SEEN[screen] = {}), k = m.cam === 'cam3' && !m.dog ? 'cam3?' : m.cam || 'unknown', prev = by[k];
   if(prev && (obsT(prev) > obsT(d) || (obsT(prev) === obsT(d) && prev.capture_ts > d.capture_ts))) return;   // stale (the same frame republished replaces)
   by[k] = d;
 }
