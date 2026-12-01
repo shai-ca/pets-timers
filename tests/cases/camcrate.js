@@ -11,12 +11,12 @@
     seed((o.log || log).map(([k, a, b]) => ({ p:'kishmish', k, t: T - a*MIN, ...(b != null ? { end: T - b*MIN } : {}) })));
     fb = { auth:{ currentUser:{ uid:'t' } }, camDoc: () => () => {}, camGet: async () => null, camMerge: async () => {} }; obsReset(); CAMS.doc = null; CAMS.denied = false; CAMS.snap = null; CAMS.cnD = null;
     CAMJ.ready = true; CAMJ.ev = o.events || [exit(), entry()]; CAMJ.fb = {}; CAMJ.fbLocal = o.dec || {};
-    CAMS.status = o.status === null ? null : { checked_at: T - 20000, published_at: T - 20000, crate_now: { status: o.status || 'positive', capture_ts: T - (o.age || 1)*MIN, confidence: 0.99 } };
+    CAMS.status = o.status === null ? null : { checked_at: T - 20000, published_at: T - 20000, crate_now: { status: o.status || 'positive', capture_ts: T - (o.age || 1)*MIN, confidence: 0.99, ...(o.sleep ? { sleep: o.sleep } : {}) } };
     const pic = { view:'full', w:640, h:360, b64: PX, image: 'data:image/gif;base64,' + PX, image_type:'image/jpeg', capture_ts: T - 4*MIN, published_at: T - 4*MIN, detection:{ status:'positive', capture_ts: T - 4*MIN }, note:'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; experimental' };
     obsTake(pic); CAMS.doc = pic; render();
     return currentState('kishmish');
   }
-  const text = () => { const b = document.body.cloneNode(true); b.querySelectorAll('script,style,template,pre,[hidden],.log, .test-out, #t-out').forEach(x => x.remove()); return b.textContent.replace(/\s+/g, ' '); };
+  const text = () => { const b = document.body.cloneNode(true); b.querySelectorAll('script,style,template,pre,[hidden],.log, .test-out, #t-out, .camsl').forEach(x => x.remove()); return b.textContent.replace(/\s+/g, ' '); };
   const BAD = [['the pen as the place to rest', /לנוח בגדר/], ['a continuous awake time', /(^|[^א-ת])ערה כבר/], ['"unknown" for now', /עכשיו:? ?לא ידוע/], ['a list/camera deadlock', /הרישום והמצלמה לא מסכימים/], ['a stage as running now', /בשגרה: משחק/]];
   let cs = scene();
   ok('incident: probably in the crate, from the camera, unconfirmed', cs.state === 'in_crate' && cs.basis === 'camera-unconfirmed' && cs.since === T - 34*MIN && cs.listed && cs.listed.k === 'pen');
@@ -26,6 +26,13 @@
   ok('incident: the crate picture is the current one', camNoCurrent('kishmish') === null && camsMeta(obsLast('kishmish')).loc === 'crate');
   ok('incident: nothing was written or approved', state.log.filter(e => e.k === 'crate').length === 1 && !!(V.kishmish.pen || {}).start && !camjDec('ce_in'));
   for(const [name, re] of BAD){ const hit = text().match(new RegExp('.{0,90}(?:' + re.source + ').{0,90}')); ok('incident, whole screen: not ' + name + (hit ? ' >>' + hit[0] + '<<' : ''), !hit); }
+  // .camsl (removed by text()): the labelled camera-sleep line (logic 19), checked on its own here
+  ok('incident (no sleep field published): no camera-sleep line at all', !document.querySelector('.camsl'));
+  { scene({ sleep: { state: 'unknown', basis: 'camera_unconfirmed', scored_at: Date.now() - 30000 } });
+    const sl = document.querySelector('.camsl'), tx = sl ? sl.textContent.replace(/\s+/g, ' ').trim() : '';
+    ok('the sleep field present but unknown: the line appears, its subject named (' + tx + ')', tx.startsWith('שינה לפי המצלמה: לא ידוע'));
+    for(const [name, re] of BAD){ const hit = text().match(new RegExp('.{0,90}(?:' + re.source + ').{0,90}')); ok('with the sleep line, the rest of the screen: not ' + name + (hit ? ' >>' + hit[0] + '<<' : ''), !hit); }
+    cs = scene(); }
   const all = text();
   ok('the card says probably in the crate and that the list still has the pen', /כנראה בכלוב/.test(all) && /ברשימה עדיין רשום: בגדר/.test(all));
   
