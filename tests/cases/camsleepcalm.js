@@ -45,6 +45,9 @@
     ok('flag off (rollback): no line', line() === null);
     CAM_FEATURES.cameraSleepState = true; render(); await wait(2);
     ok('flag on again: back', line() !== null);
+    { const had = line(); const keep = [CAMS.snap, CAMS.doc]; CAMS.snap = null; CAMS.doc = null; obsReset(); render(); await wait(2);
+      ok('no picture at all: the sleep line (the state\'s) still shows: ' + line(), had !== null && line() === had && !document.querySelector('#side .crcam img'));
+      CAMS.snap = keep[0]; CAMS.doc = keep[1]; render(); await wait(2); }
     ok('her manual sleep entry untouched', JSON.stringify(state.log.filter(e => e.k === 'sleep')) === JSON.stringify(L0.filter(e => e.k === 'sleep').map(e => state.log.find(x => x.t === e.t && x.k === 'sleep'))) && state.log.filter(e => e.k === 'sleep').length === 1 && state.log.find(e => e.k === 'sleep').end === now - 100*MIN);
     CAMS.snap = null; CAMS.doc = null; CAMS.status = null; camsUnsub(); fb = null;
     done();
