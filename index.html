@@ -6894,7 +6894,7 @@ function homeHTML(p, parts){
   const list = rows => `<ul class="h-list">${rows.filter(Boolean).join('')}</ul>`;
   const pvq = pvRowHTML(p);
   if(!P.cycle){
-    const rows = [hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn)), hmWater(p), hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')), hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')), hmPoint(p, 'play', 'משחק', hmBtn('qplay', 'play', 'משחק'))];
+    const rows = [hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn)), hmWater(p), hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')), hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')), qPlayOn(p) ? hmPoint(p, 'play', 'משחק', hmBtn('qplay', 'play', 'משחק')) : ''];
     if(P.treats) rows.splice(2, 0, hmTreat(p));
     const extra = [P.items.includes('gel') ? hmPoint(p, 'gel', 'ג׳ל לאוזן', hmBtn('pt', 'gel', ITEMS.gel.btn)) : '', P.items.includes('vomit') ? hmPoint(p, 'vomit', 'הקאה', hmBtn('pt', 'vomit', ITEMS.vomit.btn)) : ''];
     return `<div class="h">${hmCol('h-a', `${sprayCardHTML(p)}${parts.medHTML}${adviceHTML(p)}${pvq}`)}${hmCol('h-b', list(rows) + list(extra))}${hmCol('h-a2', camCardHTML(p) ? `<div class="h-cam">${camCardHTML(p)}${hmLive()}</div>` : '')}${hmMore(p)}</div>`;
@@ -6908,7 +6908,7 @@ function homeHTML(p, parts){
     hmWater(p),
     A.keys.has('pee') ? '' : hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')),
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
-    hmPoint(p, 'play', 'משחק', hmBtn('qplay', 'play', 'משחק')),
+    qPlayOn(p) ? hmPoint(p, 'play', 'משחק', hmBtn('qplay', 'play', 'משחק')) : '',
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>`, '', 'potty');
   return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${tfixCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.html}</div>${hmCol('h-b', list(rows) + list([gravel, hmCrate(p), hmCry(p)]))}${hmMore(p)}</div>`;
@@ -7344,8 +7344,10 @@ function quickPlayLast(p){
   const last = state.log.filter(e => e.p === p && e.k === 'play' && !isTU(e)).sort((a, b) => a.t - b.t).pop();
   return last ? `אחרון: ${dayLabel(last.t)} <bdi dir="ltr">${clock(last.t)}</bdi>${PLAY[last.y] ? ' · ' + PLAY[last.y] : ''}${Number.isInteger(last.dm) ? ' · ' + last.dm + ' דק׳' : ''}` : 'עוד לא נרשם';
 }
-const quickPlayRowHTML = p => `<div class="nt-r nt-p"><i>משחק</i><span>${quickPlayLast(p)}</span><button class="btn" data-act="qplay" data-k="play">משחק</button></div>`;
+const QPLAY_PETS = ['kishmish'], qPlayOn = p => QPLAY_PETS.includes(p);   // owner 01.12: the one-tap Play button is Kishmish's only (Kochik is almost 17); entries, history and summary are unchanged for both
+const quickPlayRowHTML = p => !qPlayOn(p) ? '' : `<div class="nt-r nt-p"><i>משחק</i><span>${quickPlayLast(p)}</span><button class="btn" data-act="qplay" data-k="play">משחק</button></div>`;
 function quickPlayHTML(p){
+  if(!qPlayOn(p)) return '';
   const last = state.log.filter(e => e.p === p && e.k === 'play' && !isTU(e)).sort((a, b) => a.t - b.t).pop();
   return `<div class="card slim playq"><span><b>משחק</b><small>${last ? `אחרון: ${dayLabel(last.t)} <bdi dir="ltr">${clock(last.t)}</bdi>${PLAY[last.y] ? ' · ' + PLAY[last.y] : ''}${Number.isInteger(last.dm) ? ' · ' + last.dm + ' דק׳' : ''}` : 'עוד לא נרשם'}</small></span>
     <span class="rt-a"><button class="go" data-act="qplay" data-k="play">משחק</button></span></div>`;
@@ -8765,7 +8767,7 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='where'){ const e = state.log.filter(x => x.p===pet && x.k===k).pop(); if(e) whereSheet(e.id); }
   else if(a==='ptype'){ const e = state.log.filter(x => x.p===pet && x.k===k).pop(); if(e) typeSheet(e.id); }
   else if(a==='pt' && k === 'weight') weightSheet(pet);
-  else if(a==='qplay') quickPlay(pet);
+  else if(a==='qplay'){ if(qPlayOn(pet)) quickPlay(pet); }
   else if(a==='pt'){
     const ask = () => askWhen(`${PETS[pet].name} · ${ITEMS[k].log} — מתי?`, ts => ts ? logAt(pet, k, ts) : tapPoint(pet, k, ts, true), '', hasWhere(k) ? {p: pet, k} : null);   // an earlier time: logAt asks if a later one is already logged; pee / poop: also "לא ידוע מתי"
     const d = recentDouble(pet, e => e.k === k);

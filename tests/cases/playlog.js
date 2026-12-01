@@ -6,13 +6,17 @@
   const now = Date.now();
   reset('shai', 'kishmish');
   seed([{ id:'k-c', p:'kishmish', k:'crate', t: now - 40*MIN }, { id:'k-s', p:'kishmish', k:'sleep', t: now - 30*MIN },
-    { id:'o-f', p:'kochik', k:'food', t: now - 2*HOUR }, { id:'k-r', p:'kishmish', k:'play', t: now - 1*HOUR, y:'rope' }, { id:'o-g', p:'kochik', k:'pee', t: now - 50*MIN, w:'gravel' }]);
+    { id:'o-f', p:'kochik', k:'food', t: now - 2*HOUR }, { id:'k-r', p:'kishmish', k:'play', t: now - 1*HOUR, y:'rope' }, { id:'o-g', p:'kochik', k:'pee', t: now - 50*MIN, w:'gravel' }, { id:'o-p', p:'kochik', k:'play', t: now - 70*MIN, y:'rope', dm:15 }]);   // owner 01.12: Kochik's earlier play entry (no button for her now; her history stays)
   const OLD = JSON.stringify(state.log.map(e => ({ ...e })));
   const plays = p => state.log.filter(e => e.p === p && e.k === 'play');
   const timers = () => JSON.stringify(['crate', 'sleep', 'gravel', 'pen'].map(k => [k, (V.kishmish[k] || {}).start || 0, (V.kochik[k] || {}).start || 0]));
   const T0 = timers();
-  const oldSame = () => JSON.stringify(state.log.filter(e => ['k-c', 'k-s', 'o-f', 'k-r', 'o-g'].includes(e.id))) === OLD;
-  for(const p of ['kochik', 'kishmish']){
+  const oldSame = () => JSON.stringify(state.log.filter(e => ['k-c', 'k-s', 'o-f', 'k-r', 'o-g', 'o-p'].includes(e.id))) === OLD;
+  // owner 01.12: the Play button is Kishmish's only (Kochik is almost 17). Kochik: no button in this design, a stray qplay action writes nothing.
+  { pet = 'kochik'; view = 'now'; render(); await wait(2); const n0 = state.log.length;
+    ok('kochik: NO "משחק" button anywhere on her screen', $n('#main [data-act=qplay], #side [data-act=qplay]') === 0 && ![...document.querySelectorAll('#main .nt-p, #main .playq')].length);
+    { const x = document.createElement('button'); x.dataset.act = 'qplay'; x.dataset.k = 'play'; $q('#main').appendChild(x); x.click(); x.remove(); } await wait(2); ok('kochik: a stray qplay action writes nothing (her journal unchanged)', state.log.length === n0 && oldSame()); }
+  for(const p of ['kishmish']){
     const other = p === 'kochik' ? 'kishmish' : 'kochik', n0 = plays(p).length, o0 = JSON.stringify(plays(other));
     pet = p; view = 'now'; render(); await wait(2); window.scrollTo(0, 0); await wait(1);
     const b = $q('#main [data-act=qplay][data-k=play], #side [data-act=qplay][data-k=play]');
