@@ -57,7 +57,9 @@
       ok(tag + 'nothing in the journal from showing / retiring', !state.log.some(e => /^cam:/.test(e.id || '')));
       // the door: an old "door closed" setting no longer makes every later visit a session question — her later "door open" answer ends it
       seed([...base, { ...K0, k:'cset', door:'closed', t: now - 20*HOUR }]); camSet([E('v1', 'crate_entry', now - 60*MIN), E('v1x', 'crate_exit', now - 55*MIN), E('v2', 'crate_entry', now - 20*MIN)]);
-      ok(tag + 'door: before her answer, the old cset says "closed"', camjLiveDoor(CAMJ.ev.find(e => e.event_id === 'v2'), now) === 'closed');
+      // Logic 26 (owner 01.12): a door setting from a previous crate stay never decides the current one — unknown until a new
+      // reliable camera observation or her confirmation
+      ok(tag + 'door: before her answer, the old cset from a previous stay does not decide this one ("unknown", never "closed")', camjLiveDoor(CAMJ.ev.find(e => e.event_id === 'v2'), now) === 'unknown');
       camjSetAnswer('v1', 'open');
       ok(tag + 'door: after "הייתה, דלת פתוחה" for an earlier visit, the old setting is superseded ("unknown", asked, never assumed closed)', camjLiveDoor(CAMJ.ev.find(e => e.event_id === 'v2'), now) === 'unknown');
     }
