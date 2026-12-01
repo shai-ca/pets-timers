@@ -427,6 +427,8 @@ async function sleepDoorSuite(tag){
   const w = sobs().find(e => e.q === 'woke'), sl = state.log.find(e => e.id === 'slp1');
   ok(D + 'A: "התעוררה" ends her sleep AND saves the observation in the same save', !!w && w.s === 'awake' && w.t === wt && w.sid === 'slp1' && w.est === 'observed' && sl.end === wt);
   ok(D + '…confirmation shown', /נשמר/.test(toast()) && toast().includes('התעוררה'));
+  ok(D + 'R-SLEEP-3r: "woke" keeps both times: at = the tap, t = the chosen wake time', Math.abs(w.at - Date.now()) < 5000 && w.at !== w.t);
+  ok(D + 'R-SLEEP-3r: no sobs row carries a `cam` key', sobs().every(e => !('cam' in e)));
   $q('#undo').click(); await wait(2);
   ok(D + '…one undo takes back both (sleep running again, no woke observation)', !sobs().some(e => e.q === 'woke') && state.log.find(e => e.id === 'slp1').end == null);
   // estimated start: the observation says so
@@ -446,7 +448,8 @@ async function sleepDoorSuite(tag){
   reset(); seed(base); const s1 = snap();
   seed(base.concat([{ ...K0, k: 'sobs', t: now - 30*MIN, s: 'asleep', q: 'still', src: 'owner', st: now - 60*MIN, est: 'observed', sid: 'slp2' }, { ...K0, k: 'sobs', t: now - 10*MIN, s: 'awake', q: 'woke', src: 'owner' }]));
   ok(D + 'A: the derived day is identical with or without observations', snap().replace(/"sobs":\d+,?/g, '') === s1);
-  ok(D + 'A: norm keeps the observation and its fields', (() => { const n = norm({ v: 2, log: [{ ...K0, id: 'x', k: 'sobs', t: now, s: 'asleep', q: 'still', st: 1, est: 'observed', sid: 'a' }] }); return n.log.length === 1 && n.log[0].est === 'observed' && n.log[0].sid === 'a'; })());
+  ok(D + 'A: norm keeps the observation and its fields (incl. at, why, cep)', (() => { const n = norm({ v: 2, log: [{ ...K0, id: 'x', k: 'sobs', t: now, s: 'asleep', q: 'still', st: 1, est: 'estimated', cep: 'ce_1', at: now + 1, why: 'pee' }] }); return n.log.length === 1 && n.log[0].est === 'estimated' && n.log[0].cep === 'ce_1' && n.log[0].at === now + 1 && n.log[0].why === 'pee'; })());
+  ok(D + 'A: a camera estimate is linked as cep (sleepEp)', (() => { const sv = V.kishmish.sleep; V.kishmish.sleep = { start: now - 20*MIN, assumed: true, cam: 'ce_9' }; const r = sleepEp('kishmish'); V.kishmish.sleep = sv; return r && r.cep === 'ce_9' && !('cam' in r) && r.est === 'estimated'; })());
 
   // ---------- B. door / gate state ----------
   const P = (o = {}) => ({ state: 'closed', cam: 'cam1', observed_at: Date.now() - MIN, confidence: 0.93, src: 'cam1_door', visible: true, ...o });

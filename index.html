@@ -3256,23 +3256,24 @@ function sleepEp(p){
   const S = V[p], sl = S && S.sleep; if(!sl || !sl.start) return null;
   const run = state.log.filter(e => e.p === p && e.k === 'sleep' && e.end == null && e.t === sl.start).pop();
   if(run && !sl.assumed) return { st: sl.start, est: run.a ? 'estimated' : 'observed', sid: run.id };
-  return { st: sl.start, est: 'estimated', ...(sl.cam ? { cam: String(sl.cam) } : sl.stay != null ? { stay: String(sl.stay.id || sl.stay) } : {}) };
+  return { st: sl.start, est: 'estimated', ...(sl.cam ? { cep: String(sl.cam) } : sl.stay != null ? { stay: String(sl.stay.id || sl.stay) } : {}) };   // cep, never cam: a string `cam` reads as camera-generated (R-SLEEP-3r)
 }
-const sobsOf = (p, s, q, t, ep) => ({ p, k: 'sobs', t, s, q, src: 'owner', ...(ep || {}) });
+// R-SLEEP-3r (SLEEP_HANDOFF, 01.12 16:30): + `at` = the tap ms (for 'woke', `t` is the chosen wake time), + `why` = why the card was shown
+const sobsOf = (p, s, q, t, ep, at, why) => ({ p, k: 'sobs', t, s, q, src: 'owner', at, ...(why ? { why } : {}), ...(ep || {}) });
 const SOBS_SAY = { still: 'עדיין ישנה', woke: 'התעוררה' };
 function sobsToast(o){   // explicit: what was saved, when, and where it is (on this phone now; sent when there is a connection)
   const tw = document.getElementById('toastWhere'); if(!tw) return;
   tw.innerHTML = `<small class="sobs-ok">נשמר: ${SOBS_SAY[o.q]} ב־<bdi dir="ltr">${clock(o.t)}</bdi>${navigator.onLine === false ? ' · במכשיר, יישלח כשיש חיבור' : ''}</small>`;
 }
 function stillAnswer(p){   // "עדיין ישנה": one observation now; the card is not asked again for this sleep
-  const ep = sleepEp(p), o = sobsOf(p, 'asleep', 'still', Date.now(), ep);
+  const now = Date.now(), why = (stillAsleep(p) || {}).why, ep = sleepEp(p), o = sobsOf(p, 'asleep', 'still', now, ep, now, why);
   stillSnooze(p);
   commit(`${PETS[p].name} · ${SOBS_SAY.still} (נשמר)`, () => { state.log.push(o); });
   sobsToast(o);
 }
 let commitAlso = null;   // one extra change that must land in the SAME commit as the next one (woke up = sleep end + her observation)
-function wokeAnswer(p, ts){
-  const ep = sleepEp(p), o = sobsOf(p, 'awake', 'woke', ts || Date.now(), ep);
+function wokeAnswer(p, ts, why){   // `why`: the card's reason, taken when its button was tapped (the card may be gone by now)
+  const at = Date.now(), ep = sleepEp(p), o = sobsOf(p, 'awake', 'woke', ts || at, ep, at, why);
   commitAlso = () => state.log.push(o);
   try { ts ? endDurAt(p, 'sleep', ts) : tapDur(p, 'sleep'); } finally {
     if(commitAlso){ commitAlso = null; commit(`${PETS[p].name} · ${SOBS_SAY.woke} (נשמר)`, () => { state.log.push(o); }); }   // nothing was committed (e.g. no running sleep): her answer is still saved, never dropped
@@ -9039,7 +9040,7 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='nightcal'){ const r = nightRecheck(pet); if(r && !r.due) planDownload(nightICS(pet, r.at), 'night-check.ics'); }
   else if(a==='stillasleep') stillAnswer(pet);
   else if(a==='gateset') gateSet(pet, b.dataset.v);
-  else if(a==='wokeup') askWhen(`${PETS[pet].name} · ${ITEMS.sleep.stop} — מתי?`, ts => wokeAnswer(pet, ts));
+  else if(a==='wokeup'){ const why = (stillAsleep(pet) || {}).why; askWhen(`${PETS[pet].name} · ${ITEMS.sleep.stop} — מתי?`, ts => wokeAnswer(pet, ts, why)); }
   else if(a==='notasleep') notAsleep(pet);
   else if(a==='crfood'){   // the bowl inside the crate: the button says "ארוחה", so it is written as a meal (`m`), not left to the two-hour rule
     const ask = () => askWhen(`${PETS[pet].name} · ${ITEMS.food.log} — מתי?`, ts => tapPoint(pet, 'food', ts, true, {m:'meal'}));

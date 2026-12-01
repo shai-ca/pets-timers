@@ -16,8 +16,11 @@
     seed(L);
     ok('past her expected wake, still marked asleep: the card asks, with two buttons', !!card() && card().textContent.includes('היא עדיין ישנה?') && !!card().querySelector('[data-act=wokeup]') && !!card().querySelector('[data-act=stillasleep]'));
     ok('…in the side column, styled like "נרדמה?"', !!$q('#side .card.slim.sleepq.still'));
+    const why0 = stillAsleep('kishmish').why;
     card().querySelector('[data-act=stillasleep]').click();
-    ok('"עדיין ישנה": hidden for 20 minutes, nothing saved', !card() && stillUntil - Date.now() > 19*MIN && stillUntil - Date.now() <= 20*MIN && logOf('kishmish', 'sleep')[0].end == null);
+    ok('"עדיין ישנה": hidden for 20 minutes, the sleep untouched', !card() && stillUntil - Date.now() > 19*MIN && stillUntil - Date.now() <= 20*MIN && logOf('kishmish', 'sleep')[0].end == null);
+    const so = state.log.filter(e => e.k === 'sobs');   // Logic 25 + R-SLEEP-3r: the answer itself is saved
+    ok('…her answer saved once: why = the card\'s reason, at = t = the tap', so.length === 1 && !!why0 && so[0].why === why0 && so[0].at === so[0].t && Math.abs(so[0].at - Date.now()) < 5000);
     stillUntil = 0; stillDone.clear(); render();
     card().querySelector('[data-act=wokeup]').click();
     ok('"התעוררה": the sleep ends now (with "when?" in the app)', logOf('kishmish', 'sleep')[0].end != null && !card() && !K().sleep.start);
