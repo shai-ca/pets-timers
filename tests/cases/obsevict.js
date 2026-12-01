@@ -26,6 +26,12 @@
   CAM_PRES = CAM_PRES.concat(camjValid({ events: [{ event_id:'gp_c', kind:'gravel_presence', status:'active', lo: A(6.3), hi: A(5.5), open: false, view:'unverified' }] }).pres);
   subs.latest(HERS, false); await wait(1); subs.latest(DOC(A(5.8), 'cam3', 'gravel', null), false); await wait(1);
   ok('an unnamed frame of HER own visit is hers, beside her named one', obsList('kishmish').filter(d => camsMeta(d).cam === 'cam3').length === 2 && !obsList('kochik').length);
+  // live check 01.12 06:4x: an unnamed frame that is NOBODY's (no entry inside its visit) must not evict his own frame
+  obsReset(); state.log = state.log.filter(e => e.id !== 'k-pe2'); setState(state);
+  subs.latest(DOC(A(12.8), 'cam3', 'gravel', null), false); await wait(1); subs.latest(DOC(A(2), 'cam3', 'gravel', null), false); await wait(1);
+  const his2 = obsList('kochik');
+  ok('an unowned newer unnamed frame does not evict his own frame', his2.length === 1 && obsT(his2[0]) === A(12.8));
+  ok('…and never appears on either screen', !obsList('kishmish').some(d => obsT(d) === A(2)) && !his2.some(d => obsT(d) === A(2)));
   fb = null; CAMS.doc = null; obsReset();
   done();
 } catch(e){ crashed(e); } })();

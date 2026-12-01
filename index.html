@@ -6307,7 +6307,11 @@ function obsTake(d){
 function obsKeep(screen, m, d){
   // an UNNAMED CAM 3 frame has its own slot (owner report 01.12 04:5x): Kochik's unnamed 04:43 gravel frame replaced
   // Kishmish's own named 04:28 outing picture, because both shared the one 'cam3' slot on her screen
-  const by = OBS_SEEN[screen] || (OBS_SEEN[screen] = {}), k = m.cam === 'cam3' && !m.dog ? 'cam3?' : m.cam || 'unknown', prev = by[k];
+  // (live check 01.12 06:4x) one unnamed slot was still too few: an unnamed 06:41 frame owned by nobody replaced
+  // Kochik's own 04:43 frame. Unnamed CAM 3 frames are kept as a short list; each screen keeps the newest that is ITS OWN.
+  const by = OBS_SEEN[screen] || (OBS_SEEN[screen] = {});
+  if(m.cam === 'cam3' && !m.dog){ const L = (by['cam3?'] || []).filter(x => x.capture_ts !== d.capture_ts); L.push(d); L.sort((a, b) => obsT(b) - obsT(a)); by['cam3?'] = L.slice(0, 12); return; }
+  const k = m.cam || 'unknown', prev = by[k];
   if(prev && (obsT(prev) > obsT(d) || (obsT(prev) === obsT(d) && prev.capture_ts > d.capture_ts))) return;   // stale (the same frame republished replaces)
   by[k] = d;
 }
@@ -6347,7 +6351,8 @@ function obsList(p, now = Date.now()){   // her sightings, one per camera: a fre
   // unnamed gravel: on Kochik's screen only during HER outing or a CAM 3 visit her own entries claim; never on a dog's screen
   // while the visit it was taken in is the OTHER dog's by the list (owner, 01.12: Kochik's 02:10 visit under Kishmish)
   const mine = d => (m => { if(m.cam !== 'cam3' || !!m.dog) return true; const o = camPicOwner(d); return o ? o === p : camFits(p, d); })(camsMeta(d));
-  return Object.values(OBS_SEEN[p] || {}).filter(d => d && typeof d.capture_ts === 'number' && now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000 && mine(d)).sort((a, b) => rank(b) - rank(a) || obsT(b) - obsT(a));
+  const S = OBS_SEEN[p] || {}, un = (S['cam3?'] || []).filter(d => now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000 && mine(d))[0];   // the newest unnamed frame that is hers
+  return Object.entries(S).filter(([k]) => k !== 'cam3?').map(([, d]) => d).concat(un ? [un] : []).filter(d => d && typeof d.capture_ts === 'number' && now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000 && mine(d)).sort((a, b) => rank(b) - rank(a) || obsT(b) - obsT(a));
 }
 // null, or why the only picture left must NOT be shown as the current one
 function camNoCurrent(p, now = Date.now()){
