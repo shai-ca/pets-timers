@@ -959,8 +959,7 @@
   .h-cam>.card.camc{padding:8px 8px 10px;gap:6px}
   @media (max-width:759px){   /* Kochik's picture beside its caption on a phone (owner, 01.12): image AND full caption above the tab bar; nothing hidden */
     .p-kochik .h-cam>.card.camc{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);column-gap:10px;row-gap:0;align-items:start}
-    .p-kochik #main .h-cam>.card.camc>.cam-th{grid-column:1;grid-row:1/span 9;max-height:140px}
-    .p-kochik #main .h-cam>.card.camc>.cam-th img{max-height:140px;object-fit:contain}
+    .p-kochik #main .h-cam>.card.camc>.cam-th{grid-column:1;grid-row:1/span 9}   /* the image's own height follows the column width: proportions kept (camaspect) */
     .p-kochik .h-cam>.card.camc>:not(.cam-th){grid-column:2;min-width:0}
     .p-kochik .h-cam>.card.camc>.cam-b{display:flex;flex-direction:column;gap:2px;padding:0;font-size:13px;line-height:1.35}
   }

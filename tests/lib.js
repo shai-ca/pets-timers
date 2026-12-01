@@ -697,7 +697,7 @@ async function kochikPicPosSuite(tag){
   // here is at least 500 px wide and this fixture's image is 1x1 (square), so only width-independent facts are asserted.
   const th = cam.querySelector('.cam-th').getBoundingClientRect(), cb = cam.querySelector('.cam-b').getBoundingClientRect(), capB = Math.max(...[...cam.querySelectorAll('.cam-b *')].map(e => e.getBoundingClientRect().bottom));
   const apart = th.right <= cb.left + 1 || cb.right <= th.left + 1;
-  ok(D + `image (${Math.round(th.width)}x${Math.round(th.height)}) beside its full caption (${Math.round(cb.width)} wide), tops aligned, card ${Math.round(r.height)} px`, apart && Math.abs(th.top - cb.top) <= 2 && th.height >= 60 && th.height <= 141 && r.height <= Math.max(th.height, capB - cb.top) + 24 && r.height <= 200);
+  ok(D + `image (${Math.round(th.width)}x${Math.round(th.height)}) beside its full caption (${Math.round(cb.width)} wide), tops aligned, card ${Math.round(r.height)} px`, apart && Math.abs(th.top - cb.top) <= 2 && th.height >= 60 && th.width <= r.width * 0.5 && r.height <= Math.max(th.height, capB - cb.top) + 24);
   ok(D + 'the image is never cropped (contain, its own aspect)', getComputedStyle(cam.querySelector('img')).objectFit === 'contain');
   ok(D + 'no horizontal overflow', document.documentElement.scrollWidth <= innerWidth + 1 && [...document.querySelectorAll('.h button')].every(b => { const q = b.getBoundingClientRect(); return q.width === 0 || (q.left >= -1 && q.right <= innerWidth + 1); }));
   const ct = cam.textContent;
