@@ -1334,7 +1334,9 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // 10 = a camera sighting outside the crate (or Kochik's) no longer supersedes the camera's "not in the crate" reading (camCN).
 // 11 = one consolidated per-dog sighting (dogLoc) shown as the current place; an empty frame never replaces a sighting.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
-const LOGIC_VERSION = 22;
+// 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
+// 23 = Logic 21 on top of Logic 22 (Logic 22 is live).
+const LOGIC_VERSION = 23;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -5614,15 +5616,58 @@ function evidLoad(){
 // the picture of ONE entry: exact id and the same dog, else nothing
 const evidOf = e => { const x = e && e.id && PETS[e.p] ? EVID.by.get(e.p + '|' + e.id) : null; return x && x.dog === e.p && x.entry_id === e.id && x.kind === e.k ? x : null; };
 const EVID_NOIMG = 'אין תמונה זמינה כרגע';
+// ----- LOGIC 21 (owner 01.12): event pictures from the CLOUD, on every phone, no private network -----
+// camera/ev_<dog>_<entry_id> (cam-evidence/1; ~/pets-camera/docs/EVENT_IMAGES_CLOUD.md §3/§10), written by the camera
+// account only. The app asks for ONE doc per own gravel pee / poop entry (one get, never a list or query), keeps the
+// picture in memory only, counts its bytes once per document version, and shows it only when the doc's dog AND entry
+// id AND kind are exactly the entry's (the id is built from the entry, the fields are checked again). The Mac's private
+// /img index (logic 18) stays as the second source. A doc that is missing shows nothing (no picture exists); one that
+// is present but unusable shows "אין תמונה זמינה כרגע". A permission refusal (rules not live yet) stops asking for this
+// session: no retry storm.
+const EVC = { by: new Map(), busy: 0, denied: false }, EVC_MISS_MS = 30*60000, EVC_WIN_MS = 7*24*3600000, EVC_MAX_B = 61440, EVC_PAR = 3;
+const EVC_KEYS = ['schema', 'dog', 'entry_id', 'evidence_id', 'kind', 'tier', 'provenance', 'capture_ts', 'published_at', 'image', 'image_type', 'bytes', 'w', 'h', 'sha256_16', 'camera'];
+const evcId = e => 'ev_' + e.p + '_' + e.id;
+const evcWanted = (e, now = Date.now()) => !!e && PV_DOGS.includes(e.p) && (e.k === 'pee' || e.k === 'poop') && typeof e.id === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(e.id)
+  && (e.w === 'gravel' || (e.p === 'kochik' && e.w === 'balcony')) && now - e.t < EVC_WIN_MS && !isTU(e);
+function evcValid(d, e){   // exactly the shape the rules allow, and exactly this entry
+  if(!d || typeof d !== 'object' || !e) return null;
+  const k = Object.keys(d); if(!EVC_KEYS.every(x => k.includes(x)) || !k.every(x => EVC_KEYS.includes(x) || x === 'expire_at')) return null;
+  if(d.schema !== 'cam-evidence/1' || d.dog !== e.p || d.entry_id !== e.id || d.kind !== e.k || d.camera !== 'cam3' || d.image_type !== 'image/jpeg') return null;
+  if(!(d.tier === 'verified' || d.tier === 'uncertain') || !EVID_PROV[d.provenance] || typeof d.sha256_16 !== 'string' || d.sha256_16.length !== 16 || typeof d.evidence_id !== 'string') return null;
+  if(typeof d.capture_ts !== 'number' || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w <= 0 || d.h <= 0 || d.w > 1280 || d.h > 1280) return null;
+  let b64 = null, n = 0; try { b64 = d.image && d.image.toBase64 ? d.image.toBase64() : null; n = d.image && d.image.toUint8Array ? d.image.toUint8Array().length : 0; } catch(x){ return null; }
+  if(!b64 || !n || n > EVC_MAX_B || d.bytes !== n || !/^\/9j\//.test(b64)) return null;   // a JPEG (FF D8 FF), at most 60 KB
+  return { dog: d.dog, entry_id: d.entry_id, kind: d.kind, tier: d.tier, provenance: d.provenance, capture_ts: d.capture_ts, evidence_id: 'evc:' + d.dog + '/' + d.entry_id, url: 'data:image/jpeg;base64,' + b64 };
+}
+const evcList = () => state.log.filter(e => evcWanted(e)).sort((a, b) => b.t - a.t).slice(0, 30);
+function evcLoad(list = evcList()){
+  if(EVC.denied || !fb || !fb.camGet || !fb.auth || !fb.auth.currentUser || CAMS.denied || camsUsed() >= CAMS_HARD_BYTES) return;
+  for(const e of list){
+    const id = evcId(e), c = EVC.by.get(id);
+    if(c && (c.x || c.busy || (c.miss && Date.now() - c.miss < EVC_MISS_MS))) continue;
+    if(EVC.busy >= EVC_PAR) return;
+    EVC.busy++; EVC.by.set(id, { busy: true });
+    fb.camGet(id).then(d => {
+      if(d) camsUse(camsSize(d) + 600, id, d);   // once per document version (logic 20)
+      const x = evcValid(d, e); EVC.by.set(id, x ? { x } : { miss: Date.now(), bad: !!d }); if(d) render();
+    }).catch(err => { if(err && err.code === 'permission-denied') EVC.denied = true; EVC.by.set(id, { miss: Date.now() }); })
+      .finally(() => { EVC.busy--; if(!EVC.denied) setTimeout(() => evcLoad(), 0); });
+  }
+}
+const evcOf = e => { const c = e && e.id && PETS[e.p] ? EVC.by.get(evcId(e)) : null, x = c && c.x; return x && x.dog === e.p && x.entry_id === e.id && x.kind === e.k ? x : null; };
+const evidCap = (e, prov) => `מהחצץ · <bdi dir="ltr">${clock(e.t)}</bdi> · ${EVID_PROV[prov]}`;   // source + the event's own time + how it is known
 function evidHTML(e, big){
-  const x = evidOf(e); if(!x) return '';
+  const cx = evcOf(e);
+  if(cx) return `<span class="evid${big ? ' big' : ''}" data-evid="${esc(cx.evidence_id)}" data-evdog="${cx.dog}"><img class="camj-img evc-img" src="${cx.url}" alt="" data-ts="${e.t}"><small class="evp ${cx.provenance}">${evidCap(e, cx.provenance)}</small></span>`;
+  const x = evidOf(e);
+  if(!x) return (EVC.by.get(evcId(e)) || {}).bad && PETS[e.p] ? `<span class="evid" data-evdog="${e.p}"><small class="cam-dim camj-noimg">${EVID_NOIMG}</small></span>` : '';
   const lo = x.lo != null ? x.lo : e.t, hi = x.hi != null ? x.hi : e.t;
   // LOGIC 20 (owner 01.12): no private-network assumption on phones. Where this device has no image source (no camera
   // access today; the cloud loader comes later, after the owner approves its rules), or the picture failed: one short label.
   const src = camBase() && (CAM.st === 'ok' || CAM.st === 'stale'), c = CAMJ.imgs[x.evidence_id];
   const img = src && !(c && c.err) ? camjImgHTML({ image_id: x.evidence_id, image_ts: e.t, lo, hi }) : `<small class="cam-dim camj-noimg">${EVID_NOIMG}</small>`;
   const clip = big && x.lo != null ? camjClipHTML({ kind: 'potty_visit', ts: lo, lo, hi, image_id: null, clip: { cam: 'cam3', t: lo, before: 5, after: Math.min(15, Math.max(5, Math.round((hi - lo) / 1000) + 5)) } }) : '';
-  return `<span class="evid${big ? ' big' : ''}" data-evid="${esc(x.evidence_id)}" data-evdog="${x.dog}">${img}<small class="evp ${x.provenance}">${EVID_PROV[x.provenance]}</small>${clip}</span>`;
+  return `<span class="evid${big ? ' big' : ''}" data-evid="${esc(x.evidence_id)}" data-evdog="${x.dog}">${img}<small class="evp ${x.provenance}">${evidCap(e, x.provenance)}</small>${clip}</span>`;
 }
 // ----- §17: a short video clip as evidence, on demand, owner's devices only (private service; CAMERA-API §17) -----
 // The event's image stays as the thumbnail and the fallback, with a play button on it. NOTHING is fetched until that
@@ -6179,21 +6224,24 @@ const CAMS_SNAP_OVER_MS = 5*60000;   // owner, 01.12 02:3x: the card kept a 28-m
 // (its own line) and her current state (the state line) stay three separate things.
 // The id + dog matching is transport-free; the picture itself comes from whatever image source this device has (today
 // the private /img route at home). Without one there is simply no event picture and the newest other picture stands.
-function evidPic(p){
-  if(!PETS[p] || typeof EVID === 'undefined' || !EVID.by.size) return null;   // either dog: only ever her OWN event (exact entry id + dog + kind)
-  let best = null;
-  for(const x of EVID.by.values()){
-    if(x.dog !== p || x.camera !== 'cam3') continue;
-    const e = state.log.find(z => z.id === x.entry_id); if(!e || e.p !== p || e.k !== x.kind) continue;   // exact entry id + dog + kind
-    if(!best || e.t > best.e.t) best = { x, e };
+function evidPic(p, now = Date.now()){   // LOGIC 21: the newest own pee / poop that HAS a picture (cloud first, then the Mac's index)
+  if(!PV_DOGS.includes(p)) return null;
+  const own = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && !isTU(e) && now - e.t < 24*3600000 && e.t <= now + 60000).sort((a, b) => b.t - a.t);
+  for(const e of own){
+    let url = null, evx = null; const cx = evcOf(e);
+    if(cx){ url = cx.url; evx = cx; }
+    else { const x = evidOf(e);
+      if(x && x.camera === 'cam3'){ const id = x.evidence_id, c = CAMJ.imgs[id];
+        if(!c && camBase() && (CAM.st === 'ok' || CAM.st === 'stale')){ CAMJ.imgs[id] = { loading: true };
+          camImage('/img?id=' + encodeURIComponent(id)).then(im => { CAMJ.imgs[id] = im.ok ? { url: im.url } : { err: im.why };
+            // (01.12 owner, preview refresh) her screen has no card until her picture exists: camsPaint() has nothing to patch, so draw the page
+            if(im.ok){ if(document.querySelector('.camc')) camsPaint(); else render(); } }); }
+        if(c && c.url){ url = c.url; evx = x; } } }
+    if(!url) continue;
+    const newer = own.find(z => z.t > e.t);   // a newer own event without a picture: said, never hidden behind this one
+    return { snap: true, ev: true, url, capture_ts: e.t, evx, entry: e.id, kind: e.k, newer: newer ? newer.t : 0 };
   }
-  if(!best) return null;
-  const id = best.x.evidence_id, c = CAMJ.imgs[id];
-  if(!c && camBase() && (CAM.st === 'ok' || CAM.st === 'stale')){ CAMJ.imgs[id] = { loading: true };
-    camImage('/img?id=' + encodeURIComponent(id)).then(im => { CAMJ.imgs[id] = im.ok ? { url: im.url } : { err: im.why };
-      // (01.12 owner, preview refresh) Kochik's screen has no card until his picture exists: camsPaint() has nothing to patch, so draw the page
-      if(im.ok){ if(document.querySelector('.camc')) camsPaint(); else render(); } }); }
-  return c && c.url ? { snap: true, ev: true, url: c.url, capture_ts: best.e.t, evx: best.x, entry: best.e.id } : null;
+  return null;
 }
 const camsSrc = d => d.url || 'data:image/jpeg;base64,' + d.b64;
 function camsShown(){
@@ -6218,7 +6266,7 @@ function camsSnapWhen(d, now){
   const ago = `<span data-words="${d.capture_ts}">${words(now - d.capture_ts)}</span>`, day = dayLabel(d.capture_ts) === 'היום' ? '' : ' · ' + dayLabel(d.capture_ts);
   const ir = d.ir ? ' <span class="cam-ir" title="IR">ראיית לילה</span>' : '';
   if(camsCrateFrame(d, now)) return `תמונה ממצלמת הכלוב · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago}${ir}`;   // its own source and time only
-  if(d.ev) return `מהחצץ · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago} · ${EVID_PROV[d.evx.provenance] || ''}`;   // a past event of hers: never "now", never a place now
+  if(d.ev) return `מהחצץ · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago} · ${EVID_PROV[d.evx.provenance] || ''}${d.newer ? ` · לאירוע של <bdi dir="ltr">${clock(d.newer)}</bdi> אין תמונה` : ''}`;   // a past event of hers: never "now", never a place now
   return now - d.capture_ts > CAMS_SNAP_STALE_MS ? `<span class="cam-old">התמונה לא עדכנית (לפני ${ago})</span> · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day}${ir}`
     : `תמונה עדכנית מהמצלמה · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago}${ir}`;
 }
@@ -6413,7 +6461,7 @@ function obsHTML(p, now = Date.now()){   // the section's words, for this dog's 
     <span class="cam-t obs-note">${r.status === 'stale' ? '<span class="cam-old">לא עדכני</span> · לא ידוע איפה היא עכשיו' : r.status === 'conflict' ? '<span class="cam-old">המצלמות לא מסכימות</span> · לא ידוע איפה היא עכשיו' : r.status === 'left' ? `<span class="cam-old">מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה</span> · לא ידוע איפה היא עכשיו` : old ? 'לא ידוע איפה היא עכשיו' : 'מאותה שעה, לא בהכרח עכשיו'}</span></span>`;
 }
 const CAMS_PLAIN_NOTE = 'צילום רגיל, בלי זיהוי';
-const camsSnapTitle = d => d.ev ? 'מהחצץ · מהאירוע שלה' : camsCrateFrame(d) ? 'תמונה ממצלמת הכלוב' : d.camera === 'cam3' ? 'תמונה מהחצץ · CAM3' : 'תמונה עדכנית מהמצלמה';
+const camsSnapTitle = d => d.ev ? (d.kind === 'poop' ? 'קקי בחצץ' : 'פיפי בחצץ') : camsCrateFrame(d) ? 'תמונה ממצלמת הכלוב' : d.camera === 'cam3' ? 'תמונה מהחצץ · CAM3' : 'תמונה עדכנית מהמצלמה';
 // Brightening is for the eyes only: a CSS filter on this device. No new picture is asked for, nothing is sent or analysed.
 const CAMS_BRIGHT_KEY = 'pets-timers-v1-cambright';
 function camsBright(){ try { return localStorage.getItem(CAMS_BRIGHT_KEY) === '1'; } catch(e){ return false; } }
@@ -6425,10 +6473,10 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 camsBrightApply();
 // the picture for a dog's screen: a snapshot is Kishmish's camera view and says nothing about whom it shows, so it never
 // goes on Kochik's screen; hers is only the camera/latest frame whose note names her
-// (owner 01.12 07:3x) Kochik's card: his own event picture by the evidence index (exact entry id + his dog id), when it is newer
-// than his in-memory sighting. A frame seen only by an open page is lost on reload; the indexed picture is not.
+// (owner 01.12 07:3x) her card: her own event picture (cloud first, then the evidence index; exact entry id + her dog id), when it is newer
+// than her in-memory sighting. A frame seen only by an open page is lost on reload; the event picture is not.
 const camsFor = p => { if(p === CAMJ_P) return camsShown(); const pl = camPlain(p); if(pl) return pl;
-  const seen = obsLast(p), ev = evidPic(p); return ev && (!seen || ev.capture_ts > obsT(seen)) ? ev : seen; };
+  const o = obsLast(p), ev = evidPic(p); return ev && (!o || ev.capture_ts > obsT(o)) ? ev : o; };   // LOGIC 21: her own event picture when it is the newest
 function camsCardHTML(){
   if(!fb || !fb.camDoc || CAMS.denied) return '';
   const d = camsFor(pet), sn = !!(d && d.snap);
@@ -6729,7 +6777,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); } }
+function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); evcLoad(); } }
 // ================= THE CALM HOME (30.11): the simplified home layer of design v2 =================
 // Presentation only. It reads the same derived view and reuses the same renderers for every alert, question and warning,
 // and every button carries the same `data-act` as the full screen, so logging, undo and camera answers are one code path.
