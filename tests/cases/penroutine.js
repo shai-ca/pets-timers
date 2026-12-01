@@ -65,7 +65,7 @@
     const before = count(), logN = state.log.length;
     see(3, 1, true, 'unverified');
     const loc = plain(dogLocText(P));
-    ok('location: probably on the gravel, which dog is not known, and the camera angle is unverified: ' + loc, /בחצץ/.test(loc) && loc.includes('לא זוהה איזו מהן') && loc.includes('זווית המצלמה לא אומתה') && !/קוצ׳יק בחצץ|קישמיש בחצץ/.test(loc));
+    ok('location: probably on the gravel, which dog is not known, and no camera-angle jargon (01.12): ' + loc, /בחצץ/.test(loc) && loc.includes('לא זוהה איזו מהן') && !loc.includes('זווית המצלמה') && !/קוצ׳יק בחצץ|קישמיש בחצץ/.test(loc));
     const todo = plain(nowAssess(P).todo + nowAssess(P).btn + ' ' + nowWhat(P).t + nowWhat(P).b);
     ok('no "take her to the gravel" while she is seen there: ' + todo.slice(0, 120), !/לצאת לחצץ|ניסיון חוזר: לחצץ|יצאנו לחצץ/.test(todo) && !/data-k="gravel"/.test(nowAssess(P).btn + nowWhat(P).b) && pottyDue(P) === null && tryNow(P) === null);
     ok('nothing is written, no pee or poop is inferred, and no card or alarm is added', state.log.length === logN && JSON.stringify(count().al) === JSON.stringify(before.al) && count().cards <= before.cards && !count().ask === !before.ask && !document.querySelector('#shell [data-camans*="gravel"]'));

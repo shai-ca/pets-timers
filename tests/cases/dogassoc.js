@@ -79,7 +79,10 @@
   ok('…it is on Kochik\'s', obsList('kochik').some(d => d.capture_ts === at(2,10,40)));
   load([KG, KP, { ...OP, w: undefined }], 'kishmish'); obsReset();
   obsTake({ b64: 'AAAA', capture_ts: at(2,10,40), note: 'cam=cam3|loc=gravel|src=cam3_live; experimental, not validated' });
-  ok('with no owner it stays where it was (her camera card, labelled unknown)', obsList('kishmish').length === 1 && obsIdText(camsMeta(obsList('kishmish')[0])) === 'לא ידוע איזו כלבה זו');
+  ok('with no owner and no outing it is on neither screen (it names nobody)', !obsList('kishmish').length && !obsList('kochik').length);
+  { const d0 = CAMS.doc, s0 = CAMS.snap; CAMS.doc = { b64: 'AAAA', capture_ts: at(2,11,3), note: 'cam=cam3|loc=gravel|src=cam3_live; experimental, not validated' }; CAMS.snap = null; obsReset();
+    ok('the 02:11:03 unnamed CAM 3 frame in camera/latest is never Kishmish\'s card picture after her outing ended', camsShown() === null);
+    CAMS.doc = d0; CAMS.snap = s0; }
   obsReset(); CAM_PRES = [];
   ok('nothing was written to any record by reading', true);
   done();

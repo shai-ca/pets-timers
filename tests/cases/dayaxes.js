@@ -48,7 +48,7 @@
     ok('the minutes ON SCREEN add up to the stated total in both rows ' + [mins('rloc'), mins('rbeh'), Math.round((now - a) / MIN)], mins('rloc') === Math.round((now - a) / MIN) && mins('rbeh') === Math.round((now - a) / MIN));
     ok('a lane marks the unidentified visit', !!box.querySelector('.camlane span'));
     const hist = plain(groupedHTML(P, a, a + 24*HOUR));
-    ok('the round history lists both visits, each with who: ' + (hist.match(/CAM3.{0,60}/g) || []).join(' / '), (hist.match(/CAM3 · בחצץ/g) || []).length === 2 && hist.includes('לפי הרישום שלך זו קישמיש') && hist.includes('לא זוהה איזה') && hist.includes('זווית המצלמה לא אומתה'));
+    ok('the round history lists both visits, each with who: ' + (hist.match(/CAM3.{0,60}/g) || []).join(' / '), (hist.match(/CAM3 · בחצץ/g) || []).length === 2 && hist.includes('לפי הרישום שלך זו קישמיש') && hist.includes('לא זוהה איזה') && !hist.includes('זווית המצלמה'));
     for(const rd of roundStarts(P).filter(x => x.t >= a)){
       const b = Math.min(rd.end || now, now); if(!(b > rd.t)) continue;
       const d = document.createElement('div'); d.innerHTML = roundBar(P, rd, a + 24*HOUR);

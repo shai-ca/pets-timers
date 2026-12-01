@@ -66,7 +66,7 @@
     await poll();
     ok('on: the thumbnail as a blob URL', /^blob:/.test((card().querySelector('img') || {}).src || ''));
     ok('on: place, exact time, "לפני", status', txt().includes('נצפתה לאחרונה') && txt().includes('בכלוב') && txt().includes(clock(SEEN)) && txt().includes('לפני 7 דקות') && txt().includes('מחובר'));
-    ok('on: provisional, the model\'s "now" in words, no numbers', txt().includes('ניסיוני · לא מאומת') && txt().includes('עכשיו לפי המודל: לא בטוח') && !/%|0\.9/.test(txt()));
+    ok('on: provisional, the model\'s "now" in words, no numbers', txt().includes('זוהה במצלמה') && txt().includes('עכשיו לפי המצלמה: לא בטוח') && !/%|0\.9/.test(txt()));
     ok('the frame-wide dog is never shown as her on the card', !txt().includes('כלב'));
     ok('the "לפני" is live (data-words, ticked)', !!card().querySelector('[data-words="' + SEEN + '"]'));
     ok('its own block, not a row of the crate card; one card on the page', !!card().closest('#side > .crcam.crtop') && $n('.camc') === 1 && !$q('#sec-crate .camc') && !$q('.camblk'));

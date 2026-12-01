@@ -129,7 +129,7 @@
     CAMS.status = { checked_at: Date.now() - MIN, crate_now: { status: 'negative', capture_ts: Date.now() - MIN } }; render(); await wait(2);
     { const cc = $q('#side > .crcam.crtop');
       ok('the camera is its own block: large image, refresh on its corner', !!cc && !!cc.querySelector('.camc') && $n('.camc') === 1 && !!cc.querySelector('.crcam-ov [data-act=camrefresh]'));
-      ok('an old image says when it was seen, never "now"', cc.querySelector('.obs').textContent.includes('נצפתה לאחרונה') && cc.querySelector('.obs').textContent.includes(clock(CAMS.doc.capture_ts)) && cc.querySelector('.obs').textContent.includes('תצפית לא עדכנית') && !cc.textContent.includes('עכשיו: בכלוב'));
+      ok('an old image says when it was seen, never "now"', cc.querySelector('.obs').textContent.includes('נצפתה לאחרונה') && cc.querySelector('.obs').textContent.includes(clock(CAMS.doc.capture_ts)) && cc.querySelector('.obs').textContent.includes('לא עדכני') && !cc.textContent.includes('עכשיו: בכלוב'));
       ok('camera working: manual crate buttons folded under "עוד"', !!$q('.card details.cr-more [data-act=dur][data-k=crate]')); }
     CAMS.status = { checked_at: Date.now() - 40*MIN, crate_now: null }; render(); await wait(2);
     ok('camera not updating: says since when, and the manual buttons are up front again', $q('#side > .crcam.crtop').textContent.includes('המצלמה לא מעדכנת') && !$q('details.cr-more') && !!$q('.card [data-act=dur][data-k=crate]'));

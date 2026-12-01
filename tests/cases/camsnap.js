@@ -42,7 +42,9 @@
 
     const noSight = async () => { obsReset(); subs.latest.onData(null, false); await wait(2); render(); await settle(); };
     await give(SNAP()); render(); await settle();
-    ok('a newer snapshot never replaces a sighting (29.11)', !card().classList.contains('cams-snap') && card().querySelector('.obs-w').textContent === 'בכלוב');
+    ok('a plain frame 28 min newer than the sighting is the PICTURE (owner 01.12), the sighting keeps its own line', card().classList.contains('cams-snap') && card().querySelector('.obs-w').textContent === 'בכלוב' && ov().includes('תמונה עדכנית') && txt().includes(clock(now - 30*MIN)));
+    await give(SNAP({ capture_ts: now - 27*MIN })); render(); await settle();
+    ok('…but a frame only 3 min newer never replaces the sighting (29.11)', !card().classList.contains('cams-snap') && card().querySelector('.obs-w').textContent === 'בכלוב');
     CAMS.snap = null; await noSight();
 
     // with no sighting at all, a valid snapshot is shown, with its own label

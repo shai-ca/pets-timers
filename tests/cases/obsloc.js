@@ -46,14 +46,14 @@
     ok('CAM1 positively sees a dog in the crate after the pen sighting: uncertainty', dogLoc(P).status === 'conflict' && dogLoc(P).loc === null);
     obsReset(); await give('latest', DOC('cam2', 'puppy_pen', 25*MIN)); await give('snapshot', SNAP(1000));
     await give('status', { checked_at: Date.now(), service:'ok', crate_now:{ status:'negative', capture_ts: Date.now() - 1000 } });
-    ok('a stale sighting says unknown and when / where she was last seen — still not the empty frame', dogLoc(P).status === 'stale' && where().includes('מיקום לא ידוע') && where().includes('בגדר הגורים') && !snapShown());
+    ok('a stale sighting says unknown and when / where she was last seen; the fresh frame is the picture (01.12), never a place', dogLoc(P).status === 'stale' && dogLoc(P).loc === null && where().includes('מיקום לא ידוע') && where().includes('בגדר הגורים') && snapShown());
     obsReset(); await give('latest', DOC('cam1', 'crate', 6*MIN));
     ok('a crate sighting the crate camera no longer supports: unknown, not "in the crate"', dogLoc(P).status === 'left' && dogLoc(P).loc === null && where().includes('כבר לא מזהה'));
     await give('latest', DOC('cam2', 'puppy_pen', 30*1000));
     ok('a newer positive sighting elsewhere then supports the pen', dogLoc(P).loc === 'puppy_pen');
     obsReset(); await give('latest', DOC('cam2', 'puppy_pen', MIN));
     CAMS.req = { at: Date.now() - 5000, st: 'pending' }; await give('snapshot', Object.assign(SNAP(1000), { trigger:'on_demand', request_ts: Date.now() - 4000, published_at: Date.now() }));
-    ok('a frame she asked for is shown beside the sighting, labelled, never instead of it', !!$q('.cam-asked') && $q('.cam-asked').textContent.includes('לא תצפית על הכלבה') && !snapShown() && dogLoc(P).loc === 'puppy_pen');
+    ok('a frame she asked for is shown beside the sighting, labelled, never instead of it', !!$q('.cam-asked') && $q('.cam-asked').textContent.includes('התמונה שביקשת') && !snapShown() && dogLoc(P).loc === 'puppy_pen');
     CAMS.req = { at: 0, st: '' };
     localStorage.setItem('pets-timers-v1-cam', 'http://127.0.0.1:8787'); CAM.st = 'ok';
     ok('the direct crate-camera card never covers a fresh sighting outside the crate', camPrivWins() === false);

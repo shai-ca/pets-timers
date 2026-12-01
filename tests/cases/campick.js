@@ -32,7 +32,7 @@
   ok('...and stays unidentified (the open tab and the outing name nobody)', !camsMeta(obsLast('kishmish')).dog && obsHTML('kishmish').includes('לא ידוע איזו כלבה זו'));
   // an unidentified gravel picture with no outing logged places nobody
   scene([['food', 90]], [img('cam3', 'gravel', 1, null, 'cam3_live')]);
-  ok('no outing: an unidentified gravel picture does not place her', dogLoc('kishmish').loc === null && !!camNoCurrent('kishmish'));
+  ok('no outing: an unidentified gravel picture does not place her — and since 01.12 is not her picture at all', dogLoc('kishmish').loc === null && !obsList('kishmish').some(d => camsMeta(d).cam === 'cam3'));
   // in the crate: the crate camera comes first
   scene([['crate', 8]], [img('cam2', 'puppy_pen', 1, 'kishmish', 'cam2_yolo'), img('cam1', 'crate', 3, 'kishmish', 'cam1_live')]);
   ok('crate stay: CAM1 first even though the pen picture is newer', camNoCurrent('kishmish') === null && camsMeta(obsLast('kishmish')).cam === 'cam1');
@@ -53,7 +53,7 @@
   withSnap(raw({ camera:'cam3' }), incident, [crateImg()]);
   let h = crateCamRowHTML('kishmish', 'img');
   ok('Kishmish outing: the plain CAM 3 picture is the card picture', camsFor('kishmish') === CAMS.snap && camNoCurrent('kishmish') === null && h.includes(IMG));
-  ok('...said as a plain picture, not a sighting, without the old crate words under it', h.includes('צילום רגיל · לא זיהוי של כלב') && h.includes('CAM3') && !h.includes('class="obs'));
+  ok('...said as a plain picture, not a sighting, without the old crate words under it', h.includes('צילום רגיל, בלי זיהוי') && h.includes('CAM3') && !h.includes('class="obs'));
   ok('...and it places nobody', dogLoc('kishmish').loc !== 'gravel');
   withSnap(raw({ camera:'cam3' }), [['gravel', 90]], []);
   ok('a long outing (90 min) keeps its picture', camsFor('kishmish') === CAMS.snap);
@@ -76,7 +76,7 @@
   ok('Kochik outing: her card watches for the picture even before one exists', camCardHTML('kochik').includes('cams-slot'));
   koch(raw({ camera:'cam3' }), [['gravel', 2]]);
   h = camCardHTML('kochik');
-  ok('Kochik outing: the plain CAM 3 picture is on her screen, not a sighting', h.includes(IMG) && h.includes('צילום רגיל · לא זיהוי של כלב') && h.includes('data-act="camreq"') && dogLoc('kochik').loc === null);
+  ok('Kochik outing: the plain CAM 3 picture is on her screen, not a sighting', h.includes(IMG) && h.includes('צילום רגיל, בלי זיהוי') && h.includes('data-act="camreq"') && dogLoc('kochik').loc === null);
   koch(null, [['gravel', 2]], [img('cam3', 'gravel', 1, null, 'cam3_live')]);
   ok('Kochik outing: an unnamed CAM 3 dog picture is on her screen, identity unknown', camCardHTML('kochik').includes('<img') && obsHTML('kochik').includes('לא ידוע איזו כלבה זו'));
   koch(raw({ camera:'cam3' }), [['gravel', 20, 5]], [img('cam3', 'gravel', 6, null, 'cam3_live')]);

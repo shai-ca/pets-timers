@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Parallel, resumable test runner (replaces the body of tests/run.sh; same output lines).
 
-Usage: tests/prun.py [name-filter]          env: WORKERS (default 1), MAX_LOAD_PER_CORE (1.5), LOAD_WAIT (900 s), CLOCKS ("12:00 02:00"), WINDOW ("800,600"),
+Usage: tests/prun.py [name-filter]          env: WORKERS (default 1), MAX_LOAD_PER_CORE (2.5), LOAD_WAIT (900 s), CLOCKS ("12:00 02:00"), WINDOW ("800,600"),
        tests/prun.py --check                BUDGET (8000), PAGE_TIMEOUT (45 s), NO_RESUME=1, NO_LOCK=1
 --check exits 0 only if a FULL run already passed for exactly the current index.html + tests/ (the snapshot hash).
 
@@ -173,7 +173,8 @@ def on_signal(n, _frame):
 
 def wait_for_load():
     """Live cameras come first: start no page while the machine is overloaded. Bounded; results so far are kept."""
-    limit = float(os.environ.get('MAX_LOAD_PER_CORE', '1.5')) * (os.cpu_count() or 1); t0 = time.time(); said = False
+    # MAX_LOAD_PER_CORE default 2.5: owner-approved 01.12 (#6), matches tools/resource_guard.py run limit; the guard still pauses/stops on recording/prediction/memory
+    limit = float(os.environ.get('MAX_LOAD_PER_CORE', '2.5')) * (os.cpu_count() or 1); t0 = time.time(); said = False
     while os.getloadavg()[0] > limit:
         if not said: print(f'  pause: load {os.getloadavg()[0]:.0f} > {limit:.0f}; waiting', flush=True); said = True
         if time.time() - t0 > float(os.environ.get('LOAD_WAIT', '900')):

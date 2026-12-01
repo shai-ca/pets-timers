@@ -30,7 +30,7 @@
       await give(DOC(note));
       ok(`${name}: one "נצפתה לאחרונה" section, location "${w}"`, shown() === 1 && txt().includes('נצפתה לאחרונה') && where() === w);
       ok(`${name}: the identity is said to be assumed (and how), never confirmed`, idt() === `כנראה קישמיש · הנחה, לא זוהתה בתמונה (${why})` && !/מאומת|אושר|ודאי/.test(idt()));
-      ok(`${name}: time and age, and no claim about now`, txt().includes(clock(now - 3*MIN)) && txt().includes('לפני') && !!sec().querySelector('[data-words]') && txt().includes('לא בהכרח המקום עכשיו') && !txt().includes('לא עדכנית'));
+      ok(`${name}: time and age, and no claim about now`, txt().includes(clock(now - 3*MIN)) && txt().includes('לפני') && !!sec().querySelector('[data-words]') && txt().includes('לא בהכרח עכשיו') && !txt().includes('לא עדכני'));
     }
 
     for(const [name, note] of [['no note', null], ['an empty note', ''], ['free text', 'a picture; experimental, not validated'], ['an unknown location', NOTE('cam2', 'sofa', 'cam2_yolo')],
@@ -45,7 +45,7 @@
 
     // staleness and the observation's own time
     await give(DOC(NOTE('cam2', 'puppy_pen', 'cam2_yolo'), { capture_ts: now - 25*MIN }));
-    ok('25 minutes old: marked not current, "unknown where she is now"', sec().classList.contains('old') && txt().includes('תצפית לא עדכנית') && txt().includes('לא ידוע איפה היא עכשיו') && where() === 'בגדר הגורים' && txt().includes(clock(now - 25*MIN)));
+    ok('25 minutes old: marked not current, "unknown where she is now"', sec().classList.contains('old') && txt().includes('לא עדכני') && txt().includes('לא ידוע איפה היא עכשיו') && where() === 'בגדר הגורים' && txt().includes(clock(now - 25*MIN)));
     await give(DOC(NOTE('cam1', 'crate', 'cam1_live'), { capture_ts: now - MIN, detection:{ status:'positive', capture_ts: now - 40*MIN } }));
     ok('a picture grabbed after the sighting: the age is the SIGHTING\'s (stale), the picture\'s time is said apart', sec().classList.contains('old') && txt().includes(clock(now - 40*MIN)) && txt().includes('התמונה עצמה מ־' + clock(now - MIN)));
 
@@ -59,10 +59,14 @@
     $q('.card.cams').click(); await wait(2);
     ok('the enlarged view: the same section and place, nothing "verified"', bg.classList.contains('show') && sh.textContent.includes('נצפתה לאחרונה') && sh.textContent.includes('בחצץ') && !sh.textContent.includes('התמונה המאומתת') && sh.textContent.includes('לא נכנס ליומן')); close();
 
-    // a newer plain frame never takes the picture from a sighting (29.11: it flipped to an empty crate)
+    // a plain frame clearly newer than the sighting is the PICTURE (owner 01.12 02:3x: a 28-min-old sighting hid the 02:30
+    // frame); the sighting stays the evidence for where she was, with its own place and time (29.11: never "in the crate"
+    // from an empty frame)
     await give(DOC(NOTE('cam2', 'puppy_pen', 'cam2_yolo'), { capture_ts: now - 9*MIN }));
     CAMS.snap = { snap: true, b64: IMG, w: 800, h: 450, capture_ts: now - MIN, trigger: 'periodic', ir: false }; render(); await wait(2);
-    ok('with a newer snapshot, the sighting keeps the picture, with its own place and time', !$q('.cams-snap') && shown() === 1 && where() === 'בגדר הגורים' && txt().includes(clock(now - 9*MIN)) && !$q('.crcam-ov').textContent.includes('תמונה עדכנית מהמצלמה'));
+    ok('with a snapshot 8 min newer, the snapshot is the picture; the sighting keeps its own place and time', !!$q('.cams-snap') && where() === 'בגדר הגורים' && txt().includes(clock(now - 9*MIN)) && dogLoc('kishmish').loc !== 'crate');
+    CAMS.snap = { ...CAMS.snap, capture_ts: now - 7*MIN }; render(); await wait(2);
+    ok('…a snapshot only 2 min newer never replaces the sighting picture (29.11)', !$q('.cams-snap') && shown() === 1 && where() === 'בגדר הגורים' && txt().includes(clock(now - 9*MIN)) && !$q('.crcam-ov').textContent.includes('תמונה עדכנית מהמצלמה'));
     CAMS.snap = null;
 
     // ---------- crate evidence ----------

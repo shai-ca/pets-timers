@@ -95,7 +95,7 @@
     CAM_PRES = camjValid({events:[{event_id:'gp_x', kind:'gravel_presence', status:'active', lo: Date.now() - 3*MIN, hi: Date.now() - MIN, open:true, view:'unverified'}]}).pres; setState(state); render();
     if(gravelHere('kishmish')){
       const loc = hmH().querySelector('.h-loc'), nx = hmH().querySelector('.h-next');
-      ok('a current sighting is on the home, with identity and angle uncertainty', !!loc && loc.textContent.includes('לא זוהה איזו מהן') && loc.textContent.includes('זווית המצלמה לא אומתה'));
+      ok('a current sighting is on the home, with identity uncertainty (no angle jargon, 01.12)', !!loc && loc.textContent.includes('לא זוהה איזו מהן') && !loc.textContent.includes('זווית המצלמה'));
       ok('...and the recommendation does not say to take her to the gravel', !nx || !/לצאת לחצץ/.test(nx.textContent));
     } else ok('this list has her in the crate or asleep: shown, holding nothing back', !gravelSeen('kishmish') || !!hmH().querySelector('.h-loc'));
     CAM_PRES = []; render(); }

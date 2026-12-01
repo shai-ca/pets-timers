@@ -966,7 +966,7 @@
   .h-cam .cam-hist>summary{min-height:44px;display:flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;color:var(--btn);font-weight:600}
   .h-cam .cam-hist[open]{display:flex;flex-direction:column;gap:6px}
   .h-cam .cam-hist .crcam-img img{filter:grayscale(.8)}
-  .h-cam .crcam .cam-hist .crcam-img::before{content:"תצפית קודמת · לא המצב עכשיו";position:absolute;z-index:1;top:8px;inset-inline-start:8px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:rgba(140,68,0,.94);pointer-events:none}
+  .h-cam .crcam .cam-hist .crcam-img::before{content:"תמונה קודמת · לא עכשיו";position:absolute;z-index:1;top:8px;inset-inline-start:8px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:rgba(140,68,0,.94);pointer-events:none}
   .cam-hist>summary{cursor:pointer}
   .h-live{display:block;min-height:32px;padding:6px 12px 0;font-size:13px;color:var(--btn);text-decoration:none}
   .h-cam .crcam>.obs{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;padding:0 8px;margin:0;border:0;text-align:start}
@@ -1083,6 +1083,9 @@
     .calmui .sheet .cam-big{max-height:68vh;height:auto}
   }
   @media (min-width:1000px){ body.calmhome{padding:24px 32px 64px} }
+.log .r:has(.evid){flex-wrap:wrap}.r .evid{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%;margin:4px 0 2px}
+.evid .camj-img{max-width:150px;max-height:90px;border-radius:8px;object-fit:cover}.evid.big .camj-img{max-width:100%;max-height:none}
+.evid .evp{font-size:11.5px;opacity:.8}.evid .evp.uncertain{font-style:italic}
 </style>
 </head>
 <body>
@@ -1324,7 +1327,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // 10 = a camera sighting outside the crate (or Kochik's) no longer supersedes the camera's "not in the crate" reading (camCN).
 // 11 = one consolidated per-dog sighting (dogLoc) shown as the current place; an empty frame never replaces a sighting.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
-const LOGIC_VERSION = 17;
+const LOGIC_VERSION = 18;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -3559,7 +3562,7 @@ function gravelWho(p, g){
 function gravelLocText(p, now){
   const g = gravelSeen(p, now); if(!g) return '';
   const who = gravelWho(p, g);
-  return `כנראה <b>בחצץ</b> · CAM3 רואה שם כלב, לפני <span data-words="${g.to}">${words(now - g.to)}</span> · ${who ? `כנראה ${PETS[p].name}: ברשימה בחצץ מ־<bdi dir="ltr">${clock(who.since)}</bdi> (לא זוהתה בתמונה)` : 'לא זוהה איזו מהן'}${g.view !== 'aligned' ? ' · זווית המצלמה לא אומתה' : ''}${V[p].crate && V[p].crate.start ? ' · ברשימה רשום כלוב' : ''}`;
+  return `כנראה <b>בחצץ</b> · CAM3 רואה שם כלב, לפני <span data-words="${g.to}">${words(now - g.to)}</span> · ${who ? `כנראה ${PETS[p].name}: ברשימה בחצץ מ־<bdi dir="ltr">${clock(who.since)}</bdi> (לא זוהתה בתמונה)` : 'לא זוהה איזו מהן'}${V[p].crate && V[p].crate.start ? ' · ברשימה רשום כלוב' : ''}`;
 }
 function gravelWasText(p, now){   // just after: where a dog was, never where she is
   const x = p === 'kishmish' ? CAM_PRES[CAM_PRES.length - 1] : null;
@@ -4030,7 +4033,7 @@ function exactMins(tot, keys, spanMs){
   return {total, min: Object.fromEntries(keys.map((k, i) => [k, out[i]]))};
 }
 const minHM = m => `${Math.floor(m / 60)}:${pad(m % 60)}`;
-const camRowText = x => `<bdi dir="ltr">${clock(x.from)}–${x.open && Date.now() - x.to <= PRES_FRESH ? 'עכשיו' : clock(x.to)}</bdi> · ${x.mine ? 'לפי הרישום שלך זו ' + PETS[x.dog].name : 'כלב, לא זוהה איזה'}${x.view !== 'aligned' ? ' · זווית המצלמה לא אומתה' : ''}`;
+const camRowText = x => `<bdi dir="ltr">${clock(x.from)}–${x.open && Date.now() - x.to <= PRES_FRESH ? 'עכשיו' : clock(x.to)}</bdi> · ${x.mine ? 'לפי הרישום שלך זו ' + PETS[x.dog].name : 'כלב, לא זוהה איזה'}`;
 function camRowsHTML(p, from, to){
   const L = camGravel(p, from, to).filter(x => x.from >= from && x.from < to);
   return L.slice().reverse().map(x => `<div class="camrow"><b>CAM3 · בחצץ</b> <span>${camRowText(x)}</span></div>`).join('');
@@ -4441,8 +4444,8 @@ function camPrivHTML(p){
   const now = d && d.detector && d.detector.crate_now && CAM_NOW[d.detector.crate_now.status];
   return `<div class="card camc${ls && live && Date.now() - ls.capture_ts <= OBS_FRESH_MS ? '' : ' cam-aged'}" role="button" tabindex="0" data-cam="open">
     <span class="cam-th">${CAM.thumb && ls && live ? `<img src="${CAM.thumb}" alt="">` : ico('crate')}</span>
-    <span class="cam-b"><span class="cam-h"><b>נצפתה לאחרונה</b><small>ניסיוני · לא מאומת</small></span>${body}
-      ${now && live ? `<span class="cam-t">עכשיו לפי המודל: ${now}</span>` : ''}${live ? camDoorHTML() : ''}${ls && live && !CAM.thumb && CAM.imgErr ? `<span class="cam-t cam-err">התמונה לא נטענה · ${esc(CAM.imgErr)}</span>` : ''}${camStatusHTML()}</span></div>`;
+    <span class="cam-b"><span class="cam-h"><b>נצפתה לאחרונה</b><small>זוהה במצלמה</small></span>${body}
+      ${now && live ? `<span class="cam-t">עכשיו לפי המצלמה: ${now}</span>` : ''}${live ? camDoorHTML() : ''}${ls && live && !CAM.thumb && CAM.imgErr ? `<span class="cam-t cam-err">התמונה לא נטענה · ${esc(CAM.imgErr)}</span>` : ''}${camStatusHTML()}</span></div>`;
 }
 function camPaint(){   // repaint just the card and the setting link (never `render`, never the list)
   const sl = document.querySelector('#dsw [data-cam=set]'); if(sl) sl.textContent = camSetText();
@@ -5469,8 +5472,8 @@ function camjReview(){
   // actionable: live entries (incl. those right after a model switch), food / sleep suggestions, what needs resolving
   const entryRow = (e, note) => { const dr = camjLiveDoor(e, now); return row(`נכנסה לכלוב ${when(e.ts)}<small>${note || 'זיהוי מצלמה · לא נרשם עד שמאשרים'}${dr === 'unknown' ? ' · הדלת לא ידועה' : ''}</small>${camjClipHTML(e)}`,
     camjAnsBtns(e.event_id, hide('data-cjp', e.event_id))); };
-  const feedRows = [...(rv.feed.food || []), ...(CAM_FEATURES.drinkSuggest ? rv.feed.water || [] : [])].sort((a, b) => b.ts - a.ts).map(e => row(`${CAMJ_FEED[e.kind] === 'food' ? 'אכלה' : 'שתתה'} ${when(e.ts)}${camjWin(e.lo, e.hi)}<small>${e.sug ? 'הצעה מהמצלמה, ניסיונית' : 'זיהוי מצלמה'} · לא נרשם עד שמאשרים</small>${camjClipHTML(e)}`, `<span class="rt-a"><button class="go" data-camf="ok" data-ev="${esc(e.event_id)}">אישור</button><button class="btn" data-camf="no" data-ev="${esc(e.event_id)}">לא נכון</button>${e.sug && e.kind === 'food_seen' ? `<button class="btn" data-camf="drink" data-ev="${esc(e.event_id)}">שתתה, לא אכלה</button>` : ''}<button class="lnk" data-camf="unsure" data-ev="${esc(e.event_id)}">לא בטוחה</button>${hide('data-camf', e.event_id)}</span>`));
-  const sugSleepRows = camjSugSleeps(now).map(c => row(`ישנה ${span(c, true)}${c.end == null ? ' (עדיין)' : ''}<small>הצעה מהמצלמה, ניסיונית · משוער עד שמאשרים</small>`, `<span class="rt-a"><button class="go" data-camss="ok" data-ev="${esc(c.on.event_id)}">אישור</button><button class="btn" data-camss="no" data-ev="${esc(c.on.event_id)}">לא נכון</button><button class="lnk" data-camss="unsure" data-ev="${esc(c.on.event_id)}">לא בטוחה</button>${hide('data-camss', c.on.event_id)}</span>`));
+  const feedRows = [...(rv.feed.food || []), ...(CAM_FEATURES.drinkSuggest ? rv.feed.water || [] : [])].sort((a, b) => b.ts - a.ts).map(e => row(`${CAMJ_FEED[e.kind] === 'food' ? 'אכלה' : 'שתתה'} ${when(e.ts)}${camjWin(e.lo, e.hi)}<small>${e.sug ? 'הצעה מהמצלמה' : 'זיהוי מצלמה'} · לא נרשם עד שמאשרים</small>${camjClipHTML(e)}`, `<span class="rt-a"><button class="go" data-camf="ok" data-ev="${esc(e.event_id)}">אישור</button><button class="btn" data-camf="no" data-ev="${esc(e.event_id)}">לא נכון</button>${e.sug && e.kind === 'food_seen' ? `<button class="btn" data-camf="drink" data-ev="${esc(e.event_id)}">שתתה, לא אכלה</button>` : ''}<button class="lnk" data-camf="unsure" data-ev="${esc(e.event_id)}">לא בטוחה</button>${hide('data-camf', e.event_id)}</span>`));
+  const sugSleepRows = camjSugSleeps(now).map(c => row(`ישנה ${span(c, true)}${c.end == null ? ' (עדיין)' : ''}<small>משוער לפי המצלמה · עד שמאשרים</small>`, `<span class="rt-a"><button class="go" data-camss="ok" data-ev="${esc(c.on.event_id)}">אישור</button><button class="btn" data-camss="no" data-ev="${esc(c.on.event_id)}">לא נכון</button><button class="lnk" data-camss="unsure" data-ev="${esc(c.on.event_id)}">לא בטוחה</button>${hide('data-camss', c.on.event_id)}</span>`));
   const epRow = q => entryRow(q.head, `זיהוי מצלמה${q.n > 1 ? ` · ${q.n} זיהויים, תשובה אחת לכולם` : ''}${q.to ? ` · עד <bdi dir="ltr">${clock(q.to)}</bdi>` : ''} · לא נרשם עד שמאשרים`);
   const RETW = { explained: 'חלק מאותה שהייה כבר נענה', old: 'ישן מ־6 שעות', more: `מעבר ל־${CAMJ_QMAX} השאלות האחרונות` };
   // §18c: gravel visits — the open questions (both dogs), her answers (changeable), and the latency log (technical)
@@ -5578,6 +5581,36 @@ function camjImgHTML(e, end){
   if(!c){ CAMJ.imgs[r.id] = { loading: true };
     camImage('/img?id=' + encodeURIComponent(r.id)).then(im => { CAMJ.imgs[r.id] = im.ok ? { url: im.url } : { err: im.why }; camjLast = ''; render(); }); }
   return c && c.err ? `<small class="cam-dim camj-noimg">התמונה לא נטענה</small>` : '';
+}
+// ----- EVENT PICTURES (owner, 01.12): a CAM 3 gravel pee / poop / outing of HER OWN, with its preserved picture -----
+// The private service (/api/evidence, pets-camera state-engine/evidence_index.js) lists preserved event folders by the
+// JOURNAL ENTRY ID recorded with them and the dog. The app shows one only on an entry whose id AND dog both match —
+// never by time, never on the other dog. The picture comes through the same private /img route and cache as the other
+// event pictures (CAMJ.imgs), on devices with camera access only; the clip stays on the Mac (§17 player). Nothing is
+// written, stored or sent to Firebase. Provenance is said every time: seen by her / checked in footage / camera only.
+const EVID = { by: new Map(), at: 0, busy: false }, EVID_TTL = 5*60000, EVID_KINDS = { pee: 1, poop: 1, gravel: 1 };
+const EVID_PROV = { owner_observed: 'ראית ורשמת', owner_review: 'אישרת בצילום', uncertain: 'זוהה במצלמה · לא אושר' };
+const evidOk = x => !!x && typeof x === 'object' && typeof x.entry_id === 'string' && /^[A-Za-z0-9_:.\-]{1,100}$/.test(x.entry_id)
+  && PV_DOGS.includes(x.dog) && EVID_KINDS[x.kind] && typeof x.evidence_id === 'string' && /^ev:(kishmish|kochik)\/(verified|uncertain)\/[A-Za-z0-9_.\-]{1,120}$/.test(x.evidence_id)
+  && x.evidence_id.startsWith('ev:' + x.dog + '/') && !!EVID_PROV[x.provenance];
+function evidLoad(){
+  if(EVID.busy || !camBase() || !(CAM.st === 'ok' || CAM.st === 'stale') || Date.now() - EVID.at < EVID_TTL) return;
+  EVID.busy = true;
+  camReq('/api/evidence').then(r => { EVID.at = Date.now();
+    if(!r.ok || !r.json || !Array.isArray(r.json.items)) return;
+    const m = new Map(); for(const x of r.json.items) if(evidOk(x)) m.set(x.dog + '|' + x.entry_id, x);   // keyed by dog AND entry: another dog's claim never shadows hers
+    const sig = x => [...x.keys()].sort().join() + [...x.values()].map(v => v.evidence_id + v.provenance).join();
+    if(sig(m) !== sig(EVID.by)){ EVID.by = m; render(); }
+  }).finally(() => { EVID.busy = false; });
+}
+// the picture of ONE entry: exact id and the same dog, else nothing
+const evidOf = e => { const x = e && e.id && PETS[e.p] ? EVID.by.get(e.p + '|' + e.id) : null; return x && x.dog === e.p && x.entry_id === e.id && x.kind === e.k ? x : null; };
+function evidHTML(e, big){
+  const x = evidOf(e); if(!x) return '';
+  const lo = x.lo != null ? x.lo : e.t, hi = x.hi != null ? x.hi : e.t;
+  const img = camjImgHTML({ image_id: x.evidence_id, image_ts: e.t, lo, hi });
+  const clip = big && x.lo != null ? camjClipHTML({ kind: 'potty_visit', ts: lo, lo, hi, image_id: null, clip: { cam: 'cam3', t: lo, before: 5, after: Math.min(15, Math.max(5, Math.round((hi - lo) / 1000) + 5)) } }) : '';
+  return `<span class="evid${big ? ' big' : ''}" data-evid="${esc(x.evidence_id)}" data-evdog="${x.dog}">${img}<small class="evp ${x.provenance}">${EVID_PROV[x.provenance]}</small>${clip}</span>`;
 }
 // ----- §17: a short video clip as evidence, on demand, owner's devices only (private service; CAMERA-API §17) -----
 // The event's image stays as the thumbnail and the fallback, with a play button on it. NOTHING is fetched until that
@@ -5703,7 +5736,7 @@ function camjFeedHTML(p, k){
   if(p !== CAMJ_P || !camjOn()) return '';
   const list = camjPlan(state.log, Date.now()).rv.feed[k]; if(!list || !list.length) return '';
   const x = list[0], more = list.length - 1, w = k === 'food' ? 'אכלה' : 'שתתה';
-  return `<div class="camjt camjf" data-feed="${k}"><span><b>${w} ב־<bdi dir="ltr">${clock(x.ts)}</bdi>?</b><small>${x.sug ? 'הצעה מהמצלמה, ניסיונית' : 'זיהוי מצלמה'}${camjWin(x.lo, x.hi)} · לא נרשם עד שמאשרים</small>${camjClipHTML(x)}</span>
+  return `<div class="camjt camjf" data-feed="${k}"><span><b>${w} ב־<bdi dir="ltr">${clock(x.ts)}</bdi>?</b><small>${x.sug ? 'הצעה מהמצלמה' : 'זיהוי מצלמה'}${camjWin(x.lo, x.hi)} · לא נרשם עד שמאשרים</small>${camjClipHTML(x)}</span>
     <span class="rt-a"><button class="go" data-camf="ok" data-ev="${esc(x.event_id)}">אישור</button><button class="btn" data-camf="no" data-ev="${esc(x.event_id)}">לא נכון</button>${x.sug && k === 'food' ? `<button class="btn" data-camf="drink" data-ev="${esc(x.event_id)}">שתתה, לא אכלה</button>` : ''}<button class="lnk" data-camf="unsure" data-ev="${esc(x.event_id)}">לא בטוחה</button></span></div>${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} זיהויים לאישור</button>` : ''}`;
 }
 function camjFeedRowHTML(p, k){ const h = camjFeedHTML(p, k); return h ? `<div class="crcam camfw">${h}</div>` : ''; }   // a full-width row of the food card, like the crate's
@@ -5739,7 +5772,7 @@ function camjSugSleepRowHTML(p){
   if(p !== CAMJ_P) return '';
   const list = camjSugSleeps(Date.now()); if(!list.length) return '';
   const c = list[0], id = c.on.event_id;
-  return `<div class="crcam camfw"><div class="camjt camjs"><span><b>ישנה <bdi dir="ltr">${clock(c.t)}${c.end != null ? '–' + clock(c.end) : ''}</bdi>${c.end == null ? ' (עדיין)' : ''}?</b><small>הצעה מהמצלמה, ניסיונית · משוער עד שמאשרים</small>${camjImgHTML(c.on, c.end)}</span>
+  return `<div class="crcam camfw"><div class="camjt camjs"><span><b>ישנה <bdi dir="ltr">${clock(c.t)}${c.end != null ? '–' + clock(c.end) : ''}</bdi>${c.end == null ? ' (עדיין)' : ''}?</b><small>משוער לפי המצלמה · עד שמאשרים</small>${camjImgHTML(c.on, c.end)}</span>
     <span class="rt-a"><button class="go" data-camss="ok" data-ev="${esc(id)}">אישור</button><button class="btn" data-camss="no" data-ev="${esc(id)}">לא נכון</button><button class="lnk" data-camss="unsure" data-ev="${esc(id)}">לא בטוחה</button></span></div>${list.length > 1 ? `<small class="cam-dim">עוד ${list.length - 1} הצעות שינה</small>` : ''}</div>`;
 }
 function camjSugSleepDo(id, ans){
@@ -5816,7 +5849,7 @@ function nowCamHTML(p){
   const shot = priv ? CAM.data && CAM.data.ls && CAM.data.ls.capture_ts : camsCrateShot();
   let line;
   if(st && !camjCamOk()) line = `המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi>`;
-  else if(cn && cn.status === 'negative' && camjOccNow(p) && typeof cn.capture_ts === 'number' && now - cn.capture_ts <= 5*60000) line = 'המודל לא מזהה אותה, לפי התיוג שלך היא בכלוב';
+  else if(cn && cn.status === 'negative' && camjOccNow(p) && typeof cn.capture_ts === 'number' && now - cn.capture_ts <= 5*60000) line = 'המצלמה לא רואה אותה · לפי הרישום: בכלוב';
   else if(cn && typeof cn.capture_ts === 'number' && now - cn.capture_ts <= 5*60000 && (cn.status === 'positive' || cn.status === 'negative')) line = `עכשיו: ${cn.status === 'positive' ? 'בכלוב' : 'לא בכלוב'}`;
   else line = '';
   const seen = shot ? `נראתה בכלוב <bdi dir="ltr">${clock(shot)}</bdi>` : '';
@@ -5881,7 +5914,7 @@ function camNoneHTML(p, none, older, rq, act, top, now){
   const here = none.loc === 'gravel' && typeof gravelSeen === 'function' && gravelSeen(p);
   const why = here ? gravelLocText(p, now) + ' · אין עדיין תמונה ממה שהיא רואה' : none.loc ? 'לפי הרשימה היא שם עכשיו, ואין תמונה מהדקות האחרונות משם' : 'לפי הרשימה היא כבר לא במקום שבתמונה האחרונה';
   return `<div class="crcam crcam-none${top}"><b class="cam-none">אין תמונה עדכנית${none.loc ? ' ' + CAM_PLACE[none.loc] : ''}</b><div class="cam-why">${why}</div>${rq}
-    <details class="cam-hist" data-f="camhist"${FOLD.has('camhist') ? ' open' : ''}><summary>תצפית קודמת${d ? `: ${where} · <bdi dir="ltr">${clock(t)}</bdi>` : ''}</summary>${older}</details>${act}</div>`;
+    <details class="cam-hist" data-f="camhist"${FOLD.has('camhist') ? ' open' : ''}><summary>תמונה קודמת${d ? `: ${where} · <bdi dir="ltr">${clock(t)}</bdi>` : ''}</summary>${older}</details>${act}</div>`;
 }
 function camTop(p){ return p === CAMJ_P && view === 'now'; }
 function crateCamRowHTML(p, part){
@@ -5897,7 +5930,7 @@ function crateCamRowHTML(p, part){
   const fresh = cn && typeof cn.capture_ts === 'number' && now - cn.capture_ts <= 5*60000;
   const pe = camjPlan(state.log, now).rv.live[0], older = pe && shot && shot < pe.ev.ts - 60000;
   const line = st && !camjCamOk() ? `המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi>` : older ? `התמונה מ־<bdi dir="ltr">${clock(shot)}</bdi>, לפני הזיהוי ב־<bdi dir="ltr">${clock(pe.ev.ts)}</bdi>`
-    : fresh && cn.status === 'negative' && camjOccNow(p) ? 'המודל לא מזהה אותה, לפי התיוג שלך היא בכלוב' : '';
+    : fresh && cn.status === 'negative' && camjOccNow(p) ? 'המצלמה לא רואה אותה · לפי הרישום: בכלוב' : '';
   const rq = priv ? '' : camsReqHTML();   // "תמונה חדשה" replaces the plain re-read icon while the listener is live
   const none = priv ? null : camNoCurrent(p, now);
   if(none && !(snap && !camContext(p))) return camNoneHTML(p, none, `<div class="crcam-img">${card}<div class="crcam-ov">${snap ? `<span>${camsSnapWhen(snap, now)}</span>` : ''}${rq ? '' : '<button class="icob" data-act="camrefresh" aria-label="רענון">↻</button>'}</div></div>${seenBlock}${camsAskedHTML(p)}${line ? `<div class="crcam-l">${line}</div>` : ''}`, rq, act, top, now);
@@ -6079,17 +6112,20 @@ function camPlain(p, now = Date.now()){
   const d = obsList(p, now)[0];
   return d && camFits(p, d) && obsT(d) >= s.capture_ts ? null : s;
 }
+const CAMS_SNAP_OVER_MS = 5*60000;   // owner, 01.12 02:3x: the card kept a 28-minute-old sighting over a 02:30 frame
 function camsShown(){
   const plain = camPlain(CAMJ_P); if(plain) return plain;
-  const seen = obsLast(CAMJ_P); if(seen) return seen;
-  const s = CAMS.snapDenied || (CAMS.snap && CAMS.snap.camera === 'cam3') ? null : CAMS.snap;   // a CAM 3 frame has no place outside her outing
-  return s || CAMS.doc;
+  const seen = obsLast(CAMJ_P), s = CAMS.snapDenied || (CAMS.snap && CAMS.snap.camera === 'cam3') ? null : CAMS.snap;   // a CAM 3 frame has no place outside her outing
+  if(seen && s && s.capture_ts - obsT(seen) > CAMS_SNAP_OVER_MS) return s;   // the newer plain frame is the picture; the sighting keeps its own line
+  if(seen) return seen;
+  const doc = CAMS.doc && camsMeta(CAMS.doc).cam === 'cam3' && !camsMeta(CAMS.doc).dog ? null : CAMS.doc;   // an unnamed CAM 3 frame names nobody: not hers by default
+  return s || doc;
 }
 function camsAskedHTML(p){
   const s = CAMS.snap, r = CAMS.req, now = Date.now();
   if(p !== CAMJ_P || !s || s === camPlain(p) || CAMS.snapDenied || !r.at || s.trigger !== 'on_demand' || !(s.request_ts >= r.at) || now - r.at > 5*60000 || !obsLast(p, now)) return '';
   const from = s.camera === 'cam3' ? 'מ־CAM3 (חצץ)' : 'ממצלמת הכלוב';
-  return `<div class="cam-asked"><img src="data:image/jpeg;base64,${s.b64}" alt="תמונה שביקשת ${from}"><small>התמונה שביקשת ${from} · <bdi dir="ltr">${clock(s.capture_ts)}</bdi> · לא תצפית על הכלבה</small></div>`;
+  return `<div class="cam-asked"><img src="data:image/jpeg;base64,${s.b64}" alt="תמונה שביקשת ${from}"><small>התמונה שביקשת ${from} · <bdi dir="ltr">${clock(s.capture_ts)}</bdi></small></div>`;
 }
 // "תמונה עדכנית מהמצלמה · HH:MM · לפני N" (+ night vision); after 20 min calmly "התמונה לא עדכנית (לפני N)".
 function camsSnapWhen(d, now){
@@ -6230,7 +6266,7 @@ function obsList(p, now = Date.now()){   // her sightings, one per camera: a fre
   const rank = d => now - obsT(d) <= OBS_FRESH_MS && camFits(p, d) ? 1 : 0;
   // unnamed gravel: on Kochik's screen only during HER outing or a CAM 3 visit her own entries claim; never on a dog's screen
   // while the visit it was taken in is the OTHER dog's by the list (owner, 01.12: Kochik's 02:10 visit under Kishmish)
-  const mine = d => (m => { if(m.cam !== 'cam3' || !!m.dog) return true; const o = camPicOwner(d); return o ? o === p : p === CAMJ_P || camFits(p, d); })(camsMeta(d));
+  const mine = d => (m => { if(m.cam !== 'cam3' || !!m.dog) return true; const o = camPicOwner(d); return o ? o === p : camFits(p, d); })(camsMeta(d));
   return Object.values(OBS_SEEN[p] || {}).filter(d => d && typeof d.capture_ts === 'number' && now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000 && mine(d)).sort((a, b) => rank(b) - rank(a) || obsT(b) - obsT(a));
 }
 // null, or why the only picture left must NOT be shown as the current one
@@ -6275,13 +6311,13 @@ function obsHTML(p, now = Date.now()){   // the section's words, for this dog's 
   const d = fb && fb.camDoc && !CAMS.denied ? obsLast(p, now) : null; if(!d) return '';
   const m = camsMeta(d), r = dogLoc(p, now);
   const t = obsT(d), old = r.status !== 'seen', at = x => `<bdi dir="ltr">${clock(x)}</bdi>`;
-  return `<span class="obs${old ? ' old' : ''}"><span class="cam-h"><b>נצפתה לאחרונה</b><small>${m.badge ? m.badge + ' · ' : ''}ניסיוני · לא מאומת</small></span>
+  return `<span class="obs${old ? ' old' : ''}"><span class="cam-h"><b>נצפתה לאחרונה</b><small>${m.badge ? m.badge + ' · ' : ''}זוהה במצלמה</small></span>
     <b class="obs-w">${m.where}</b>
     <span class="cam-t">${at(t)}${dayLabel(t) === 'היום' ? '' : ' · ' + dayLabel(t)} · לפני <span data-words="${t}">${words(now - t)}</span>${d.capture_ts - t > 60000 ? ` · התמונה עצמה מ־${at(d.capture_ts)}` : ''}</span>
     <span class="cam-t obs-id">${obsIdText(m)}</span>${CALM && V2 ? `<span class="cam-t obs-short">${m.dog && m.src ? `כנראה ${PETS[m.dog].name} (לא זוהתה בתמונה)` : 'לא ידוע איזו כלבה זו'} · לא מאומת${r.status === 'seen' ? ' · אולי כבר לא שם' : ''}</span>` : ''}
-    <span class="cam-t obs-note">${r.status === 'stale' ? '<span class="cam-old">תצפית לא עדכנית</span> · לא ידוע איפה היא עכשיו' : r.status === 'conflict' ? '<span class="cam-old">המצלמות לא מסכימות</span> · לא ידוע איפה היא עכשיו' : r.status === 'left' ? `<span class="cam-old">מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה</span> · לא ידוע איפה היא עכשיו` : old ? 'לא ידוע איפה היא עכשיו' : 'זו תצפית מאותה שעה, לא בהכרח המקום עכשיו'}</span></span>`;
+    <span class="cam-t obs-note">${r.status === 'stale' ? '<span class="cam-old">לא עדכני</span> · לא ידוע איפה היא עכשיו' : r.status === 'conflict' ? '<span class="cam-old">המצלמות לא מסכימות</span> · לא ידוע איפה היא עכשיו' : r.status === 'left' ? `<span class="cam-old">מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה</span> · לא ידוע איפה היא עכשיו` : old ? 'לא ידוע איפה היא עכשיו' : 'מאותה שעה, לא בהכרח עכשיו'}</span></span>`;
 }
-const CAMS_PLAIN_NOTE = 'צילום רגיל · לא זיהוי של כלב';
+const CAMS_PLAIN_NOTE = 'צילום רגיל, בלי זיהוי';
 const camsSnapTitle = d => d.camera === 'cam3' ? 'תמונה מהחצץ · CAM3' : 'תמונה עדכנית מהמצלמה';
 // Brightening is for the eyes only: a CSS filter on this device. No new picture is asked for, nothing is sent or analysed.
 const CAMS_BRIGHT_KEY = 'pets-timers-v1-cambright';
@@ -6309,7 +6345,7 @@ function camsCardHTML(){
   const cap = CAMS.stopped ? `<span class="cam-t cam-dim">עדכון אוטומטי נעצר להיום, כדי לשמור על המכסה החינמית${refBtn ? ' · ' + refBtn : ''}</span>` : (refBtn ? `<span class="cam-t">${refBtn}</span>` : '');
   return `<div class="card camc cams${sn ? ' cams-snap' : ''}" role="button" tabindex="0" data-cams="open">
     <span class="cam-th"${Number.isInteger(d.w) && Number.isInteger(d.h) && d.w > 0 && d.h > 0 ? ` style="aspect-ratio:${d.w}/${d.h}"` : ''}><img src="data:image/jpeg;base64,${d.b64}" alt="תמונה מהמצלמה"></span>
-    <span class="cam-b">${sn ? `<span class="cam-h"><b>${camsSnapTitle(d)}</b><small>ניסיוני</small></span>
+    <span class="cam-b">${sn ? `<span class="cam-h"><b>${camsSnapTitle(d)}</b></span>
       <span class="cam-t">${camsSnapWhen(d, now)}</span>${d.camera === 'cam3' ? `<span class="cam-t cam-plain">${CAMS_PLAIN_NOTE}</span>` : ''}` : ''}${sn && d.camera === 'cam3' && obsLast(pet) && !camFits(pet, obsLast(pet)) ? '' : obs}
       ${look}${cap}${pet !== CAMJ_P && (camContext(pet) || {}).loc === 'gravel' ? camsReqHTML() : ''}</span></div>`;
 }
@@ -6593,7 +6629,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { clipMount(); glWatch(); } }
+function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); } }
 // ================= THE CALM HOME (30.11): the simplified home layer of design v2 =================
 // Presentation only. It reads the same derived view and reuses the same renderers for every alert, question and warning,
 // and every button carries the same `data-act` as the full screen, so logging, undo and camera answers are one code path.
@@ -7575,7 +7611,7 @@ function logRow(e){
   if(e.assumed) return `<div class="r guess" ${e.cam ? `data-camsl="${esc(e.cam)}"` : `data-stay="${e.stay}"`} data-t="${e.t}">${ico('sleep','s')}<span>${live ? 'ישנה כנראה עכשיו' : 'ישנה'} <i class="by">משוער${e.cam ? ' · מצלמה' : ''}</i>${e.end ? ' · '+words(e.end-e.t) : ''}</span>
      <time>${dayLabel(e.t)} <bdi dir="ltr">${clock(e.t)}${e.end ? '–'+clock(e.end) : ''}</bdi></time></div>`;
   return `<div class="r" ${live ? `data-live="${e.k}"` : `data-e="${state.log.indexOf(e)}"`}>${ico(iconOf(e.k),'s')}<span>${live ? ITEMS[e.k].live+' עכשיו' : e.k === 'swap' && CRATES[e.c] ? 'הועברה ל'+CRATES[e.c] : lblOf(e)}${e.k === 'crate' && PETS[e.p].cycle && (CRATES[e.c] || e.t >= SLEEP2_FROM) ? ' · '+CRATES[crateKind(e)] : ''}${isRetryStay(e) ? ' · ניסיון חוזר' : ''}${camjNote(e)}${CRY_LBL[cryKind(e)] ? ' · '+CRY_LBL[cryKind(e)] : ''}${mealKind(e) ? ' · '+MEAL_LBL[mealKind(e)] : ''}${typeTag(e.q, !!PETS[e.p].cycle)}${e.n ? ' · '+esc(e.n) : ''}${afterCrate(e.p, e)}${PLAY[e.y] ? ' · '+PLAY[e.y] : e.y === 'play' ? ' · במשחק' : ''}${whereTag(e.w)}${isTU(e) ? ' · '+tuText(e) : ''}${waitTag(e)}${e.end ? ' · '+words(e.end-e.t) : ''}${byName(e.by) ? `<i class="by">${byName(e.by)}</i>` : ''}${fatLine(e) ? `<small class="ctx">${fatLine(e)}</small>` : ''}${tfixNote(e)}</span>
-     <time>${dayLabel(e.t)} <bdi dir="ltr">${clock(e.t)}${e.end ? '–'+clock(e.end) : ''}</bdi></time></div>`;
+     <time>${dayLabel(e.t)} <bdi dir="ltr">${clock(e.t)}${e.end ? '–'+clock(e.end) : ''}</bdi></time>${live ? '' : evidHTML(e)}</div>`;
 }
 
 // ---------- summary ----------
@@ -8861,7 +8897,7 @@ function openEntrySheet(i){
   const prevStay = isCrateE ? state.log.filter(x => x.p===e.p && x.k==='crate' && x.id !== e.id && x.end != null && x.end <= e.t && e.t - x.end <= 15*60000).sort((x,y) => x.t-y.t).pop() : null;
   const canReopen = !!it.dur && !(V[e.p][e.k] || {}).start && !state.log.some(x => x.p===e.p && x.k===e.k && x.end > e.end);
   sheet(`${name} · ${it.log} · ${dayLabel(e.t)} <bdi dir="ltr">${clock(e.t)}</bdi>`,
-    pt ? (isTU(e) ? `<div class="sub" style="margin-bottom:8px">${tuText(e)}</div>` : '') + `<label class="field">${isTU(e) ? 'מתי נמצא' : 'תיקון השעה'} ${timeField("tIn", clock(e.t))}</label>` +
+    pt ? (isTU(e) ? `<div class="sub" style="margin-bottom:8px">${tuText(e)}</div>` : '') + (evidOf(e) ? `<div class="sub" style="margin-bottom:8px">${evidHTML(e, true)}</div>` : '') + `<label class="field">${isTU(e) ? 'מתי נמצא' : 'תיקון השעה'} ${timeField("tIn", clock(e.t))}</label>` +
          ((e.k === 'food' || e.k === 'water' || camjIsVisit(e)) && e.cam && camjNote(e, true) ? `<div class="sub" style="margin:4px 0 8px">${camjNote(e, true).replace(/^ · /, '')}</div>` : '') +
          (hasWhere(e.k) ? `<div class="sub" style="margin:14px 0 8px">איפה?</div><div class="chips">${whereChipsHTML(e)}</div>` : '') +
          (PETS[e.p].cycle && waitOf({...e, g: 1}) != null ? `<div class="sub" style="margin:14px 0 8px">כמה זמן לקח בחצץ?${typeof e.g !== 'number' && waitOf(e) != null ? ' (נמדד: ' + words(waitOf(e)) + ')' : ''}</div><div class="chips">${GRAVEL_OPTS.map(m => `<button data-g="${m}" class="${e.g===m?'sel':''}">${m} דק׳</button>`).join('')}</div>` : '') +

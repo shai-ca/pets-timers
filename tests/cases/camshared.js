@@ -29,7 +29,7 @@
 
     subs.latest.onData(DOC(), false); subs.status.onData({ checked_at: now - 2*MIN, service:'ok' }, false); await wait(2);
     ok('the image, automatically: a data URL of the full frame, large, in its own 16:9 shape', !!card() && /^data:image\/jpeg;base64,/.test(card().querySelector('.cam-th img').src) && /800\s*\/\s*450/.test(card().querySelector('.cam-th').style.aspectRatio));
-    ok('capture time, "לפני", experimental and unverified', txt().includes(clock(now - 6*MIN)) && txt().includes('לפני') && txt().includes('ניסיוני · לא מאומת') && txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בכלוב');
+    ok('capture time, "לפני", experimental and unverified', txt().includes(clock(now - 6*MIN)) && txt().includes('לפני') && txt().includes('זוהה במצלמה') && txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בכלוב');
     ok('freshness: the camera is looking', txt().includes('המצלמה פעילה'));
     const used = JSON.parse(localStorage.getItem('pets-timers-v1-camb'));
     ok('bytes from the server are counted per device per day', used && used.bytes >= Math.floor(IMG.length*3/4) && used.day === new Date().toDateString());
@@ -82,9 +82,9 @@
 
     // multi-camera switching, stale/unknown-location wording, and dog identity isolation
     obsReset(); subs.latest.onData(DOC({ capture_ts: now - 3*MIN, note: 'cam=cam2|loc=puppy_pen|dog=kishmish' }), false); await wait(2);
-    ok('CAM2 puppy pen preview shows the place, the age, that it is not necessarily where she is now, and refresh', txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בגדר הגורים' && txt().includes('CAM2') && txt().includes('לפני') && txt().includes('לא בהכרח המקום עכשיו') && !!card().querySelector('[data-cams=refresh]'));
+    ok('CAM2 puppy pen preview shows the place, the age, that it is not necessarily where she is now, and refresh', txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בגדר הגורים' && txt().includes('CAM2') && txt().includes('לפני') && txt().includes('לא בהכרח עכשיו') && !!card().querySelector('[data-cams=refresh]'));
     obsReset(); subs.latest.onData(DOC({ capture_ts: now - 25*MIN, note: 'cam=cam3|loc=gravel|dog=kishmish' }), false); await wait(2);
-    ok('CAM3 stale sighting (>20 min) is marked not current, with where she is now unknown', card().querySelector('.obs-w').textContent === 'בחצץ' && txt().includes('CAM3') && txt().includes('תצפית לא עדכנית') && txt().includes('לא ידוע איפה היא עכשיו'));
+    ok('CAM3 stale sighting (>20 min) is marked not current, with where she is now unknown', card().querySelector('.obs-w').textContent === 'בחצץ' && txt().includes('CAM3') && txt().includes('לא עדכני') && txt().includes('לא ידוע איפה היא עכשיו'));
     pet = 'kochik'; render(); await settle();
     ok('Kochik never displays Kishmish image', !card());
     CAMS.doc = camsValid(DOC({ capture_ts: now - 4*MIN, note: 'cam=cam3|loc=gravel|dog=kochik' })); render(); await wait(2);

@@ -39,7 +39,7 @@
     { const before = L0();
       await sugs(DOCS([SUG('sug_e1', 'eating_suggestion', T - 20*MIN), SUG('sug_ir', 'eating_suggestion', T - 15*MIN, { ir: true }), SUG('sug_rt', 'eating_suggestion', T - 10*MIN, { status: 'retracted' })]));
       const c = $q('#sec-food .card.item .camjf[data-feed=food]');
-      ok('an eating suggestion: in the food card, neutral wording, four answers', !!c && c.textContent.includes('הצעה מהמצלמה, ניסיונית') && ['ok', 'no', 'drink', 'unsure'].every(a => !!c.querySelector(`[data-camf=${a}]`)) && c.textContent.includes('שתתה, לא אכלה') && c.textContent.includes('לא בטוחה'));
+      ok('an eating suggestion: in the food card, neutral wording, four answers', !!c && c.textContent.includes('הצעה מהמצלמה') && ['ok', 'no', 'drink', 'unsure'].every(a => !!c.querySelector(`[data-camf=${a}]`)) && c.textContent.includes('שתתה, לא אכלה') && c.textContent.includes('לא בטוחה'));
       ok('…ir:true and retracted ones are skipped; nothing written', $n('.camjf') === 1 && c.textContent.includes(clock(T - 20*MIN)) && L0() === before);
       ok('no rate, accuracy or "validated" on screen', noStats()); }
     $q('.camjf [data-camf=ok]').click(); await wait(3);
@@ -64,7 +64,7 @@
       const cp = V.kishmish.spans.filter(x => x.cam);
       ok('a sleep suggestion: an ESTIMATED piece only ("משוער"), nothing written', cp.length === 1 && cp[0].assumed && cp[0].t === T - 100*MIN && cp[0].end === T - 40*MIN && L0() === before && scores('kishmish').marked === 0);
       const c = $q('#sec-rest [data-camss]') && $q('#sec-rest .camjs');
-      ok('…its question in the sleep card, three answers, neutral wording', !!c && ['ok', 'no', 'unsure'].every(a => !!c.querySelector(`[data-camss=${a}]`)) && c.textContent.includes('הצעה מהמצלמה, ניסיונית') && noStats()); }
+      ok('…its question in the sleep card, three answers, neutral wording', !!c && ['ok', 'no', 'unsure'].every(a => !!c.querySelector(`[data-camss=${a}]`)) && c.textContent.includes('משוער לפי המצלמה') && noStats()); }
     $q('#sec-rest [data-camss=ok]').click(); await wait(3);
     { const s = byId('cam:sug:sug_s1');
       ok('"אישור": a sleep entry cam:sug:<id>, confirmed from the camera; the estimate gives way to it', !!s && s.k === 'sleep' && s.t === T - 100*MIN && s.end === T - 40*MIN && s.cam.conf === 1 && !V.kishmish.spans.some(x => x.cam) && V.kishmish.sleep.lastEnd === T - 40*MIN && camjDec('sug:sug_s1').d === 'confirmed');
