@@ -1324,7 +1324,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // 10 = a camera sighting outside the crate (or Kochik's) no longer supersedes the camera's "not in the crate" reading (camCN).
 // 11 = one consolidated per-dog sighting (dogLoc) shown as the current place; an empty frame never replaces a sighting.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
-const LOGIC_VERSION = 16;
+const LOGIC_VERSION = 17;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -2618,7 +2618,9 @@ let QUICK_STOP = 60000;   // let: tests that tap start and stop back to back set
 function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("she went in 10 minutes ago and is still there")
   const now = Date.now(), running = !!(V[p][k] && V[p][k].start) && !(k === 'sleep' && sleepQuiet(p)), sl = V[p].sleep;
   // §18c: "יצאנו לחצץ" while the camera shows an open gravel visit = that visit: the outing starts at its t_start (one outing)
-  const gl = k === 'gravel' && !running && !at && typeof glOpen === 'function' ? glOpen(p, now) : null;
+  // …only a visit the camera names as THIS dog: an unidentified one may be the other dog (owner, 01.12: identity never comes
+  // from whose screen is open), so it neither moves her start nor links to her outing
+  const gl0 = k === 'gravel' && !running && !at && typeof glOpen === 'function' ? glOpen(p, now) : null, gl = gl0 && gl0.dog === p ? gl0 : null;
   if(gl && gl.t_start < now){ at = gl.t_start; }
   if(k === 'crate' && p === CAMJ_P && !at && !camOk){   // the camera saw it within 10 min: one entry, not two
     const pd = camjNearPending(!running);
@@ -3969,15 +3971,31 @@ Object.assign(PART, LOC);   // the bars' tips name places too
 const LOC_KIND = {gravel:'lgravel', crate:'lcrate', pen:'lpen', carrier:'lelse'};
 const CAM_MATCH = 7*60000;   // a CAM 3 visit and an entry of hers belong together within this (the publisher's journal match)
 const quietAwakeIvs = () => [];   // no evidence source yet
-// CAM 3 does not know which dog. A visit counts as hers only when her own gravel outing, or a pee / poop of hers marked
-// on the gravel, falls on it, and no entry puts Kochik on the gravel / balcony around then. Otherwise: not identified.
+// CAM 3 does not know which dog. A visit is a dog's only when that dog's OWN entries fall on it, and none of the other
+// dog's do; otherwise it is not identified ("a dog on the gravel"). Never from whose screen is open (owner, 01.12 02:15:
+// Kochik's 02:10 poop visit showed on Kishmish's screen as hers — her outing had ENDED 59 s before it began, and the old
+// ±7 min match took that, and her 02:06 pee inside it, for this visit). Claims (`camOn`):
+//  - an outing of the dog: it overlaps the visit — it may have been started up to CAM_MATCH late, but a visit that begins
+//    after the outing ENDED is not that outing;
+//  - a pee / poop of the dog marked on the gravel (Kochik: also the balcony) that belongs to no outing of hers (inside an
+//    outing, the outing decides), from CAM_LEAD before the visit began to CAM_MATCH after it ended (logged late).
+// A visit claimed by the other dog is not shown on this dog's screen at all; an unidentified one stays where it was (her
+// screen, the only one with an outing timer), said as unknown — never counted as hers.
+const CAM_LEAD = 60000;
+function camOn(e, x, now = Date.now()){
+  if(isTU(e)) return false;
+  if(e.k === 'gravel') return e.t <= x.to + CAM_MATCH && (e.end == null ? now : e.end) >= x.from;
+  return (e.k === 'pee' || e.k === 'poop') && (e.w === 'gravel' || (e.p === 'kochik' && e.w === 'balcony')) && !gravelOf(e) && e.t >= x.from - CAM_LEAD && e.t <= x.to + CAM_MATCH;
+}
+function camOwner(x, now = Date.now()){   // 'kishmish' | 'kochik' | null (not identified)
+  const by = PV_DOGS.filter(d => state.log.some(e => e.p === d && camOn(e, x, now)));
+  return by.length === 1 ? by[0] : null;
+}
 function camGravel(p, a, b){
-  if(p !== 'kishmish') return [];
+  if(!PV_DOGS.includes(p)) return [];
   const now = Date.now();
-  const on = (e, x) => { const t1 = e.k === 'gravel' ? (e.end == null ? now : e.end) : e.t;
-    return (e.k === 'gravel' || ((e.k === 'pee' || e.k === 'poop') && (e.w === 'gravel' || (e.p === 'kochik' && e.w === 'balcony')))) && e.t <= x.to + CAM_MATCH && t1 >= x.from - CAM_MATCH; };
-  return CAM_PRES.filter(x => x.to > a && x.from < b).map(x => ({from: x.from, to: x.to, open: x.open, view: x.view,
-    mine: state.log.some(e => e.p === p && !isTU(e) && on(e, x)) && !state.log.some(e => e.p === 'kochik' && !isTU(e) && on(e, x))}));
+  return CAM_PRES.filter(x => x.to > a && x.from < b).map(x => { const dog = camOwner(x, now);
+    return {from: x.from, to: x.to, open: x.open, view: x.view, dog, mine: dog === p}; }).filter(x => x.mine || (x.dog === null && p === CAMJ_P));   // unidentified: on her screen as before, said as unknown
 }
 function splitAxis(a, b, pick){   // pick(m, cuts) -> key; `edges` are every possible change point
   return edges => { const cuts = new Set([a, b]); for(const [x, y] of edges) for(const t of [x, y]) if(t > a && t < b) cuts.add(t);
@@ -4012,7 +4030,7 @@ function exactMins(tot, keys, spanMs){
   return {total, min: Object.fromEntries(keys.map((k, i) => [k, out[i]]))};
 }
 const minHM = m => `${Math.floor(m / 60)}:${pad(m % 60)}`;
-const camRowText = x => `<bdi dir="ltr">${clock(x.from)}–${x.open && Date.now() - x.to <= PRES_FRESH ? 'עכשיו' : clock(x.to)}</bdi> · ${x.mine ? 'לפי הרישום שלך זו קישמיש' : 'כלב, לא זוהה איזה'}${x.view !== 'aligned' ? ' · זווית המצלמה לא אומתה' : ''}`;
+const camRowText = x => `<bdi dir="ltr">${clock(x.from)}–${x.open && Date.now() - x.to <= PRES_FRESH ? 'עכשיו' : clock(x.to)}</bdi> · ${x.mine ? 'לפי הרישום שלך זו ' + PETS[x.dog].name : 'כלב, לא זוהה איזה'}${x.view !== 'aligned' ? ' · זווית המצלמה לא אומתה' : ''}`;
 function camRowsHTML(p, from, to){
   const L = camGravel(p, from, to).filter(x => x.from >= from && x.from < to);
   return L.slice().reverse().map(x => `<div class="camrow"><b>CAM3 · בחצץ</b> <span>${camRowText(x)}</span></div>`).join('');
@@ -5231,7 +5249,7 @@ function glValid(d){
   return vs;
 }
 // The open visit shown for dog p: open, seen within 2 min, under an hour, not IR / uncertain, and no manual outing of
-// that dog running (hers wins). A visit of unknown identity shows on Kishmish's card (she is the one with an outing timer).
+// that dog running (hers wins). A visit of unknown identity shows on Kishmish's card (she is the one with an outing timer) only AS UNKNOWN ("כלב בחצץ"): it is never taken to be hers — no backdated start, no link (owner, 01.12).
 function glOpen(p, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || (V[p].gravel || {}).start || GL.stale || (GL.pub && now - GL.pub > GL_STALE && GL.visits.some(v => v.status === 'open'))) return null;   // stale = unknown: no timer
   return GL.visits.filter(v => v.status === 'open' && (v.dog === p || v.dog === null) && now - v.last_seen <= GL_STALE && now - v.t_start <= GRAVEL_MAX
@@ -5264,7 +5282,8 @@ document.addEventListener('visibilitychange', () => { if(document.hidden) glStop
 // The head of the gravel card while an open visit is shown (never a journal entry, never a "בחצץ כבר" of hers).
 function glHeadHTML(p){
   const v = glOpen(p); if(!v) return '';
-  return `<b class="gl">בחצץ לפי המצלמה, לא אושר · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi>${v.dog === null ? ' · לא ברור איזו כלבה' : ''} · ״יצאנו לחצץ״ מתחיל את היציאה מהשעה הזו</small>`;
+  if(v.dog !== p) return `<b class="gl">כלב בחצץ לפי המצלמה, לא אושר · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · לא ידוע איזו כלבה · ״יצאנו לחצץ״ מתחיל יציאה רק מעכשיו</small>`;   // unidentified: never hers by the open screen
+  return `<b class="gl">בחצץ לפי המצלמה, לא אושר · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · ״יצאנו לחצץ״ מתחיל את היציאה מהשעה הזו</small>`;
 }
 // ---------- end §18c ----------
 const camjWin = (lo, hi) => hi - lo >= 60000 ? ` (בין <bdi dir="ltr">${clock(lo)}</bdi> ל־<bdi dir="ltr">${clock(hi)}</bdi>)` : '';
@@ -6205,10 +6224,13 @@ function camOver(p, d){
   if(m.cam === 'cam3' && !m.dog && !c) return true;
   return c ? t < c.since + (m.loc === c.loc ? -CAM_CTX_SLACK : CAM_CTX_SLACK) : camRetired(p, m.loc, t);
 }
+const camPicOwner = d => { const t = obsT(d), x = CAM_PRES.find(v => t >= v.from - 10000 && t <= v.to + 10000); return x ? camOwner(x) : null; };   // whose CAM 3 visit an unnamed picture is from, by the list
 function obsList(p, now = Date.now()){   // her sightings, one per camera: a fresh one that fits first, then newest first
   obsTake(CAMS.doc);
   const rank = d => now - obsT(d) <= OBS_FRESH_MS && camFits(p, d) ? 1 : 0;
-  const mine = d => p === CAMJ_P || (m => m.cam !== 'cam3' || !!m.dog || camFits(p, d))(camsMeta(d));   // unnamed gravel: on Kochik's screen only during HER outing
+  // unnamed gravel: on Kochik's screen only during HER outing or a CAM 3 visit her own entries claim; never on a dog's screen
+  // while the visit it was taken in is the OTHER dog's by the list (owner, 01.12: Kochik's 02:10 visit under Kishmish)
+  const mine = d => (m => { if(m.cam !== 'cam3' || !!m.dog) return true; const o = camPicOwner(d); return o ? o === p : p === CAMJ_P || camFits(p, d); })(camsMeta(d));
   return Object.values(OBS_SEEN[p] || {}).filter(d => d && typeof d.capture_ts === 'number' && now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000 && mine(d)).sort((a, b) => rank(b) - rank(a) || obsT(b) - obsT(a));
 }
 // null, or why the only picture left must NOT be shown as the current one
@@ -6521,7 +6543,7 @@ function simpleHTML(p){
     ? `<div class="card smp-out"><div class="smp-oh"><b>בחצץ כבר <span data-since="${gv}">${dur(Date.now() - gv)}</span></b><small>${gravelDone(p, gv) || 'פיפי וקקי נרשמים והשעון ממשיך · "לא עשתה" או "סיום" סוגרים את היציאה'}</small></div>
         <div class="smp-g">${big('pee', 'פיפי')}${big('poop', 'קקי')}${big('both', 'פיפי וקקי')}${big('none', 'לא עשתה', 'sec')}</div>
         <button class="btn smp-end" data-act="spl" data-k="end">סיום</button></div>`
-    : big('gravel', ITEMS.gravel.start, 'smp-main') + (glOpen(p) ? `<div class="smp-gl">בחצץ לפי המצלמה מ־<bdi dir="ltr">${clock(glOpen(p).t_start)}</bdi>, לא אושר</div>` : '');   // §18c: provisional, never written
+    : big('gravel', ITEMS.gravel.start, 'smp-main') + (glOpen(p) ? `<div class="smp-gl">${glOpen(p).dog === p ? 'בחצץ' : 'כלב בחצץ (לא ידוע איזו)'} לפי המצלמה מ־<bdi dir="ltr">${clock(glOpen(p).t_start)}</bdi>, לא אושר</div>` : '');   // §18c: provisional, never written
   return alertsHTML(p)
     + `<div class="card slim smp-h"><span><b>מסך יונתן</b><small>${name} · רישום מהיר, עכשיו</small></span><button class="btn" data-act="simple" data-k="0">למסך המלא</button></div>`
     + (rt ? `<div class="card slim withrt smp-rt ${rt.state}">${retryHead(rt)}</div>` : '')
