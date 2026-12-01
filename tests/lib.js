@@ -301,15 +301,23 @@ async function pvLayoutSuite(W){
   const R = e => e.getBoundingClientRect(), inside = (a, b) => R(a).left >= R(b).left - 1 && R(a).right <= R(b).right + 1;
   const D = (V2 ? 'v2 ' : 'v1 ') + W + ': ';
   ok(D + 'width as asked', Math.abs(innerWidth - W) < 30 && isPhone() === (W < 760));
+  // Logic 23 (owner 01.12): Kishmish is never asked (her reliable visit = her automatic gravel timer); Kochik is asked only
+  // for a RELIABLE visit of hers; an unknown-identity visit gives no dog-specific question on either screen.
   const q = $q('.pvq'), g = $q('.gravel.glive');
-  ok(D + 'Kishmish: the question and the live timer are on screen', !!q && !!g && R(q).height > 0 && R(g).height > 0);
-  ok(D + '…the live card comes right before the question', !!g && g.nextElementSibling === q);
-  ok(D + '…every answer button inside the question card, none clipped', !!q && [...q.querySelectorAll('[data-pv]')].every(b => inside(b, q) && R(b).width > 20));
-  ok(D + '…the live card\'s buttons inside it', !!g && [...g.querySelectorAll('button')].every(b => inside(b, g)));
+  ok(D + 'Kishmish: her live timer is on screen, and no "מה היה?" question for her', !!g && R(g).height > 0 && !q);
+  ok(D + '…the live card is in her potty group', !!g && !!g.closest('#sec-potty, .grp'));
+  ok(D + '…the live card\'s buttons inside it, none clipped', !!g && [...g.querySelectorAll('button')].every(b => inside(b, g) && R(b).width > 20));
   ok(D + '…no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1);
   pet = 'kochik'; render(); await pause(40); await wait(3);
-  const kq = $q('.pvq');
-  ok(D + 'Kochik: her question (unknown identity) in "פיפי וקקי", inside its group', !!kq && !!kq.closest('.grp') && [...kq.querySelectorAll('[data-pv]')].every(b => inside(b, kq)) && document.documentElement.scrollWidth <= innerWidth + 1);
-  pet = 'kishmish'; render(); await wait(3); window.scrollTo(0, ($q('#sec-potty') || q).getBoundingClientRect().top + scrollY - 10);
+  ok(D + 'Kochik: no question from the unknown-identity visit or from Kishmish\'s visit', !$q('.pvq'));
+  if(subs[camjSugDoc()]) subs[camjSugDoc()]({ suggestions: [it('kishmish', t0, t1), it(null, t0 - HOUR, t0 - HOUR + 60000), it('kochik', t0 - 2*HOUR, t0 - 2*HOUR + 90000)], published_at: T, enabled: true }, false);
+  await wait(3); render(); await pause(40); await wait(3);
+  const kq = $q('.pvq'), kqs = document.querySelectorAll('.pvq');
+  ok(D + 'Kochik: her RELIABLE visit → exactly one question, in "פיפי וקקי", inside its group', kqs.length === 1 && !!kq && kq.dataset.pvq === `pv_cam3_${t0 - 2*HOUR}_kochik` && !!kq.closest('.grp'));
+  ok(D + '…every answer button inside the question card, none clipped', !!kq && [...kq.querySelectorAll('[data-pv]')].length > 0 && [...kq.querySelectorAll('[data-pv]')].every(b => inside(b, kq) && R(b).width > 20));
+  ok(D + '…no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1);
+  pet = 'kishmish'; render(); await wait(3);
+  ok(D + 'back on Kishmish: still no question for her (Kochik\'s is not shown here)', !$q('.pvq'));
+  window.scrollTo(0, ($q('#sec-potty') || g || document.body).getBoundingClientRect().top + scrollY - 10);
   fb = null; window.KEEP_FOLDS = false;
 }

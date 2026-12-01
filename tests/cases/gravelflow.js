@@ -2,7 +2,7 @@
 // paths (camera/gravel_live §18c, potty_visit items in camera/suggestions, the per-dog sighting row):
 //  - Kishmish: her gravel timer starts from a visit the camera names as hers RELIABLY, tolerates gaps, and a reliable
 //    close writes ONE gravel outing (start, end); an uncertain close / a visit that just disappears writes nothing.
-//  - Kochik: ONE "מה היה?" after a reliable completed visit of his; no timer; only the owner's answer writes.
+//  - Kochik: ONE "מה היה?" after a reliable completed visit of hers; no timer; only the owner's answer writes.
 //  - Unknown / uncertain identity: no dog-specific timer, no question, no journal entry (shown only as "כלב בחצץ, לא ידוע").
 //  - Kishmish's location record camera/loc_kishmish: CAM1/CAM2 camera access, CAM3 journal match = "כנראה"; never older
 //    over newer; stale = unknown. Household scenarios are expressed as what the camera publishes under the owner's rule
@@ -34,14 +34,17 @@
 
     // ---------- Kochik: the question, once, only on a reliable identity ----------
     { await fresh(null, 'kochik'); const t0 = T - 20*MIN, it = PV('kochik', t0, t0 + 2*MIN); SUG = [it]; await send();
-      ok(D + 'Kochik reliable completed visit: ONE "מה היה?" on his screen', document.querySelectorAll('.pvq').length === 1 && q().textContent.includes('מה היה?') && !!$q('.pvq [data-dog=kochik]'));
+      ok(D + 'Kochik reliable completed visit: ONE "מה היה?" on her screen', document.querySelectorAll('.pvq').length === 1 && q().textContent.includes('מה היה?') && !!$q('.pvq [data-dog=kochik]'));
       ok('…the answers: Pee / Poop / Both / Nothing / Not sure among them', ['pee', 'poop', 'both', 'none', 'unsure'].every(a => !!$q(`.pvq [data-pv="${a}"]`)));
-      ok('…no timer for him, nothing written before the answer', !gl().length && !state.log.some(e => /pv_cam3/.test(e.id || '')));
+      ok('…no timer for her, nothing written before the answer', !gl().length && !state.log.some(e => /pv_cam3/.test(e.id || '')));
       SUG = [it, { ...it }]; await send(); ok('…the same item twice: still one question', document.querySelectorAll('.pvq').length === 1 && pvRows('kochik').length === 1);
+      const KP0 = JSON.stringify(V.kochik.poop), KE0 = JSON.stringify(V.kochik.pee);
+      ok('D1: before her answer, her poop / pee timers do not move', JSON.stringify(V.kochik.poop) === KP0 && JSON.stringify(V.kochik.pee) === KE0 && !state.log.some(e => e.p === 'kochik'));
       $q('.pvq [data-pv="poop"]').click(); await wait(3); close(); render(); await wait(2);
       const e = state.log.find(x => x.id === `cam:sug:${it.id}:kochik:poop`);
-      ok('owner "Poop": his poop on the gravel at the visit, no gravel outing, the question gone', !!e && e.p === 'kochik' && e.w === 'gravel' && !gl().length && !q());
-      ok('…the decision is his, and nothing for Kishmish', camjDec('sug:' + it.id).dog === 'kochik' && !state.log.some(x => x.p === 'kishmish'));
+      ok('owner "Poop": her poop on the gravel at the visit, no gravel outing, the question gone', !!e && e.p === 'kochik' && e.w === 'gravel' && !gl().length && !q());
+      ok('D1: only the confirmed answer moved her poop timer (to the camera\'s time), not her pee timer', JSON.stringify(V.kochik.poop) !== KP0 && +V.kochik.poop === e.t && JSON.stringify(V.kochik.pee) === KE0);
+      ok('…the decision is hers, and nothing for Kishmish', camjDec('sug:' + it.id).dog === 'kochik' && !state.log.some(x => x.p === 'kishmish'));
       await send(); ok('…re-published: not asked again', !q()); }
     { await fresh(null, 'kochik'); const t0 = T - 20*MIN; SUG = [PV('kochik', t0, t0 + MIN, { identity_confidence: 'ask' })]; await send();
       ok('Kochik with an uncertain identity ("ask"): no question', !q() && !pvRows('kochik').length); }
@@ -74,6 +77,15 @@
       await send(); await send(); ok('re-published closed visit: still one outing', gl().length === 1);
       state.log = state.log.filter(e => e.id !== 'gl:v3_g1'); setState(state); await send();
       ok('the owner deletes it: it is NOT written again (the marker)', !gl().length); }
+    // ---------- D1 (owner 01.12): presence = an outing only; never a pee / poop, never her potty timers ----------
+    { await fresh(() => [{ p: 'kishmish', k: 'pee', t: T - 2*HOUR, w: 'gravel' }, { p: 'kishmish', k: 'poop', t: T - 3*HOUR, w: 'gravel' }]);
+      const P0 = JSON.stringify(V.kishmish.pee), Q0 = JSON.stringify(V.kishmish.poop), n0 = state.log.filter(e => e.k === 'pee' || e.k === 'poop').length;
+      GLD = GDOC([GV({ status: 'closed', t_end: T - MIN, last_seen: T - MIN })]); await send();
+      const g = gl();
+      ok(D + 'D1: a reliable completed visit → one outing with start, end and duration', g.length === 1 && g[0].t === T - 4*MIN && g[0].end === T - MIN && g[0].end - g[0].t === 3*MIN);
+      ok('D1: no pee / poop / "לא עשתה" inferred from presence', state.log.filter(e => e.k === 'pee' || e.k === 'poop').length === n0 && !state.log.some(e => e.k === 'none'));
+      ok('D1: her last pee and poop timers unchanged by presence alone', JSON.stringify(V.kishmish.pee) === P0 && JSON.stringify(V.kishmish.poop) === Q0 && +V.kishmish.pee === T - 2*HOUR);
+      ok('D1: nothing for Kochik from her visit', !state.log.some(e => e.p === 'kochik')); }
     { await fresh(); GLD = GDOC([GV({ status: 'closed', t_end: T - MIN, uncertain: true })]); await send();
       ok('an uncertain exit: nothing written, no end invented', !gl().length && !camjDec('gl:v3_g1')); }
     { await fresh(); GLD = GDOC([GV({ status: 'closed', t_end: T - MIN, ir: true, identity_confidence: 'ask' })]); await send();

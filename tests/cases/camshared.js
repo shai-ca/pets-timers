@@ -13,6 +13,7 @@
     const DOC = (o = {}) => ({ view:'full', w: 800, h: 450, image: BYTES(IMG), image_type:'image/jpeg', bytes: 120, capture_ts: now - 6*MIN, published_at: now - 6*MIN,
       detection:{ status:'positive', confidence: 0.9 }, model_version:'t7', validated:false, experimental:true, sha256_16:'abc', note:'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; experimental, not validated', ...o });
     const subs = {}, names = []; let opened = 0, closed = 0, gets = 0;
+    const NEWDOCS = ['ev_kishmish_latest', 'ev_kochik_latest', 'loc_kishmish'];   // Logic 23: the dog-scoped picture docs + her location record
     fb = { auth:{ currentUser:{ getIdToken: async () => 'T' } },
       camDoc: (name, onData, onErr) => { opened++; names.push(name); subs[name] = { onData, onErr }; return () => { closed++; delete subs[name]; }; },
       camGet: async name => { gets++; names.push('get:' + name); return DOC({ capture_ts: now - MIN }); } };
@@ -25,7 +26,10 @@
     pet = 'kishmish'; render(); await settle();
     ok('no setting needed: Kishmish\'s screen watches the shared slot and listens while it is on screen', !!$q('.cams-slot') && !!subs.latest && !!subs.status);
     ok('nothing published yet: no card at all', !card());
-    ok('its own listeners: only camera documents (latest, status, snapshot, the events for the journal, the gravel visits) — never the journal\'s', names.every(n => ['latest', 'status', 'snapshot', 'events', 'feedback', 'suggestions', 'gravel_live'].includes(n)));
+    ok('its own listeners: only camera documents (latest, status, snapshot, the events for the journal, the gravel visits) — never the journal\'s', names.every(n => ['latest', 'status', 'snapshot', 'events', 'feedback', 'suggestions', 'gravel_live', ...NEWDOCS].includes(n)));
+    // Logic 23: exactly three new camera documents, by their exact ids (no pattern), each opened once
+    ok('Logic 23 listeners: ev_kishmish_latest, ev_kochik_latest and loc_kishmish, each exactly once', NEWDOCS.every(n => names.filter(x => x === n).length === 1));
+    ok('…no other ev_ / loc_ document is listened to', names.filter(n => /^(ev_|loc_)/.test(n)).every(n => NEWDOCS.includes(n)));
 
     subs.latest.onData(DOC(), false); subs.status.onData({ checked_at: now - 2*MIN, service:'ok' }, false); await wait(2);
     ok('the image, automatically: a data URL of the full frame, large, in its own 16:9 shape', !!card() && /^data:image\/jpeg;base64,/.test(card().querySelector('.cam-th img').src) && /800\s*\/\s*450/.test(card().querySelector('.cam-th').style.aspectRatio));
@@ -95,6 +99,17 @@
     { const o0 = opened; subs.latest.onErr({ code:'unavailable' }); await wait(2); render(); await settle(); render(); await settle();
       ok('a network error: no resubscribe for a minute, the last image stays', opened === o0 && !!card());
       CAMS.retryAt = 0; render(); await settle(); ok('…then it listens again', opened > o0 && !!subs.latest); }
+    // Logic 23 lifecycle: the three new listeners close when the page is hidden and the picture docs reopen on return
+    { const hid = Object.getOwnPropertyDescriptor(Document.prototype, 'hidden');
+      const setHidden = v => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => v }); document.dispatchEvent(new Event('visibilitychange')); };
+      const open = () => NEWDOCS.filter(n => !!subs[n]);
+      render(); await settle(); const before = open();
+      setHidden(true); await wait(2);
+      ok('Logic 23: page hidden → ev_kishmish_latest, ev_kochik_latest and loc_kishmish all closed', before.length === 3 && open().length === 0);
+      setHidden(false); render(); await settle();
+      ok('…visible again → each reopens once, exactly these ids', NEWDOCS.every(n => !!subs[n]) && NEWDOCS.every(n => names.filter(x => x === n).length === 2));
+      delete document.hidden; if(hid) Object.defineProperty(Document.prototype, 'hidden', hid); }
+
     // refused by the rules (not a caregiver): nothing, and no retry
     subs.latest.onErr({ code:'permission-denied' }); await wait(2); const o1 = opened; render(); await settle();
     ok('permission denied: no card, no slot, no new listener', !card() && !$q('.cams') && opened === o1);
