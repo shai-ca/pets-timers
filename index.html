@@ -1093,6 +1093,7 @@
 .evid .camj-img{max-width:150px;max-height:90px;border-radius:8px;object-fit:cover}.evid.big .camj-img{max-width:100%;max-height:none}
 .evid .evp{font-size:11.5px;opacity:.8}.evid .evp.uncertain{font-style:italic}
 .dstate{display:flex;flex-direction:column;gap:4px;margin:2px 0 6px;font-size:13.5px;color:var(--muted)} .dstate b{color:var(--ink);font-weight:600} .dstate .ds-ask{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap} .dstate .rt-a{display:flex;gap:6px}
+.slo{font-size:12.5px;color:var(--muted);margin-top:3px} .s7{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0} .s7 th,.s7 td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line, #ddd)}
 </style>
 </head>
 <body>
@@ -1339,7 +1340,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 26;
+const LOGIC_VERSION = 27;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -2838,18 +2839,65 @@ function sleepGoalHTML(p){   // information, not a target (owner, 26.11): no "mi
 //          carrier / the pen are good for her), so there is no number: the ring reads "אין מספיק נתונים" and the
 //          sheet says only what she is doing now.
 //  GRAVEL — pees and poops on the gravel or outside out of all of them with a place (3 needed). Unchanged.
+// R-SLEEP-5r (SLEEP_ASSISTANT_MILESTONE M1 G1 / G2 / G4; owner-approved plan 01.12). DISPLAY ONLY: nothing is written and
+// no learner, alert, routine or estimate reads these. G1: an OPEN sleep she marked counts as OBSERVED only from its mark to
+// its latest confirmation — her latest "עדיין ישנה" (sobs s:'asleep') in it, or a fresh camera IR "asleep" (≤ 5 min,
+// camera_unconfirmed) — and from there to now as ESTIMATED ("ממשיכה · לא אומת"). A closed marked sleep stays observed
+// mark → end; `a:1` and every estimate stay estimated. An estimated interval is never counted as confirmed.
+function sleepConfTo(p, x, now = Date.now()){
+  let c = x.t;
+  for(const e of state.log) if(e.p === p && e.k === 'sobs' && e.s === 'asleep' && e.t >= x.t && e.t <= now && (!e.sid || e.sid === x.id)) c = Math.max(c, e.t);
+  const cs = camSleepNow(p, now), sc = cs && cs.state === 'asleep' && CAMS.status.crate_now.sleep.scored_at;
+  if(sc && sc >= x.t) c = Math.max(c, Math.min(sc, now));
+  return c;
+}
+function sleepObsPieces(p, now = Date.now()){
+  const ents = new Map(state.log.filter(e => e.p === p && e.k === 'sleep').map(e => [e.id, e]));
+  return V[p].spans.filter(x => x.t <= now && !x.assumed && !(ents.get(x.id) || {}).a).map(x => x.end == null ? { ...x, end: sleepConfTo(p, x, now), open: true } : x);
+}
+function ivUnion(L, a, b){ const iv = L.map(x => [Math.max(x.t, a), Math.min(x.end == null ? b : x.end, b)]).filter(([x, y]) => y > x).sort((x, y) => x[0] - y[0]), st = [];
+  for(const [x, y] of iv){ const l = st[st.length-1]; if(l && x <= l[1]) l[1] = Math.max(l[1], y); else st.push([x, y]); } return st; }
+const ivLen = st => st.reduce((n, [x, y]) => n + y - x, 0);
+function sleepDaySplit(p, a, b){   // G4: {obs, est, unk} for [a, b): sleep = observed + estimated; unknown from dayParts (incl. quiet in the crate)
+  const now = Date.now(); b = Math.min(b, now); if(b <= a) return { obs: 0, est: 0, unk: 0, len: 0 };
+  const all = ivLen(ivUnion(V[p].spans.filter(x => x.t <= now), a, b)), obs = ivLen(ivUnion(sleepObsPieces(p, now), a, b)), dt = dayParts(p, a, b).tot;
+  return { obs, est: Math.max(0, all - obs), unk: dt.unk + dt.cq, len: b - a };
+}
+function sleepLastObs(p, now = Date.now()){   // G2: the newest owner observation (a sleep mark / end, an answer) or fresh camera reading
+  let t = 0;
+  for(const e of state.log) if(e.p === p){
+    if(e.k === 'sleep' && !String(e.id || '').startsWith('cam')){ if(!e.a && e.t <= now) t = Math.max(t, e.t); if(e.end != null && e.end <= now) t = Math.max(t, e.end); }
+    else if(e.k === 'sobs' && e.t <= now) t = Math.max(t, e.t);
+  }
+  const cs = camSleepNow(p, now), ct = cs && cs.state !== 'unknown' ? CAMS.status.crate_now.sleep.scored_at : 0;
+  return ct > t ? { t: ct, src: 'cam' } : t ? { t, src: 'owner' } : null;
+}
+function sleepLastObsHTML(p){
+  if(!PETS[p].cycle) return '';
+  const o = sleepLastObs(p), now = Date.now(), sl = V[p].sleep, open = sl && sl.start && !sl.assumed ? sleepObsPieces(p, now).find(x => x.open) : null;
+  const tail = open && now - open.end > 60000 ? ` · ממשיכה מ־<bdi dir="ltr">${clock(open.end)}</bdi> · לא אומת` : '';
+  return `<div class="slo">${o ? `תצפית אחרונה: <bdi dir="ltr">${clock(o.t)}</bdi> · ${o.src === 'cam' ? 'מצלמה (לא מאומת)' : 'בעלים'}` : 'עוד אין תצפית שינה'}${tail} · <button class="lnk" data-act="sleep7">7 ימים</button></div>`;
+}
+function sleep7Sheet(p){
+  const rows = []; const d0 = sod(Date.now());
+  for(let i = 0; i < 7; i++){ const a = new Date(d0); a.setDate(a.getDate() - i); const b = new Date(a); b.setDate(b.getDate() + 1);
+    const x = sleepDaySplit(p, a.getTime(), b.getTime());
+    rows.push(`<tr><td>${dayLabel(a.getTime())}</td><td dir="ltr">${hmm(x.obs)}</td><td dir="ltr">${hmm(x.est)}</td><td dir="ltr">${hmm(x.unk)}</td></tr>`); }
+  sheet(`${PETS[p].name} · שינה ב־7 הימים האחרונים`, `<table class="s7"><tr><th>יום</th><th>נצפה</th><th>משוער</th><th>לא ידוע</th></tr>${rows.join('')}</table>
+    <div class="sub">נצפה = מה שסומן ביד, עד האישור האחרון ("עדיין ישנה", או המצלמה בלילה). משוער = הערכה של האפליקציה או המצלמה, ולא נספר כנצפה. לא ידוע = זמן בלי שום תיעוד${''}. ${SLEEP_RANGE.unknown}</div>`, cancelBtn, close);
+}
 function scores(p){
   const g = sleepGoal(p); if(!g) return null;
   const now = Date.now(), a = now - 24*3600000, H = 3600000, ents = new Map(state.log.filter(e => e.p===p && e.k==='sleep').map(e => [e.id, e]));
   const union = L => { const iv = L.map(x => [Math.max(x.t, a), Math.min(x.end == null ? now : x.end, now)]).filter(([x, y]) => y > x).sort((x, y) => x[0] - y[0]), st = [];
     for(const [x, y] of iv){ const l = st[st.length-1]; if(l && x <= l[1]) l[1] = Math.max(l[1], y); else st.push([x, y]); } return st; };
   const len = st => st.reduce((n, [x, y]) => n + y - x, 0);
-  const sp = V[p].spans.filter(x => x.t <= now), seen = x => !x.assumed && !(ents.get(x.id) || {}).a;
-  const all = union(sp), total = len(all), marked = len(union(sp.filter(seen))), est = Math.max(0, total - marked);
+  const sp = V[p].spans.filter(x => x.t <= now), seen = x => !x.assumed && !(ents.get(x.id) || {}).a, obsP = sleepObsPieces(p, now);   // R-SLEEP-5r G1: observed only to the last confirmation
+  const all = union(sp), total = len(all), marked = len(union(obsP)), est = Math.max(0, total - marked);
   const NS = NIGHTS.score, nLen = (24 - NS.from + NS.to)*H;
   const n0 = sod(now); n0.setHours(NS.from - 24); if(now < n0.getTime() + nLen) n0.setDate(n0.getDate() - 1);
   const n1 = n0.getTime() + nLen, inN = st => st.reduce((n, [x, y]) => n + Math.max(0, Math.min(y, n1) - Math.max(x, n0.getTime())), 0);
-  const night = inN(all), nightMarked = inN(union(sp.filter(seen)));
+  const night = inN(all), nightMarked = inN(union(obsP));
   const asleep = sleepSaid(p), aw = awakeSince(p), af = V[p].sleep && V[p].sleep.start ? 0 : awakeFrom(p);
   const dt = dayParts(p, a, now).tot, unk = dt.unk + dt.cq;   // not documented, or quiet in the crate: never sleep, never awake
   // below the range only if even the undocumented time could not have filled it (release 6b); else unknown
@@ -7091,6 +7139,7 @@ function hmSleep(p, said = {}){
     else val = 'עוד לא נרשם';
     acts = hmBtn('dur', 'sleep', ITEMS.sleep.start);
   }
+  if(PETS[p].cycle) det.push(sleepLastObsHTML(p));   // R-SLEEP-5r G2 / G4 in the calm home too
   return hmRow('sleep', lbl, val, det, acts, '', 'rest');
 }
 function hmCrate(p){
@@ -7348,6 +7397,7 @@ function renderView(){
       let { lbl, big, sub } = durRead(pet, k);
       const cur = live ? Date.now()-d.start : (d.lastEnd ? d.lastEnd-d.lastStart : 0);
       if(tt > cur + 60000) sub += ` · סה״כ היום <span data-total="${k}">${words(tt)}</span>` + (k === 'sleep' && P.cycle && nightPart(pet) >= 60000 ? ` · כולל ${words(nightPart(pet))} מהלילה` : '');
+      if(k === 'sleep' && P.cycle){ if(tt > cur + 60000 && sleepDaySplit(pet, sod(Date.now()).getTime(), Date.now()).est > 60000) sub += ' (כולל משוער)'; sub += sleepLastObsHTML(pet); }   // R-SLEEP-5r G1 / G2
       if(k === 'crate' && live && P.cycle && CRATES[crateAt(pet, Date.now())]) sub += ` · ${CRATES[crateAt(pet, Date.now())]}`;
       if(k === 'crate' && !live && P.cycle) sub += crateMealHint(pet);   // after a meal: gravel before the crate (POTTY_CUE)
       if(k === 'sleep' && live && P.cycle){ const wb = wakeBy(pet);   // after the totals: until when, and what comes next
@@ -9040,6 +9090,7 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='nightcal'){ const r = nightRecheck(pet); if(r && !r.due) planDownload(nightICS(pet, r.at), 'night-check.ics'); }
   else if(a==='stillasleep') stillAnswer(pet);
   else if(a==='gateset') gateSet(pet, b.dataset.v);
+  else if(a==='sleep7') sleep7Sheet(pet);
   else if(a==='wokeup'){ const why = (stillAsleep(pet) || {}).why; askWhen(`${PETS[pet].name} · ${ITEMS.sleep.stop} — מתי?`, ts => wokeAnswer(pet, ts, why)); }
   else if(a==='notasleep') notAsleep(pet);
   else if(a==='crfood'){   // the bowl inside the crate: the button says "ארוחה", so it is written as a meal (`m`), not left to the two-hour rule

@@ -483,3 +483,50 @@ async function sleepDoorSuite(tag){
   ok(D + '…the gate answer changes no crate setting (door unknown stays unknown)', crateSetup('kishmish', Date.now()).door === 'unknown');
   doorStop(); DOORS.doc = null; fb = null;
 }
+
+// R-SLEEP-5r (M1 G1 / G2 / G4): observed sleep only to the last confirmation; last observation line; 7-day split.
+// Shared by sleepassist.js (phone), sleepassistcalm.js, sleepassistw.js (desktop). Display only: nothing written.
+async function sleepAssistSuite(tag){
+  const D = (V2 ? 'v2 ' : 'v1 ') + tag + ': ', K0 = { p: 'kishmish' }, near = (x, y) => Math.abs(x - y) < 90000;
+  const now = Date.now(), base = [{ ...K0, k: 'pee', t: now - 3*HOUR, w: 'gravel' }, { ...K0, k: 'food', t: now - 150*MIN, m: 'meal' }];
+  const camOn = CAM_FEATURES.cameraSleepState;
+  const go = L => { reset('shai', 'kishmish'); CAMS.status = null; CAM_FEATURES.cameraSleepState = true; seed(base.concat(L)); serverSeen = true; pet = 'kishmish'; view = 'now'; };
+  const W0 = WRITE_CALLS;
+  go([{ ...K0, id: 's1', k: 'sleep', t: now - 60*MIN }]); let s = scores('kishmish');
+  ok(D + 'G1: an open marked sleep with no later confirmation is observed only to its mark, then estimated', near(s.marked, 0) && near(s.est, 60*MIN) && near(s.total, 60*MIN));
+  go([{ ...K0, id: 's1', k: 'sleep', t: now - 60*MIN }, { ...K0, k: 'sobs', t: now - 20*MIN, s: 'asleep', q: 'still', src: 'owner', sid: 's1', st: now - 60*MIN, est: 'observed', at: now - 20*MIN }]); s = scores('kishmish');
+  ok(D + 'G1: "עדיין ישנה" extends observed time to its t, the rest estimated', near(s.marked, 40*MIN) && near(s.est, 20*MIN));
+  go([{ ...K0, id: 's1', k: 'sleep', t: now - 60*MIN }, { ...K0, k: 'sobs', t: now - 20*MIN, s: 'asleep', q: 'still', src: 'owner', sid: 'other', at: now - 20*MIN }]);
+  ok(D + 'G1: an answer about another sleep does not extend this one', near(scores('kishmish').marked, 0));
+  const CS = t => ({ crate_now: { sleep: { state: 'asleep', since_ms: now - 50*MIN, light: 'ir', rule: 'R', basis: 'camera_unconfirmed', scored_at: t } } });
+  go([{ ...K0, id: 's1', k: 'sleep', t: now - 60*MIN }]); CAMS.status = CS(now - 10*MIN);
+  ok(D + 'G1: a stale camera reading (10 min) never extends it', near(scores('kishmish').marked, 0));
+  CAMS.status = CS(now - MIN);
+  ok(D + 'G1: a fresh camera IR "asleep" extends it to its scored_at', near(scores('kishmish').marked, 59*MIN));
+  CAMS.status = null;
+  go([{ ...K0, id: 's2', k: 'sleep', t: now - 120*MIN, end: now - 90*MIN, a: 1 }, { ...K0, id: 's3', k: 'sleep', t: now - 80*MIN, end: now - 70*MIN }]); s = scores('kishmish');
+  ok(D + 'G1: a:1 stays estimated; a closed marked sleep stays observed mark → end', near(s.marked, 10*MIN) && near(s.est, 30*MIN));
+  // G4
+  go([{ ...K0, id: 's1', k: 'sleep', t: now - 60*MIN }, { ...K0, k: 'crate', t: now - 30*HOUR, end: now - 28*HOUR }, { ...K0, k: 'sleep', t: now - 29.5*HOUR, end: now - 28.5*HOUR }]);
+  const d0 = sod(now); let sums = true, cover = true;
+  for(let i = 0; i < 7; i++){ const a = new Date(d0); a.setDate(a.getDate() - i); const b = new Date(a); b.setDate(b.getDate() + 1); const A = a.getTime(), B = Math.min(b.getTime(), now);
+    const x = sleepDaySplit('kishmish', A, B), t = dayParts('kishmish', A, B).tot, all = Object.values(t).reduce((n, v) => n + v, 0);
+    if(Math.abs(all - (B - A)) > 1000) sums = false; if(x.obs + x.est + x.unk > (B - A) + 1000 || Math.abs(x.obs + x.est - t.sleep) > 1000) cover = false; }
+  ok(D + 'G4: each of the 7 days: the parts add up to the window', sums);
+  ok(D + 'G4: …observed + estimated = the sleep of the day, unknown apart, never more than the day', cover);
+  // G2 + display
+  go([{ ...K0, id: 's1', k: 'sleep', t: now - 60*MIN }, { ...K0, k: 'sobs', t: now - 20*MIN, s: 'asleep', q: 'still', src: 'owner', sid: 's1', at: now - 20*MIN }]);
+  ok(D + 'G2: last observation = her newest answer, source owner', (() => { const o = sleepLastObs('kishmish'); return o && o.t === now - 20*MIN && o.src === 'owner'; })());
+  CAMS.status = CS(now - MIN);
+  ok(D + 'G2: a newer fresh camera reading is the last observation, as camera (unconfirmed)', (() => { const o = sleepLastObs('kishmish'); return o && o.src === 'cam' && o.t === now - MIN; })());
+  CAMS.status = null; render(); await wait(3);
+  const slo = $q('.slo');
+  ok(D + 'G2 on screen: "תצפית אחרונה: HH:MM · בעלים", the unconfirmed tail said', !!slo && slo.textContent.includes('תצפית אחרונה') && slo.textContent.includes(clock(now - 20*MIN)) && slo.textContent.includes('בעלים') && slo.textContent.includes('לא אומת'));
+  if(slo){ slo.querySelector('[data-act=sleep7]').click(); await wait(2); }
+  ok(D + 'G4 on screen: 7 days, observed · estimated · unknown', $n('.s7 tr') === 8 && $q('.s7').textContent.includes('נצפה') && $q('.s7').textContent.includes('משוער') && $q('.s7').textContent.includes('לא ידוע'));
+  close();
+  pet = 'kochik'; render(); await wait(3);
+  ok(D + 'Kochik unchanged: no line, no ring change', !$q('.slo') && scores('kochik') === null);
+  ok(D + 'nothing written (list unchanged, no write)', WRITE_CALLS === W0 && !state.log.some(e => e.k === 'sobs' && e.p === 'kochik'));
+  CAM_FEATURES.cameraSleepState = camOn; CAMS.status = null; pet = 'kishmish';
+}
