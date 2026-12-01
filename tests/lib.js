@@ -708,3 +708,52 @@ async function kochikPicPosSuite(tag){
   ok(D + 'Kishmish\'s screen: never Kochik\'s picture', ![...document.querySelectorAll('#side img, #main img')].some(i => i.getAttribute('src') === SRC) && ![...document.querySelectorAll('#side .evid, #main .evid')].some(e => e.dataset.evdog === 'kochik'));
   evcStop(); EVC.doc = {}; fb = null;
 }
+
+// LOGIC 30 (owner, 01.12): both dogs keep their own home screen; switching by the real dog selector always works; a missing
+// or refused camera picture never removes a screen or a card; Kishmish's after-meal line never hides her content.
+async function dogScreensSuite(tag){
+  const D = (V2 ? 'v2 ' : 'v1 ') + tag + ': ', pause = ms => new Promise(r => setTimeout(r, ms));
+  const now = Date.now(), A = m => now - m*MIN, subs = {};
+  const IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=';
+  const BY = { toBase64: () => IMG, toUint8Array: () => ({ length: atob(IMG).length }) }, SRC = 'data:image/jpeg;base64,' + IMG;
+  const L = [{ id: 'dsK1', p: 'kishmish', k: 'crate', t: A(90), end: A(30) }, { id: 'dsK2', p: 'kishmish', k: 'pee', t: A(20), w: 'gravel' }, { id: 'dsK3', p: 'kishmish', k: 'food', t: A(6), m: 'meal' },
+    { id: 'dsC1', p: 'kochik', k: 'food', t: A(200) }, { id: 'dsC2', p: 'kochik', k: 'pee', t: A(120), w: 'gravel' }, { id: 'dsC3', p: 'kochik', k: 'poop', t: A(110), w: 'out' }];
+  const vis = sel => [...document.querySelectorAll(sel)].some(e => e.offsetParent !== null && e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height > 0);
+  const tab = p => document.querySelector(`.seg button[data-pet=${p}]`);
+  const tap = async p => { tab(p).click(); await wait(3); await pause(30); await wait(2); };
+  const screen = (p, what) => {
+    const other = p === 'kochik' ? 'kishmish' : 'kochik', h = (document.getElementById('main') || {}).scrollHeight || 0;
+    ok(D + `${what}: ${PETS[p].name}'s own screen (her theme, her tab on, the other tab still there)`, pet === p && document.body.classList.contains('p-' + p) && !document.body.classList.contains('p-' + other) && tab(p).classList.contains('on') && !tab(other).classList.contains('on') && vis(`.seg button[data-pet=${other}]`));
+    ok(D + `${what}: ${PETS[p].name}'s pee and poop buttons are on screen, content ${h} px`, vis('[data-act=pt][data-k=pee]') && vis('[data-act=pt][data-k=poop]') && h > 150);
+    if(!isNight()) ok(D + `${what}: ${PETS[p].name}'s food button is on screen`, vis('[data-act=pt][data-k=food]'));
+    if(p === 'kishmish' && !isNight()) ok(D + `${what}: Kishmish's gravel button and routine / now content are on screen`, vis('[data-act=dur][data-k=gravel]') && (vis('.h-now') || vis('.card.cyc')));
+    ok(D + `${what}: no horizontal overflow`, document.documentElement.scrollWidth <= innerWidth + 1);
+  };
+  const start = async (cam) => { reset('shai', 'kochik'); ['pets-timers-v1-cam', 'pets-timers-v1-camb', 'pets-timers-v1-camr'].forEach(k => localStorage.removeItem(k));
+    evcStop(); EVC.doc = {}; EVC.denied = false; EVC.retryAt = 0; obskStop(); OBSK.doc = null; obsReset(); CAMS.snap = null; CAMS.doc = null; CAMS.denied = false; CAM.st = 'off';
+    for(const k of Object.keys(subs)) delete subs[k];
+    fb = cam ? { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'T' } }, camDoc: (n, on, err) => { subs[n] = on; if(cam === 'denied' && err) setTimeout(() => err({ code: 'permission-denied' }), 0); return () => { delete subs[n]; }; }, camGet: async () => null, camReq: async () => {} } : null;
+    seed(L.map(e => ({ ...e }))); serverSeen = true; pet = 'kochik'; view = 'now'; render(); await wait(3); await pause(30); await wait(2); };
+  const log0 = () => JSON.stringify(state.log);
+  // 1. no camera at all: switch back and forth through the selector
+  await start(null); const L0 = log0();
+  screen('kochik', 'no camera, start');
+  await tap('kishmish'); screen('kishmish', 'no camera, tap Kishmish');
+  if(!isNight()) ok(D + 'Kishmish\'s after-meal poop check is shown WITH her home content, not instead of it', document.body.textContent.includes('לבדוק אם') && vis('[data-act=pt][data-k=food]') && vis('[data-act=pt][data-k=pee]'));
+  await tap('kochik'); screen('kochik', 'no camera, back to Kochik');
+  await tap('kishmish'); await tap('kochik'); screen('kochik', 'no camera, after two more switches');
+  // 2. camera listening but nothing published, then refused: screens and cards stay
+  for(const mode of ['empty', 'denied']){
+    await start(mode); screen('kochik', `camera ${mode}`); await tap('kishmish'); screen('kishmish', `camera ${mode}, Kishmish`); await tap('kochik'); screen('kochik', `camera ${mode}, back to Kochik`);
+  }
+  // 3. Kochik's picture published: her screen keeps everything, Kishmish's screen never shows it and stays complete
+  await start('empty');
+  if(subs.ev_kochik_latest){ subs.ev_kochik_latest({ schema: 'cam-evidence-latest/1', dog: 'kochik', entry_id: 'dsC2', evidence_id: 'v3_t_dsC2', kind: 'pee', tier: 'verified', provenance: 'owner_review', capture_ts: A(120), published_at: A(1),
+    image: BY, image_type: 'image/jpeg', bytes: atob(IMG).length, w: 640, h: 360, sha256_16: 'hdsC200000000000', camera: 'cam3' }, false); await wait(3); render(); await pause(40); await wait(3); }
+  screen('kochik', 'with her picture');
+  await tap('kishmish'); screen('kishmish', 'Kochik\'s picture published, Kishmish');
+  ok(D + 'Kishmish\'s screen never shows Kochik\'s picture', ![...document.querySelectorAll('#side img, #main img')].some(i => i.getAttribute('src') === SRC));
+  await tap('kochik'); screen('kochik', 'with her picture, back');
+  ok(D + 'switching screens wrote nothing', log0() === L0 && state.log.length === L.length);
+  evcStop(); EVC.doc = {}; fb = null;
+}
