@@ -1092,6 +1092,7 @@
 .log .r:has(.evid){flex-wrap:wrap}.r .evid{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%;margin:4px 0 2px}
 .evid .camj-img{max-width:150px;max-height:90px;border-radius:8px;object-fit:cover}.evid.big .camj-img{max-width:100%;max-height:none}
 .evid .evp{font-size:11.5px;opacity:.8}.evid .evp.uncertain{font-style:italic}
+.dstate{display:flex;flex-direction:column;gap:4px;margin:2px 0 6px;font-size:13.5px;color:var(--muted)} .dstate b{color:var(--ink);font-weight:600} .dstate .ds-ask{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap} .dstate .rt-a{display:flex;gap:6px}
 </style>
 </head>
 <body>
@@ -1203,6 +1204,7 @@ const ITEMS = {
   //            (how she was meanwhile). Affects nothing in the routine; a row in the list.
   // While a carrier / pen interval runs, or the crate door is open, no sleep is estimated (`sleepSpans`).
   cset:{icon:'crate',log:'הגדרות כלוב',aux:true},
+  sobs:{icon:'paw',log:'תצפית שינה',hid:true},   // LOGIC 25: the owner's answer to "still asleep?" / "woke up" (a point in time; never a sleep span)
   carrier:{dur:true,icon:'paw',lbl:'טיול במנשא',live:'במנשא',start:'יצאנו עם המנשא',stop:'חזרנו מהמנשא',log:'טיול במנשא',startQ:'מתי יצאתם עם המנשא?'},
   pen:{dur:true,icon:'crate',lbl:'בגדר',live:'בגדר',start:'נכנסה לגדר',stop:'יצאה מהגדר',log:'בגדר',startQ:'מתי נכנסה לגדר?'},
   away:{dur:true,icon:'clock',lbl:'לא בבית',live:'לא בבית',start:'יצאתי',stop:'חזרתי',log:'לא בבית',startQ:'מתי יצאת?'},
@@ -1284,7 +1286,8 @@ const lblOf = e => e.k === 'play' && (e.y === 'kong' || e.y === 'lick') && inCra
 // v3 kinds' labels: "הגדרות כלוב: דלת פתוחה · בלי כיסוי"; "לא בחדר · רגועה".
 const CSET_DOOR = {open:'דלת פתוחה', closed:'דלת סגורה'}, CSET_COVER = {covered:'עם כיסוי', uncovered:'בלי כיסוי'};
 const AWAY_CTX = {room:'לא בחדר', home:'לא בבית', other:'לא לידה'}, AWAY_RES = {calm:'רגועה', some:'קצת בכי', much:'הרבה בכי', unknown:'לא ידוע איך הייתה'};
-const csetLbl = e => `${ITEMS.cset.log}: ${[CSET_DOOR[e.door], CSET_COVER[e.cover]].filter(Boolean).join(' · ') || 'ללא שינוי'}`;
+const CSET_GATE = {open:'שער הגדר פתוח', closed:'שער הגדר סגור'};   // LOGIC 25: her confirmation of the pen gate (display / asking only; no model reads it)
+const csetLbl = e => `${ITEMS.cset.log}: ${[CSET_DOOR[e.door], CSET_COVER[e.cover], CSET_GATE[e.gate]].filter(Boolean).join(' · ') || 'ללא שינוי'}`;
 const awayLbl = e => (AWAY_CTX[e.ctx] || ITEMS.away.log) + (AWAY_RES[e.res] ? ' · ' + AWAY_RES[e.res] : '');
 // What a poop was like, stored as `q` on the entry — for Kochik, whose diarrhoea comes and goes.
 const POOP = {ok:'רגיל', soft:'רך', hard:'קשה', dia:'שלשול'};
@@ -1336,7 +1339,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 24;
+const LOGIC_VERSION = 25;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -2595,6 +2598,7 @@ function commit(msg, mutate, opts){
   if(!me){ openUserSheet(() => commit(msg, mutate, opts)); return; }
   const before = clone(state);
   mutate();
+  if(commitAlso){ const f = commitAlso; commitAlso = null; f(); }   // LOGIC 25: e.g. her "woke up" observation with the sleep's end
   for(const e of state.log){ if(!e.id){ e.id = newId(); if(!e.by) e.by = me; } }
   if(!(opts && opts.cam)) camjHuman(before.log, state.log);
   state.log.sort((x,y)=>x.t-y.t);
@@ -3242,6 +3246,39 @@ function stillAsleep(p){
 }
 // "עדיין ישנה": this sleep is not asked about again (and the old 20-minute hold stays, for the tests and the eye).
 function stillSnooze(p){ const a = stillAsleep(p); if(a) stillDone.add(p + '|' + a.since); stillUntil = Date.now() + WAKE.askAgain; }
+// LOGIC 25 (owner 01.12): her answers are SAVED, as owner-confirmed observations of ONE moment — a hidden point entry
+// {k:'sobs', s:'asleep'|'awake', q:'still'|'woke', st: the episode's start, est: 'observed'|'estimated' (how that start is
+// known), sid (her sleep entry) | stay (the crate stay of an estimate) | cam (a camera estimate's onset id)}. "עדיין ישנה"
+// confirms sleep AT t only: it never relabels the interval before it, never ends, starts or moves a sleep, and nothing
+// derived reads it (sleep spans, totals, learners, routine, alerts are identical with or without it). Saved through
+// commit() like every entry: on the device at once, sent with the usual retries, never dropped.
+function sleepEp(p){
+  const S = V[p], sl = S && S.sleep; if(!sl || !sl.start) return null;
+  const run = state.log.filter(e => e.p === p && e.k === 'sleep' && e.end == null && e.t === sl.start).pop();
+  if(run && !sl.assumed) return { st: sl.start, est: run.a ? 'estimated' : 'observed', sid: run.id };
+  return { st: sl.start, est: 'estimated', ...(sl.cam ? { cam: String(sl.cam) } : sl.stay != null ? { stay: String(sl.stay.id || sl.stay) } : {}) };
+}
+const sobsOf = (p, s, q, t, ep) => ({ p, k: 'sobs', t, s, q, src: 'owner', ...(ep || {}) });
+const SOBS_SAY = { still: 'עדיין ישנה', woke: 'התעוררה' };
+function sobsToast(o){   // explicit: what was saved, when, and where it is (on this phone now; sent when there is a connection)
+  const tw = document.getElementById('toastWhere'); if(!tw) return;
+  tw.innerHTML = `<small class="sobs-ok">נשמר: ${SOBS_SAY[o.q]} ב־<bdi dir="ltr">${clock(o.t)}</bdi>${navigator.onLine === false ? ' · במכשיר, יישלח כשיש חיבור' : ''}</small>`;
+}
+function stillAnswer(p){   // "עדיין ישנה": one observation now; the card is not asked again for this sleep
+  const ep = sleepEp(p), o = sobsOf(p, 'asleep', 'still', Date.now(), ep);
+  stillSnooze(p);
+  commit(`${PETS[p].name} · ${SOBS_SAY.still} (נשמר)`, () => { state.log.push(o); });
+  sobsToast(o);
+}
+let commitAlso = null;   // one extra change that must land in the SAME commit as the next one (woke up = sleep end + her observation)
+function wokeAnswer(p, ts){
+  const ep = sleepEp(p), o = sobsOf(p, 'awake', 'woke', ts || Date.now(), ep);
+  commitAlso = () => state.log.push(o);
+  try { ts ? endDurAt(p, 'sleep', ts) : tapDur(p, 'sleep'); } finally {
+    if(commitAlso){ commitAlso = null; commit(`${PETS[p].name} · ${SOBS_SAY.woke} (נשמר)`, () => { state.log.push(o); }); }   // nothing was committed (e.g. no running sleep): her answer is still saved, never dropped
+  }
+  if(state.log.some(e => e.k === 'sobs' && e.p === p && e.t === o.t && e.q === 'woke')) sobsToast(o);
+}
 function stillAsleepHTML(p){
   const a = stillAsleep(p); if(!a) return '';
   const when = a.src === 'learned' ? `לפי השינות שלה, ייתכן שהיא כבר מתעוררת (בערך <bdi dir="ltr">${clock(a.likely.from)}–${clock(a.likely.to)}</bdi>)` : `עוד אין מספיק נתונים להעריך מתי תתעורר`;
@@ -4305,7 +4342,7 @@ function crateExtrasHTML(p, slim){
     return `<div class="cx-on"><span><span class="dot"></span>${ITEMS[k].live} כבר <b data-since="${st}">${dur(Date.now() - st)}</b><small>מ־<bdi dir="ltr">${clock(st)}</bdi></small></span><button class="btn" data-act="dur" data-k="${k}">${ITEMS[k].stop}</button></div>`; }).join('');
   if(slim) return on ? `<div class="cx">${on}</div>` : '';
   const offs = ['carrier', 'pen'].filter(k => !run.includes(k)).map(k => `<button class="lnk cx-b" data-act="dur" data-k="${k}">${ico(iconOf(k), 's')}${ITEMS[k].lbl}</button>`).join('');
-  return `<div class="cx">${on}<div class="cx-row">${offs}<button class="lnk cx-set" data-act="cset">${ico('crate', 's')}הגדרות כלוב<small>${csetText(p)}</small></button></div></div>`;
+  return `<div class="cx">${doorStateHTML(p)}${on}<div class="cx-row">${offs}<button class="lnk cx-set" data-act="cset">${ico('crate', 's')}הגדרות כלוב<small>${csetText(p)}</small></button></div></div>`;
 }
 function csetSheet(p){
   const s = crateSetup(p, Date.now()), name = PETS[p].name;
@@ -5971,6 +6008,7 @@ function camjDoorAsk(p){
   if(p !== CAMJ_P || !CAMJ.ready || (V[p].crate || {}).start) return null;
   const now = Date.now(), s = camjStays(now).filter(s => s.verified && s.to == null).pop(); if(!s || !camjOccNow(p)) return null;
   if(camjDec('door:' + s.e.event_id) || camjDec(s.e.event_id) || camjDoorAt(s.from, now) || camjClosed(s.from, now, now).length) return null;
+  if(typeof doorObserved === 'function' && doorObserved(p, 'crate_door', now)) return null;   // LOGIC 25: the camera sees the door now: not asked
   return s.e;
 }
 function camjDoorAskHTML(p){
@@ -6505,6 +6543,77 @@ function obskValid(d, now = Date.now()){
   if(!b64 || n < 1 || n > OBSK_MAX_B || d.bytes !== n || !/^\/9j\//.test(b64)) return null;   // a JPEG, 1..61440 bytes, size as declared
   return { dog: d.dog, cam: d.cam, loc: d.loc, ir: d.ir, capture_ts: d.capture_ts, w: d.w, h: d.h, sha: d.sha256_16, url: 'data:image/jpeg;base64,' + b64 };
 }
+// LOGIC 25 (owner 01.12): DOOR / GATE STATE — CAMERA's future output, APP-proposed shape (APP_HANDOFF → Requests, until
+// CAMERA agrees): camera/door_state = {schema:'cam-door-state/1', published_at, crate_door, pen_gate}, each part null or
+// {state:'open'|'closed'|'unknown', cam: crate_door 'cam1' | pen_gate 'cam2', observed_at (when last SEEN; null iff
+// unknown), confidence 0..1 | null, src ≤ 40, visible: false while obscured (state = the last one seen)}. DISPLAY and
+// asking only: nothing derived reads it (sessions, sleep, occupancy, routine, alerts unchanged). Missing / unknown /
+// obscured is never read as closed. Order: a camera reading that is visible, fresh (≤ DOOR_FRESH) and confident
+// (≥ DOOR_REL) = observed; else her own newer confirmation (cset) = owner-confirmed; else the camera's last-known state
+// with its age; else unknown. She is asked only when nothing is observed now (and, for the gate, not yet in this pen stay).
+const DOORS = { doc: null, unsub: null, denied: false, retryAt: 0 }, DOOR_DOC = 'door_state', DOOR_FRESH = 5*60000, DOOR_REL = 0.8;
+const DOOR_PART = { crate_door: { cam: 'cam1', name: 'דלת הכלוב', open: 'פתוחה', closed: 'סגורה', f: 'door' }, pen_gate: { cam: 'cam2', name: 'שער הגדר', open: 'פתוח', closed: 'סגור', f: 'gate' } };
+const DOOR_PKEYS = ['state', 'cam', 'observed_at', 'confidence', 'src', 'visible'];
+function doorValid(d, now = Date.now()){
+  if(!d || typeof d !== 'object') return null;
+  const k = Object.keys(d); if(k.length !== 4 || !['schema', 'published_at', 'crate_door', 'pen_gate'].every(x => k.includes(x))) return null;
+  if(d.schema !== 'cam-door-state/1' || !Number.isInteger(d.published_at)) return null;
+  const out = { pub: d.published_at };
+  for(const part of Object.keys(DOOR_PART)){
+    const x = d[part]; if(x === null){ out[part] = null; continue; }
+    if(!x || typeof x !== 'object') return null;
+    const xk = Object.keys(x); if(xk.length !== DOOR_PKEYS.length || !DOOR_PKEYS.every(z => xk.includes(z))) return null;
+    if(!['open', 'closed', 'unknown'].includes(x.state) || x.cam !== DOOR_PART[part].cam || typeof x.visible !== 'boolean' || typeof x.src !== 'string' || x.src.length > 40) return null;
+    if(x.state === 'unknown' ? x.observed_at !== null : !(Number.isInteger(x.observed_at) && x.observed_at <= now + 5*60000)) return null;
+    if(!(x.confidence === null || (typeof x.confidence === 'number' && x.confidence >= 0 && x.confidence <= 1))) return null;
+    out[part] = { state: x.state, cam: x.cam, t: x.observed_at, conf: x.confidence, visible: x.visible };
+  }
+  return out;
+}
+function doorStop(){ if(DOORS.unsub){ try { DOORS.unsub(); } catch(e){} DOORS.unsub = null; } }
+function doorLoad(){
+  if(DOORS.unsub || DOORS.denied || document.hidden || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser || CAMS.denied || Date.now() < DOORS.retryAt) return;
+  DOORS.unsub = fb.camDoc(DOOR_DOC, (d, cache) => {
+    if(d && !cache) camsUse(JSON.stringify(d).length);
+    const x = doorValid(d), o = DOORS.doc; if(x && o && o.pub > x.pub) return;   // never an older document over a newer one
+    const was = JSON.stringify(o); if(x) DOORS.doc = x; else if(d === null) DOORS.doc = null;
+    if(JSON.stringify(DOORS.doc) !== was) render();
+  }, err => { if(err && err.code === 'permission-denied') DOORS.denied = true; else DOORS.retryAt = Date.now() + 60000; doorStop(); });
+}
+document.addEventListener('visibilitychange', () => { if(document.hidden) doorStop(); });
+function doorRead(p, part, now = Date.now()){   // → {kind:'observed'|'owner'|'last'|'unknown', state, t?, cam?, conf?, why?}
+  if(p !== CAMJ_P) return null;
+  const c = DOORS.doc && !CAMS.denied ? DOORS.doc[part] : null, f = DOOR_PART[part].f;
+  const own = state.log.filter(e => e.p === p && e.k === 'cset' && (e[f] === 'open' || e[f] === 'closed') && e.t <= now + 60000).sort(byT).pop();
+  if(c && c.visible && c.state !== 'unknown' && typeof c.conf === 'number' && c.conf >= DOOR_REL && now - c.t <= DOOR_FRESH) return { kind: 'observed', state: c.state, t: c.t, cam: c.cam, conf: c.conf };
+  const camT = c && c.state !== 'unknown' ? c.t : -Infinity;
+  if(own && own.t >= camT) return { kind: 'owner', state: own[f], t: own.t };
+  if(c && c.state !== 'unknown') return { kind: 'last', state: c.state, t: c.t, cam: c.cam, conf: c.conf, why: c.visible ? (now - c.t > DOOR_FRESH ? 'old' : 'unsure') : 'hidden' };
+  return { kind: 'unknown', state: 'unknown' };
+}
+const doorObserved = (p, part, now) => { const r = doorRead(p, part, now); return !!r && r.kind === 'observed'; };
+function gateAsk(p, now = Date.now()){   // the pen gate: asked only while she is logged in the pen, nothing observed, not yet answered in this pen stay
+  const pen = V[p] && V[p].pen && V[p].pen.start; if(p !== CAMJ_P || !pen) return false;
+  if(doorObserved(p, 'pen_gate', now)) return false;
+  return !state.log.some(e => e.p === p && e.k === 'cset' && (e.gate === 'open' || e.gate === 'closed') && e.t >= pen);
+}
+function gateSet(p, v){ if(v !== 'open' && v !== 'closed') return; commit(`${PETS[p].name} · ${CSET_GATE[v]}`, () => { state.log.push({ p, k: 'cset', t: Date.now(), gate: v }); }); }
+function doorStateHTML(p, now = Date.now()){
+  if(p !== CAMJ_P) return '';
+  const ago = t => `<span data-words="${t}">${words(now - t)}</span>`, at = t => `<bdi dir="ltr">${clock(t)}</bdi>`, cf = c => typeof c === 'number' ? ` · ביטחון ${Math.round(c*100)}%` : '';
+  const line = part => {
+    const P = DOOR_PART[part], r = doorRead(p, part, now), cam = DOORS.doc && DOORS.doc[part];
+    if(!r || (r.kind === 'unknown' && !cam && !(part === 'pen_gate' && gateAsk(p, now)))) return '';
+    const st = r.state === 'open' ? P.open : r.state === 'closed' ? P.closed : '';
+    if(r.kind === 'observed') return `<div class="ds ds-obs"><b>${P.name}: ${st}</b> · לפי ${r.cam.toUpperCase()} · ${at(r.t)}${cf(r.conf)}</div>`;
+    if(r.kind === 'owner') return `<div class="ds ds-own"><b>${P.name}: ${st}</b> · אישרת ב־${at(r.t)} · לפני ${ago(r.t)}</div>`;
+    if(r.kind === 'last') return `<div class="ds ds-last">${P.name} ${r.why === 'hidden' ? 'לא נראית כרגע' : 'לא ודאית כרגע'} · ידוע לאחרונה: <b>${st}</b>, לפני ${ago(r.t)} (${r.cam.toUpperCase()}, ${at(r.t)}${cf(r.conf)})</div>`;
+    return `<div class="ds ds-unk">${P.name}: לא ידוע</div>`;
+  };
+  const ask = gateAsk(p, now) ? `<div class="ds ds-ask"><span>השער של הגדר?</span><span class="rt-a"><button class="btn" data-act="gateset" data-v="closed">סגור</button><button class="btn" data-act="gateset" data-v="open">פתוח</button></span></div>` : '';
+  const h = line('crate_door') + line('pen_gate') + ask;
+  return h ? `<div class="dstate">${h}</div>` : '';
+}
 function obskStop(){ if(OBSK.unsub){ try { OBSK.unsub(); } catch(e){} OBSK.unsub = null; } }
 function obskLoad(){   // after every render: one listener while the page is visible
   if(OBSK.unsub || OBSK.denied || document.hidden || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser || CAMS.denied || Date.now() < OBSK.retryAt) return;
@@ -6890,7 +6999,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); evcLoad(); locLoad(); obskLoad(); } }
+function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); } }
 // ================= THE CALM HOME (30.11): the simplified home layer of design v2 =================
 // Presentation only. It reads the same derived view and reuses the same renderers for every alert, question and warning,
 // and every button carries the same `data-act` as the full screen, so logging, undo and camera answers are one code path.
@@ -7062,7 +7171,7 @@ function homeHTML(p, parts){
   }
   const A = hmAlerts(p), cs = currentState(p), now = nowAssess(p, true);
   const bits = now.doing.split(' · '), cam = camTop(p) ? crateCamRowHTML(p, 'img') : '';
-  const ask = [now.ask ? `<div class="h-q">${now.ask}</div>` : '', crateCamRowHTML(p, 'act'), camjFeedRowHTML(p, 'food'), CAM_FEATURES.drinkSuggest ? camjFeedRowHTML(p, 'water') : '', camjSugSleepRowHTML(p), pvq, sleepAskHTML(p), stillAsleepHTML(p)].join('');
+  const ask = [now.ask ? `<div class="h-q">${now.ask}</div>` : '', crateCamRowHTML(p, 'act'), doorStateHTML(p), camjFeedRowHTML(p, 'food'), CAM_FEATURES.drinkSuggest ? camjFeedRowHTML(p, 'water') : '', camjSugSleepRowHTML(p), pvq, sleepAskHTML(p), stillAsleepHTML(p)].join('');
   const N = hmNext(p, A, parts.gravelCard);
   const rows = [
     A.keys.has('food') ? '' : hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn) + `<button class="h-lnk" data-act="nofood">לא אכלה</button>`),
@@ -8910,8 +9019,9 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='fcwhy') forecastWhy(pet);
   else if(a==='stillawake'){ stillAwake(pet); render(); }
   else if(a==='nightcal'){ const r = nightRecheck(pet); if(r && !r.due) planDownload(nightICS(pet, r.at), 'night-check.ics'); }
-  else if(a==='stillasleep'){ stillSnooze(pet); render(); }
-  else if(a==='wokeup') askWhen(`${PETS[pet].name} · ${ITEMS.sleep.stop} — מתי?`, ts => ts ? endDurAt(pet, 'sleep', ts) : tapDur(pet, 'sleep'));
+  else if(a==='stillasleep') stillAnswer(pet);
+  else if(a==='gateset') gateSet(pet, b.dataset.v);
+  else if(a==='wokeup') askWhen(`${PETS[pet].name} · ${ITEMS.sleep.stop} — מתי?`, ts => wokeAnswer(pet, ts));
   else if(a==='notasleep') notAsleep(pet);
   else if(a==='crfood'){   // the bowl inside the crate: the button says "ארוחה", so it is written as a meal (`m`), not left to the two-hour rule
     const ask = () => askWhen(`${PETS[pet].name} · ${ITEMS.food.log} — מתי?`, ts => tapPoint(pet, 'food', ts, true, {m:'meal'}));

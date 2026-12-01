@@ -393,3 +393,90 @@ async function obskSuite(tag, FX){
   ok(D + 'permission denied: stops asking', OBSK.denied && names.length === n0);
   obskStop(); OBSK.doc = null; OBSK.denied = false; fb = null;
 }
+
+// LOGIC 25: (A) her "still asleep?" / "woke up" answers are saved as point observations; (B) door / gate state from
+// camera/door_state (APP-proposed shape). Shared by sleepdoor.js (phone), sleepdoorcalm.js, sleepdoorw.js (desktop).
+async function sleepDoorSuite(tag){
+  const pause = ms => new Promise(r => setTimeout(r, ms)), D = (V2 ? 'v2 ' : 'v1 ') + tag + ': ', K0 = { p: 'kishmish' };
+  const click = async act => { const b = document.createElement('button'); b.dataset.act = act; document.getElementById('main').appendChild(b); b.click(); await wait(2); b.remove(); };
+  const sobs = () => state.log.filter(e => e.k === 'sobs');
+  const toast = () => (document.getElementById('toastMsg').textContent || '') + ' ' + (document.getElementById('toastWhere').textContent || '');
+  const subs = {};
+  const setup = async (L) => { reset('shai', 'kishmish'); doorStop(); DOORS.doc = null; DOORS.denied = false; DOORS.retryAt = 0; CAMS.denied = false;
+    for(const k of Object.keys(subs)) delete subs[k];
+    fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'T' } }, camDoc: (n, on, er) => { subs[n] = { on, er }; return () => { delete subs[n]; }; }, camGet: async () => null, camReq: async () => {} };
+    seed(L); serverSeen = true; pet = 'kishmish'; view = 'now'; render(); await wait(3); };
+  const now = Date.now();
+  const day = [{ ...K0, k: 'pee', t: now - 3*HOUR, w: 'gravel' }, { ...K0, k: 'food', t: now - 150*MIN, m: 'meal' }, { ...K0, k: 'crate', t: now - 140*MIN, end: now - 95*MIN },
+    { ...K0, k: 'pee', t: now - 94*MIN, w: 'gravel' }, { ...K0, k: 'crate', t: now - 70*MIN }];
+  // ---------- A. sleep answers are saved ----------
+  await setup(day.concat([{ ...K0, id: 'slp1', k: 'sleep', t: now - 60*MIN }]));
+  const spans0 = JSON.stringify(V.kishmish.spans), tot0 = JSON.stringify(stats('kishmish', now - 12*HOUR, now + 1));
+  await click('stillasleep');
+  let o = sobs()[0];
+  ok(D + 'A: "עדיין ישנה" saves ONE observation now, linked to her marked sleep', sobs().length === 1 && o.s === 'asleep' && o.q === 'still' && o.sid === 'slp1' && o.st === now - 60*MIN && o.est === 'observed' && o.src === 'owner' && Math.abs(o.t - Date.now()) < 5000 && o.by === 'shai' && !!o.id);
+  ok(D + '…a moment only: the sleep entry, spans and totals unchanged (nothing relabelled before it)', state.log.find(e => e.id === 'slp1').t === now - 60*MIN && state.log.find(e => e.id === 'slp1').end == null && JSON.stringify(V.kishmish.spans) === spans0 && JSON.stringify(stats('kishmish', now - 12*HOUR, now + 1)) === tot0);
+  ok(D + '…explicit confirmation: "נשמר: עדיין ישנה ב־HH:MM"', /נשמר/.test(toast()) && toast().includes('עדיין ישנה') && toast().includes(clock(o.t)));
+  ok(D + '…hidden from the list, saved on the device for sync', !document.querySelector(`[data-id="${o.id}"]`) && (localStorage.getItem('pets-timers-v2') || '').includes(o.id));
+  const on0 = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine');
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }); stillUntil = 0; stillDone = new Set();
+  await click('stillasleep');
+  ok(D + '…offline: still saved, and said to be on the device until there is a connection', sobs().length === 2 && toast().includes('יישלח כשיש חיבור'));
+  delete navigator.onLine; if(on0) Object.defineProperty(Navigator.prototype, 'onLine', on0);
+  const wt = now - 5*MIN; wokeAnswer('kishmish', wt); await wait(2);
+  const w = sobs().find(e => e.q === 'woke'), sl = state.log.find(e => e.id === 'slp1');
+  ok(D + 'A: "התעוררה" ends her sleep AND saves the observation in the same save', !!w && w.s === 'awake' && w.t === wt && w.sid === 'slp1' && w.est === 'observed' && sl.end === wt);
+  ok(D + '…confirmation shown', /נשמר/.test(toast()) && toast().includes('התעוררה'));
+  $q('#undo').click(); await wait(2);
+  ok(D + '…one undo takes back both (sleep running again, no woke observation)', !sobs().some(e => e.q === 'woke') && state.log.find(e => e.id === 'slp1').end == null);
+  // estimated start: the observation says so
+  await setup(day); SLEEP2_FROM = Infinity;
+  const ep = sleepEp('kishmish');
+  if(V.kishmish.sleep && V.kishmish.sleep.start && V.kishmish.sleep.assumed){ stillAnswer('kishmish'); await wait(2);
+    ok(D + 'A: an estimated sleep: saved with est "estimated" and its crate stay', sobs().length === 1 && sobs()[0].est === 'estimated' && !!sobs()[0].stay && sobs()[0].st === V.kishmish.sleep.start); }
+  else ok(D + 'A: no estimate running here: sleepEp is null, nothing invented', ep === null);
+  // no running sleep: the answer is still saved, never dropped
+  await setup(day.filter(e => e.k !== 'crate' || e.end));
+  wokeAnswer('kishmish', now - 2*MIN); await wait(2);
+  ok(D + 'A: "woke up" with no running sleep: her observation is still saved', sobs().length === 1 && sobs()[0].s === 'awake' && sobs()[0].st == null);
+  // nothing derived reads it
+  const snap = () => { const S = V.kishmish, x = {}; for(const k of Object.keys(S)) if(!['sobs', 'mealOf', 'retryStays', 'retryNones'].includes(k)) x[k] = S[k];
+    return JSON.stringify({ x, r: routine('kishmish'), a: advice('kishmish'), al: alerts('kishmish').map(a => a.text), ep: episodes('kishmish', now - 12*HOUR, now), aw: awakeSince('kishmish'), st: stats('kishmish', now - 12*HOUR, now + 1) }); };
+  const base = day.concat([{ ...K0, id: 'slp2', k: 'sleep', t: now - 60*MIN }]);
+  reset(); seed(base); const s1 = snap();
+  seed(base.concat([{ ...K0, k: 'sobs', t: now - 30*MIN, s: 'asleep', q: 'still', src: 'owner', st: now - 60*MIN, est: 'observed', sid: 'slp2' }, { ...K0, k: 'sobs', t: now - 10*MIN, s: 'awake', q: 'woke', src: 'owner' }]));
+  ok(D + 'A: the derived day is identical with or without observations', snap().replace(/"sobs":\d+,?/g, '') === s1);
+  ok(D + 'A: norm keeps the observation and its fields', (() => { const n = norm({ v: 2, log: [{ ...K0, id: 'x', k: 'sobs', t: now, s: 'asleep', q: 'still', st: 1, est: 'observed', sid: 'a' }] }); return n.log.length === 1 && n.log[0].est === 'observed' && n.log[0].sid === 'a'; })());
+
+  // ---------- B. door / gate state ----------
+  const P = (o = {}) => ({ state: 'closed', cam: 'cam1', observed_at: Date.now() - MIN, confidence: 0.93, src: 'cam1_door', visible: true, ...o });
+  const G = (o = {}) => ({ state: 'open', cam: 'cam2', observed_at: Date.now() - 2*MIN, confidence: 0.88, src: 'cam2_gate', visible: true, ...o });
+  const DOC = (c, g, o = {}) => ({ schema: 'cam-door-state/1', published_at: Date.now(), crate_door: c, pen_gate: g, ...o });
+  ok(D + 'B: valid shape accepted (both parts, or null parts)', !!doorValid(DOC(P(), G())) && !!doorValid(DOC(null, null)));
+  ok(D + 'B: rejects extra keys, wrong camera, bad state, unknown with a time, confidence > 1, a future time', [DOC(P(), G(), { x: 1 }), DOC(P({ cam: 'cam2' }), G()), DOC(P(), G({ cam: 'cam1' })), DOC(P({ state: 'ajar' }), G()), DOC(P({ state: 'unknown' }), G()), DOC(P({ confidence: 1.2 }), G()), DOC(P({ observed_at: Date.now() + HOUR }), G()), DOC(P({ extra: 1 }), G())].every(d => doorValid(d) === null));
+  await setup(day);
+  const box = () => { const el = $q('.dstate'); return el ? el.textContent : ''; };
+  ok(D + 'B: no camera document, no confirmation: no door line, nothing claimed', !box().includes('סגורה'));
+  const send = async d => { subs.door_state.on(d, false); await wait(2); render(); await pause(30); await wait(2); };
+  await send(DOC(P(), G()));
+  ok(D + 'B: observed: state, camera, time and confidence for both', box().includes('דלת הכלוב: סגורה') && box().includes('CAM1') && box().includes('93%') && box().includes('שער הגדר: פתוח') && box().includes('CAM2') && box().includes(clock(Date.now() - MIN)));
+  await send(DOC(P({ visible: false, observed_at: Date.now() - 12*MIN }), G({ visible: false, state: 'unknown', observed_at: null, confidence: null })));
+  ok(D + 'B: obscured: the last-known state with its age, never a current claim', box().includes('לא נראית כרגע') && box().includes('ידוע לאחרונה') && box().includes('סגורה') && !box().includes('דלת הכלוב: סגורה'));
+  ok(D + 'B: unknown gate is said as unknown, never closed', box().includes('שער הגדר: לא ידוע') && !box().includes('שער הגדר: סגור'));
+  await send(DOC(P({ confidence: 0.5 }), null));
+  ok(D + 'B: low confidence is not observed: said as not certain, with the last state', box().includes('לא ודאית כרגע') && !box().includes('דלת הכלוב: סגורה'));
+  const old = DOORS.doc; subs.door_state.on(DOC(P({ state: 'open' }), G(), { published_at: 1 }), false); await wait(2);
+  ok(D + 'B: an older document never replaces a newer one', DOORS.doc === old);
+  // gate: asked only when nothing is observed, once per pen stay
+  await setup(day.filter(e => e.k !== 'crate' || e.end).concat([{ ...K0, k: 'pen', t: now - 20*MIN }]));
+  await send(DOC(null, G()));
+  ok(D + 'B: in the pen, gate observed by the camera: not asked', !$q('[data-act=gateset]'));
+  await send(DOC(null, G({ visible: false })));
+  ok(D + 'B: gate not observed now: asked "השער של הגדר?"', !!$q('[data-act=gateset][data-v=closed]'));
+  $q('[data-act=gateset][data-v=closed]').click(); await wait(2); render(); await wait(2);
+  const gs = state.log.filter(e => e.k === 'cset' && e.gate);
+  ok(D + 'B: her answer is saved (time, source = her entry) and shown as owner-confirmed', gs.length === 1 && gs[0].gate === 'closed' && gs[0].by === 'shai' && box().includes('שער הגדר: סגור') && box().includes('אישרת'));
+  ok(D + '…not asked again in this pen stay', !$q('[data-act=gateset]'));
+  ok(D + '…the gate answer changes no crate setting (door unknown stays unknown)', crateSetup('kishmish', Date.now()).door === 'unknown');
+  doorStop(); DOORS.doc = null; fb = null;
+}

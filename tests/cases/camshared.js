@@ -13,7 +13,7 @@
     const DOC = (o = {}) => ({ view:'full', w: 800, h: 450, image: BYTES(IMG), image_type:'image/jpeg', bytes: 120, capture_ts: now - 6*MIN, published_at: now - 6*MIN,
       detection:{ status:'positive', confidence: 0.9 }, model_version:'t7', validated:false, experimental:true, sha256_16:'abc', note:'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; experimental, not validated', ...o });
     const subs = {}, names = []; let opened = 0, closed = 0, gets = 0;
-    const NEWDOCS = ['ev_kishmish_latest', 'ev_kochik_latest', 'loc_kishmish', 'obs_kishmish_latest'];   // Logic 23: the dog-scoped picture docs + her location record; Logic 24: her observation picture
+    const NEWDOCS = ['ev_kishmish_latest', 'ev_kochik_latest', 'loc_kishmish', 'obs_kishmish_latest', 'door_state'];   // + Logic 25: door / gate state   // Logic 23: the dog-scoped picture docs + her location record; Logic 24: her observation picture
     fb = { auth:{ currentUser:{ getIdToken: async () => 'T' } },
       camDoc: (name, onData, onErr) => { opened++; names.push(name); subs[name] = { onData, onErr }; return () => { closed++; delete subs[name]; }; },
       camGet: async name => { gets++; names.push('get:' + name); return DOC({ capture_ts: now - MIN }); } };
@@ -28,7 +28,7 @@
     ok('nothing published yet: no card at all', !card());
     ok('its own listeners: only camera documents (latest, status, snapshot, the events for the journal, the gravel visits) — never the journal\'s', names.every(n => ['latest', 'status', 'snapshot', 'events', 'feedback', 'suggestions', 'gravel_live', ...NEWDOCS].includes(n)));
     // Logic 23: exactly three new camera documents, by their exact ids (no pattern), each opened once
-    ok('Logic 23/24 listeners: ev_kishmish_latest, ev_kochik_latest, loc_kishmish and obs_kishmish_latest, each exactly once', NEWDOCS.every(n => names.filter(x => x === n).length === 1));
+    ok('Logic 23–25 listeners: ev_kishmish_latest, ev_kochik_latest, loc_kishmish, obs_kishmish_latest and door_state, each exactly once', NEWDOCS.every(n => names.filter(x => x === n).length === 1));
     ok('…no other ev_ / loc_ / obs_ document is listened to', names.filter(n => /^(ev_|loc_|obs_)/.test(n)).every(n => NEWDOCS.includes(n)));
 
     subs.latest.onData(DOC(), false); subs.status.onData({ checked_at: now - 2*MIN, service:'ok' }, false); await wait(2);
@@ -105,7 +105,7 @@
       const open = () => NEWDOCS.filter(n => !!subs[n]);
       render(); await settle(); const before = open();
       setHidden(true); await wait(2);
-      ok('Logic 23/24: page hidden → all four closed', before.length === NEWDOCS.length && open().length === 0);
+      ok('Logic 23–25: page hidden → all five closed', before.length === NEWDOCS.length && open().length === 0);
       setHidden(false); render(); await settle();
       ok('…visible again → each reopens once, exactly these ids', NEWDOCS.every(n => !!subs[n]) && NEWDOCS.every(n => names.filter(x => x === n).length === 2));
       delete document.hidden; if(hid) Object.defineProperty(Document.prototype, 'hidden', hid); }
