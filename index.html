@@ -4422,7 +4422,7 @@ function camStatusHTML(){
 function camCardHTML(p){
   if(p === 'kochik'){   // her card: her sightings, and during HER gravel timer the plain CAM 3 picture (the slot is watched so it arrives)
     const out = (camContext(p) || {}).loc === 'gravel';
-    if(!obsHTML(p) && !camPlain(p)) return out && fb && fb.camDoc && !CAMS.denied ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
+    if(!obsHTML(p) && !camPlain(p) && !(camsFor(p) || {}).ev) return out   // (01.12 07:3x) or his own indexed event picture && fb && fb.camDoc && !CAMS.denied ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
     return camsCardHTML();
   }
   if(p !== 'kishmish') return '';
@@ -6172,7 +6172,7 @@ const CAMS_SNAP_OVER_MS = 5*60000;   // owner, 01.12 02:3x: the card kept a 28-m
 // The id + dog matching is transport-free; the picture itself comes from whatever image source this device has (today
 // the private /img route at home). Without one there is simply no event picture and the newest other picture stands.
 function evidPic(p){
-  if(p !== CAMJ_P || typeof EVID === 'undefined' || !EVID.by.size) return null;
+  if(!PETS[p] || typeof EVID === 'undefined' || !EVID.by.size) return null;   // either dog: only ever her OWN event (exact entry id + dog + kind)
   let best = null;
   for(const x of EVID.by.values()){
     if(x.dog !== p || x.camera !== 'cam3') continue;
@@ -6415,7 +6415,10 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 camsBrightApply();
 // the picture for a dog's screen: a snapshot is Kishmish's camera view and says nothing about whom it shows, so it never
 // goes on Kochik's screen; hers is only the camera/latest frame whose note names her
-const camsFor = p => p === CAMJ_P ? camsShown() : camPlain(p) || obsLast(p);
+// (owner 01.12 07:3x) Kochik's card: his own event picture by the evidence index (exact entry id + his dog id), when it is newer
+// than his in-memory sighting. A frame seen only by an open page is lost on reload; the indexed picture is not.
+const camsFor = p => { if(p === CAMJ_P) return camsShown(); const pl = camPlain(p); if(pl) return pl;
+  const seen = obsLast(p), ev = evidPic(p); return ev && (!seen || ev.capture_ts > obsT(seen)) ? ev : seen; };
 function camsCardHTML(){
   if(!fb || !fb.camDoc || CAMS.denied) return '';
   const d = camsFor(pet), sn = !!(d && d.snap);
