@@ -36,6 +36,7 @@
       ok('her picture is never requested for or shown on his card', !src().includes('kishmish') && !document.querySelector('#main img[src*="kishmish"]'));
       // 2. forged claims never reach his card
       ITEMS_ = [FORGED, FORGED2, HERS]; imgs.length = 0; await load();
+      ok('without any picture: his card HTML is empty (never a stray true/false)', camCardHTML('kochik') === '' && !/\b(true|false)\b/.test(($q('#main') || {}).textContent || ''));
       ok('without his own item: no picture on his card (a kishmish claim of his entry and a kochik claim of hers are rejected)', !(camsFor('kochik') || {}).ev && !imgs.some(p => p.includes('forged')) && !src().includes('forged'));
       // 3. a newer frame of his own, seen live, still wins over the older event picture
       ITEMS_ = [HIS, HERS]; await load();

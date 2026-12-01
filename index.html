@@ -4422,7 +4422,8 @@ function camStatusHTML(){
 function camCardHTML(p){
   if(p === 'kochik'){   // her card: her sightings, and during HER gravel timer the plain CAM 3 picture (the slot is watched so it arrives)
     const out = (camContext(p) || {}).loc === 'gravel';
-    if(!obsHTML(p) && !camPlain(p) && !(camsFor(p) || {}).ev) return out   // (01.12 07:3x) or his own indexed event picture && fb && fb.camDoc && !CAMS.denied ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
+    // (01.12 07:3x) or his own indexed event picture
+    if(!obsHTML(p) && !camPlain(p) && !(camsFor(p) || {}).ev) return out && fb && fb.camDoc && !CAMS.denied ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
     return camsCardHTML();
   }
   if(p !== 'kishmish') return '';
