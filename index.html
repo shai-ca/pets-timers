@@ -1273,7 +1273,8 @@ const tuText = e => `בזמן לא ידוע (בין ${dayLabel(e.tu[0]) === dayL
 const TU_BACK = 12*3600000;   // with nothing to start the suggested range from: this long before it was found
 // Strictly inside a crate stay (a meal that ENDED a stay under the old rule sits on its edge and does not count).
 const inCrate = e => PETS[e.p].cycle && state.log.some(s => s.p===e.p && s.k==='crate' && s.t < e.t && (s.end == null || s.end > e.t));
-const lblOf = e => e.k === 'play' && inCrate(e) ? 'קיבלה בכלוב' : e.k === 'food' && inCrate(e) ? 'אכלה בכלוב' : e.k === 'weight' && typeof e.kg === 'number' ? `משקל ${e.kg.toFixed(1)} ק״ג` : e.k === 'cset' ? csetLbl(e) : e.k === 'away' ? awayLbl(e) : ITEMS[e.k].log;
+const lblOf = e => e.k === 'play' && (e.y === 'kong' || e.y === 'lick') && inCrate(e) ? 'קיבלה בכלוב' :   // logic 22: only the crate treats (the crate card's own buttons); other play is "משחק"
+   e.k === 'food' && inCrate(e) ? 'אכלה בכלוב' : e.k === 'weight' && typeof e.kg === 'number' ? `משקל ${e.kg.toFixed(1)} ק״ג` : e.k === 'cset' ? csetLbl(e) : e.k === 'away' ? awayLbl(e) : ITEMS[e.k].log;
 // v3 kinds' labels: "הגדרות כלוב: דלת פתוחה · בלי כיסוי"; "לא בחדר · רגועה".
 const CSET_DOOR = {open:'דלת פתוחה', closed:'דלת סגורה'}, CSET_COVER = {covered:'עם כיסוי', uncovered:'בלי כיסוי'};
 const AWAY_CTX = {room:'לא בחדר', home:'לא בבית', other:'לא לידה'}, AWAY_RES = {calm:'רגועה', some:'קצת בכי', much:'הרבה בכי', unknown:'לא ידוע איך הייתה'};
@@ -1327,7 +1328,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // 10 = a camera sighting outside the crate (or Kochik's) no longer supersedes the camera's "not in the crate" reading (camCN).
 // 11 = one consolidated per-dog sighting (dogLoc) shown as the current place; an empty frame never replaces a sighting.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
-const LOGIC_VERSION = 20;
+const LOGIC_VERSION = 22;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -6042,7 +6043,7 @@ function nowTopHTML(p){
   const n = nowAssess(p);
   return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>
     <div class="nt-r nt-l"${dogLocText(p) ? '' : ' hidden'}><i>איפה</i><span data-dloc="${p}">${dogLocText(p)}</span></div>
-    <div class="nt-r nt-b"><i>מה לעשות</i><span>${n.todo}</span>${n.btn}</div>${n.ask ? `<div class="nt-r nt-c"><i>מהמצלמה</i><div class="nt-q">${n.ask}</div></div>` : ''}</div>`;
+    <div class="nt-r nt-b"><i>מה לעשות</i><span>${n.todo}</span>${n.btn}</div>${n.ask ? `<div class="nt-r nt-c"><i>מהמצלמה</i><div class="nt-q">${n.ask}</div></div>` : ''}${quickPlayRowHTML(p)}</div>`;   // logic 22: the play tap in the first screen, inside the top card (nothing may sit between it and the camera block)
 }
 function cycleStripHTML(p){
   const r = routine(p), ci = r && !r.brk ? r.i : -1;
@@ -6887,7 +6888,7 @@ function homeHTML(p, parts){
   const list = rows => `<ul class="h-list">${rows.filter(Boolean).join('')}</ul>`;
   const pvq = pvRowHTML(p);
   if(!P.cycle){
-    const rows = [hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn)), hmWater(p), hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')), hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי'))];
+    const rows = [hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn)), hmWater(p), hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')), hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')), hmPoint(p, 'play', 'משחק', hmBtn('qplay', 'play', 'משחק'))];
     if(P.treats) rows.splice(2, 0, hmTreat(p));
     const extra = [P.items.includes('gel') ? hmPoint(p, 'gel', 'ג׳ל לאוזן', hmBtn('pt', 'gel', ITEMS.gel.btn)) : '', P.items.includes('vomit') ? hmPoint(p, 'vomit', 'הקאה', hmBtn('pt', 'vomit', ITEMS.vomit.btn)) : ''];
     return `<div class="h">${hmCol('h-a', `${sprayCardHTML(p)}${parts.medHTML}${adviceHTML(p)}${pvq}`)}${hmCol('h-b', list(rows) + list(extra))}${hmCol('h-a2', camCardHTML(p) ? `<div class="h-cam">${camCardHTML(p)}${hmLive()}</div>` : '')}${hmMore(p)}</div>`;
@@ -6901,6 +6902,7 @@ function homeHTML(p, parts){
     hmWater(p),
     A.keys.has('pee') ? '' : hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')),
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
+    hmPoint(p, 'play', 'משחק', hmBtn('qplay', 'play', 'משחק')),
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>`, '', 'potty');
   return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${tfixCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.html}</div>${hmCol('h-b', list(rows) + list([gravel, hmCrate(p), hmCry(p)]))}${hmMore(p)}</div>`;
@@ -7118,7 +7120,7 @@ function renderView(){
     sideHTML += `<section class="duo" id="sec-rest">${tileOf('sleep')}${tileOf('cry')}</section>` + (V2 ? scoresHTML(pet) : '');
   }
 
-  if(P.cycle) sideHTML = alertsHTML(pet) + nowTopHTML(pet) + tfixCardHTML(pet) + (camTop(pet) ? crateCamRowHTML(pet, 'img') : '') + sprayCardHTML(pet) + sideHTML; else h = sprayCardHTML(pet) + camCardHTML(pet) + adviceHTML(pet) + h;   // Kochik: her calm line (Agent C); never on the slim night screen. On a phone Kishmish's camera image comes first (release 5)
+  if(P.cycle) sideHTML = alertsHTML(pet) + nowTopHTML(pet) + tfixCardHTML(pet) + (camTop(pet) ? crateCamRowHTML(pet, 'img') : '') + sprayCardHTML(pet) + sideHTML; else h = quickPlayHTML(pet) + sprayCardHTML(pet) + camCardHTML(pet) + adviceHTML(pet) + h;   // Kochik: her calm line (Agent C); never on the slim night screen. On a phone Kishmish's camera image comes first (release 5)
   side.innerHTML = sideHTML; camsWatch(); camjSub();
   h += noteCardHTML(pet);
   if(P.cycle){
@@ -7320,6 +7322,27 @@ function logPlay(p, y, sure, t){
     }
   });
   stillCrying(p, t || Date.now());
+}
+// LOGIC 22 (owner 01.12): "משחק" as one quick tap on BOTH dogs' main screens. The existing kind 'play' and entry format
+// ({p, k:'play', t}, optional y = PLAY type and dm = minutes, set later in the entry's sheet). Never through impliesOut:
+// a play tap starts or stops no crate / sleep timer and is never an outing. The routine's typed play (logPlay) is unchanged.
+const PLAY_DM = [5, 10, 15, 20, 30, 45, 60];
+function quickPlay(p, sure){
+  if(!sure){ const d = recentDouble(p, e => e.k === 'play' && !e.y); if(d){ askAgain(d, ITEMS.play.log, () => quickPlay(p, true)); return; } }
+  const e = { p, k: 'play', t: Date.now() };
+  commit(`${PETS[p].name} · ${ITEMS.play.log}`, () => { state.log.push(e); });
+  const tw = document.getElementById('toastWhere'), id = e.id;
+  if(tw && id){ tw.innerHTML = `<button class="btn" id="toPlay">סוג ומשך</button>`; tw.querySelector('#toPlay').onclick = () => { const i = state.log.findIndex(z => z.id === id); if(i >= 0) openEntrySheet(i); }; }
+}
+function quickPlayLast(p){
+  const last = state.log.filter(e => e.p === p && e.k === 'play' && !isTU(e)).sort((a, b) => a.t - b.t).pop();
+  return last ? `אחרון: ${dayLabel(last.t)} <bdi dir="ltr">${clock(last.t)}</bdi>${PLAY[last.y] ? ' · ' + PLAY[last.y] : ''}${Number.isInteger(last.dm) ? ' · ' + last.dm + ' דק׳' : ''}` : 'עוד לא נרשם';
+}
+const quickPlayRowHTML = p => `<div class="nt-r nt-p"><i>משחק</i><span>${quickPlayLast(p)}</span><button class="btn" data-act="qplay" data-k="play">משחק</button></div>`;
+function quickPlayHTML(p){
+  const last = state.log.filter(e => e.p === p && e.k === 'play' && !isTU(e)).sort((a, b) => a.t - b.t).pop();
+  return `<div class="card slim playq"><span><b>משחק</b><small>${last ? `אחרון: ${dayLabel(last.t)} <bdi dir="ltr">${clock(last.t)}</bdi>${PLAY[last.y] ? ' · ' + PLAY[last.y] : ''}${Number.isInteger(last.dm) ? ' · ' + last.dm + ' דק׳' : ''}` : 'עוד לא נרשם'}</small></span>
+    <span class="rt-a"><button class="go" data-act="qplay" data-k="play">משחק</button></span></div>`;
 }
 function playCardHTML(p, nowt){
   const last = state.log.filter(e => e.p===p && e.k==='play').pop(), locked = !!retry(p);   // no play until she pees
@@ -7703,7 +7726,7 @@ function logRow(e){
   const live = isLive(e);
   if(e.assumed) return `<div class="r guess" ${e.cam ? `data-camsl="${esc(e.cam)}"` : `data-stay="${e.stay}"`} data-t="${e.t}">${ico('sleep','s')}<span>${live ? 'ישנה כנראה עכשיו' : 'ישנה'} <i class="by">משוער${e.cam ? ' · מצלמה' : ''}</i>${e.end ? ' · '+words(e.end-e.t) : ''}</span>
      <time>${dayLabel(e.t)} <bdi dir="ltr">${clock(e.t)}${e.end ? '–'+clock(e.end) : ''}</bdi></time></div>`;
-  return `<div class="r" ${live ? `data-live="${e.k}"` : `data-e="${state.log.indexOf(e)}"`}>${ico(iconOf(e.k),'s')}<span>${live ? ITEMS[e.k].live+' עכשיו' : e.k === 'swap' && CRATES[e.c] ? 'הועברה ל'+CRATES[e.c] : lblOf(e)}${e.k === 'crate' && PETS[e.p].cycle && (CRATES[e.c] || e.t >= SLEEP2_FROM) ? ' · '+CRATES[crateKind(e)] : ''}${isRetryStay(e) ? ' · ניסיון חוזר' : ''}${camjNote(e)}${CRY_LBL[cryKind(e)] ? ' · '+CRY_LBL[cryKind(e)] : ''}${mealKind(e) ? ' · '+MEAL_LBL[mealKind(e)] : ''}${typeTag(e.q, !!PETS[e.p].cycle)}${e.n ? ' · '+esc(e.n) : ''}${afterCrate(e.p, e)}${PLAY[e.y] ? ' · '+PLAY[e.y] : e.y === 'play' ? ' · במשחק' : ''}${whereTag(e.w)}${isTU(e) ? ' · '+tuText(e) : ''}${waitTag(e)}${e.end ? ' · '+words(e.end-e.t) : ''}${byName(e.by) ? `<i class="by">${byName(e.by)}</i>` : ''}${fatLine(e) ? `<small class="ctx">${fatLine(e)}</small>` : ''}${tfixNote(e)}</span>
+  return `<div class="r" ${live ? `data-live="${e.k}"` : `data-e="${state.log.indexOf(e)}"`}>${ico(iconOf(e.k),'s')}<span>${live ? ITEMS[e.k].live+' עכשיו' : e.k === 'swap' && CRATES[e.c] ? 'הועברה ל'+CRATES[e.c] : lblOf(e)}${e.k === 'crate' && PETS[e.p].cycle && (CRATES[e.c] || e.t >= SLEEP2_FROM) ? ' · '+CRATES[crateKind(e)] : ''}${isRetryStay(e) ? ' · ניסיון חוזר' : ''}${camjNote(e)}${CRY_LBL[cryKind(e)] ? ' · '+CRY_LBL[cryKind(e)] : ''}${mealKind(e) ? ' · '+MEAL_LBL[mealKind(e)] : ''}${typeTag(e.q, !!PETS[e.p].cycle)}${e.n ? ' · '+esc(e.n) : ''}${afterCrate(e.p, e)}${PLAY[e.y] ? ' · '+PLAY[e.y] : e.y === 'play' ? ' · במשחק' : ''}${e.k === 'play' && Number.isInteger(e.dm) && e.dm > 0 ? ' · ' + e.dm + ' דק׳' : ''}${whereTag(e.w)}${isTU(e) ? ' · '+tuText(e) : ''}${waitTag(e)}${e.end ? ' · '+words(e.end-e.t) : ''}${byName(e.by) ? `<i class="by">${byName(e.by)}</i>` : ''}${fatLine(e) ? `<small class="ctx">${fatLine(e)}</small>` : ''}${tfixNote(e)}</span>
      <time>${dayLabel(e.t)} <bdi dir="ltr">${clock(e.t)}${e.end ? '–'+clock(e.end) : ''}</bdi></time>${live ? '' : evidHTML(e)}</div>`;
 }
 
@@ -7963,6 +7986,8 @@ function renderSummary(){
       ${k === 'crate' && P.cycle && st[k].ms ? (cs => `<small>ישנה בו ${words(cs.sl)} · ערה בו ${words(cs.aw)}</small>`)(crateSplit(pet, from, to)) : ''}
       ${multi && days > 1 && st[k].ms ? `<small>ממוצע ${words(st[k].ms/days)} ליום</small>` : ''}</button>`).join('') + `</div>`;
   if(!F) h += ['carrier', 'pen', 'toy'].filter(k => st[k].n).map(k => `<div class="card slim xsum ${k}"><span><b>${ITEMS[k].lbl}: ${words(st[k].ms)}</b><small>${st[k].n === 1 ? 'פעם אחת' : st[k].n + ' פעמים'}${multi && days > 1 ? ` · ממוצע ${words(st[k].ms / days)} ליום` : ''}</small></span>${ico(iconOf(k), 's')}</div>`).join('');   // v3: only when there was any
+  if(!F){ const pl = state.log.filter(e => e.p === pet && e.k === 'play' && !isTU(e) && e.t >= from && e.t < to), pm = pl.reduce((a, e) => a + (Number.isInteger(e.dm) ? e.dm : 0), 0);   // logic 22
+    if(pl.length) h += `<div class="card slim xsum play"><span><b>משחק: ${pl.length === 1 ? 'פעם אחת' : pl.length + ' פעמים'}</b>${pm ? `<small>סך הכול ${pm} דק׳ (מהרישומים עם משך)</small>` : ''}</span></div>`; }
   if(!F) h += groomSumHTML(pet, from, to);
   if(P.meds && !F){
     const m = V[pet].meds[dayKey(from)] || {};
@@ -8734,6 +8759,7 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='where'){ const e = state.log.filter(x => x.p===pet && x.k===k).pop(); if(e) whereSheet(e.id); }
   else if(a==='ptype'){ const e = state.log.filter(x => x.p===pet && x.k===k).pop(); if(e) typeSheet(e.id); }
   else if(a==='pt' && k === 'weight') weightSheet(pet);
+  else if(a==='qplay') quickPlay(pet);
   else if(a==='pt'){
     const ask = () => askWhen(`${PETS[pet].name} · ${ITEMS[k].log} — מתי?`, ts => ts ? logAt(pet, k, ts) : tapPoint(pet, k, ts, true), '', hasWhere(k) ? {p: pet, k} : null);   // an earlier time: logAt asks if a later one is already logged; pee / poop: also "לא ידוע מתי"
     const d = recentDouble(pet, e => e.k === k);
@@ -8995,6 +9021,7 @@ function openEntrySheet(i){
          (hasWhere(e.k) ? `<div class="sub" style="margin:14px 0 8px">איפה?</div><div class="chips">${whereChipsHTML(e)}</div>` : '') +
          (PETS[e.p].cycle && waitOf({...e, g: 1}) != null ? `<div class="sub" style="margin:14px 0 8px">כמה זמן לקח בחצץ?${typeof e.g !== 'number' && waitOf(e) != null ? ' (נמדד: ' + words(waitOf(e)) + ')' : ''}</div><div class="chips">${GRAVEL_OPTS.map(m => `<button data-g="${m}" class="${e.g===m?'sel':''}">${m} דק׳</button>`).join('')}</div>` : '') +
          (mealKind(e) ? `<div class="sub" style="margin:14px 0 8px">ארוחה או ביס?</div><div class="chips">${Object.keys(MEAL_LBL).map(m => `<button data-m="${m}" class="${mealKind(e)===m?'sel':''}">${MEAL_LBL[m]}</button>`).join('')}</div><div class="sub hint">ארוחה מאפסת את השעון של האוכל; ביס לא.</div>` : '') +
+         (e.k === 'play' ? `<div class="sub" style="margin:14px 0 8px">איזה משחק? (לא חובה)</div><div class="chips">${Object.keys(PLAY).map(y => `<button data-y="${y}" class="${e.y===y?'sel':''}">${PLAY[y]}</button>`).join('')}</div><div class="sub" style="margin:14px 0 8px">כמה זמן? (לא חובה)</div><div class="chips">${PLAY_DM.map(m => `<button data-dm="${m}" class="${e.dm===m?'sel':''}">${m} דק׳</button>`).join('')}</div>` : '') +
          (e.k === 'treat' ? `<label class="field" style="margin-top:12px">מה זה היה? <input type="text" id="nmIn" maxlength="40" value="${esc(e.n)}" placeholder="לא חובה" autocomplete="off"></label>` : '') +
          (hasType(e.p, e.k) ? `<div class="sub" style="margin:14px 0 8px">${KIND_Q[e.k]}</div><div class="chips">${Object.keys(kindsOf(e.p, e.k)).map(q => `<button data-q="${q}" class="${e.q===q?'sel':''}">${kindsOf(e.p, e.k)[q]}</button>`).join('')}</div>` : '')
        : (it.dur ? `<label class="field">התחלה ${timeField("aIn", clock(e.t))}</label><label class="field">סיום&nbsp; ${timeField("bIn", clock(e.end))}</label>` : '') +
@@ -9022,7 +9049,7 @@ function openEntrySheet(i){
       if(d.getTime() > Date.now() + 60000){ sh.querySelector('#tIn').classList.add('bad'); return; }   // not in the future
       close();
       const nmEl = sh.querySelector('#nmIn'), nm = nmEl ? nmEl.value.trim().slice(0, 40) : (e.n || '');
-      if(d.getTime() === e.t && w === e.w && q === e.q && mk === mk0 && nm === (e.n || '') && gm === e.g) return;
+      if(d.getTime() === e.t && w === e.w && q === e.q && mk === mk0 && nm === (e.n || '') && gm === e.g && py === e.y && pdm === e.dm) return;
       commit(`${name} · ${it.log} עודכן`, () => {
         const x = find(); if(!x) return;
         if(w === 'crate' && x.w !== 'crate') pottyInCrate(x);   // before the time moves: the stay ended at the old time
@@ -9031,11 +9058,14 @@ function openEntrySheet(i){
         if(nm) x.n = nm; else delete x.n;
         if(gm) x.g = gm; else delete x.g;
         if(mk !== mk0) x.m = mk;   // her correction; from here on it wins over the two-hour rule
+        if(x.k === 'play'){ if(py) x.y = py; else delete x.y; if(pdm) x.dm = pdm; else delete x.dm; }   // logic 22: optional type and minutes
         x.t = d.getTime();
         if(isTU(x)) x.tu = [Math.min(x.tu[0], x.t), x.t];   // unknown time: "found" is the end of the range
       });
     });
-  let w = e.w, q = e.q, gm = e.g; const mk0 = mealKind(e); let mk = mk0;
+  let w = e.w, q = e.q, gm = e.g, py = e.y, pdm = e.dm; const mk0 = mealKind(e); let mk = mk0;
+  sh.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { py = py === b.dataset.y ? undefined : b.dataset.y; sh.querySelectorAll('[data-y]').forEach(x => x.classList.toggle('sel', x.dataset.y === py)); });
+  sh.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => { pdm = pdm === +b.dataset.dm ? undefined : +b.dataset.dm; sh.querySelectorAll('[data-dm]').forEach(x => x.classList.toggle('sel', +x.dataset.dm === pdm)); });
   sh.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { gm = gm === +b.dataset.g ? undefined : +b.dataset.g; sh.querySelectorAll('[data-g]').forEach(x => x.classList.toggle('sel', +x.dataset.g === gm)); });
   sh.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { mk = b.dataset.m; sh.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('sel', x.dataset.m === mk)); });
   sh.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
