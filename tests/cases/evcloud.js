@@ -54,6 +54,30 @@
     render(); await wait(4); render(); await wait(4); render(); await wait(4);
     const n = Object.values(calls).reduce((a, b) => a + b, 0);
     ok('permission refused: it stops asking (' + n + ' reads, at most the ' + EVC_PAR + ' already in flight)', EVC.denied && n <= EVC_PAR && !document.querySelector('#main .evc-img'));
+    // ---- 01.12 fixes: place 'out' counts as gravel; a transient failure is asked again after ~60 s; a refusal never ----
+    { const RN = Date.now, t0 = RN(); let shift = 0; Date.now = () => t0 + shift;
+      try {
+        reset(); localStorage.removeItem('pets-timers-v1-camb'); const T = t0;
+        seed([{ id:'t-out1', p:'kishmish', k:'pee', t: T - 5*60000, w:'out' }, { id:'t-oth1', p:'kochik', k:'pee', t: T - 6*60000, w:'out' }, { id:'t-none', p:'kishmish', k:'pee', t: T - 7*60000 }]);
+        CAM.st = 'off'; EVC.by = new Map(); EVC.denied = false; EVC.busy = 0; if(EVC.retryT){ clearTimeout(EVC.retryT); EVC.retryT = 0; }
+        for(const k in calls) delete calls[k]; denied = false; let fail = true;
+        DOCS['ev_kishmish_t-out1'] = EV('kishmish', 't-out1', 'pee', { capture_ts: T - 5*60000 });
+        fb = { ...mkfb(), camGet: async name => { calls[name] = (calls[name] || 0) + 1; if(fail){ const e = new Error('network'); e.code = 'unavailable'; throw e; } return DOCS[name] || null; } };
+        ok('place out is wanted like gravel; an entry with no place is not', evcWanted(state.log.find(e => e.id === 't-out1'), T) === true && evcWanted(state.log.find(e => e.id === 't-none'), T) === false);
+        await show('kishmish'); await wait(4);
+        ok('transient failure: her w:out entry was asked once, no picture yet', calls['ev_kishmish_t-out1'] === 1 && !document.querySelector('.card.cams img'));
+        ok('...and the failure is marked retryable (not a 30 min miss)', !!(EVC.by.get('ev_kishmish_t-out1') || {}).err);
+        shift = 30000; render(); await wait(4); evcLoad(); await wait(4);
+        ok('30 s later: NOT asked again', calls['ev_kishmish_t-out1'] === 1);
+        fail = false; shift = 61000; render(); await wait(4); render(); await wait(4);
+        ok('61 s later: asked again (2 reads), and it is her own picture on her card', calls['ev_kishmish_t-out1'] === 2 && !!document.querySelector('.card.cams img') && document.querySelector('.card.cams img').src.startsWith('data:image/jpeg'));
+        ok('...and Kochik\'s w:out entry is never shown on her card', !document.querySelector('.card.cams [data-evdog=kochik]'));
+        EVC.by = new Map(); EVC.denied = false; EVC.busy = 0; for(const k in calls) delete calls[k]; denied = true; shift = 0;
+        fb = mkfb(); render(); await wait(4); render(); await wait(4);
+        const n1 = Object.values(calls).reduce((a, b) => a + b, 0); shift = 2*3600000; render(); await wait(4); evcLoad(); await wait(4); window.dispatchEvent(new Event('online')); await wait(4);
+        ok('permission-denied: never asked again, not after 2 h and not on online (' + n1 + ' reads)', EVC.denied && Object.values(calls).reduce((a, b) => a + b, 0) === n1);
+      } finally { Date.now = RN; if(EVC.retryT){ clearTimeout(EVC.retryT); EVC.retryT = 0; } }
+    }
   } finally { camBase = rb; fb = null; EVC.by = new Map(); EVC.denied = false; EVC.busy = 0; }
   done();
 } catch(e){ crashed(e); } })();

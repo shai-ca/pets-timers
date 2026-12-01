@@ -5624,11 +5624,12 @@ const EVID_NOIMG = 'אין תמונה זמינה כרגע';
 // /img index (logic 18) stays as the second source. A doc that is missing shows nothing (no picture exists); one that
 // is present but unusable shows "אין תמונה זמינה כרגע". A permission refusal (rules not live yet) stops asking for this
 // session: no retry storm.
-const EVC = { by: new Map(), busy: 0, denied: false }, EVC_MISS_MS = 30*60000, EVC_WIN_MS = 7*24*3600000, EVC_MAX_B = 61440, EVC_PAR = 3;
+const EVC = { by: new Map(), busy: 0, denied: false }, EVC_MISS_MS = 30*60000, EVC_ERR_MS = 60000, EVC_WIN_MS = 7*24*3600000, EVC_MAX_B = 61440, EVC_PAR = 3;
 const EVC_KEYS = ['schema', 'dog', 'entry_id', 'evidence_id', 'kind', 'tier', 'provenance', 'capture_ts', 'published_at', 'image', 'image_type', 'bytes', 'w', 'h', 'sha256_16', 'camera'];
+window.addEventListener('online', () => { if(!EVC.denied){ for(const [k, c] of EVC.by) if(c && c.err) EVC.by.delete(k); evcLoad(); } });   // back online: a failed read may be asked again
 const evcId = e => 'ev_' + e.p + '_' + e.id;
 const evcWanted = (e, now = Date.now()) => !!e && PV_DOGS.includes(e.p) && (e.k === 'pee' || e.k === 'poop') && typeof e.id === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(e.id)
-  && (e.w === 'gravel' || (e.p === 'kochik' && e.w === 'balcony')) && now - e.t < EVC_WIN_MS && !isTU(e);
+  && (e.w === 'gravel' || e.w === 'out' || (e.p === 'kochik' && e.w === 'balcony')) && now - e.t < EVC_WIN_MS && !isTU(e);
 function evcValid(d, e){   // exactly the shape the rules allow, and exactly this entry
   if(!d || typeof d !== 'object' || !e) return null;
   const k = Object.keys(d); if(!EVC_KEYS.every(x => k.includes(x)) || !k.every(x => EVC_KEYS.includes(x) || x === 'expire_at')) return null;
@@ -5644,13 +5645,15 @@ function evcLoad(list = evcList()){
   if(EVC.denied || !fb || !fb.camGet || !fb.auth || !fb.auth.currentUser || CAMS.denied || camsUsed() >= CAMS_HARD_BYTES) return;
   for(const e of list){
     const id = evcId(e), c = EVC.by.get(id);
-    if(c && (c.x || c.busy || (c.miss && Date.now() - c.miss < EVC_MISS_MS))) continue;
+    if(c && (c.x || c.busy || (c.miss && Date.now() - c.miss < (c.err ? EVC_ERR_MS : EVC_MISS_MS)))) continue;
     if(EVC.busy >= EVC_PAR) return;
     EVC.busy++; EVC.by.set(id, { busy: true });
     fb.camGet(id).then(d => {
       if(d) camsUse(camsSize(d) + 600, id, d);   // once per document version (logic 20)
       const x = evcValid(d, e); EVC.by.set(id, x ? { x } : { miss: Date.now(), bad: !!d }); if(d) render();
-    }).catch(err => { if(err && err.code === 'permission-denied') EVC.denied = true; EVC.by.set(id, { miss: Date.now() }); })
+    }).catch(err => { const perm = !!(err && err.code === 'permission-denied'); if(perm) EVC.denied = true;   // LOGIC 21 (owner 01.12): a transient failure (mobile data) is asked again after ~60 s; a refusal stops for the session
+      else if(!EVC.retryT) EVC.retryT = setTimeout(() => { EVC.retryT = 0; evcLoad(); }, EVC_ERR_MS + 500);
+      EVC.by.set(id, { miss: Date.now(), err: !perm }); })
       .finally(() => { EVC.busy--; if(!EVC.denied) setTimeout(() => evcLoad(), 0); });
   }
 }
