@@ -1339,7 +1339,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 25;
+const LOGIC_VERSION = 26;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -4599,9 +4599,22 @@ function camjDoorSpans(now){
   // answer for a stay). Release 6b: the "door closed" set at 20:36 the night before still made every visit of 27.11 a
   // "session?" question, 15 answered "door open" one by one.
   const ev = out.slice();
-  cs.forEach((e, i) => { const nx = cs[i+1] ? cs[i+1].t : now, x = ev.filter(d => d.value !== e.door && d.from > e.t && d.from < nx).reduce((m, d) => Math.min(m, d.from), nx);
-    out.push({ from: e.t, to: x, value: e.door }); });
+  // LOGIC 26 (owner 01.12, regression): a door setting also ends with ITS stay (csetScope). One "door open" on 30.11
+  // 13:21 still decided every crate entry of 01.12, so the door was never asked about again.
+  cs.forEach((e, i) => { const nx = Math.min(cs[i+1] ? cs[i+1].t : now, csetScope(CAMJ_P, e.t, now)), x = ev.filter(d => d.value !== e.door && d.from > e.t && d.from < nx).reduce((m, d) => Math.min(m, d.from), nx);
+    out.push({ from: e.t, to: x, value: e.door, own: 1 }); });
   return out;
+}
+// LOGIC 26: the crate stay a door answer / setting at t is about. Set during a logged crate session → to that session's
+// end (or now while it runs). Otherwise (she is out, e.g. "פתחתי את הדלת") → to the camera's next crate exit after t or
+// the next logged session's start, whichever comes first, else now. An answer never reaches into a later, unrelated stay.
+function csetScope(p, t, now = Date.now()){
+  const sess = state.log.filter(e => e.p === p && e.k === 'crate');
+  const s = sess.find(x => x.t <= t && t < (x.end == null ? Infinity : x.end));
+  if(s) return s.end == null ? now : s.end;
+  const ex = (typeof CAMJ !== 'undefined' && CAMJ.ev ? CAMJ.ev : []).filter(x => x.status === 'active' && x.kind === 'crate_exit' && x.ts > t && !(camjDec(x.event_id) && camjDec(x.event_id).d === 'rejected')).map(x => x.ts);
+  const ns = sess.filter(x => x.t > t).map(x => x.t);
+  return Math.min(now, ...ex, ...ns);
 }
 function camjClosed(a, b, now){   // the closed-door parts of [a, b]
   return camjDoorSpans(now).filter(s => s.value === 'closed' && s.to > a && s.from < b).map(s => [Math.max(a, s.from), Math.min(b, s.to), s]).sort((x, y) => x[0] - y[0]);
@@ -6587,7 +6600,11 @@ function doorRead(p, part, now = Date.now()){   // → {kind:'observed'|'owner'|
   const own = state.log.filter(e => e.p === p && e.k === 'cset' && (e[f] === 'open' || e[f] === 'closed') && e.t <= now + 60000).sort(byT).pop();
   if(c && c.visible && c.state !== 'unknown' && typeof c.conf === 'number' && c.conf >= DOOR_REL && now - c.t <= DOOR_FRESH) return { kind: 'observed', state: c.state, t: c.t, cam: c.cam, conf: c.conf };
   const camT = c && c.state !== 'unknown' ? c.t : -Infinity;
-  if(own && own.t >= camT) return { kind: 'owner', state: own[f], t: own.t };
+  // LOGIC 26: her answer is CURRENT only inside the stay it was given in (crate: csetScope; gate: the running pen stay)
+  const pen = V[p] && V[p].pen && V[p].pen.start;
+  const cur = own && (part === 'crate_door' ? csetScope(p, own.t, now) >= now : !!pen && own.t >= pen);   // the stay it was given in has not ended
+  if(own && cur && own.t >= camT) return { kind: 'owner', state: own[f], t: own.t };
+  if(own && own.t >= camT) return { kind: 'last', src: 'owner', state: own[f], t: own.t, why: 'stay' };
   if(c && c.state !== 'unknown') return { kind: 'last', state: c.state, t: c.t, cam: c.cam, conf: c.conf, why: c.visible ? (now - c.t > DOOR_FRESH ? 'old' : 'unsure') : 'hidden' };
   return { kind: 'unknown', state: 'unknown' };
 }
@@ -6607,6 +6624,7 @@ function doorStateHTML(p, now = Date.now()){
     const st = r.state === 'open' ? P.open : r.state === 'closed' ? P.closed : '';
     if(r.kind === 'observed') return `<div class="ds ds-obs"><b>${P.name}: ${st}</b> · לפי ${r.cam.toUpperCase()} · ${at(r.t)}${cf(r.conf)}</div>`;
     if(r.kind === 'owner') return `<div class="ds ds-own"><b>${P.name}: ${st}</b> · אישרת ב־${at(r.t)} · לפני ${ago(r.t)}</div>`;
+    if(r.kind === 'last' && r.src === 'owner') return `<div class="ds ds-last">${P.name}: לא ידוע כרגע · ידוע לאחרונה: <b>${st}</b>, אישרת ב־${at(r.t)} (לפני ${ago(r.t)}), בשהייה קודמת</div>`;
     if(r.kind === 'last') return `<div class="ds ds-last">${P.name} ${r.why === 'hidden' ? 'לא נראית כרגע' : 'לא ודאית כרגע'} · ידוע לאחרונה: <b>${st}</b>, לפני ${ago(r.t)} (${r.cam.toUpperCase()}, ${at(r.t)}${cf(r.conf)})</div>`;
     return `<div class="ds ds-unk">${P.name}: לא ידוע</div>`;
   };
