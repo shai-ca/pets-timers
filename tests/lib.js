@@ -391,7 +391,22 @@ async function obskSuite(tag, FX){
   ok(D + 'shadow: the list unchanged, nothing written', JSON.stringify(state.log) === log0 && WRITE_CALLS === W0);
   subs.obs_kishmish_latest.er({ code: 'permission-denied' }); await wait(2); const n0 = names.length; render(); await wait(3);
   ok(D + 'permission denied: stops asking', OBSK.denied && names.length === n0);
-  obskStop(); OBSK.doc = null; OBSK.denied = false; fb = null;
+  // 3. both dogs' pictures at once (integration priority 3): Kishmish's observation picture and Kochik's own potty-event
+  // picture (ev_kochik_latest) live side by side and never cross screens.
+  await setup(); const kt = Date.now() - 20*MIN;
+  setState({ ...state, log: state.log.concat([{ id: 't-kx', p: 'kochik', k: 'pee', t: kt, w: 'gravel' }]) }); render(); await wait(3);
+  const KIMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=';
+  const kev = { schema: 'cam-evidence-latest/1', dog: 'kochik', entry_id: 't-kx', evidence_id: 'v3_t_kx', kind: 'pee', tier: 'verified', provenance: 'owner_observed', capture_ts: kt, published_at: Date.now() - MIN,
+    image: BYTES(KIMG), image_type: 'image/jpeg', bytes: atob(KIMG).length, w: 640, h: 360, sha256_16: 'hkx0000000000000', camera: 'cam3' };
+  const srcK = 'data:image/jpeg;base64,' + KIMG, n3 = Date.now();
+  await send(at(c1, n3 - 4*MIN)); subs.ev_kochik_latest.on(kev, false); await wait(3); render(); await pause(40); await wait(3);
+  ok(D + 'both stores filled, each its own dog', OBSK.doc && OBSK.doc.dog === 'kishmish' && EVC.doc.kochik && EVC.doc.kochik.dog === 'kochik' && !EVC.doc.kishmish);
+  ok(D + 'her screen: her observation picture with time + camera, never Kochik\'s event picture', imgs().includes(src1) && !imgs().includes(srcK) && txt().includes('CAM1') && txt().includes(clock(n3 - 4*MIN)));
+  pet = 'kochik'; render(); await pause(40); await wait(3);
+  ok(D + 'Kochik\'s screen: Kochik\'s own potty-event picture, never her observation picture', imgs().includes(srcK) && !imgs().includes(src1) && [...document.querySelectorAll('.evid')].every(e => e.dataset.evdog === 'kochik'));
+  ok(D + '…and no observation caption of hers', !txt().includes('נצפתה לאחרונה בכלוב · CAM1'));
+  pet = 'kishmish'; render(); await wait(3);
+  obskStop(); OBSK.doc = null; OBSK.denied = false; evcStop(); EVC.doc = {}; fb = null;
 }
 
 // LOGIC 25: (A) her "still asleep?" / "woke up" answers are saved as point observations; (B) door / gate state from
