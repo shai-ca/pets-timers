@@ -6183,7 +6183,9 @@ function evidPic(p){
   if(!best) return null;
   const id = best.x.evidence_id, c = CAMJ.imgs[id];
   if(!c && camBase() && (CAM.st === 'ok' || CAM.st === 'stale')){ CAMJ.imgs[id] = { loading: true };
-    camImage('/img?id=' + encodeURIComponent(id)).then(im => { CAMJ.imgs[id] = im.ok ? { url: im.url } : { err: im.why }; if(im.ok) camsPaint(); }); }
+    camImage('/img?id=' + encodeURIComponent(id)).then(im => { CAMJ.imgs[id] = im.ok ? { url: im.url } : { err: im.why };
+      // (01.12 owner, preview refresh) Kochik's screen has no card until his picture exists: camsPaint() has nothing to patch, so draw the page
+      if(im.ok){ if(document.querySelector('.camc')) camsPaint(); else render(); } }); }
   return c && c.url ? { snap: true, ev: true, url: c.url, capture_ts: best.e.t, evx: best.x, entry: best.e.id } : null;
 }
 const camsSrc = d => d.url || 'data:image/jpeg;base64,' + d.b64;

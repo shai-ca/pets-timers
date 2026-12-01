@@ -34,6 +34,9 @@
       ok('the live page requests it by his evidence id', imgs.includes('/img?id=' + encodeURIComponent(HIS.evidence_id)));
       ok('his card renders it', !!card() && src().includes(encodeURIComponent(encodeURIComponent(HIS.evidence_id))));
       ok('her picture is never requested for or shown on his card', !src().includes('kishmish') && !document.querySelector('#main img[src*="kishmish"]'));
+      // 1b. owner 01.12 preview refresh: ONE render, then the picture arrives with no further render; it must still appear
+      { EVID.at = 0; EVID.by = new Map(); CAMJ.imgs = {}; imgs.length = 0; render(); await wait(8);
+        ok('after a single render the arriving picture is drawn on his card (no second render needed)', !!card() && src().includes(encodeURIComponent(encodeURIComponent(HIS.evidence_id)))); }
       // 2. forged claims never reach his card
       ITEMS_ = [FORGED, FORGED2, HERS]; imgs.length = 0; await load();
       ok('without any picture: his card HTML is empty (never a stray true/false)', camCardHTML('kochik') === '' && !/\b(true|false)\b/.test(($q('#main') || {}).textContent || ''));
