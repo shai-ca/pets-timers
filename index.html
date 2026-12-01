@@ -1335,7 +1335,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // 11 = one consolidated per-dog sighting (dogLoc) shown as the current place; an empty frame never replaces a sighting.
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
-// 23 = Logic 21 on top of Logic 22 (Logic 22 is live).
+// 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
 const LOGIC_VERSION = 23;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
@@ -5060,6 +5060,7 @@ function camjCov(t){
 // never "no pee", never moves the routine, and only adds a conditional line ("המצלמה ראתה ביקור בחצץ ב־… · מה היה?").
 // Not research data: the app writes no labels; these entries are kept out of every camera figure (`camjIsVisit`).
 const PV_DOGS = ['kishmish', 'kochik'];
+let PV_ASK_DOG = 'kochik';   // owner, 01.12: only Kochik is asked (null = the pre-01.12 behaviour, kept for the answer-mapping tests only)
 const PV_ANS = { pee: 'פיפי', poop: 'קקי', both: 'שניהם', none: 'לא עשתה', not_visit: 'לא היה ביקור', unsure: 'לא בטוחה', dismiss: 'להסתיר' };
 const PV_RES = { pee: ['pee'], poop: ['poop'], both: ['pee', 'poop'], none: ['none'] };   // answers that write results
 const PV_PAD = 5*60000;        // a manual result / outing of that dog within [t_start − 5 min, t_end + 5 min] is the same visit
@@ -5103,7 +5104,7 @@ const pvDec = (x, dog) => { const d = camjDec(pvKey(x, dog)); return d && d.d !=
 const pvPre = (x, dog) => `cam:sug:${x.id}:${dog}:`;                   // every journal entry an answer writes
 const pvCrateId = (x, dog) => `pvc:${x.id}:${dog}`;                      // the retry crate stay a fresh "לא עשתה" wrote until 29.11 (still the answer's own entry when she changes it); none is written now
 const pvOwn = (x, dog) => e => (e.id || '').startsWith(pvPre(x, dog)) || e.id === pvCrateId(x, dog);
-const camjIsVisit = e => !!e && !!e.cam && e.cam.src === 'camera_visit';   // never in a camera-performance figure (like camjIsReview)
+const camjIsVisit = e => !!e && !!e.cam && (e.cam.src === 'camera_visit' || e.cam.src === 'gravel_live');   // never in a camera-performance figure (like camjIsReview)
 // The visit is already in the journal for this dog: a manual (or another) pee / poop / "לא עשתה" within ±5 min of it,
 // or an overlapping outing that already has a result. An overlapping outing WITHOUT a result does not answer it: the
 // answer is then written into that outing (no second one).
@@ -5117,7 +5118,10 @@ const pvLive = (x, now) => x.rvw ? now - x.t_start <= CAMJ_RVW_MAX && !!x.owner_
 // The questions for one dog, newest first: not answered, not in the journal, not expired.
 function pvRows(p, now = Date.now()){
   if(!PETS[p]) return [];
-  return CAMJ.pv.filter(x => (x.dog === p || !x.dog) && pvLive(x, now) && !pvDec(x, p) && !pvCovered(x, p))
+  // owner, 01.12: the post-visit question is Kochik's only, and only when the camera named her reliably. Kishmish's visits
+  // feed her gravel timer (§18c, glAuto); a visit of unknown / uncertain identity gets no dog-specific question.
+  if(PV_ASK_DOG && p !== PV_ASK_DOG) return [];
+  return CAMJ.pv.filter(x => (PV_ASK_DOG ? x.dog === p && !x.ask : x.dog === p || !x.dog) && pvLive(x, now) && !pvDec(x, p) && !pvCovered(x, p))
     .sort((a, b) => b.t_start - a.t_start);
 }
 // The newest unanswered visit later than the dog's last result: what guidance and the red cards may mention (never more).
@@ -5265,8 +5269,28 @@ function glValid(d){
 // that dog running (hers wins). A visit of unknown identity shows on Kishmish's card (she is the one with an outing timer) only AS UNKNOWN ("כלב בחצץ"): it is never taken to be hers — no backdated start, no link (owner, 01.12).
 function glOpen(p, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || (V[p].gravel || {}).start || GL.stale || (GL.pub && now - GL.pub > GL_STALE && GL.visits.some(v => v.status === 'open'))) return null;   // stale = unknown: no timer
-  return GL.visits.filter(v => v.status === 'open' && (v.dog === p || v.dog === null) && now - v.last_seen <= GL_STALE && now - v.t_start <= GRAVEL_MAX
+  return GL.visits.filter(v => v.status === 'open' && (v.dog === p || v.dog === null) && now - v.last_seen <= (glMine(v, p) ? GL_GAP : GL_STALE) && now - v.t_start <= GRAVEL_MAX
     && (GL_SHOW_UNSURE || (!v.ir && !v.uncertain))).sort((a, b) => b.t_start - a.t_start)[0] || null;
+}
+// Her timer from the camera (owner, 01.12): a visit the camera names as Kishmish RELIABLY (not 'ask', not IR / uncertain).
+// Open: her timer runs (a gap in sightings up to GL_GAP keeps it). Closed with a reliable exit: ONE gravel outing at the
+// camera's start / end, once per visit (id gl:<visit_id> + a camera/feedback marker, so a deleted one never comes back).
+// An open visit that just disappears, or an uncertain close, writes nothing: no exit is invented. A manual outing of hers
+// that overlaps wins (nothing written). Live mode only; never Kochik, never an unknown dog.
+const GL_GAP = 10*60000, GL_AUTO_MAX = 24*3600000;
+const glMine = (v, p) => !!v && v.dog === p && p === CAMJ_P && !v.ask && !v.ir && !v.uncertain;
+function glAutoDue(vs, now = Date.now(), log = state.log){
+  return vs.filter(v => glMine(v, CAMJ_P) && v.status === 'closed' && pvNum(v.t_end) && v.t_end > v.t_start && v.t_end - v.t_start <= GRAVEL_MAX
+    && now - v.t_end <= GL_AUTO_MAX && v.t_end <= now + 60000 && !camjDec('gl:' + v.visit_id) && !log.some(e => e.id === 'gl:' + v.visit_id)
+    && !log.some(e => e.p === CAMJ_P && e.k === 'gravel' && e.t <= v.t_end && (e.end == null ? now : e.end) >= v.t_start));
+}
+function glAuto(now = Date.now()){
+  if(!(MODE === 'live' || CAMJ_TEST_OK) || !me || GL.stale) return 0;
+  const due = glAutoDue(GL.visits, now); if(!due.length) return 0;
+  commit(`${PETS[CAMJ_P].name} · יציאה לחצץ (מהמצלמה)`, () => { for(const v of glAutoDue(due, now)) state.log.push({ id: 'gl:' + v.visit_id, p: CAMJ_P, k: 'gravel', t: v.t_start, end: v.t_end,
+    cam: { src: 'gravel_live', vis: v.visit_id, it: v.t_start, ilo: v.t_start, ihi: v.t_end, ok: 'camera' } }); }, { cam: true, quiet: true });
+  camjDecide(due.map(v => 'gl:' + v.visit_id), 'auto_timer', { dog: CAMJ_P });
+  return due.length;
 }
 // ENTRY → DISPLAY: when this phone first saw each visit (local only, capped; shown in the review's technical fold).
 function glSeenLog(){ try { const a = JSON.parse(localStorage.getItem(GL_SEEN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
@@ -5283,7 +5307,7 @@ function glWatch(){   // after every render
   if(GL.unsub) return;
   GL.unsub = fb.camDoc(glDoc(), (d, cache) => {
     if(!cache) camsUse(JSON.stringify(d || {}).length);
-    GL.visits = glValid(d); GL.pub = d && pvNum(d.published_at) ? d.published_at : 0; glNote(GL.visits);
+    GL.visits = glValid(d); GL.pub = d && pvNum(d.published_at) ? d.published_at : 0; glNote(GL.visits); glAuto();
     const o = glOpen(CAMJ_P), sig = o ? o.visit_id + ':' + o.t_start : '';   // read only: a repaint, nothing else
     if(sig !== GL.sig){ GL.sig = sig; if(pet === CAMJ_P && view === 'now') render(); }
   }, e => {   // refused: silently nothing; any other error: unknown until it reconnects (a minute later, on the next render)
@@ -5296,11 +5320,13 @@ document.addEventListener('visibilitychange', () => { if(document.hidden) glStop
 function glHeadHTML(p){
   const v = glOpen(p); if(!v) return '';
   if(v.dog !== p) return `<b class="gl">כלב בחצץ לפי המצלמה, לא אושר · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · לא ידוע איזו כלבה · ״יצאנו לחצץ״ מתחיל יציאה רק מעכשיו</small>`;   // unidentified: never hers by the open screen
+  if(glMine(v, p)) return `<b class="gl">בחצץ לפי המצלמה · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · נרשם ביומן כשהמצלמה רואה אותה יוצאת</small>`;
   return `<b class="gl">בחצץ לפי המצלמה, לא אושר · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · ״יצאנו לחצץ״ מתחיל את היציאה מהשעה הזו</small>`;
 }
 // ---------- end §18c ----------
 const camjWin = (lo, hi) => hi - lo >= 60000 ? ` (בין <bdi dir="ltr">${clock(lo)}</bdi> ל־<bdi dir="ltr">${clock(hi)}</bdi>)` : '';
 function camjNote(e, long){   // list rows and the entry's sheet
+  if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_live') return ' · טיימר אוטומטי מהמצלמה (כניסה ויציאה)';
   if(camjIsVisit(e) && OUT_KINDS[e.k]) return ` · מביקור שהמצלמה זיהתה${e.cam.ok === 'research_ui' ? ' (אושר במחקר)' : ''}${long ? camjWin(e.cam.ilo, e.cam.ihi) : ''}`;   // §18c, both dogs
   if((e.k !== 'crate' && !((e.k === 'sleep' || e.k === 'food' || e.k === 'water') && e.cam)) || e.p !== CAMJ_P) return '';
   const c = e.cam || {};
@@ -5616,54 +5642,56 @@ function evidLoad(){
 // the picture of ONE entry: exact id and the same dog, else nothing
 const evidOf = e => { const x = e && e.id && PETS[e.p] ? EVID.by.get(e.p + '|' + e.id) : null; return x && x.dog === e.p && x.entry_id === e.id && x.kind === e.k ? x : null; };
 const EVID_NOIMG = 'אין תמונה זמינה כרגע';
-// ----- LOGIC 21 (owner 01.12): event pictures from the CLOUD, on every phone, no private network -----
-// camera/ev_<dog>_<entry_id> (cam-evidence/1; ~/pets-camera/docs/EVENT_IMAGES_CLOUD.md §3/§10), written by the camera
-// account only. The app asks for ONE doc per own gravel pee / poop entry (one get, never a list or query), keeps the
-// picture in memory only, counts its bytes once per document version, and shows it only when the doc's dog AND entry
-// id AND kind are exactly the entry's (the id is built from the entry, the fields are checked again). The Mac's private
-// /img index (logic 18) stays as the second source. A doc that is missing shows nothing (no picture exists); one that
-// is present but unusable shows "אין תמונה זמינה כרגע". A permission refusal (rules not live yet) stops asking for this
-// session: no retry storm.
-const EVC = { by: new Map(), busy: 0, denied: false }, EVC_MISS_MS = 30*60000, EVC_ERR_MS = 60000, EVC_WIN_MS = 7*24*3600000, EVC_MAX_B = 61440, EVC_PAR = 3;
+// ----- LOGIC 21 (owner 01.12, final design): the LATEST event picture of each dog from the CLOUD, on every phone -----
+// Exactly two documents, camera/ev_kishmish_latest and camera/ev_kochik_latest (cam-evidence-latest/1; rules ruleset
+// 3b74a704), written by the camera account only, each overwritten when that dog has a newer eligible event (never by an
+// older one: the rules refuse it). No per-event documents, no history in the cloud: the originals stay on the Mac.
+// The app LISTENS to the two documents (a get per change, no list or query), keeps the picture in memory only, counts
+// its bytes once per document version, and shows it only on an entry whose dog AND entry id AND kind are exactly the
+// document's, and only on that dog's own screens. The Mac's private /img index (logic 18) stays as the second source.
+// An unusable document is ignored (no picture); a permission refusal stops listening for this session (no retry storm);
+// any other error retries after ~60 s (one guarded timer) and when the phone comes back online.
+const EVC = { doc: {}, unsub: {}, denied: false, retryAt: 0, retryT: 0 }, EVC_ERR_MS = 60000, EVC_MAX_B = 61440;
 const EVC_KEYS = ['schema', 'dog', 'entry_id', 'evidence_id', 'kind', 'tier', 'provenance', 'capture_ts', 'published_at', 'image', 'image_type', 'bytes', 'w', 'h', 'sha256_16', 'camera'];
-window.addEventListener('online', () => { if(!EVC.denied){ for(const [k, c] of EVC.by) if(c && c.err) EVC.by.delete(k); evcLoad(); } });   // back online: a failed read may be asked again
-const evcId = e => 'ev_' + e.p + '_' + e.id;
-const evcWanted = (e, now = Date.now()) => !!e && PV_DOGS.includes(e.p) && (e.k === 'pee' || e.k === 'poop') && typeof e.id === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(e.id)
-  && (e.w === 'gravel' || e.w === 'out' || (e.p === 'kochik' && e.w === 'balcony')) && now - e.t < EVC_WIN_MS && !isTU(e);
-function evcValid(d, e){   // exactly the shape the rules allow, and exactly this entry
-  if(!d || typeof d !== 'object' || !e) return null;
-  const k = Object.keys(d); if(!EVC_KEYS.every(x => k.includes(x)) || !k.every(x => EVC_KEYS.includes(x) || x === 'expire_at')) return null;
-  if(d.schema !== 'cam-evidence/1' || d.dog !== e.p || d.entry_id !== e.id || d.kind !== e.k || d.camera !== 'cam3' || d.image_type !== 'image/jpeg') return null;
-  if(!(d.tier === 'verified' || d.tier === 'uncertain') || !EVID_PROV[d.provenance] || typeof d.sha256_16 !== 'string' || d.sha256_16.length !== 16 || typeof d.evidence_id !== 'string') return null;
-  if(typeof d.capture_ts !== 'number' || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w <= 0 || d.h <= 0 || d.w > 1280 || d.h > 1280) return null;
+const evcDocId = p => 'ev_' + p + '_latest';
+function evcValid(d, p){   // exactly the shape the rules allow, and exactly this dog's document
+  if(!d || typeof d !== 'object' || !PV_DOGS.includes(p)) return null;
+  const k = Object.keys(d); if(k.length !== EVC_KEYS.length || !EVC_KEYS.every(x => k.includes(x))) return null;
+  if(d.schema !== 'cam-evidence-latest/1' || d.dog !== p || d.camera !== 'cam3' || d.image_type !== 'image/jpeg' || !['pee', 'poop', 'elimination_unspecified'].includes(d.kind)) return null;
+  if(typeof d.entry_id !== 'string' || !/^[A-Za-z0-9_-]{4,64}$/.test(d.entry_id) || typeof d.evidence_id !== 'string') return null;
+  if(!(d.tier === 'verified' || d.tier === 'uncertain') || !EVID_PROV[d.provenance] || typeof d.sha256_16 !== 'string' || d.sha256_16.length !== 16) return null;
+  if(!Number.isInteger(d.capture_ts) || !Number.isInteger(d.w) || !Number.isInteger(d.h) || d.w <= 0 || d.h <= 0 || d.w > 1280 || d.h > 1280) return null;
   let b64 = null, n = 0; try { b64 = d.image && d.image.toBase64 ? d.image.toBase64() : null; n = d.image && d.image.toUint8Array ? d.image.toUint8Array().length : 0; } catch(x){ return null; }
   if(!b64 || !n || n > EVC_MAX_B || d.bytes !== n || !/^\/9j\//.test(b64)) return null;   // a JPEG (FF D8 FF), at most 60 KB
-  return { dog: d.dog, entry_id: d.entry_id, kind: d.kind, tier: d.tier, provenance: d.provenance, capture_ts: d.capture_ts, evidence_id: 'evc:' + d.dog + '/' + d.entry_id, url: 'data:image/jpeg;base64,' + b64 };
+  return { dog: d.dog, entry_id: d.entry_id, kind: d.kind, tier: d.tier, provenance: d.provenance, capture_ts: d.capture_ts, sha: d.sha256_16, evidence_id: 'evc:' + d.dog + '/' + d.entry_id, url: 'data:image/jpeg;base64,' + b64 };
 }
-const evcList = () => state.log.filter(e => evcWanted(e)).sort((a, b) => b.t - a.t).slice(0, 30);
-function evcLoad(list = evcList()){
-  if(EVC.denied || !fb || !fb.camGet || !fb.auth || !fb.auth.currentUser || CAMS.denied || camsUsed() >= CAMS_HARD_BYTES) return;
-  for(const e of list){
-    const id = evcId(e), c = EVC.by.get(id);
-    if(c && (c.x || c.busy || (c.miss && Date.now() - c.miss < (c.err ? EVC_ERR_MS : EVC_MISS_MS)))) continue;
-    if(EVC.busy >= EVC_PAR) return;
-    EVC.busy++; EVC.by.set(id, { busy: true });
-    fb.camGet(id).then(d => {
-      if(d) camsUse(camsSize(d) + 600, id, d);   // once per document version (logic 20)
-      const x = evcValid(d, e); EVC.by.set(id, x ? { x } : { miss: Date.now(), bad: !!d }); if(d) render();
-    }).catch(err => { const perm = !!(err && err.code === 'permission-denied'); if(perm) EVC.denied = true;   // LOGIC 21 (owner 01.12): a transient failure (mobile data) is asked again after ~60 s; a refusal stops for the session
-      else if(!EVC.retryT) EVC.retryT = setTimeout(() => { EVC.retryT = 0; evcLoad(); }, EVC_ERR_MS + 500);
-      EVC.by.set(id, { miss: Date.now(), err: !perm }); })
-      .finally(() => { EVC.busy--; if(!EVC.denied) setTimeout(() => evcLoad(), 0); });
+function evcStop(){ for(const p of Object.keys(EVC.unsub)){ try { EVC.unsub[p](); } catch(e){} delete EVC.unsub[p]; } }
+function evcLoad(){   // after every render: one listener per dog document while the page is visible
+  if(EVC.denied || document.hidden || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser || CAMS.denied || Date.now() < EVC.retryAt) return;
+  for(const p of PV_DOGS){
+    if(EVC.unsub[p]) continue;
+    EVC.unsub[p] = fb.camDoc(evcDocId(p), (d, cache) => {
+      if(d && !cache) camsUse(camsSize(d) + 600, evcDocId(p), d);   // once per document version (logic 20)
+      const x = evcValid(d, p), o = EVC.doc[p];
+      if(x && o && o.capture_ts > x.capture_ts) return;   // never an older picture over a newer one on this device
+      const was = o ? o.entry_id + o.sha : '', now = x ? x.entry_id + x.sha : '';
+      if(x) EVC.doc[p] = x; else if(d === null) delete EVC.doc[p];   // the document is gone: nothing shown (an unusable one keeps nothing new)
+      if(was !== now) render();
+    }, err => {
+      const perm = !!(err && err.code === 'permission-denied'); if(perm) EVC.denied = true; else EVC.retryAt = Date.now() + EVC_ERR_MS;
+      evcStop(); if(!perm && !EVC.retryT) EVC.retryT = setTimeout(() => { EVC.retryT = 0; evcLoad(); }, EVC_ERR_MS + 500);
+    });
   }
 }
-const evcOf = e => { const c = e && e.id && PETS[e.p] ? EVC.by.get(evcId(e)) : null, x = c && c.x; return x && x.dog === e.p && x.entry_id === e.id && x.kind === e.k ? x : null; };
+window.addEventListener('online', () => { if(!EVC.denied){ EVC.retryAt = 0; evcLoad(); } });
+document.addEventListener('visibilitychange', () => { if(document.hidden) evcStop(); else evcLoad(); });
+const evcOf = e => { const x = e && e.id && PETS[e.p] ? EVC.doc[e.p] : null; return x && x.dog === e.p && x.entry_id === e.id && x.kind === e.k ? x : null; };
 const evidCap = (e, prov) => `מהחצץ · <bdi dir="ltr">${clock(e.t)}</bdi> · ${EVID_PROV[prov]}`;   // source + the event's own time + how it is known
 function evidHTML(e, big){
   const cx = evcOf(e);
   if(cx) return `<span class="evid${big ? ' big' : ''}" data-evid="${esc(cx.evidence_id)}" data-evdog="${cx.dog}"><img class="camj-img evc-img" src="${cx.url}" alt="" data-ts="${e.t}"><small class="evp ${cx.provenance}">${evidCap(e, cx.provenance)}</small></span>`;
   const x = evidOf(e);
-  if(!x) return (EVC.by.get(evcId(e)) || {}).bad && PETS[e.p] ? `<span class="evid" data-evdog="${e.p}"><small class="cam-dim camj-noimg">${EVID_NOIMG}</small></span>` : '';
+  if(!x) return '';
   const lo = x.lo != null ? x.lo : e.t, hi = x.hi != null ? x.hi : e.t;
   // LOGIC 20 (owner 01.12): no private-network assumption on phones. Where this device has no image source (no camera
   // access today; the cloud loader comes later, after the owner approves its rules), or the picture failed: one short label.
@@ -6424,13 +6452,50 @@ function camNoCurrent(p, now = Date.now()){
   return d && camOver(p, d) ? { loc: null, d } : null;   // merely old, nothing against it: the usual "old picture" mark
 }
 const obsLast = (p, now = Date.now()) => obsList(p, now)[0] || null;
+// ---------- KISHMISH'S LAST-KNOWN LOCATION RECORD (owner 01.12): camera/loc_kishmish, metadata only (no picture) ----------
+// Written by the camera account from CAM1 (crate) / CAM2 (puppy pen) by CAMERA ACCESS (only she can be there) and from
+// CAM3 (gravel) by a JOURNAL MATCH (shown as "כנראה": probable, not seen to be her). Never an unmatched gravel sighting,
+// never Kochik (the rules allow dog 'kishmish' only). Independent of camera/latest and of the picture limits, so a fresh
+// load knows her last place even when the newest picture is Kochik's. A reading, never a journal entry; "last seen",
+// never "she is there now". The newer of this record and this device's own sightings is the one `dogLoc` uses.
+const LREC = { rec: null, unsub: null, denied: false, retryAt: 0 }, LOC_DOC = 'loc_kishmish', LOC_P = 'kishmish';
+const LOC_KEYS = ['schema', 'dog', 'loc', 'cam', 'src', 'observed_at', 'identity_basis', 'identity_confidence', 'location_confidence', 'published_at'];
+function locValid(d, now = Date.now()){
+  if(!d || typeof d !== 'object') return null;
+  const k = Object.keys(d); if(k.length !== LOC_KEYS.length || !LOC_KEYS.every(x => k.includes(x))) return null;
+  if(d.schema !== 'dog-location/1' || d.dog !== LOC_P || !Object.prototype.hasOwnProperty.call(OBS_CAM, d.cam) || OBS_CAM[d.cam] !== d.loc) return null;
+  if(d.identity_basis !== (d.cam === 'cam3' ? 'journal_match' : 'camera_access')) return null;
+  const c01 = v => typeof v === 'number' && v >= 0 && v <= 1;
+  if(!Number.isInteger(d.observed_at) || d.observed_at > now + 5*60000 || !Number.isInteger(d.published_at) || !c01(d.identity_confidence) || !c01(d.location_confidence)
+    || typeof d.src !== 'string' || d.src.length > 40) return null;
+  return { loc: d.loc, cam: d.cam, t: d.observed_at, assumed: d.identity_basis === 'journal_match', src: d.src, idc: d.identity_confidence, lc: d.location_confidence };
+}
+function locStop(){ if(LREC.unsub){ try { LREC.unsub(); } catch(e){} LREC.unsub = null; } }
+function locLoad(){   // after every render: one listener while the page is visible
+  if(LREC.unsub || LREC.denied || document.hidden || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser || Date.now() < LREC.retryAt) return;
+  LREC.unsub = fb.camDoc(LOC_DOC, (d, cache) => {
+    if(d && !cache) camsUse(JSON.stringify(d).length);
+    const x = locValid(d); if(x && LREC.rec && LREC.rec.t > x.t) return;   // never an older reading over a newer one on this device
+    const was = JSON.stringify(LREC.rec); if(x) LREC.rec = x;
+    if(JSON.stringify(LREC.rec) !== was) dogLocPatch();
+  }, err => { if(err && err.code === 'permission-denied') LREC.denied = true; else LREC.retryAt = Date.now() + 60000; locStop(); });
+}
+document.addEventListener('visibilitychange', () => { if(document.hidden) locStop(); });
+const locRec = (p, now = Date.now()) => p === LOC_P && LREC.rec && LREC.rec.t <= now + 5*60000 && now - LREC.rec.t <= OBS_KEEP_MS ? LREC.rec : null;
 // status: seen (fresh, one place) · stale · conflict (cameras disagree) · left (the crate camera stopped seeing her after
 // a crate sighting) · unknown (the newest sighting names no place) · none. `loc` is claimed only under 'seen'.
 function dogLoc(p, now = Date.now()){
-  const L = fb && fb.camDoc && !CAMS.denied ? obsList(p, now) : [];
-  if(!L.length) return { status: 'none', loc: null };
-  const d = L[0], m = camsMeta(d), t = obsT(d), base = { loc: null, last: m.loc, t, cam: m.cam, assumed: !!(m.dog && m.src) };
+  const L = fb && fb.camDoc && !CAMS.denied ? obsList(p, now) : [], rec = locRec(p, now);
+  if(!L.length && !rec) return { status: 'none', loc: null };
   const st = p === CAMJ_P ? CAMS.status : null, cn = st && st.crate_now, ct = cn && typeof cn.capture_ts === 'number' && cn.capture_ts <= now + 5*60000 ? cn.capture_ts : null;
+  if(rec && (!L.length || rec.t > obsT(L[0]))){   // her location record is newer than any sighting this device holds
+    const t = rec.t, base = { loc: null, last: rec.loc, t, cam: rec.cam, assumed: rec.assumed, rec: true };
+    if(now - t > OBS_FRESH_MS) return { ...base, status: 'stale' };
+    if(rec.loc !== 'crate' && ct != null && cn.status === 'positive' && ct >= t - OBS_CLASH_MS && now - ct <= OBS_FRESH_MS) return { ...base, status: 'conflict' };
+    if(rec.loc === 'crate' && ct != null && cn.status === 'negative' && ct - t > OBS_LEFT_MS) return { ...base, status: 'left', since: ct };
+    return { ...base, status: 'seen', loc: rec.loc };
+  }
+  const d = L[0], m = camsMeta(d), t = obsT(d), base = { loc: null, last: m.loc, t, cam: m.cam, assumed: !!(m.dog && m.src) };
   if(now - t > OBS_FRESH_MS) return { ...base, status: 'stale' };
   if(camOver(p, d)) return { ...base, status: 'unknown' };
   if(!m.loc) return { ...base, status: 'unknown' };
@@ -6780,7 +6845,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); evcLoad(); } }
+function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); evcLoad(); locLoad(); } }
 // ================= THE CALM HOME (30.11): the simplified home layer of design v2 =================
 // Presentation only. It reads the same derived view and reuses the same renderers for every alert, question and warning,
 // and every button carries the same `data-act` as the full screen, so logging, undo and camera answers are one code path.

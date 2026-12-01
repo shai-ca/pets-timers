@@ -4,6 +4,9 @@
 // dedup with manual entries, two phones, a correction and its undo, historical answers, the research-UI path, and the
 // LIVE visit (camera/gravel_live): a provisional timer that writes nothing; "יצאנו לחצץ" links to it. Synthetic only.
 (async function(){
+  // 01.12 (owner): the app asks only Kochik, only on a reliable identity — covered by gravelflow.js. This file keeps the
+  // answer mappings and the live-visit paths of both dogs with the pre-01.12 switch (PV_ASK_DOG = null), restored at the end.
+  const ASK0 = PV_ASK_DOG; PV_ASK_DOG = null;
   try {
     const subs = {}, merged = [];
     let T = Date.now(), SUG = [], GLD = null;
@@ -201,13 +204,15 @@
     { await fresh(); const L0 = JSON.stringify(state.log);
       ok('the live listener opens on Kishmish\'s screen (' + glDoc() + ')', !!subs[glDoc()] && glDoc() === (MODE === 'live' ? 'gravel_live' : 'gravel_live_preview'));
       GLD = GDOC([GV()]); await send();
-      ok(D + 'an open visit: "בחצץ לפי המצלמה, לא אושר" with a running clock in the gravel card', !!$q('.gravel.glive') && $q('.gravel.glive').textContent.includes('בחצץ לפי המצלמה, לא אושר') && !!$q('.gravel.glive [data-since]'));
+      ok(D + 'an open visit the camera names as hers (reliable): "בחצץ לפי המצלמה" with a running clock in the gravel card', !!$q('.gravel.glive') && $q('.gravel.glive').textContent.includes('בחצץ לפי המצלמה') && !!$q('.gravel.glive [data-since]'));
       ok('…nothing written, nothing sent', JSON.stringify(state.log) === L0 && !merged.length);
       ok('…first seen logged locally for the latency check', glSeenLog().some(r => r.id === 'v3_live1' && r.seen > 0 && r.shown === 1));
       GLD = GDOC([GV({ ir: true, identity_confidence: 'ask', dog: null, uncertain: true })]); await send();
       ok('an IR visit: hidden', !$q('.gravel.glive'));
       GLD = GDOC([GV({ uncertain: true })]); await send(); ok('an uncertain visit: hidden', !$q('.gravel.glive'));
-      GLD = GDOC([GV({ last_seen: Date.now() - 5*MIN })]); await send(); ok('not seen for 5 min: hidden', !$q('.gravel.glive'));
+      GLD = GDOC([GV({ t_start: T - 9*MIN, opened_at: T - 9*MIN, last_seen: Date.now() - 5*MIN })]); await send(); ok('her reliable visit, a 5-min gap in sightings: the timer stays (gap tolerated)', !!$q('.gravel.glive'));
+      GLD = GDOC([GV({ t_start: T - 15*MIN, opened_at: T - 15*MIN, last_seen: Date.now() - 11*MIN })]); await send(); ok('not seen for 11 min: hidden', !$q('.gravel.glive'));
+      GLD = GDOC([GV({ dog: null, identity_confidence: 'ask', t_start: T - 9*MIN, opened_at: T - 9*MIN, last_seen: Date.now() - 5*MIN })]); await send(); ok('an unknown dog not seen for 5 min: hidden (no gap allowance)', !$q('.gravel.glive'));
       GLD = GDOC([GV({ dog: 'kochik' })]); await send(); ok('Kochik\'s visit: not on Kishmish\'s card', !$q('.gravel.glive'));
       GLD = GDOC([GV({ schema: 'x' })].map(v => ({ ...v, kind: 'other' }))); await send(); ok('a malformed visit: ignored', !GL.visits.length);
       GLD = GDOC([GV()]); await send(); ok('back: shown', !!$q('.gravel.glive'));
@@ -278,7 +283,7 @@
       ok('owner_review visit with her research decision: one pee w:gravel + the gravel timer, at the visit\'s time', own.length === 2 && own.some(e => e.k === 'pee' && e.w === 'gravel') && own.some(e => e.k === 'gravel' && e.t === ts && e.end === te) && V.kishmish.pee >= ts);
       ok('owner_review visit WITHOUT a decision: ignored (never an open question from the review path)', !state.log.some(e => String(e.id).includes('pv_cam3_' + (ts + 3600000))) && !pvRows('kishmish').some(x => x.id.includes(String(ts + 3600000))));
       const n0 = state.log.length; await send(); ok('…re-sent: nothing added', state.log.length === n0); }
-    fb = null; glStop(); CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; setState(state); render();
+    fb = null; glStop(); CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; PV_ASK_DOG = ASK0; setState(state); render();
     done();
-  } catch(e){ crashed(e); }
+  } catch(e){ PV_ASK_DOG = ASK0; crashed(e); }
 })();
