@@ -321,3 +321,75 @@ async function pvLayoutSuite(W){
   window.scrollTo(0, ($q('#sec-potty') || g || document.body).getBoundingClientRect().top + scrollY - 10);
   fb = null; window.KEEP_FOLDS = false;
 }
+
+// LOGIC 24: camera/obs_kishmish_latest (CAMERA-API §22 / §22a), Kishmish's own latest observation picture. Shared by
+// obskish.js (phone, classic + v2), obskishcalm.js (calm home) and obskishw.js (desktop). FX = CAMERA's fixture
+// obs_kishmish_latest_20261201.json (4 valid, 10 invalid, SYNTHETIC images) embedded in the case file.
+async function obskSuite(tag, FX){
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const BYTES = s => ({ toBase64: () => s, toUint8Array: () => ({ length: atob(s).length }) });   // like Firestore Bytes
+  const DOCF = (d, o = {}) => ({ ...d, image: BYTES(d.image), ...o });
+  const byLabel = l => FX.valid.concat(FX.invalid).find(x => x.label === l).doc;
+  const D = (V2 ? 'v2 ' : 'v1 ') + tag + ': ';
+  // 1. validity: exactly the camera's 4 accepts and 10 rejects (each document at its own publish time)
+  for(const v of FX.valid) ok(D + 'accepts ' + v.label, !!obskValid(DOCF(v.doc), v.doc.published_at + 60000));
+  for(const v of FX.invalid) ok(D + 'rejects ' + v.label + ' (' + v.camera_reason + ')', obskValid(DOCF(v.doc), v.doc.published_at + 60000) === null);
+  const c1 = byLabel('cam1_crate_colour');
+  ok(D + 'rejects a capture more than 5 min in the future', obskValid(DOCF(c1, { capture_ts: c1.published_at + 10*60000 }), c1.published_at) === null);
+  ok(D + 'the validator keeps exactly the camera\'s 15 keys', JSON.stringify([...OBSK_KEYS].sort()) === JSON.stringify([...FX.keys].sort()));
+
+  // 2. on her card
+  const subs = {}, names = [];
+  const setup = async (p = 'kishmish') => { reset('shai', p); ['pets-timers-v1-cam', 'pets-timers-v1-camb', 'pets-timers-v1-camr'].forEach(k => localStorage.removeItem(k));
+    obskStop(); OBSK.doc = null; OBSK.denied = false; OBSK.retryAt = 0; locStop(); LREC.rec = null; evcStop(); EVC.doc = {}; obsReset(); CAMS.snap = null; CAMS.doc = null; CAMS.denied = false;
+    for(const k of Object.keys(subs)) delete subs[k]; names.length = 0;
+    fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'T' } }, camDoc: (n, on, er) => { names.push(n); subs[n] = { on, er }; return () => { delete subs[n]; }; }, camGet: async () => null, camReq: async () => {} };
+    seed([{ p: 'kishmish', k: 'pee', t: Date.now() - HOUR, w: 'gravel' }]); serverSeen = true; pet = p; view = 'now'; render(); await wait(3); };
+  const send = async d => { subs.obs_kishmish_latest.on(d, false); await wait(3); render(); await pause(40); await wait(3); };
+  const imgs = () => [...document.querySelectorAll('img')].map(i => i.getAttribute('src') || '');
+  const txt = () => (document.getElementById('side').textContent || '') + (document.getElementById('main').textContent || '');
+  const at = (d, t) => DOCF(d, { capture_ts: t, published_at: t + 30000 });
+  await setup(); const log0 = JSON.stringify(state.log), W0 = WRITE_CALLS;
+  ok(D + 'one listener on obs_kishmish_latest, beside (not instead of) loc_kishmish and both ev_ docs', names.filter(n => n === 'obs_kishmish_latest').length === 1 && ['loc_kishmish', 'ev_kishmish_latest', 'ev_kochik_latest'].every(n => names.includes(n)));
+  const now = Date.now(), A = at(c1, now - 6*MIN), src1 = 'data:image/jpeg;base64,' + c1.image;
+  await send(A);
+  ok(D + 'her latest observation picture is on her card', imgs().includes(src1));
+  ok(D + '…"last seen" with its place, camera and its own capture time', txt().includes('נצפתה לאחרונה בכלוב · CAM1') && txt().includes(clock(now - 6*MIN)));
+  ok(D + '…shown in its own proportions', [...document.querySelectorAll('.cam-th')].some(e => /640\s*\/\s*508/.test(e.style.aspectRatio)));
+  ok(D + 'separate stores: no location record, no event picture, from the picture', LREC.rec === null && !Object.keys(EVC.doc).length && OBSK.doc && OBSK.doc.cam === 'cam1');
+  const p2 = byLabel('cam2_pen_moving'), src2 = 'data:image/jpeg;base64,' + p2.image;
+  await send(at(p2, now - 2*MIN));
+  ok(D + 'a newer capture replaces it (CAM2, the pen)', imgs().includes(src2) && !imgs().includes(src1) && txt().includes('בגדר הגורים · CAM2'));
+  await send(at(c1, now - 30*MIN));
+  ok(D + 'an OLDER capture never replaces the newer one', imgs().includes(src2) && !imgs().includes(src1) && OBSK.doc.capture_ts === now - 2*MIN);
+  await send(DOCF(byLabel('dog_kochik'), { capture_ts: now - MIN, published_at: now }));
+  ok(D + 'a document naming Kochik changes nothing (never shown as hers)', imgs().includes(src2) && OBSK.doc.cam === 'cam2');
+  await send(DOCF(byLabel('extra_key_note'), { capture_ts: now - MIN, published_at: now }));
+  ok(D + 'an invalid document changes nothing', imgs().includes(src2) && OBSK.doc.capture_ts === now - 2*MIN);
+  pet = 'kochik'; render(); await pause(40); await wait(3);
+  ok(D + 'Kochik\'s screen: never her observation picture', !imgs().includes(src2) && !imgs().includes(src1) && !txt().includes('בגדר הגורים · CAM2'));
+  pet = 'kishmish'; render(); await wait(3);
+  await send(null);
+  ok(D + 'the document is gone: no observation picture', !imgs().includes(src2) && OBSK.doc === null);
+  // stale / night / CAM 3
+  await send(at(c1, now - 45*MIN));
+  ok(D + 'stale (45 min): said as not current, "not known where she is now", time kept', imgs().includes(src1) && txt().includes('תצפית לא עדכנית') && txt().includes('לא ידוע איפה היא עכשיו') && txt().includes(clock(now - 45*MIN)));
+  const ir = byLabel('cam1_crate_ir_night'); await send(at(ir, now - 3*MIN));
+  ok(D + 'IR: a night picture', imgs().includes('data:image/jpeg;base64,' + ir.image) && txt().includes('תמונת לילה'));
+  const g3 = byLabel('cam3_direct_validated_FUTURE'); await send(at(g3, now - MIN));
+  ok(D + 'CAM 3 with a validated direct identity: on the gravel, CAM3', imgs().includes('data:image/jpeg;base64,' + g3.image) && txt().includes('נצפתה לאחרונה בחצץ · CAM3'));
+  ok(D + 'never "now": the caption says last seen', !/עכשיו (בכלוב|בחצץ|בגדר)/.test(txt()));
+  // the enlarged view
+  const el = $q('[data-cams="open"]'); if(el){ el.click(); await wait(2); }
+  ok(D + 'enlarged: last seen, its camera, not an event, nothing into the journal', !!el && $q('.cam-sheet') && $q('.cam-sheet').textContent.includes('נצפתה לאחרונה בחצץ · CAM3') && $q('.cam-sheet').textContent.includes('לא אירוע'));
+  close();
+  // lifecycle + shadow
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); await wait(2);
+  ok(D + 'page hidden: its listener closes', !subs.obs_kishmish_latest);
+  delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); render(); await wait(3);
+  ok(D + '…visible: reopens once', !!subs.obs_kishmish_latest && names.filter(n => n === 'obs_kishmish_latest').length === 2);
+  ok(D + 'shadow: the list unchanged, nothing written', JSON.stringify(state.log) === log0 && WRITE_CALLS === W0);
+  subs.obs_kishmish_latest.er({ code: 'permission-denied' }); await wait(2); const n0 = names.length; render(); await wait(3);
+  ok(D + 'permission denied: stops asking', OBSK.denied && names.length === n0);
+  obskStop(); OBSK.doc = null; OBSK.denied = false; fb = null;
+}
