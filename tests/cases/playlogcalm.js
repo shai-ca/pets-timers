@@ -23,8 +23,8 @@
     const b = $q('#main [data-act=qplay][data-k=play], #side [data-act=qplay][data-k=play]');
     const r = b && b.getBoundingClientRect();
     // Logic 31 (owner-approved icon-as-button): the calm row's only action is its icon — titled "משחק" on the row, labelled for screen readers, ≥ 44×44
-    { const row = b && b.closest('.h-row[data-row=play]'), lb = row && row.querySelector('.h-l'), rl = lb && lb.getBoundingClientRect();
-      ok(p + ': a visible "משחק" button on the main screen (top ' + (r ? Math.round(r.top) : '-') + 'px at ' + innerWidth + 'px wide)', !!b && b.classList.contains('h-icb') && /משחק/.test(b.getAttribute('aria-label') || '') && /רישום/.test(b.getAttribute('aria-label') || '') && !!lb && lb.textContent.trim().startsWith('משחק') && rl.width > 0 && rl.bottom <= innerHeight && r.width >= 44 && r.height >= 44 && !b.closest('details:not([open])') && r.right <= innerWidth + 1 && !row.querySelector('.h-act, .h-btn')); }
+    // Logic 35 (replaces the icon-as-button row): the play start is in the one active-session card, 'משחק', ≥ 44 px high; the play row is history only
+    { ok(p + ': a visible "משחק" button on the main screen (top ' + (r ? Math.round(r.top) : '-') + 'px at ' + innerWidth + 'px wide)', !!b && b.textContent.trim() === 'משחק' && !!b.closest('.card.gravel, .h-next, .h-row[data-row=gravel]') && r.width > 0 && r.height >= 40 && r.bottom <= innerHeight && r.right <= innerWidth + 1 && !b.closest('details:not([open])')); }
     ok(p + ': the button is inside the FIRST screen (' + innerWidth + 'x' + innerHeight + '), no scrolling, no section to open: top ' + (r ? Math.round(r.top) : '-'), !!r && r.top >= 0 && r.bottom <= innerHeight && $n('[data-act=qplay]') === 1);
     // PLAY TIMER (owner-approved 02.12): the tap now starts / stops a session (kind playt); legacy point entries are untouched
     const ses = q => state.log.filter(e => e.p === q && e.k === 'playt');

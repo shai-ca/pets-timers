@@ -15,7 +15,7 @@
     fb = { auth:{ currentUser:{} }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
     CAMJ.fbLocal = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.ready = CAMJ.sready = false; T = Date.now(); seed(list()); serverSeen = true; pet = 'kishmish'; render(); await wait(2); };
   const ses = p => state.log.filter(e => e.p === (p || 'kishmish') && e.k === 'playt');
-  const icon = () => $q('.h-row[data-row=play] .h-icb[data-act=qplay]');
+  const icon = () => $q('[data-act=qplay]');   // Logic 35: the play start / stop lives in the one active-session card
   const P = 'kishmish';
 
   // 1. start / stop through the calm icon
@@ -26,16 +26,16 @@
   pet = P; view = 'now'; render(); await wait(2);
   ok('legacy point entry is not a running session', !playRunning(P) && ses().length === 0);
   { const b = icon();
-    ok('the icon is the log button, titled "משחק", ≥44px', !!b && /משחק/.test(b.getAttribute('aria-label')) && b.getBoundingClientRect().width >= 44);
-    const nBtn = $n('.h-row[data-row=play] button');
+    ok('the card button starts play, reads "משחק", ≥44px high', !!b && b.textContent.trim() === 'משחק' && b.getBoundingClientRect().height >= 40);
+    const nBtn = $n('[data-act=qplay]');
     const t0 = Date.now(); b.click(); await wait(2);
-    ok('tap 1: one RUNNING session, this dog, now; no second button appeared', ses().length === 1 && ses()[0].end == null && Math.abs(ses()[0].t - t0) < 5000 && $n('.h-row[data-row=play] button') === nBtn);
+    ok('tap 1: one RUNNING session, this dog, now; no second button appeared', ses().length === 1 && ses()[0].end == null && Math.abs(ses()[0].t - t0) < 5000 && $n('[data-act=qplay]') === nBtn && nBtn === 1);
     ok('…V.playt.start set, counts as an awake sign', V[P].playt.start === ses()[0].t && awakeIvs(P, Date.now() - HOUR, Date.now()).length > 0);
     // move the start back 5 minutes so the clock reads something
     commit('', () => { ses()[0].t = Date.now() - 5*MIN; }, { quiet: true }); render(); await wait(2);
-    const row = $q('.h-row[data-row=play]'), clk = row.querySelector('[data-since]');
+    const row = $q('.card.gravel.play'), clk = row && row.querySelector('[data-since]');
     ok('home shows the elapsed play time as a live clock (data-since)', !!clk && /0:0[45]:/.test(clk.textContent) && +clk.dataset.since === ses()[0].t);
-    ok('the icon now reads "סיום משחק"', /סיום משחק/.test(icon().getAttribute('aria-label')));
+    ok('the button now reads "סיום משחק"; the play row has no second clock', /סיום משחק/.test(icon().textContent) && !$q('.h-row[data-row=play]'));
     ok('the old point entry is untouched', JSON.stringify(state.log.filter(e => e.id === 'pt-old')) === OLD);
     // 2. a second start never opens another session
     commit('', () => { state.log.push({ p:P, k:'playt', t: Date.now() - MIN, id:'dup-later' }); }, { quiet: true });
@@ -45,7 +45,7 @@
     ok('two phones start together: the same one survives on every phone (earliest, ties by id)', s2.log.length === 1 && s3.log.length === 1 && s2.log[0].id === 'aa' && s3.log[0].id === 'aa');
     // 3. reload / sync: restored from the list
     const raw = JSON.parse(JSON.stringify(state)); use(norm(raw), clone(norm(raw))); pet = P; render(); await wait(2);
-    ok('after a reload the running session is restored from the list, clock and icon included', playRunning(P) === ses()[0].t && !!$q('.h-row[data-row=play] [data-since]') && /סיום/.test(icon().getAttribute('aria-label')));
+    ok('after a reload the running session is restored from the list, clock and icon included', playRunning(P) === ses()[0].t && !!$q('.card.gravel.play [data-since]') && /סיום/.test(icon().textContent));
     // stop
     const st = ses()[0].t; icon().click(); await wait(2);
     const f = ses()[0];

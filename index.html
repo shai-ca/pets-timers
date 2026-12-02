@@ -162,9 +162,6 @@
   .chips.days{margin-bottom:10px} .chips.days button{flex:1}
   .chips.mini{margin:2px 0 10px;gap:6px} .chips.mini button{padding:6px 10px;font-size:13px}
   .chips.where button{flex:1 1 40%;padding:14px 10px;font-size:16px;font-weight:500}
-  .playclock{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:6px 4px 8px}
-  .playclock b{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
-  .playclock small{opacity:.75;font-size:14px}
   .chips button.wc{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
   .chips button.wc .i{width:18px;height:18px;flex:none}
   /* charts: status colours for "where" (validated for colour-blind separation), neutral bands */
@@ -1766,6 +1763,19 @@ function enforcePlay(log, p){
   for(const c of log) if(c.p === p && c.t > s.t && c.t <= lim && !isTU(c) && (c.k === 'crate' || (c.k === 'sleep' && !c.a)) && (!cause || c.t < cause.t)) cause = c;
   if(cause){ s.end = cause.t; s.endBy = cause.k; if(cause.id) s.endId = cause.id; }
 }
+// GRAVEL AND PLAY ARE ONE ACTIVITY AT A TIME (owner, 02.12, Logic 35). A MANUAL outing (`gravel`, no `cam`) and a play session
+// (`playt`) of one dog never run together: the one that began EARLIER ends at the moment the later one began (`endBy` = the
+// other kind, `endId`). A fact of the list, like `enforcePlay`: it holds for loaded data, merges from other phones and every
+// change, whatever order the entries arrived in. Outcomes already logged (pee / poop / none) and durations are kept; nothing is
+// ever written. Camera outings (`cam`) are never touched.
+function enforceExclusive(log, p){
+  const L = log.filter(e => e.p === p && ((e.k === 'gravel' && !e.cam) || e.k === 'playt')).sort((a, b) => a.t - b.t || String(a.id).localeCompare(String(b.id)));
+  for(let j = 1; j < L.length; j++) for(let i = 0; i < j; i++){
+    const a = L[i], b = L[j];
+    if(a.k === b.k || (a.end != null && a.end <= b.t)) continue;
+    if(a.end == null || a.end > b.t){ a.end = b.t; a.endBy = b.k; if(b.id) a.endId = b.id; }
+  }
+}
 function enforce(log){
   for(const p of Object.keys(PETS)){
     if(!PETS[p].cycle) continue;
@@ -1777,6 +1787,7 @@ function enforce(log){
       if(end && (sl.end == null || sl.end > end)) sl.end = end;
     }
     enforcePlay(log, p);
+    enforceExclusive(log, p);
   }
   return log;
 }
@@ -2721,7 +2732,6 @@ function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("
   else commit(`${PETS[p].name} · ${ITEMS[k].start}`, () => {
     if(running) stopDur(p, k, at);          // starting "earlier" while one is running: close that one first
     if(k === 'crate') endGravel(p, at || now);
-    if(k === 'playt') endManualGravel(p, at || now);   // Logic 35: play begins = the outing is over
     // 30.11 (her list: the pen timer from 15:54 stayed open through two crate stays, so the app kept saying "in the pen"):
     // going into the crate takes her out of the pen or the carrier
     if(k === 'crate' && PETS[p].cycle) for(const o of ['pen', 'carrier']) if(state.log.some(e => e.p === p && e.k === o && e.end == null && e.t <= (at || now))) stopDur(p, o, at || now);
@@ -2760,11 +2770,6 @@ function endGravel(p, t, staleOnly){   // staleOnly: a pee / poop only tidies up
     const res = state.log.filter(x => x.p===p && (x.k==='pee' || x.k==='poop') && !isTU(x) && x.t > e.t && x.t - e.t <= GRAVEL_MAX).sort((x,y) => y.t - x.t)[0];
     if(res) e.end = res.t; else state.log = state.log.filter(x => x !== e);
   }
-}
-// LOGIC 35 (owner 02.12): starting to play ends a running MANUAL outing at that moment (its results stay; with none, nothing is
-// written). An outing that came from the camera (`cam`) is never touched.
-function endManualGravel(p, t){
-  for(const e of state.log) if(e.p === p && e.k === 'gravel' && e.end == null && !e.cam && e.t < t) e.end = t;
 }
 // The gravel outing a result belongs to: started before it and still running then (or ended at / after it).
 const gravelOf = e => !isTU(e) && state.log.find(x => x.p===e.p && x.k==='gravel' && x.t < e.t && e.t - x.t <= GRAVEL_MAX && (x.end == null || x.end >= e.t));
@@ -3974,7 +3979,7 @@ function currentState(p){
     return mk('in_crate', basis, cr.start, {occ:'in', awake: sl.quiet ? null : awakeNow(p, cr.start) || null, ...(sl.quiet ? {quiet: true} : {})});
   }
   // out of the crate by the journal. Running activities that put her outside it:
-  const run = ['gravel', 'pen', 'carrier'].map(k => S[k] && S[k].start ? {k, t:S[k].start} : null).filter(Boolean).sort((a, b) => b.t - a.t)[0];
+  const run = ['gravel', 'playt', 'pen', 'carrier'].map(k => S[k] && S[k].start ? {k, t:S[k].start} : null).filter(Boolean).sort((a, b) => b.t - a.t)[0];
   // the camera's occupancy: her own labels (an open verified stay), else a live entry not yet answered, else the fresh reading
   const lab = cam && typeof camjOccNow === 'function' ? camjOccNow(p) : null, pe = cam && !lab && typeof camjPendingEntry === 'function' ? camjPendingEntry() : null;
   // a live entry nobody answered, and the camera's own fresh reading AFTER it says she is not there (release 6b: the
@@ -4019,20 +4024,21 @@ function actualText(cs){
     const J = cs.conflicts.find(c => c.src === 'journal'), C = cs.conflicts.find(c => c.src === 'camera');
     if(!J){ const E = cs.conflicts.find(c => c.what === 'entry'), N = cs.conflicts.find(c => c.what === 'now');   // the camera against itself
       return `לא ברור · המצלמה זיהתה כניסה לכלוב ב־${at(E.t)}, ועכשיו (${at(N.t)}) לא רואה אותה בכלוב · לא אושר`; }
-    const j = J.state === 'in_crate' ? `בכלוב מ־${at(J.t)}` : J.state === 'asleep' ? `כנראה ישנה מ־${at(J.t)}` : `${J.what === 'gravel' ? 'בחצץ' : J.what === 'pen' ? 'בגדר' : 'במנשא'} מ־${at(J.t)}`;
+    const j = J.state === 'in_crate' ? `בכלוב מ־${at(J.t)}` : J.state === 'asleep' ? `כנראה ישנה מ־${at(J.t)}` : `${J.what === 'gravel' ? 'בחצץ' : J.what === 'playt' ? 'משחק' : J.what === 'pen' ? 'בגדר' : 'במנשא'} מ־${at(J.t)}`;
     const c = C.state === 'out' ? `לא בכלוב (${at(C.t)}${C.conf ? ', מהתיוג שלך' : ', לא אושר'})` : `בכלוב${C.t ? ` מ־${at(C.t)}` : ''} (${C.conf ? 'מהתיוג שלך' : 'לא אושר'})`;
     return `לא ידוע · ברישום: ${j} · המצלמה: ${c}`;
   }
   if(cs.state === 'asleep' && cs.su) return `ישנה · לא ידוע ממתי (נמצאה ישנה ב־${at(cs.since)})`;
   if(cs.state === 'asleep') return `${cs.basis === 'logged' || cs.basis === 'camera-confirmed' ? 'ישנה' : 'כנראה ישנה'} מ־${at(cs.since)} · ${cs.basis === 'logged' ? 'נרשם' : cs.basis === 'camera-confirmed' ? 'מהמצלמה, אושר' : cam || 'לפי הנחה'}${cs.conflicts.length ? ` · המצלמה זיהתה יציאה ב־${at(cs.conflicts[0].t)}` : ''}`;
   if(cs.state === 'in_crate'){
-    if(cs.listed) return `כנראה בכלוב${cs.src === 'live' ? ` מ־${at(cs.since)}` : ''} · ${cam} · ברשימה עדיין רשום: ${cs.listed.k === 'gravel' ? 'בחצץ' : cs.listed.k === 'pen' ? 'בגדר' : 'במנשא'} מ־${at(cs.listed.t)}`;
+    if(cs.listed) return `כנראה בכלוב${cs.src === 'live' ? ` מ־${at(cs.since)}` : ''} · ${cam} · ברשימה עדיין רשום: ${cs.listed.k === 'gravel' ? 'בחצץ' : cs.listed.k === 'playt' ? 'משחק' : cs.listed.k === 'pen' ? 'בגדר' : 'במנשא'} מ־${at(cs.listed.t)}`;
     if(cs.src === 'label') return `בכלוב מ־${at(cs.since)} · לפי התיוג שלך במצלמה · לא ידוע אם ישנה`;
     if(cs.src === 'now') return `נראית בכלוב עכשיו · ${cam}`;
     const nn = cs.n > 1 ? ` (${cs.n} זיהויים)` : '';
     if(cs.src === 'live') return cs.fresh ? `נראית בכלוב מ־${at(cs.since)}${nn} · ${cam}` : `המצלמה זיהתה כניסה לכלוב ב־${at(cs.since)}${nn} · לא אושר · עכשיו לא ברור`;
     return cs.quiet ? `בכלוב מ־${at(cs.since)} · לא ידוע אם ישנה` : `בכלוב מ־${at(cs.since)}`;
   }
+  if(cs.state === 'out' && cs.what === 'playt') return `משחק מ־${at(cs.since)}`;   // Logic 35: playing — the clock is in the active card only
   if(cs.state === 'out') return cs.awake ? (cs.basis === 'logged' ? 'ערה, מחוץ לכלוב' + listOnlyText(CAMJ_P, cs) : `כנראה ערה מחוץ לכלוב · נראתה ערה מ־${at(cs.since)}`) : `לא בכלוב · ${cam} · לא ידוע אם ערה`;
   return 'לא ידוע';
 }
@@ -6253,11 +6259,17 @@ function nowState(p){
   return { w: '', t: 0 };
 }
 // The one thing to do now (or nothing), with the button that does it. Same sources as the wheel and the advice line.
+// Logic 35: while she plays, the guidance says play is on and what the routine has after it (no clock here — the active card has it).
+function playNextText(p){
+  const r = routine(p), nx = r && !r.brk && !r.night && !r.free && r.next != null && CYCLE[r.next] && r.next !== r.i ? CYCLE[r.next].n : '';
+  return 'משחק עכשיו' + (nx ? ` · אחר כך: ${nx}` : '') + ' · ״סיום משחק״ בכרטיס למעלה';
+}
 function nowWhat(p){
   const S = V[p], asleep = !!(S.sleep && S.sleep.start), inCrate = !!(S.crate && S.crate.start), wb = asleep && wakeBy(p), rt = retry(p), tap = routineTap(p);
   const B = (act, k, label) => `<button class="go" data-act="${act}" data-k="${k}">${label}</button>`;
   if(gravelHere(p) && ((wb && wb.past) || (rt && !asleep) || (!asleep && (pottyDue(p) || tap[0] === 'pee' || tap[0] === 'none')))) return { t: HERE_TODO, s: '', b: '' };
   if(wb && wb.past) return { t: sleepQuiet(p) ? (wb.k === 'food' ? 'להציע לה אוכל (אם היא ישנה, להעיר)' : 'לצאת לחצץ (אם היא ישנה, להעיר)') : 'להעיר ' + wbDo(wb), s: wb.why, b: wbBtn(wb, B) };
+  if(qPlayOn(p) && playRunning(p) && !asleep) return { t: playNextText(p), s: '', b: '' };
   if(rt && !asleep) return { t: 'ניסיון חוזר: לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   const pd = !asleep && pottyDue(p);
   if(pd) return { t: pd.poop ? POOP_CHECK : 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
@@ -6459,6 +6471,7 @@ function nowAssess(p, noAlerts){
   else if(un.length) todo = `לבדוק אותה: ${un.join(' ו')} ${un.length > 1 ? 'לא תועדו' : 'לא תועד'} מאז הרישום האחרון${un.includes('האוכל') ? ' · אם לא אכלה, להציע לה אוכל' : ''}`;
   else if(unT.length) todo = `לבדוק אותה: ${unT.join(' ו')} בזמן לא ידוע, ייתכן שעבר הרבה זמן (ההסבר בכרטיס למעלה)`;
   else if(wb && wb.past){ todo = sleepQuiet(p) ? `${wb.k === 'food' ? 'להציע לה אוכל' : 'לצאת לחצץ'} (אם היא ישנה, להעיר) · ${wb.why}` : `${wb.iv ? 'לשקול ' : ''}להעיר אותה ${wbDo(wb)} · ${wb.why}`; btn = wbBtn(wb, B); }
+  else if(qPlayOn(p) && playRunning(p)) todo = playNextText(p);   // Logic 35: play is on — never the gravel's outcome buttons
   else if(S.gravel && S.gravel.start) todo = 'בחצץ: לסמן מה יצא, ואז ״סיום״';
   else if(retry(p) && !asleep){ todo = 'ניסיון חוזר: לחצץ'; btn = B('dur', 'gravel', ITEMS.gravel.start); }
   else if(G.mode === 'rest') todo = sleepQuiet(p) ? 'אין צורך לעשות דבר כרגע. אם היא ישנה, לא להעיר' : `${cs.basis === 'logged' || cs.basis === 'camera-confirmed' ? 'לתת לה לישון' : 'אם היא ישנה, לתת לה לישון'}${wb ? ` (עד <bdi dir="ltr">${clock(wb.t)}</bdi> לכל המאוחר)` : ''}`;
@@ -6494,15 +6507,10 @@ function tfixApply(){
 }
 const tfixNote = e => e.tfix && typeof e.tfix.t0 === 'number' ? ` <i class="by">תוקן לפי וידאו · במקור <bdi dir="ltr">${clock(e.tfix.t0)}</bdi></i>` : '';
 document.addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-act=tfix]')) tfixApply(); });
-// LOGIC 35: a running play session, large, at the very top of the home screen in both designs (a live data-since clock).
-function playClockHTML(p){
-  const st = qPlayOn(p) ? playRunning(p) : 0;
-  return st ? `<div class="playclock"><small>משחק עכשיו</small><b data-since="${st}">${dur(Date.now() - st)}</b><small>מ־<bdi dir="ltr">${clock(st)}</bdi></small></div>` : '';
-}
 function nowTopHTML(p){
   if(!PETS[p].cycle) return '';
   const n = nowAssess(p);
-  return `<div class="card nowtop ${n.cs.state}">${playClockHTML(p)}<div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>
+  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>
     <div class="nt-r nt-l"${dogLocText(p) ? '' : ' hidden'}><i>איפה</i><span data-dloc="${p}">${dogLocText(p)}</span></div>
     <div class="nt-r nt-b"><i>מה לעשות</i><span>${n.todo}</span>${n.btn}</div>${quickPlayRowHTML(p)}</div>`;   // logic 22: the play tap in the first screen, inside the top card (nothing may sit between it and the camera block)
 }
@@ -7547,7 +7555,7 @@ function hmRoutine(p, alKeys){
 // What to do now: at most one recommendation. A running outing or a retry IS the recommendation (the one gravel card).
 function hmNext(p, A, gravelCard){
   const R = hmRoutine(p, A.keys), n = nowAssess(p, true);
-  const gv = !!(V[p].gravel || {}).start, outing = gv || !!retry(p) || glOpen(p);
+  const gv = !!(V[p].gravel || {}).start, outing = gv || (qPlayOn(p) && !!playRunning(p)) || !!retry(p) || glOpen(p);
   let todo = n.idle ? '' : n.todo, btn = n.btn;
   const key = (btn.match(/data-act="(\w+)" data-k="(\w+)"/) || []).slice(1).join(':');
   if(key === 'pt:food' && A.keys.has('food')) todo = btn = '';
@@ -7557,7 +7565,7 @@ function hmNext(p, A, gravelCard){
   const more = R.why || R.line ? `<details class="h-more"${FOLD.has('calmwhy') ? ' open' : ''} data-f="calmwhy"><summary><span>${R.line || 'הסבר'}</span><i>למה?</i></summary><div>${R.why}${R.brk}</div></details>` : '';
   if(outing) return { gravel: true, wake: false, html: `<section class="h-next out">${gravelCard}${warns}${more}</section>` };
   if(!todo && !warns) return { gravel: false, wake: false, html: more ? `<section class="h-next idle">${more}</section>` : '' };
-  const nothing = key === 'dur:gravel' ? hmBtn('pt', 'none', 'לא עשתה', 'second') : '';
+  const nothing = key === 'dur:gravel' ? hmBtn('pt', 'none', 'לא עשתה', 'second') + (qPlayOn(p) ? hmBtn('qplay', 'play', 'משחק', 'second') : '') : '';
   return { gravel: key === 'dur:gravel', wake: saysWake, html: `<section class="h-next"><h2>${todo || 'לשים לב'}</h2>${warns}${btn || nothing ? `<div class="h-cta">${btn}${nothing}</div>` : ''}${more}</section>` };
 }
 function hmMore(p){
@@ -7595,8 +7603,8 @@ function homeHTML(p, parts){
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
     qPlayOn(p) ? hmPlay(p) : '',
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
-  const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>`, '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}">${playClockHTML(p)}<small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${N.gravel ? N.html : gravel ? list([gravel]) : ''}${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${N.gravel ? N.html : gravel ? list([gravel]) : ''}${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
@@ -7787,7 +7795,11 @@ function renderView(){
     // One start / stop unit: "יצאנו לחצץ" starts the clock, and what happened there stops it — so every trip has
     // how long it took and how it ended. (Without the clock the three buttons below work as always.)
     const rh = rt && !slim ? retryHead(rt) : '', rc = rt && !slim ? ` retry withrt ${rt.state}` : '';   // at night: the plain card, no retry prompts
-    const gravelRow = (rt && !slim && !gv
+    const plr = qPlayOn(pet) && playRunning(pet);   // Logic 35: one active-session card — gravel, or play, or the idle form
+    const gravelRow = (plr
+      ? `<div class="card slim gravel on play${rc}">${rh}<span><b>משחק כבר <span class="rt-t" data-since="${plr}">${dur(Date.now() - plr)}</span></b><small>מ־<bdi dir="ltr">${clock(plr)}</bdi>${playNextText(pet).replace(/^משחק עכשיו/, '').replace(/ · ״סיום משחק״.*$/, '')}</small></span>
+          <span class="rt-a"><button class="go" data-act="qplay" data-k="play">סיום משחק</button><button class="btn" data-act="dur" data-k="gravel">${ITEMS.gravel.start}</button></span></div>`
+      : rt && !slim && !gv
       ? `<div class="card slim gravel${rc}">${rh}<span><b>יוצאים לחצץ?</b><small>${uw && uw.n >= 3 ? `בדרך כלל עושה פיפי תוך ${words(uw.ms)}` : 'השעון מודד כמה זמן לקח ומה יצא'}</small></span>
           <span class="rt-a"><button class="go" data-act="dur" data-k="gravel">${ITEMS.gravel.start}</button><button class="btn" data-act="pt" data-k="pee">פיפי</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button></span></div>`
       : gv
@@ -7795,7 +7807,7 @@ function renderView(){
           <span class="rt-a"><button class="go" data-act="pt" data-k="pee">פיפי</button><button class="go" data-act="pt" data-k="poop">קקי</button><button class="go" data-act="gboth" data-k="both">פיפי וקקי</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button><button class="btn gend" data-act="dur" data-k="gravel">סיום</button></span></div>`
       : `<div class="card slim gravel ${glOpen(pet) ? 'glive ' : ''}${tap.includes('none') ? 'nowt' : ''}"><span>${glOpen(pet) ? glHeadHTML(pet)   // §18c: the camera's open visit, provisional — nothing written until "יצאנו לחצץ"
             : `<b>יוצאים לחצץ?</b>${slim ? '' : tryNowHTML(pet)}<small>${uw && uw.n >= 3 ? `בדרך כלל עושה פיפי תוך ${words(uw.ms)}` : 'השעון מודד כמה זמן לקח ומה יצא'}${lastOutingText(pet)}</small>`}</span>
-          <span class="rt-a"><button class="go" data-act="dur" data-k="gravel">${ITEMS.gravel.start}</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button></span></div>`);   // §18c: the visit's question is in "ממתין לאימות" at the bottom (owner 02.12)
+          <span class="rt-a"><button class="go" data-act="dur" data-k="gravel">${ITEMS.gravel.start}</button>${qPlayOn(pet) && !slim ? '<button class="btn" data-act="qplay" data-k="play">משחק</button>' : ''}<button class="btn" data-act="pt" data-k="none">לא עשתה</button></span></div>`);   // §18c: the visit's question is in "ממתין לאימות" at the bottom (owner 02.12)
     gravelTop = gravelRow;
     if(home){ const m = document.getElementById('main'); m.className = 'home'; m.innerHTML = homeHTML(pet, { gravelCard: gravelRow }); camsWatch(); camjSub(); return; }
     if(slim){ camsWatch(); side.innerHTML = alertsHTML(pet) + nightRecheckHTML(pet) + sleepAskHTML(pet); /* v3 validation S5: no advice line on the slim night screen */ document.getElementById('main').innerHTML = nightCardsHTML(pet, tileOf, gravelRow) + pendingHTML(pet); return; }
@@ -8009,7 +8021,7 @@ function logPlay(p, y, sure, t){
   commit(`${PETS[p].name} · משחק · ${PLAY[y]}`, () => {
     const now = t || Date.now();
     impliesOut(p, 'play', now);   // awake, wherever she is
-    if(PETS[p].cycle) endManualGravel(p, now);   // Logic 35
+    if(PETS[p].cycle) for(const e of state.log) if(e.p === p && e.k === 'gravel' && e.end == null && !e.cam && e.t < now) e.end = now;   // Logic 35: a typed play point also closes a MANUAL outing (a play SESSION is handled by `enforceExclusive`); no outcome written
     state.log.push({p, k:'play', t:now, y});
     // Play with food is a meal too — one meal per play session, however many food games are marked.
     if(PLAY_FOOD[y] && !state.log.some(e => e.p===p && e.k==='food' && e.y==='play' && now - e.t < 30*60000)){
@@ -8047,13 +8059,14 @@ function quickPlayLast(p){
 const PLAY_LBL = p => playRunning(p) ? 'סיום משחק' : 'משחק';
 // The calm home's row: its icon is the button; running = a live clock, otherwise how long ago, and today's total.
 function hmPlay(p){
+  if(qPlayOn(p) && playRunning(p)) return '';   // Logic 35: the running clock lives in the active card only
   const st = playRunning(p), last = playLast(p), now = Date.now();
   const val = st ? `<span data-since="${st}">${dur(now - st)}</span>` : last ? hmAgo(last) : 'עוד לא נרשם';
   const det = [st ? `משחק מ־${hmTime(st)}` : ''];
-  return hmRow('play', 'משחק', val, det, hmBtn('qplay', 'play', PLAY_LBL(p)), '', 'play');
+  return hmRow('play', 'משחק', val, det, '', '', 'play');   // Logic 35: the start button is in the gravel / play card
 }
 const QPLAY_PETS = ['kishmish'], qPlayOn = p => QPLAY_PETS.includes(p);   // owner 01.12: the one-tap Play button is Kishmish's only (Kochik is almost 17); entries, history and summary are unchanged for both
-const quickPlayRowHTML = p => !qPlayOn(p) ? '' : `<div class="nt-r nt-p"><i>משחק</i><span>${quickPlayLast(p)}</span><button class="btn" data-act="qplay" data-k="play">${PLAY_LBL(p)}</button></div>`;
+const quickPlayRowHTML = p => !qPlayOn(p) || playRunning(p) ? '' : `<div class="nt-r nt-p"><i>משחק</i><span>${quickPlayLast(p)}</span></div>`;   // Logic 35: history only — start / stop live in the one active-session card
 function quickPlayHTML(p){
   if(!qPlayOn(p)) return '';
   const last = state.log.filter(e => e.p === p && e.k === 'play' && !isTU(e)).sort((a, b) => a.t - b.t).pop();

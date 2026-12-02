@@ -923,10 +923,34 @@ async function gravel35Suite(){
     scene(mode, [...base, { ...K0, k:'gravel', t: T - 6*MIN, cam: { src:'gravel_live', vis:'v1', it: T - 6*MIN } }]);
     quickPlay(P);
     ok(D + 'a camera outing is not ended by play', logOf(P, 'gravel')[0].end == null);
-    // 8 the play clock
+    // 7b mutual exclusion: starting gravel while play runs ends play at that moment; starting play while gravel runs the reverse
     scene(mode, [...base, { ...K0, k:'playt', t: T - 7*MIN }]);
-    const pc = document.querySelector('.playclock');
-    ok(D + 'running play: a large live clock at the top', !!pc && !!pc.querySelector('b[data-since]') && parseFloat(getComputedStyle(pc.querySelector('b')).fontSize) >= 28 && pc.getBoundingClientRect().top < 400 && /07:|7:|0:07/.test(pc.querySelector('b').textContent));
+    ok(D + 'play running: the one card is the play form (סיום משחק + יצאנו לחצץ), no outcome buttons', !!card() && /משחק כבר/.test(card().textContent) && !!btn('play', 'qplay') && !!btn('gravel', 'dur') && !btn('pee') && !btn('none') && !card().querySelector('.gend'));
+    btn('gravel', 'dur').click(); close();
+    { const pl = logOf(P, 'playt')[0], g = logOf(P, 'gravel')[0];
+      ok(D + 'start gravel while play runs: play ends at the gravel start, no outcome written', !!g && g.end == null && pl.end === g.t && !logOf(P, 'none').length && !K().playt.start && !!K().gravel.start); }
+    scene(mode, [...base, { ...K0, k:'gravel', t: T - 5*MIN }, { ...K0, k:'pee', t: T - 3*MIN, w:'gravel' }]);
+    quickPlay(P);
+    { const pl = logOf(P, 'playt')[0], g = logOf(P, 'gravel')[0];
+      ok(D + 'start play while gravel runs: gravel ends at the play start, pee kept, no none', !!pl && pl.end == null && g.end === pl.t && logOf(P, 'pee').some(e => e.t === T - 3*MIN) && !logOf(P, 'none').length); }
+    // 8 one active area: ONE running clock for the activity, in the gravel card; no big banner, no second row clock
+    for(const act of ['playt', 'gravel']){
+      scene(mode, [...base, { ...K0, k:act, t: T - 7*MIN }]);
+      const st = T - 7*MIN, clocks = [...document.querySelectorAll(`[data-since="${st}"]`)];
+      ok(D + act + ' running: exactly one elapsed clock (' + clocks.length + ') and it is inside the active card', clocks.length === 1 && !!clocks[0].closest('.card.gravel') && !document.querySelector('.playclock'));
+      ok(D + act + ' running: the card reads ' + (act === 'playt' ? 'משחק כבר' : 'בחצץ כבר'), !!card() && new RegExp(act === 'playt' ? 'משחק כבר' : 'בחצץ כבר').test(card().textContent));
+    }
+    // 8b status and guidance agree while playing
+    scene(mode, [...base, { ...K0, k:'playt', t: T - 7*MIN }]);
+    { const n = nowAssess(P), g = guidance(P), txt = (document.getElementById('side') || document.body).textContent, nw = document.querySelector('.nowtop .nt-a, .h-now');
+      ok(D + 'play: "עכשיו" says she is playing, with no elapsed clock; to-do mentions play, not marking outcomes', /משחק/.test(n.doing) && !/data-since/.test(n.doing) && /משחק/.test(n.todo) && !/לסמן מה יצא/.test(n.todo) && !/לסמן מה יצא/.test(txt) && (!nw || /משחק/.test(nw.textContent)));
+      ok(D + 'play: "מה עושים עכשיו?" does not say go to the gravel', !/לחצץ/.test(nowWhat(P).t)); }
+    scene(mode, [...base, { ...K0, k:'playt', t: T - 7*MIN }]);
+    // 8c idle form: the one area offers יצאנו לחצץ · משחק · לא עשתה
+    scene(mode, base);
+    { const area = card() || document.querySelector('.h-next.out, .h-next, .h-row[data-row=gravel]');
+      const has = (a, k) => !!area && !!area.querySelector(`[data-act=${a}][data-k=${k}]`);
+      ok(D + 'idle: the one area offers יצאנו לחצץ · משחק · לא עשתה', has('dur', 'gravel') && has('qplay', 'play') && has('pt', 'none')); }
     // 9 gravel above the photo
     for(const run of [false, true]){
       scene(mode, [...base, ...(run ? [{ ...K0, k:'gravel', t: T - 4*MIN }] : [])]);
