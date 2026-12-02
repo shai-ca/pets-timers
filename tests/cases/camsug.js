@@ -38,7 +38,7 @@
     await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 4*HOUR }]);
     { const before = L0();
       await sugs(DOCS([SUG('sug_e1', 'eating_suggestion', T - 20*MIN), SUG('sug_ir', 'eating_suggestion', T - 15*MIN, { ir: true }), SUG('sug_rt', 'eating_suggestion', T - 10*MIN, { status: 'retracted' })]));
-      const c = $q('#sec-food .card.item .camjf[data-feed=food]');
+      const c = $q('.pend-fold .camjf[data-feed=food]');
       ok('an eating suggestion: in the food card, neutral wording, four answers', !!c && c.textContent.includes('הצעה מהמצלמה') && ['ok', 'no', 'drink', 'unsure'].every(a => !!c.querySelector(`[data-camf=${a}]`)) && c.textContent.includes('שתתה, לא אכלה') && c.textContent.includes('לא בטוחה'));
       ok('…ir:true and retracted ones are skipped; nothing written', $n('.camjf') === 1 && c.textContent.includes(clock(T - 20*MIN)) && L0() === before);
       ok('no rate, accuracy or "validated" on screen', noStats()); }
@@ -63,15 +63,15 @@
       await sugs(DOCS([SUG('sug_s1', 'sleep_suggestion', T - 100*MIN, { end: T - 40*MIN, lo2: T - 40*MIN, hi2: T - 30*MIN })]));
       const cp = V.kishmish.spans.filter(x => x.cam);
       ok('a sleep suggestion: an ESTIMATED piece only ("משוער"), nothing written', cp.length === 1 && cp[0].assumed && cp[0].t === T - 100*MIN && cp[0].end === T - 40*MIN && L0() === before && scores('kishmish').marked === 0);
-      const c = $q('#sec-rest [data-camss]') && $q('#sec-rest .camjs');
+      const c = $q('.pend-fold [data-camss]') && $q('.pend-fold .camjs');
       ok('…its question in the sleep card, three answers, neutral wording', !!c && ['ok', 'no', 'unsure'].every(a => !!c.querySelector(`[data-camss=${a}]`)) && c.textContent.includes('משוער לפי המצלמה') && noStats()); }
-    $q('#sec-rest [data-camss=ok]').click(); await wait(3);
+    $q('.pend-fold [data-camss=ok]').click(); await wait(3);
     { const s = byId('cam:sug:sug_s1');
       ok('"אישור": a sleep entry cam:sug:<id>, confirmed from the camera; the estimate gives way to it', !!s && s.k === 'sleep' && s.t === T - 100*MIN && s.end === T - 40*MIN && s.cam.conf === 1 && !V.kishmish.spans.some(x => x.cam) && V.kishmish.sleep.lastEnd === T - 40*MIN && camjDec('sug:sug_s1').d === 'confirmed');
       ok('…counted as logged sleep, and the wake window carries through', scores('kishmish').marked > 0 && wakeWin('kishmish') && wakeWin('kishmish').hi === T - 30*MIN); }
     await fresh(() => [{ ...K0, k:'pee', t: T - 3*HOUR }]);
     { const before = L0(); await sugs(DOCS([SUG('sug_s2', 'sleep_suggestion', T - 100*MIN, { end: T - 40*MIN, lo2: T - 41*MIN, hi2: T - 39*MIN })]));
-      $q('#sec-rest [data-camss=unsure]').click(); await wait(3);
+      $q('.pend-fold [data-camss=unsure]').click(); await wait(3);
       ok('"לא בטוחה": nothing written, the question and the estimate hidden', L0() === before && !$q('[data-camss]') && !V.kishmish.spans.some(x => x.cam) && camjDec('sug:sug_s2').d === 'unsure'); }
     await fresh(() => [{ ...K0, k:'pee', t: T - 3*HOUR }, { ...K0, k:'sleep', t: T - 95*MIN, end: T - 60*MIN }]);
     await sugs(DOCS([SUG('sug_s3', 'sleep_suggestion', T - 100*MIN, { end: T - 40*MIN, lo2: T - 41*MIN, hi2: T - 39*MIN })]));
@@ -124,7 +124,7 @@
     // an approved eating suggestion that the two-hour rule reads as a bite: the same "זו הייתה ארוחה" as a manual entry
     await fresh(() => [{ ...K0, k:'food', t: T - 100*MIN, m:'meal' }]);
     await sugs(DOCS([SUG('sug_bite', 'eating_suggestion', T - 5*MIN)]));
-    { const b = $q('#sec-food [data-camf=ok]'); if(b) b.click(); await wait(3);
+    { const b = $q('.pend-fold [data-camf=ok]'); if(b) b.click(); await wait(3);
       const fe = byId('cam:sug:sug_bite');
       ok('approved eating 1h35 after a meal: written (a bite by the two-hour rule) and the toast offers "זו הייתה ארוחה"', !!fe && mealKind(fe) === 'bite' && !!$q('#toMeal'));
       if($q('#toMeal')) $q('#toMeal').click(); await wait(2);

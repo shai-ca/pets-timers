@@ -27,13 +27,13 @@
     const L0 = () => JSON.stringify(state.log);
     { const before = L0();
       await send([E('ce_f1', 'food_seen', T - 20*MIN), E('ce_w1', 'water_seen', T - 15*MIN), E('ce_f0', 'food_seen', T - 40*MIN)]); render(); await wait(2);
-      ok('a food detection: ONE offer inside the food card (the newest) + "עוד 1"', $n('#sec-food .card.item .camjf[data-feed=food]') === 1 && $q('#sec-food .card.item .camjf').textContent.includes(clock(T - 20*MIN)) && $q('#sec-food').textContent.includes('עוד 1 זיהויים לאישור'));
-      ok('a water detection: inside the water row', !!$q('#sec-food .card.water .camjf[data-feed=water]'));
+      ok('a food detection: ONE offer in the pending section (the newest) + "עוד 1"', $n('.pend-fold .camjf[data-feed=food]') === 1 && $q('.pend-fold .camjf').textContent.includes(clock(T - 20*MIN)) && $q('.pend-fold').textContent.includes('עוד 1 זיהויים לאישור'));
+      ok('a water detection: inside the water row', !!$q('.pend-fold .camjf[data-feed=water]'));
       ok('…and nothing was written', L0() === before && camjDoc() === 'events'); }
-    $q('#sec-food .camjf[data-feed=food] [data-camf=no]').click(); await wait(3);
+    $q('.pend-fold .camjf[data-feed=food] [data-camf=no]').click(); await wait(3);
     ok('"לא נכון": no entry, a "rejected" decision to camera/feedback', !state.log.some(e => e.k === 'food') && camjDec('ce_f1').d === 'rejected' && merged.some(([n, d]) => n === 'feedback' && d.decisions.ce_f1 && d.decisions.ce_f1.d === 'rejected'));
-    ok('…the older one is offered next', $q('#sec-food .camjf[data-feed=food]').textContent.includes(clock(T - 40*MIN)));
-    $q('#sec-food .camjf[data-feed=water] [data-camf=ok]').click(); await wait(3);
+    ok('…the older one is offered next', $q('.pend-fold .camjf[data-feed=food]').textContent.includes(clock(T - 40*MIN)));
+    $q('.pend-fold .camjf[data-feed=water] [data-camf=ok]').click(); await wait(3);
     { const w = byId('cam:ce_w1');
       ok('"אישור" on water: a normal water entry at the camera time, camera provenance, approved by her', !!w && w.k === 'water' && w.t === T - 15*MIN && w.cam.src === 'live_model' && w.cam.in === 'ce_w1' && w.cam.ok === 'shai' && camjDec('ce_w1').d === 'approved');
       ok('…the offer is gone; the list row says it came from the camera', !$q('.camjf[data-feed=water]') && camjNote(w).includes('מצלמה'));
@@ -61,7 +61,7 @@
     await fresh([{ ...K0, k:'pee', t: T - 2*HOUR }]);
     await send([E('ce_i1', 'food_seen', T - 10*MIN, { ir: true, uncertain: true }), E('ce_i2', 'water_seen', T - 12*MIN, { uncertain: true }), E('ce_i3', 'crate_entry', T - 8*MIN, { ir: true }), E('ce_old', 'food_seen', T - 7*HOUR)]); render(); await wait(2);
     { const rv = camjPlan(state.log, Date.now()).rv;
-      ok('IR / uncertain detections: never offered (food, water, crate), only listed as context', !$q('.camjf') && !$q('#sec-crate .camjt') && !rv.live.length && !rv.pending.length && ['ce_i1', 'ce_i2', 'ce_i3'].every(id => rv.context.some(e => e.event_id === id)));
+      ok('IR / uncertain detections: never offered (food, water, crate), only listed as context', !$q('.camjf') && !$q('.pend-fold .camjt') && !rv.live.length && !rv.pending.length && ['ce_i1', 'ce_i2', 'ce_i3'].every(id => rv.context.some(e => e.event_id === id)));
       ok('a detection older than 6 h: not offered', !rv.feed.food.some(e => e.event_id === 'ce_old'));
       camjReview(); await wait(2);
       ok('the review shows them under "להקשר בלבד", with no approve button', sh.textContent.includes('להקשר בלבד') && sh.textContent.includes('תאורת לילה') && !sh.querySelector('[data-camf]')); close(); }

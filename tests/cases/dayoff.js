@@ -51,7 +51,7 @@
         ok(tag + 'honest: no "awake N h" claim', !awakeFrom(p) && !$q('#sec-rest').textContent.includes('ערה כבר') && !/נראתה ערה כבר/.test($q('#sec-rest').textContent));
         ok(tag + 'honest: the routine stage is shown as history, not as now', ck < 10 || guidance(p).mode !== 'plan' || !routine(p) || routine(p).night || routine(p).i === 0 || routine(p).done);   // (no routine: the run's own midnight cut it)
         // NO BACKLOG
-        ok(tag + 'queue: ' + (R.eps || []).length + ' visible (cap ' + CAMJ_QMAX + '), ' + (R.retired || []).length + ' retired, ' + (R.pending || []).length + ' raw pending; one question on screen', (R.eps || []).length <= CAMJ_QMAX && $n('.nowtop [data-camans="closed"]') <= 1 && $n('[data-camans="closed"]') <= 1 && Object.keys(CAMJ.fbLocal).length === 0);
+        ok(tag + 'queue: ' + (R.eps || []).length + ' visible (cap ' + CAMJ_QMAX + '), ' + (R.retired || []).length + ' retired, ' + (R.pending || []).length + ' raw pending; one question on screen', (R.eps || []).length <= CAMJ_QMAX && $n('.pend-fold [data-camans="closed"]') <= 1 && $n('[data-camans="closed"]') <= 1 && Object.keys(CAMJ.fbLocal).length === 0);
         ok(tag + 'nothing written', !state.log.some(e => /^cam:/.test(e.id || '')) && state.log.length === D.L.filter(e => e.t <= ck*HOUR).length);
         if(phone && V2) stats.push(`${Math.floor(ck)}:${ck % 1 ? '30' : '00'} ${cs.state}/${cs.basis} q${(R.eps || []).length} r${(R.retired || []).length} p${(R.pending || []).length} alerts:${alerts(p).map(a => a.k + (a.calm ? '~' : '!')).join(',') || '-'} mode:${guidance(p).mode}`);
       }

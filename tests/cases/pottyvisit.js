@@ -25,7 +25,7 @@
     const K0 = { p: 'kishmish' }, C0 = { p: 'kochik' };
     const base = () => [{ ...K0, k: 'pee', t: T - 3*HOUR, w: 'gravel' }, { ...K0, k: 'food', t: T - 2*HOUR, m: 'meal' }, { ...C0, k: 'pee', t: T - 3*HOUR, w: 'out' }];
     const byId = id => state.log.find(e => e.id === id), own = (id, dog) => state.log.filter(e => (e.id || '').startsWith(`cam:sug:${id}:${dog}:`));
-    const q = () => $q('#sec-potty .pvq') || $q('.pvq');
+    const q = () => $q('.pend-fold .pvq') || $q('.pvq');
     const tap = (ans, dog) => { const b = document.querySelector(`.pvq [data-pv="${ans}"]${dog ? `[data-dog="${dog}"]` : ''}`); if(b) b.click(); return !!b; };
     const D = V2 ? 'v2: ' : 'v1: ';
 
@@ -66,7 +66,7 @@
     ok('the kill switch (enabled:false) drops the visits too', pvValid({ enabled: false, suggestions: [good] }).length === 0 && pvValid({ disabled: true, suggestions: [good] }).length === 0);
     ok('the ids are not mixed into CAMJ.ev (crate / food / sleep paths untouched)', !CAMJ.ev.some(e => /pv_cam3/.test(e.event_id)));
     // ---------- 2. the card ----------
-    ok(D + 'Kishmish: one question in the potty section with the visit\'s times', !!$q('#sec-potty .pvq') && $q('#sec-potty .pvq').textContent.includes(`ביקור בחצץ ${clock(ts)}–${clock(te)} (לפי המצלמה) · מה היה?`));
+    ok(D + 'Kishmish: one question in the potty section with the visit\'s times', !!$q('.pend-fold .pvq') && $q('.pend-fold .pvq').textContent.includes(`ביקור בחצץ ${clock(ts)}–${clock(te)} (לפי המצלמה) · מה היה?`));
     ok('…seven answers: פיפי · קקי · שניהם · לא עשתה · לא היה ביקור · לא בטוחה · להסתיר', [...document.querySelectorAll('.pvq [data-pv]')].map(b => b.textContent).join('|') === 'פיפי|קקי|שניהם|לא עשתה|לא היה ביקור|לא בטוחה|להסתיר');
     ok('…the clip affordance: none without the private service, said calmly (still image path)', $q('.pvq').textContent.includes('סרטון זמין רק בבדיקה במק'));
     ok('…a cam3 clip key with the visit\'s own window (fetched only on a tap)', clipFor({ kind: 'potty_visit', ts, clip: { cam: 'cam3', t: ts, before: 15, after: 100 } }).key === 'cam3:' + ts && CLIP_WIN['cam3:' + ts].after === 100);
@@ -107,7 +107,7 @@
     await fresh(); { const t0 = T - 25*MIN, it = PV(null, t0, t0 + MIN); SUG = [it]; await send();
       ok(D + 'unknown identity: Kishmish\'s screen asks about Kishmish', !!q() && !!$q('.pvq [data-dog=kishmish]') && q().textContent.includes('המצלמה לא יודעת איזו כלבה'));
       pet = 'kochik'; render(); await wait(2);
-      ok(D + '…and Kochik\'s screen asks about Kochik, in her potty group', !!$q('#sec-potty .pvq [data-dog=kochik]') || !!$q('.grp .pvq [data-dog=kochik]'));
+      ok(D + '…and Kochik\'s screen asks about Kochik, in her potty group', !!$q('.pend-fold .pvq [data-dog=kochik]') || !!$q('.pend-fold .pvq [data-dog=kochik]'));
       tap('pee', 'kochik'); await wait(3); close(); render(); await wait(2);
       ok('…Kochik "פיפי": her pee, key sug:<id>:kochik', !!byId(`cam:sug:${it.id}:kochik:pee`) && camjDec(`sug:${it.id}:kochik`).d === 'pee' && !$q('.pvq'));
       pet = 'kishmish'; render(); await wait(2);

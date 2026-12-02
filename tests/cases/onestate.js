@@ -37,7 +37,7 @@
       // ---- 7. layout: alerts, then the three answers; the rings after the wheel and the sleep / cry tiles ----
       const side = [...$q('#side').children].map(x => x.className);
       ok(tag + '7. the top card is first (no alert now); the rings come after the sleep / cry tiles', /nowtop/.test(side[0]) && (!V2 || side.findIndex(c => /scores/.test(c)) > side.findIndex(c => /duo/.test(c))));
-      ok(tag + '7. three rows: עכשיו / מה לעשות / מהמצלמה', $q('.nowtop .nt-a') && $q('.nowtop .nt-b') && $q('.nowtop .nt-c [data-camans]') && !$q('#side .card.slim.advice'));
+      ok(tag + '7. three rows: עכשיו / מה לעשות / מהמצלמה', $q('.nowtop .nt-a') && $q('.nowtop .nt-b') && $q('.pend-fold [data-camans]') && !$q('#side .card.slim.advice'));
       camSet(null, null);
       // ---- 2. a stale planned stage ----
       seed(base.map(e => e.k === 'food' ? { ...e, t: now - 100*MIN } : e));

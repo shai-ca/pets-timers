@@ -66,7 +66,7 @@ function camLoad(doc, status, sug){
     { const T = Date.now(), sug = { schema: 'cam-suggestions/1', enabled: true, disabled: false, published_at: T - MIN, suggestions: [{ kind: 'eating_suggestion', id: 's1', ts: T - 80*MIN, lo: T - 80*MIN - 6000, hi: T - 80*MIN + 6000, confidence: 0.9, status: 'active', ir: false, validated: false }] };
       camLoad(X.events, X.status, sug);
       ok('5. unapproved camera eating at 16:22: one neutral line on the red card, "ייתכן שאכלה ב־16:22 לפי המצלמה, לא אושר"', $n('.alertc') === 1 && $q('.alertc .alc-cam').textContent === 'ייתכן שאכלה ב־16:22 לפי המצלמה, לא אושר' && $q('.alertc b').textContent === al.text);
-      ok('5. …the meal clock, the alert and the routine are unmoved; the food card offers the approval, nothing written', clock(V[p].food) === '13:36' && alerts(p).length === 1 && routine(p).i === 2 && card('food').textContent.includes('לא נרשם עד שמאשרים') && JSON.stringify(state.log) === log0);
+      ok('5. …the meal clock, the alert and the routine are unmoved; the pending section offers the approval (owner 02.12), nothing written', clock(V[p].food) === '13:36' && alerts(p).length === 1 && routine(p).i === 2 && $q('.pend-fold .camjf[data-feed=food]').textContent.includes('לא נרשם עד שמאשרים') && JSON.stringify(state.log) === log0);
       camLoad(X.events, X.status); }
     // 6. expired potty windows
     { const pc = card('poop').textContent;

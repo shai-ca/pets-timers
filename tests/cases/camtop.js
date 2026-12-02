@@ -38,7 +38,7 @@
     ok('"תמונה חדשה" (pending) is in the block, under the image', !!l && inside(l, top) && R(l).top >= R(img).bottom - 1 && l.textContent.includes('מבקשת תמונה…'));
     ok('one camera card on the page (none left in the crate card)', document.querySelectorAll('.camc').length === 1 && !$q('#sec-crate .cam-th') && !$q('#sec-crate .crcam-img'));
     const q = $q('#tq');
-    ok('the camera question is in the top card (release 6b), not in the image block or the crate card', !!q && !!q.closest('.nowtop') && !q.closest('.crtop') && !q.closest('#sec-crate'));
+    ok('the camera question is in the folded pending section (owner 02.12), not in the top card, the image block or the crate card', !!q && !!q.closest('.pend-fold') && !q.closest('.nowtop') && !q.closest('.crtop') && !q.closest('#sec-crate'));
     const bad = []; for(let i = 0; i < sk.length; i++) for(let j = i + 1; j < sk.length; j++) if(over(R(sk[i]), R(sk[j])) > 4) bad.push((sk[i].id || sk[i].className) + ' × ' + (sk[j].id || sk[j].className));
     ok('no two cards of the side column overlap ' + bad.join(', '), !bad.length);
     const mk = [...$q('#main').children].filter(vis), bm = [];

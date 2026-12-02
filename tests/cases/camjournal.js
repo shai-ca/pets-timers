@@ -97,15 +97,15 @@
     const nOpen = () => stays().filter(e => e.end == null).length;
     DOORS = [...DOORS, { from: Date.now() - 100*MIN, to: Date.now() + HOUR, value: 'closed' }];   // live approvals below: door marked closed (an open / unknown door is covered in camfix.js)
     await send([...DOC.events, E('ce_L0', 'crate_entry', Date.now() - 90*MIN, { source:'live_model' }), E('ce_L1', 'crate_entry', Date.now() - 20*MIN, { source:'live_model' })]); camjApply(); render(); await wait(2);
-    ok('live entries: nothing written, ONE offer in the crate card (the latest), the rest counted', nOpen() === 0 && $n('.card .camjt') === 1 && $q('.card .camjt').textContent.includes(clock(Date.now() - 20*MIN)) && (camjPlan(state.log, Date.now()).rv.eps || []).length >= 2);   // release 6b: entries 70 min apart are separate episodes; the latest is asked, the other waits
-    $q('.card .camjt [data-camans=no]').click(); await wait(2);
+    ok('live entries: nothing written, ONE offer in the pending section (the latest), the rest counted', nOpen() === 0 && $n('.pend-fold .camjt') === 1 && $q('.pend-fold .camjt').textContent.includes(clock(Date.now() - 20*MIN)) && (camjPlan(state.log, Date.now()).rv.eps || []).length >= 2);   // release 6b: entries 70 min apart are separate episodes; the latest is asked, the other waits
+    $q('.pend-fold .camjt [data-camans=no]').click(); await wait(2);
     ok('"לא נכון": no entry, kept as a negative example (feedback)', nOpen() === 0 && camjDec('ce_L1').d === 'rejected' && camjPlan(state.log, Date.now()).rv.rejected.some(e => e.event_id === 'ce_L1') && merged.some(([n, d]) => n === 'feedback' && d.decisions.ce_L1));
     render(); await wait(2);
-    $q('.card .camjt [data-camans=closed]').click(); await wait(2);
+    $q('.pend-fold .camjt [data-camans=closed]').click(); await wait(2);
     ok('the next one: "הייתה, דלת סגורה" starts a session at the camera time, approved', !!byId('cam:ce_L0') && Math.abs(byId('cam:ce_L0').t - (now - 90*MIN)) < 60000);
     await send([...DOC.events, E('ce_LX', 'crate_exit', Date.now() - 5*MIN, { source:'live_model' })]); render(); await wait(2);
-    ok('a live exit while a session is open: offered in the crate card', !!$q('.card .camjt') && $q('.card .camjt').textContent.includes('יצאה מהכלוב'));
-    $q('.card .camjt [data-camj=end]').click(); await wait(2);
+    ok('a live exit while a session is open: offered in the pending section', !!$q('.pend-fold .camjt') && $q('.pend-fold .camjt').textContent.includes('יצאה מהכלוב'));
+    $q('.pend-fold .camjt [data-camj=end]').click(); await wait(2);
     ok('…"אישור" ends it at the camera time', Math.abs(byId('cam:ce_L0').end - (Date.now() - 5*MIN)) < 60000 && camjDec('ce_LX').d === 'approved');
 
     // 6b. the advice says when the camera disagrees with the journal (and changes nothing)
@@ -167,10 +167,10 @@
       fb = { auth:{ currentUser:{} }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camMerge: async () => {} };
       DOORS = []; await send([E('ce_k', 'crate_entry', T - 40*MIN, { source: 'live_model' })]);   // door unknown: the card asks about the door
       CAMS.status = { checked_at: Date.now() - MIN, crate_now: null }; render(); await wait(2);
-      ok('pending camera entry, she is still out in the journal: the routine / advice point to the crate card; manual buttons visible', !!camjPendingEntry() && /המצלמה זיהתה כניסה לכלוב/.test(camjConflict()) && !!$q('.nowtop .camjt') && !$q('details.cr-more') && !!$q('#sec-crate [data-act=dur][data-k=crate]'));
+      ok('pending camera entry, she is still out in the journal: the routine / advice point to the crate card; manual buttons visible', !!camjPendingEntry() && /המצלמה זיהתה כניסה לכלוב/.test(camjConflict()) && !!$q('.pend-fold .camjt') && !$q('details.cr-more') && !!$q('#sec-crate [data-act=dur][data-k=crate]'));
       commit('', () => state.log.push({ p:'kishmish', k:'gravel', t: T - 10*MIN, end: T - 5*MIN }), { quiet: true }); render(); await wait(2);
-      ok('…then taken to the gravel: no longer "in the crate now"; offered as a past stay', !camjPendingEntry() && $q('.nowtop .camjt').textContent.includes('הייתה בכלוב'));
-      $q('.nowtop .camjt [data-camans=closed]').click(); await wait(3);   // "סגרת את הדלת?" כן
+      ok('…then taken to the gravel: no longer "in the crate now"; offered as a past stay', !camjPendingEntry() && $q('.pend-fold .camjt').textContent.includes('הייתה בכלוב'));
+      $q('.pend-fold .camjt [data-camans=closed]').click(); await wait(3);   // "סגרת את הדלת?" כן
       const s = state.log.find(e => e.id === 'cam:ce_k');
       ok('…approved: a finished stay, ending when she was taken out (never an open session while she is outside)', !!s && Math.abs(s.t - (T - 40*MIN)) < 1000 && s.end === T - 10*MIN);
       ok('no statistics on the crate card; the review is reachable from the camera sheet', !$q('#sec-crate .camj-rv') && !$q('#sec-crate').textContent.includes('שהיות ב־24'));
@@ -215,7 +215,7 @@
       fb = { auth:{ currentUser:{} }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camMerge: async () => {} };
       await send([E('ce_a1', 'crate_entry', T - 4*HOUR, { source:'live_model' }), E('ce_a1x', 'crate_exit', T - 3*HOUR, { source:'live_model' }), E('ce_a2', 'crate_entry', T - 2*HOUR, { source:'live_model' }), E('ce_a2x', 'crate_exit', T - 90*MIN, { source:'live_model' }), E('ce_a3', 'crate_entry', T - 20*MIN, { source:'live_model' })]);
       render(); await wait(2);
-      ok('the card: one approval (the newest) + "עוד 2 זיהויים לאישור"', $n('.nowtop .camjt') === 1 && $q('.nowtop').textContent.includes('עוד 2 לאישור'));
+      ok('the pending section: one approval (the newest) + "עוד 2 זיהויים לאישור"', $n('.pend-fold .camjt') === 1 && $q('.pend-fold').textContent.includes('עוד 2 לאישור'));
       camjReview(); await wait(2);
       ok('the review lists every pending entry with its own buttons', sh.querySelectorAll('[data-camans=closed]').length === 3);
       [...sh.querySelectorAll('[data-camans=closed]')].find(b => b.dataset.ev === 'ce_a1').click(); await wait(3);

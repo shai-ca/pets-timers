@@ -35,7 +35,7 @@
     { const c = byId('cam:ce_1'), d = camjDec('ce_1');
       ok('research "closed" on a pending entry: ONE crate session cam:ce_1 at the camera time', crates().length === 1 && !!c && c.t === T - 30*MIN && c.cam.in === 'ce_1');
       ok('…by research_ui, the decision approved with its rid (door closed too)', c.cam.ok === 'research_ui' && d.d === 'approved' && d.by === 'research_ui' && d.rid === 'r1' && camjDec('door:ce_1').d === 'door_closed');
-      ok('…not asked again in the app (no card question, nothing pending)', !$q('#sec-crate [data-camans]') && !camjPlan(state.log, Date.now()).rv.pending.some(e => e.event_id === 'ce_1'));
+      ok('…not asked again in the app (no card question, nothing pending)', !$q('.pend-fold [data-camans]') && !camjPlan(state.log, Date.now()).rv.pending.some(e => e.event_id === 'ce_1'));
       ok('…the list row says it was approved in research', camjNote(c).includes('אושר במחקר'));
       ok('…the feedback carries it (live mode)', merged.some(([n, x]) => n === 'feedback' && x.decisions.ce_1 && x.decisions.ce_1.rid === 'r1')); }
     // 2. the same rid again (doc republished, another listener tick): a no-op

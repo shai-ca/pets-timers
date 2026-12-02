@@ -22,7 +22,7 @@
     const block = $q('#side > .crcam.crtop'), img = block && block.querySelector('.cam-th');
     ok('the camera block is its own block in the side column, as on a phone; one card on the page', !!block && document.querySelectorAll('.camc').length === 1 && !$q('#sec-crate .cam-th'));
     ok('the image is inside that block, with real height, never over the potty section', !!img && R(img).height > 40 && inside(img, block) && over(R(img), R($q('#sec-potty'))) === 0);
-    ok('the question is in the top card of the side column (release 6b), not under the image', !!$q('#tq') && !!$q('#tq').closest('#side .nowtop') && !$q('#sec-crate #tq'));
+    ok('the question is in the folded pending section (owner 02.12), not in the top card or under the image', !!$q('#tq') && !!$q('#tq').closest('#main .pend-fold') && !$q('#side #tq') && !$q('#sec-crate #tq'));
     ok('the row is the old markup without the live question (no part = the image + the door question)', crateCamRowHTML(pet) === crateCamRowHTML(pet, undefined) && !/crtop/.test(crateCamRowHTML(pet)) && !/id="tq"/.test(crateCamRowHTML(pet)));
     const kids = [...$q('#main').children].filter(x => getComputedStyle(x).display !== 'none' && R(x).height > 0), bad = [];
     for(let i = 0; i < kids.length; i++) for(let j = i + 1; j < kids.length; j++) if(over(R(kids[i]), R(kids[j])) > 4) bad.push((kids[i].id || kids[i].className) + ' × ' + (kids[j].id || kids[j].className));

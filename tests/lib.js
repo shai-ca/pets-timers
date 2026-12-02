@@ -188,7 +188,7 @@ async function camClipSuite(){
   fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => TOK } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async (n, d) => { merged.push([n, d]); } };
   CAMJ.fbLocal = {}; CAMJ.imgs = {}; render(); await wait(2);
   await camPoll(); await wait(3);
-  const card = () => $q('.nowtop .camjt'), food = () => $q('.camjf[data-feed=food]'), water = () => $q('.camjf[data-feed=water]');
+  const card = () => $q('.pend-fold .camjt'), food = () => $q('.camjf[data-feed=food]'), water = () => $q('.camjf[data-feed=water]');
   const send = async () => { if(subs.events) subs.events({ schema: 'cam-events/1', events: EVS, coverage: [{ from: T - 30*HOUR, to: Date.now() }], door_spans: [], published_at: T, updated_at: T }, false); await wait(3); render(); await wait(3); };
   await send(); for(let i = 0; i < 20 && !(card() && card().querySelector('img.camj-img') && food() && food().querySelector('img.camj-img')); i++){ await pause(50); await wait(3); render(); await wait(3); }
   const D = window.CLIP_DESIGN = V2 ? 'v2' : 'v1';
@@ -216,7 +216,7 @@ async function camClipSuite(){
   const g0 = gate; gate = null; g0.forEach(f => f()); await pause(30); await wait(6);
   const v = () => $q('video');
   ok('the player: one <video>, a blob URL, controls, playsinline, preload none, no autoplay', document.querySelectorAll('video').length === 1 && /^blob:/.test(v().src) && v().controls && v().playsInline && v().hasAttribute('playsinline') && v().preload === 'none' && !v().autoplay && !v().hasAttribute('autoplay'));
-  ok('…inside the crate card\'s own question', !!v().closest('.nowtop .camjt') && v().closest('.camjt') === card());
+  ok('…inside the crate card\'s own question', !!v().closest('.pend-fold .camjt') && v().closest('.camjt') === card());
   const when = card().querySelector('.cjv-when').textContent;
   ok('the ACTUAL footage times with seconds (start / end the service returned), not the requested window: ' + when, when.includes(clipClock(tE - 3000) + '–' + clipClock(tE + 9000)) && !when.includes(clipClock(tE - 8000)) && /שוב/.test(when) && /מסך מלא/.test(when) && /סגירה/.test(when));
   // (real decoding is checked outside the virtual clock: tests/../ real-playback smoke, see the report)
@@ -232,7 +232,7 @@ async function camClipSuite(){
     ok('…nothing inside the crate card overlaps ' + bad.join(', '), !bad.length); }
   // 4. a repaint keeps the same player (it does not restart); a second clip replaces it, revoking the first blob
   const el1 = v(), url1 = el1.src; render(); await wait(3); render(); await wait(3);
-  ok('repaints: the same <video> element, still in its card, same blob', v() === el1 && v().src === url1 && !!v().closest('.nowtop .camjt') && clipCalls().length === 1);
+  ok('repaints: the same <video> element, still in its card, same blob', v() === el1 && v().src === url1 && !!v().closest('.pend-fold .camjt') && clipCalls().length === 1);
   food().querySelector('[data-clip]').click(); await pause(30); await wait(6);
   ok('another clip: one player on the page, the first blob revoked', document.querySelectorAll('video').length === 1 && revoked.includes(url1) && v() !== el1 && !!v().closest('.camjf[data-feed=food]') && clipCalls().length === 2 && clipCalls()[1].q.get('cam') === 'cam2');
   ok('…the crate card is back to its thumbnail and play button', !!card().querySelector(`.cjv [data-clip="cam1:${tE}"]`));
@@ -306,7 +306,8 @@ async function pvLayoutSuite(W){
   // unknown-identity visit gives no dog-specific question on either screen (it stays answerable in the review).
   const q = $q('.pvq'), qs = document.querySelectorAll('.pvq'), g = $q('.gravel.glive');
   ok(D + 'Kishmish: her live timer is on screen, and exactly one "מה היה?" — her reliable visit', !!g && R(g).height > 0 && qs.length === 1 && q.dataset.pvq === `pv_cam3_${t0}_kishmish`);
-  ok(D + '…her question in her potty group, every answer button inside it, none clipped', !!q && !!q.closest('#sec-potty, .grp') && [...q.querySelectorAll('[data-pv]')].every(b => inside(b, q) && R(b).width > 20));
+  { const d = $q('details.pend-fold'); if(d) d.open = true; await wait(2); }   // owner 02.12: the question lives in the folded "ממתין לאימות" section; geometry needs it open
+  ok(D + '…her question in the pending section (bottom), every answer button inside it, none clipped', !!q && !!q.closest('details.pend-fold') && [...q.querySelectorAll('[data-pv]')].every(b => inside(b, q) && R(b).width > 20));
   ok(D + '…the live card is in her potty group', !!g && !!g.closest('#sec-potty, .grp'));
   ok(D + '…the live card\'s buttons inside it, none clipped', !!g && [...g.querySelectorAll('button')].every(b => inside(b, g) && R(b).width > 20));
   ok(D + '…no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1);
@@ -315,7 +316,7 @@ async function pvLayoutSuite(W){
   if(subs[camjSugDoc()]) subs[camjSugDoc()]({ suggestions: [it('kishmish', t0, t1), it(null, t0 - HOUR, t0 - HOUR + 60000), it('kochik', t0 - 2*HOUR, t0 - 2*HOUR + 90000)], published_at: T, enabled: true }, false);
   await wait(3); render(); await pause(40); await wait(3);
   const kq = $q('.pvq'), kqs = document.querySelectorAll('.pvq');
-  ok(D + 'Kochik: her RELIABLE visit → exactly one question, in "פיפי וקקי", inside its group', kqs.length === 1 && !!kq && kq.dataset.pvq === `pv_cam3_${t0 - 2*HOUR}_kochik` && !!kq.closest('.grp'));
+  ok(D + 'Kochik: her RELIABLE visit → exactly one question, in the pending section', kqs.length === 1 && !!kq && kq.dataset.pvq === `pv_cam3_${t0 - 2*HOUR}_kochik` && !!kq.closest('details.pend-fold'));
   ok(D + '…every answer button inside the question card, none clipped', !!kq && [...kq.querySelectorAll('[data-pv]')].length > 0 && [...kq.querySelectorAll('[data-pv]')].every(b => inside(b, kq) && R(b).width > 20));
   ok(D + '…no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1);
   pet = 'kishmish'; render(); await wait(3);
@@ -758,4 +759,89 @@ async function dogScreensSuite(tag){
   await tap('kochik'); screen('kochik', 'with her picture, back');
   ok(D + 'switching screens wrote nothing', log0() === L0 && state.log.length === L.length);
   evcStop(); EVC.doc = {}; fb = null;
+}
+
+// ---------- "ממתין לאימות" (owner 02.12): every camera question in one folded section at the bottom ----------
+// Shared by pendingsec.js (phone: the calm home and the full design) and pendingsecw.js (wide). Synthetic fixtures only.
+async function pendSuite(){
+  const MODE0 = MODE, PV0 = PV_ASK_DOG; MODE = 'live'; PV_ASK_DOG = ['kochik', 'kishmish'];
+  const subs = {}; let T = Date.now();
+  const E = (id, kind, ts, o = {}) => ({ event_id: id, kind, ts, lo: ts - 30000, hi: ts + 30000, source: 'live_model', confidence: .9, status: 'active', created_at: T, model_version: 'm1', ...o });
+  const SG = (id, kind, ts, o = {}) => ({ id, kind, ts, lo: ts - 60000, hi: ts + 60000, confidence: .9, image_id: 's:20990101/000000.jpg', image_ts: ts, ir: false, status: 'active', validated: false, model_version: 'sug-v0.1-unvalidated', created_at: T, evidence: { frames: 10, camera: 'cam1' }, ...o });
+  const PVI = (dog, ts, te) => ({ id: `pv_cam3_${ts}_${dog}`, kind: 'potty_visit', status: 'active', source: 'camera_visit', camera: 'cam3', visit_id: 'v3_' + ts, dog, identity_confidence: 'reliable',
+    ts, lo: ts, hi: te, t_start: ts, t_end: te, duration_s: (te - ts) / 1000, clip: { cam: 'cam3', t: ts, before: 15, after: 60 }, ir: false, uncertain: true, lighting: 'day' });
+  const give = async (n, d) => { if(subs[n]) subs[n](d, false); await wait(3); render(); await wait(2); };
+  const evDoc = list => ({ schema: 'cam-events/1', events: list, coverage: [{ from: T - 30*HOUR, to: T }], door_spans: [], published_at: T, updated_at: T });
+  const sgDoc = list => ({ schema: 'cam-suggestions/1', enabled: true, suggestions: list, published_at: T });
+  const fresh = async (dog, withTfix) => {
+    reset('shai', dog); CAMJ.fbIn = true; for(const k of Object.keys(subs)) delete subs[k];
+    fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'T' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
+    CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null;
+    T = Date.now();
+    seed([{ p: 'kishmish', k: 'pee', t: T - 3*HOUR, w: 'gravel' }, { p: 'kishmish', k: 'food', t: T - 4*HOUR, m: 'meal' }, { p: 'kochik', k: 'pee', t: T - 3*HOUR, w: 'out' }, { p: 'kochik', k: 'food', t: T - 4*HOUR },
+      ...(withTfix ? [{ id: 'mx1x7ki6f138q2', p: 'kishmish', k: 'pee', t: 1795961640000, w: 'gravel' }] : [])]);
+    serverSeen = true; pet = dog; view = 'now'; render(); await wait(2);
+  };
+  const calm = () => V2 && CALM && !CALM_DETAIL;
+  const sec = () => $q('details.pend-fold');
+  const QSEL = '[data-camans],[data-camf],[data-camss],[data-pv],[data-camj=start],[data-camj=end],[data-act=tfix],[data-act=gateset]';
+  const regular = () => calm() ? [...document.querySelectorAll('#main .h-row')] : [...document.querySelectorAll('#main .card.item, #main .card.slim, #main .card.medc')].filter(e => !e.closest('.pend-fold'));
+  const els = () => [...document.querySelectorAll(calm() ? '#side > *, #main .h > *:not(.pend-fold), #main .h-row' : '#side > *, #main > *:not(.pend-fold)')];
+  const tops = () => els().map(e => Math.round(e.getBoundingClientRect().top)), snapTx = () => els().map(e => e.textContent.replace(/\s+/g, ' ').trim());
+  const out = [];
+  for(const dog of ['kishmish', 'kochik']){
+    for(const mode of (V2 && CALM ? ['calm', 'full'] : ['full'])){
+      const D = `${dog} ${mode}${V2 ? ' v2' : ' v1'}: `;
+      const set = () => { CALM_DETAIL = mode === 'full'; render(); };
+      // nothing pending -> no section at all
+      await fresh(dog); CALM_DETAIL = mode === 'full'; render();
+      ok(D + 'nothing pending: no section', !sec());
+      if(dog === 'kochik'){
+        await give('suggestions', sgDoc([PVI('kochik', T - 50*MIN, T - 49*MIN)])); set();
+        ok(D + 'her gravel visit question is in the folded section, count 1', !!sec() && !sec().open && /ממתין לאימות · 1/.test(sec().textContent) && !!sec().querySelector('.pvq') && $n('.pvq') === 1);
+      } else {
+        await give('events', evDoc([E('ce_new', 'crate_entry', T - 30*MIN)]));
+        await give('suggestions', sgDoc([SG('sug_e1', 'eating_suggestion', T - 20*MIN), SG('sug_s1', 'sleep_suggestion', T - 90*MIN, { end: T - 40*MIN, lo2: T - 41*MIN, hi2: T - 39*MIN }), PVI('kishmish', T - 50*MIN, T - 49*MIN)])); set();
+        ok(D + 'one section, collapsed, with the right count', !!sec() && !sec().open && $n('details.pend-fold') === 1);
+        const units = sec() ? sec().querySelectorAll('.camjt, .pvq, .tfix').length : 0, m = sec() && /ממתין לאימות · (\d+)/.exec(sec().querySelector('summary').textContent);
+        ok(D + 'count = the questions inside (crate, food, sleep, visit, time correction): ' + units, !!m && +m[1] === units && units >= 4);
+        ok(D + 'every kind is inside it', ['[data-camans]', '[data-camf]', '[data-camss]', '[data-pv]'].every(s => !!sec().querySelector(s)));
+        ok(D + 'no question control anywhere outside it', [...document.querySelectorAll(QSEL)].every(b => !!b.closest('.pend-fold')));
+      }
+      ok(D + 'the section is closed and its questions not rendered', !sec().open && !sec().querySelector('.pendb').checkVisibility());
+      const rows = regular(), pend = sec();
+      ok(D + 'after the regular controls in the DOM', rows.length >= 3 && rows.every(r => !!(r.compareDocumentPosition(pend) & Node.DOCUMENT_POSITION_FOLLOWING)));
+      const bot = Math.max(...rows.map(r => r.getBoundingClientRect().bottom)), pt = pend.getBoundingClientRect().top;
+      ok(D + 'and below them on screen (' + Math.round(pt) + ' vs ' + Math.round(bot) + ')', pt >= bot - 1);
+      // a new question arriving: nothing above moves, the section stays closed, only the count grows
+      const before = tops(), tx0 = snapTx(), n0 = +/ממתין לאימות · (\d+)/.exec(pend.querySelector('summary').textContent)[1];
+      if(dog === 'kochik') await give('suggestions', sgDoc([PVI('kochik', T - 50*MIN, T - 49*MIN), PVI('kochik', T - 20*MIN, T - 19*MIN)]));
+      else await give('suggestions', sgDoc([SG('sug_e1', 'eating_suggestion', T - 20*MIN), SG('sug_s1', 'sleep_suggestion', T - 90*MIN, { end: T - 40*MIN, lo2: T - 41*MIN, hi2: T - 39*MIN }), PVI('kishmish', T - 50*MIN, T - 49*MIN), SG('sug_e0', 'eating_suggestion', T - 70*MIN)]));   // an OLDER food detection: one more question, no change to the status lines
+      const after = tops(), tx1 = snapTx(), n1 = +/ממתין לאימות · (\d+)/.exec(sec().querySelector('summary').textContent)[1];
+      ok(D + 'a new question only raises the count (' + n0 + ' -> ' + n1 + ')', n1 > n0 || (dog === 'kishmish' && n1 >= n0));
+      ok(D + 'nothing above it moved, and it did not open' + (JSON.stringify(before) === JSON.stringify(after) ? '' : ' changed: ' + tx0.map((t, i) => t !== tx1[i] ? '[' + i + '] ' + t.slice(0, 90) + ' => ' + (tx1[i] || '').slice(0, 130) : '').filter(Boolean).join(' ; ')), JSON.stringify(before) === JSON.stringify(after) && !sec().open);
+      // open it and answer through the same paths
+      sec().querySelector('summary').click(); await wait(2);
+      ok(D + 'opening shows the questions', sec().open && sec().querySelector('.pendb').checkVisibility());
+      if(dog === 'kochik'){
+        const q = sec().querySelector('.pvq'), id = q.dataset.pvq; sec().querySelector(`.pvq [data-pv=none]`).click(); await wait(4);
+        ok(D + 'a visit answer writes the same entries (a "לא עשתה" of hers) and the question goes', state.log.some(e => e.p === 'kochik' && e.k === 'none' && (e.id || '').startsWith('cam:sug:' + id)) && !document.querySelector(`.pvq[data-pvq="${id}"]`));
+      } else {
+        sec().querySelector('[data-camans=unsure]').click(); await wait(4);
+        ok(D + 'a crate answer writes the same decision', !!camjDec('ce_new') && camjDec('ce_new').d === 'unsure' && !$q('[data-camans][data-ev=ce_new]'));
+        const id = sec().querySelector('.pvq') && sec().querySelector('.pvq').dataset.pvq; if(id){ sec().querySelector('.pvq [data-pv=pee]').click(); await wait(4);
+          ok(D + 'a visit answer writes the same entries (outing + pee with w:gravel)', state.log.some(e => e.p === 'kishmish' && e.k === 'pee' && e.w === 'gravel' && (e.id || '').startsWith('cam:sug:' + id)) && state.log.some(e => e.k === 'gravel' && (e.id || '').startsWith('cam:sug:' + id))); }
+        const f = sec() && sec().querySelector('[data-camf=ok]'); if(f){ f.click(); await wait(4); ok(D + 'a food approval writes a food entry', state.log.some(e => e.p === 'kishmish' && e.k === 'food' && /^cam:sug:sug_e1/.test(e.id || ''))); }
+      }
+      // all answered -> the section disappears
+      for(let i = 0; i < 12 && sec(); i++){ const b = sec().querySelector('[data-camans=unsure],[data-camf=unsure],[data-camss=unsure],[data-pv=unsure],[data-pv=dismiss]'); if(!b) break; b.click(); await wait(4); }
+      ok(D + 'answered everything: the section is gone' + (sec() ? ' (' + sec().textContent.replace(/\s+/g, ' ').slice(0, 120) + ')' : ''), !sec() || /^\s*ממתין לאימות/.test(sec().textContent) && !sec().querySelector(QSEL));
+    }
+  }
+  // the one-time time correction card is a pending item too (Kishmish, live mode, signed in)
+  for(const mode of (V2 && CALM ? ['calm', 'full'] : ['full'])){
+    await fresh('kishmish', true); CALM_DETAIL = mode === 'full'; render();
+    ok(`kishmish ${mode}: the time-correction card is inside the folded section, count 1, nothing outside it`, !!sec() && !sec().open && !!sec().querySelector('.tfix') && /ממתין לאימות · 1/.test(sec().textContent) && $n('.tfix') === 1 && !!$q('[data-act=tfix]').closest('.pend-fold'));
+  }
+  MODE = MODE0; PV_ASK_DOG = PV0; CALM_DETAIL = false;
 }
