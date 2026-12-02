@@ -38,3 +38,12 @@ corrupt it. Saving ≈ 30 min per release in the normal case, more when reruns w
 ## Remaining bottleneck
 Starting a fresh Chrome per page (~1 s system time each). Reusing one browser with a fresh context per page (via the
 DevTools protocol) would save most of it, but needs a CDP client and careful isolation; not done.
+
+## Release runs, 02.12 (measured during necessary release runs, no extra benchmark)
+
+| run | pages | ran | wall | conditions |
+|---|---|---|---|---|
+| Logic 33 full (old runner) | 672 | 672 | 2147 s | WORKERS=2, load-paused (avg load ~25) |
+| Logic 34 full (dedup + @dayonly) | 692 | 596 (52 night skips, 44 identical copies) | 1252 s | WORKERS=2, load-paused (avg 24.8, max 31.9, 247 samples) |
+
+−42 % wall with 20 more pages; 0 fail, 0 flaky. Per-day result reuse does not help a release run with a new page (0 reused); it helps reruns the same day (smoke rerun: 35/35 reused, 0 s).
