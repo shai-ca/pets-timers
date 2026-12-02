@@ -1056,6 +1056,9 @@
   .h-row.old .h-icb{background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
   .h-row.h-one{grid-template-columns:minmax(0,1fr)}
   .cbowl{color:var(--muted);font-style:italic}
+  .cdoor{color:var(--muted)}
+  .pt.scam,.rtot .scam i{background:repeating-linear-gradient(135deg,var(--c-sleep) 0 3px,transparent 3px 5px)} .rtot .own i{background:var(--c-sleep)}
+  .sleepsum .ss-k{font-size:14px;margin:2px 0 4px} .sleepsum small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
   .h-info{width:100%}
   .h-pair{display:flex;gap:6px} .h-pair .h-btn{min-width:56px;padding:0 10px}
   .h-eyebrow{display:block;font-size:13px;color:var(--muted);line-height:1.2}
@@ -1363,7 +1366,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 31;
+const LOGIC_VERSION = 32;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -1556,6 +1559,8 @@ const MOVE_FRESH = 3*60000;
 let CAM_PRES = [];    // CAM 3 gravel presence, from the camera document (declared early, like CAM_MOVES)
 let CAM_MOVES = [];   // [{from, to}] — filled from the camera document
 let CAM_PEN = [], CAM_BOWL = [];   // LOGIC 31: CAM2 pen stays / bowl sessions (display only)
+let CAM_CPRES = [], CAM_DOORNOW = null, CAM_SLEEPW = [];
+const CPRES_FRESH = 15*60000;   // an open crate interval is rewritten at least every 10 min   // LOGIC 32: crate intervals, the crate door now, SLEEP's retrospective windows (display only)
 const camMoves = p => p === 'kishmish' ? CAM_MOVES : [];   // CAM1 sees only her crate
 const SLEEP_PIECE = 5*60000;
 // Retries: a crate stay counts as one when it began within `gap` of a "לא עשתה" and lasted at most `max`;
@@ -2499,7 +2504,7 @@ let fb = null;   // { auth, signIn(), signOut() } once Firebase has loaded
     signInPopup: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),   // fallback offered on the lock screen
     signOut: () => A.signOut(auth),
     // the shared camera card only (camera/latest, camera/status): its own listener, opened while the card is on screen
-    camDoc: (name, onData, onErr) => F.onSnapshot(F.doc(store, 'camera', name), {}, snap => onData(snap.exists() ? snap.data() : null, snap.metadata.fromCache), onErr),
+    camDoc: (name, onData, onErr, meta) => F.onSnapshot(F.doc(store, 'camera', name), meta ? {includeMetadataChanges:true} : {}, snap => onData(snap.exists() ? snap.data() : null, snap.metadata.fromCache), onErr),   // meta: also hear the server confirming an unchanged cached copy
     camGet: name => F.getDocFromServer(F.doc(store, 'camera', name)).then(s => s.exists() ? s.data() : null),
     camMerge: (name, data) => F.setDoc(F.doc(store, 'camera', name), data, { merge: true }),   // camera/feedback only (decisions)
     // camera/snapshot_request only ({requested_at, by}, CAMERA-API §16): a production write, refused outside live mode
@@ -3870,14 +3875,31 @@ function listOutsideAt(p){
   }
   return at;
 }
+// LOGIC 32 (CAMERA 02.12): the crate door as the camera sees it — one quiet experimental line, display only (the door
+// questions, sessions, visits and sleep never read it). UNKNOWN now: the last confident reading with its own time.
+const DOOR_WORD = {open: 'פתוחה', closed: 'סגורה'}, DOOR_KEEP = 12*3600000;
+function camDoorLine(p, now = Date.now()){
+  const d = p === CAMJ_P ? CAM_DOORNOW : null; if(!d) return '';
+  const at = t => `<bdi dir="ltr">${clock(t)}</bdi>`;
+  if(d.state !== 'unknown' && now - d.t <= DOOR_KEEP) return `<span class="cdoor">דלת ${DOOR_WORD[d.state]} · לפי המצלמה, ${at(d.t)} · ניסיוני</span>`;
+  if(d.last && now - d.last.t <= DOOR_KEEP) return `<span class="cdoor">דלת: לא ידוע עכשיו · נראתה ${DOOR_WORD[d.last.state]} ב־${at(d.last.t)} · ניסיוני</span>`;
+  return '';
+}
 function camCrateNow(p){
   if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
-  const S = V[p], now = Date.now(); if((S.crate || {}).start || (S.sleep || {}).start) return null;
-  const st = CAMS.status, cn = st && st.crate_now;
-  if(!cn || !camjCamOk() || typeof cn.capture_ts !== 'number' || cn.capture_ts > now || now - cn.capture_ts > 5*60000 || (cn.status !== 'positive' && cn.status !== 'uncertain')) return null;
-  const last = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && !camjCtx(e) && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs).pop();
-  if(!last || last.kind !== 'crate_entry' || (camjDec(last.event_id) && camjDec(last.event_id).d === 'rejected') || !(last.ts > listOutsideAt(p))) return null;
-  return { since: last.ts, fresh: cn.status === 'positive' };
+  // LOGIC 32 (owner 02.12, 12:04 screen): a sleep says nothing about WHERE she is — a running sleep no longer hides the camera's
+  // crate occupancy (it did, so her logged 10:23 sleep left the crate row at "exited 7 h ago" while CAM1 saw her inside)
+  const S = V[p], now = Date.now(); if((S.crate || {}).start) return null;
+  const st = CAMS.status, cn = st && st.crate_now, out = listOutsideAt(p);
+  const cnFresh = !!cn && camjCamOk() && typeof cn.capture_ts === 'number' && cn.capture_ts <= now && now - cn.capture_ts <= 5*60000;
+  if(cnFresh && (cn.status === 'positive' || cn.status === 'uncertain')){
+    const last = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && !camjCtx(e) && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs).pop();
+    if(last && last.kind === 'crate_entry' && !(camjDec(last.event_id) && camjDec(last.event_id).d === 'rejected') && last.ts > out) return { since: last.ts, fresh: cn.status === 'positive' };
+  }
+  // LOGIC 32: CAMERA's open crate interval (minute grid, certain, fresh) when no live entry qualifies — never against a fresh empty reading
+  if(cnFresh && cn.status === 'negative') return null;
+  const iv = CAM_CPRES.filter(x => x.open && !x.unc && now - x.to <= CPRES_FRESH && x.from > out).pop();
+  return iv ? { since: iv.from, fresh: !!(cnFresh && cn.status === 'positive'), grid: true } : null;
 }
 function currentState(p){
   const mk = (state, basis, since, x) => ({state, basis, since: since || 0, conflicts: [], occ: null, awake: null, ...(x || {})});
@@ -3888,7 +3910,8 @@ function currentState(p){
   const entry = (k, t) => state.log.find(e => e.p===p && e.k===k && e.t===t && e.end == null);
   if(sl.start && !sl.quiet){
     const e = !sl.assumed && entry('sleep', sl.start);
-    const r = mk('asleep', sl.assumed ? (sl.cam ? 'camera-unconfirmed' : 'inferred') : e && e.cam ? 'camera-confirmed' : 'logged', sl.start, {occ: cr.start ? 'in' : null, su: !sl.assumed && sleepSU(p)});
+    const here = !cr.start ? camCrateNow(p) : null;   // LOGIC 32: where she sleeps, from the camera when the list has no stay (sleep unchanged)
+    const r = mk('asleep', sl.assumed ? (sl.cam ? 'camera-unconfirmed' : 'inferred') : e && e.cam ? 'camera-confirmed' : 'logged', sl.start, {occ: cr.start || here ? 'in' : null, su: !sl.assumed && sleepSU(p), ...(here ? {occSince: here.since, occBasis: 'camera-unconfirmed'} : {})});
     const x = cam && camExitAfter(Math.max(sl.start, cr.start || 0)), neg = cr.start && rd && rd.occ === 'out' && rd.t > sl.start;
     if(x) r.conflicts.push({src:'camera', state:'out', t:x.ts, conf: x.source === 'owner_label'}); else if(neg) r.conflicts.push({src:'camera', state:'out', t:rd.t});
     // an unconfirmed sleep (the app's assumption / a camera estimate) against the camera seeing her elsewhere: unknown
@@ -4154,26 +4177,31 @@ function camPlaces(p, now = Date.now()){
   for(const s of camjStays(now)){ if(s.wide || camjCtx(s.e) || (s.x && camjCtx(s.x))) continue;
     const o = camjOutAfter(s.from), to = s.to != null ? s.to : Math.min(now, o ? o.t : now); if(to > s.from) out.push([s.from, to, 'lcrate']); }
   for(const x of CAM_PEN){ const to = x.open ? Math.min(now, Math.max(x.to, x.from)) : x.to; if(to > x.from) out.push([x.from, to, 'lpen']); }
+  // LOGIC 32: CAMERA's crate intervals (minute grid). An open one reaches now only while it is fresh (it is rewritten at
+  // least every 10 min); otherwise it ends at its last minute. Gaps stay unknown.
+  for(const x of CAM_CPRES){ const to = x.open && now - x.to <= CPRES_FRESH ? now : Math.min(x.to, now); if(to > x.from) out.push([x.from, to, 'lcrate', x.unc]); }
   return out;
 }
 function dayAxes(p, a, b){
   const now = Date.now(); b = Math.min(b, now);
-  const empty = {segs:[], tot:{}}; if(b <= a) return {loc: empty, beh: empty, cam: [], camPlaced: 0, camBy: {}};
+  const empty = {segs:[], tot:{}}; if(b <= a) return {loc: empty, beh: empty, cam: [], camPlaced: 0, camBy: {}, camUnc: {}};
   const inn = (L, t) => L.some(([x, y]) => x <= t && t < y), span = e => [e.t, e.end == null ? now : e.end];
   const places = state.log.filter(e => e.p === p && LOC_KIND[e.k] && !isTU(e) && (e.end != null || (V[p][e.k] && V[p][e.k].start === e.t))).map(e => [...span(e), LOC_KIND[e.k], e.t, true]);
   const cam = camGravel(p, a, b);
   for(const x of cam) if(x.mine) places.push([x.from, x.to, 'lgravel', x.from, false]);
-  for(const [x, y, k] of camPlaces(p, now)) if(y > a && x < b) places.push([x, y, k, x, false]);
-  const placeAt = m => { let best = null; for(const q of places) if(q[0] <= m && m < q[1] && (!best || q[3] > best[3] || (q[3] === best[3] && q[4]))) best = q; return best; };
+  for(const [x, y, k, u] of camPlaces(p, now)) if(y > a && x < b) places.push([x, y, k, x, false, !!u]);
+  // LOGIC 32: her journal wins any overlap with a camera interval (the camera only fills what the list leaves open); within one source, the later-begun place wins
+  const placeAt = m => { let best = null; for(const q of places) if(q[0] <= m && m < q[1] && (!best || (q[4] && !best[4]) || (q[4] === best[4] && (q[3] > best[3])))) best = q; return best; };
   const loc = splitAxis(a, b, m => { const q = placeAt(m); return q ? q[2] : 'unk'; })(places);
   // gravel time that only CAM 3 places (named apart from what her entries say)
   const camOnly = splitAxis(a, b, m => { const q = placeAt(m); return q && !q[4] && q[2] === 'lgravel' ? 'cam' : 'x'; })(places).tot.cam || 0;
   const camBy = splitAxis(a, b, m => { const q = placeAt(m); return q && !q[4] ? q[2] : 'x'; })(places).tot;   // LOGIC 31: crate / pen time only the camera placed
+  const camUnc = splitAxis(a, b, m => { const q = placeAt(m); return q && !q[4] && q[5] ? q[2] : 'x'; })(places).tot;   // LOGIC 32: of that, uncertain / IR
   const live = V[p].spans.filter(x => x.t <= now), marked = live.filter(x => !x.assumed).map(span), guessed = live.filter(x => x.assumed).map(span);
   const moves = camMoves(p).map(x => [x.from, x.to]), quiet = quietAwakeIvs(p), aw = PETS[p].cycle ? awakeIvs(p, a, b) : [];
   const seen = aw.filter(x => x.k === 'seen' && !camMoves(p).some(mv => mv.from === x.at)).map(x => [x.a, x.b]), inf = aw.filter(x => x.k === 'inf').map(x => [x.a, x.b]);
   const beh = splitAxis(a, b, m => inn(marked, m) ? 'sleep' : inn(moves, m) ? 'active' : inn(guessed, m) ? 'sleepe' : inn(quiet, m) ? 'quiet' : inn(seen, m) ? 'awake' : inn(inf, m) ? 'awakee' : 'unk')(marked.concat(guessed, moves, quiet, seen, inf));
-  return {loc, beh, cam, camPlaced: camOnly, camBy};
+  return {loc, beh, cam, camPlaced: camOnly, camBy, camUnc};
 }
 // whole minutes that add up exactly: each part rounded down, the minutes left over given to the largest remainders
 function exactMins(tot, keys, spanMs){
@@ -4249,6 +4277,49 @@ function partsBar(p, a, b, dp, hint){
   }).join('');
   return `<div class="pbar" dir="ltr"><div class="pb">${bar}</div><div class="pm">${mk}</div><div class="ptip" dir="rtl">${hint ? PBAR_HINT : ''}</div></div>`;
 }
+// LOGIC 32 (owner 02.12): one clean sleep summary for a day — last night (20:00 → 08:00, SLEEP's window) and the day's
+// naps (08:00 → 20:00). Every minute is ONE of: confirmed (her journal sleep entries), camera (SLEEP's retrospective
+// reconstruction, not confirmed, only where the journal has no sleep), estimated (the app's own crate estimates), awake
+// (documented / inferred), unknown — so the parts add up exactly and nothing is counted twice. Read only: no entry, no
+// model input, no wake-by / timer / forecast reads it. The camera layer is shown only from a window built ≤ 36 h ago.
+const SLEEPW_FRESH = 36*3600000, SS_GAP = 5*60000;
+const SS_NAME = {own: 'שינה שנרשמה', scam: 'שינה לפי המצלמה, לא אושר', sleepe: 'שינה משוערת', outi: 'ערה', unk: 'לא ידוע'};
+function sleepSumParts(p, a, b, now = Date.now()){
+  b = Math.min(b, now); if(b <= a) return null;
+  const sp = V[p].spans.filter(x => x.t <= now), iv = L => L.map(x => [x.t, x.end == null ? now : x.end]).filter(([x, y]) => x < b && y > a);
+  const own = iv(sp.filter(x => !x.assumed)), est = iv(sp.filter(x => x.assumed));
+  const W = CAM_SLEEPW.filter(w => now - w.built <= SLEEPW_FRESH && w.a < b && w.b > a);
+  const cam = W.flatMap(w => w.eps.filter(e => e.basis !== 'owner').map(e => [Math.max(e.on0, w.a), Math.min(e.last, w.b)])).filter(([x, y]) => y > x);
+  const aw = awakeIvs(p, a, b).map(x => [x.a, x.b]), inn = (L, m) => L.some(([x, y]) => x <= m && m < y);
+  const ax = splitAxis(a, b, m => inn(own, m) ? 'own' : inn(cam, m) ? 'scam' : inn(est, m) ? 'sleepe' : inn(aw, m) ? 'outi' : 'unk')(own.concat(cam, est, aw));
+  // sleep runs: consecutive sleep parts, a break under SS_GAP does not split a run
+  const runs = []; for(const g of ax.segs){ const sl = g.k === 'own' || g.k === 'scam' || g.k === 'sleepe', r = runs[runs.length - 1];
+    if(!sl) continue; if(r && g.a - r.b < SS_GAP) { r.b = g.b; r.k.add(g.k); } else runs.push({a: g.a, b: g.b, k: new Set([g.k])}); }
+  return {a, b, ax, runs, win: W};
+}
+function sleepSumHTML(p, d0){
+  if(!PETS[p] || !PETS[p].cycle) return '';
+  const now = Date.now(), na = d0 - 4*3600000, nb = d0 + 8*3600000, db = d0 + 20*3600000;
+  if(na >= now) return '';
+  const N = sleepSumParts(p, na, nb, now), D = nb < now ? sleepSumParts(p, nb, db, now) : null, all = sleepSumParts(p, na, db, now);
+  const keys = Object.keys(SS_NAME), mins = (X, k) => X ? exactMins(X.ax.tot, keys, X.b - X.a).min[k] || 0 : 0;
+  const slept = X => mins(X, 'own') + mins(X, 'scam') + mins(X, 'sleepe');
+  const at = t => `<bdi dir="ltr">${clock(t)}</bdi>`, long = X => X && X.runs.length ? X.runs.reduce((m, r) => r.b - r.a > m.b - m.a ? r : m) : null;
+  const unconf = r => r && [...r.k].some(k => k !== 'own');
+  const nl = long(N), wakes = N ? Math.max(0, N.runs.length - 1) : 0, sw = N && N.win.find(w => w.win === 'night');
+  const naps = D ? D.runs : [], napMin = naps.reduce((m, r) => m + Math.round((r.b - r.a) / 60000), 0);
+  const tot = (X) => `<div class="rtot ssum">${keys.filter(k => mins(X, k) > 0).map(k => `<div class="${k}"><span><i></i>${SS_NAME[k]}</span><b>${minHM(mins(X, k))}</b></div>`).join('')}</div>`;
+  const bar = all.ax.segs.map(g => `<span class="pt ${g.k === 'own' ? 'sleep' : g.k}" style="left:${((g.a - all.a) / (db - na) * 100).toFixed(2)}%;width:${((g.b - g.a) / (db - na) * 100).toFixed(2)}%" data-tip="${SS_NAME[g.k]} ${clock(g.a)}–${g.b >= now - 1000 ? 'עכשיו' : clock(g.b)} · ${words(g.b - g.a)}"></span>`).join('');
+  const ticks = [20, 0, 4, 8, 12, 16].map((h, i) => `<span style="left:${(i * 4 / 24 * 100).toFixed(2)}%">${pad(h)}</span>`).join('');
+  const camNote = sw ? `<small>שחזור המצלמה ללילה: סך שינה ${sw.lo === sw.hi ? sw.lo : sw.lo + '–' + sw.hi} דק׳, מהן ${sw.clo === sw.chi ? sw.clo : sw.clo + '–' + sw.chi} דק׳ בלי רישום (לא אושר)${sw.wakes != null ? ` · ${sw.wakes} התעוררויות לפי המצלמה` : ''}</small>` : '';
+  return `<div class="card ribbon sleepsum">
+    <div class="rb-h"><b>שינה</b><small>מ־20:00 בערב הקודם עד ${db > now ? 'עכשיו' : '20:00'}</small></div>
+    <div class="rb-s">הלילה (20:00–08:00)</div>
+    ${N ? `<div class="ss-k"><b>${minHM(slept(N))}</b> שינה${mins(N, 'own') && mins(N, 'own') < slept(N) ? ` · מתוכן ${minHM(mins(N, 'own'))} נרשמה` : ''}${N.runs.length ? ` · ${wakes === 0 ? 'בלי התעוררות מתועדת' : wakes === 1 ? 'התעוררות אחת' : wakes + ' התעוררויות'}` : ''}${nl ? ` · הרצף הארוך ${minHM(Math.round((nl.b - nl.a) / 60000))} (${at(nl.a)}–${at(nl.b)}${unconf(nl) ? ', כולל לא מאושר' : ''})` : ''}</div>${tot(N)}${camNote}` : ''}
+    ${D ? `<div class="rb-s">ביום (08:00–20:00)</div><div class="ss-k">${naps.length ? `<b>${naps.length === 1 ? 'תנומה אחת' : naps.length + ' תנומות'}</b> · ${minHM(napMin)} סך הכול${naps.some(unconf) ? ' · כולל לא מאושר' : ''}` : 'לא נרשמה תנומה'}</div>${tot(D)}` : ''}
+    <div class="pbar locbar" dir="ltr"><div class="pb">${bar}</div></div><div class="ticks" dir="ltr">${ticks}</div>
+    <div class="rlg rlg2"><span>״לפי המצלמה״ ו״משוער״ אינם רישום שלך ולא נכנסים לחישובים של ההתראות. ״לא ידוע״ לא נספר כשינה ולא כערות.</span></div></div>`;
+}
 function ribbonHTML(p){
   const now = Date.now(), a = sod(now).getTime(), all = now - a;
   if(all < 60000) return '';
@@ -4262,7 +4333,7 @@ function ribbonHTML(p){
   return `<div class="card ribbon">
     <div class="rb-h"><b>היום במבט אחד</b><small>מ־00:00 עד עכשיו · בכל חלק הסך: <bdi dir="ltr">${minHM(Math.round(all / 60000))}</bdi></small></div>
     <div class="rb-s">איפה הייתה</div>
-    ${totals('rloc', LOC, ax.loc, { ...(ax.camPlaced >= 60000 ? {lgravel: `מתוכם ${hmm(ax.camPlaced)} לפי CAM3`} : {}), ...((ax.camBy.lcrate || 0) >= 60000 ? {lcrate: `מתוכם ${hmm(ax.camBy.lcrate)} לפי המצלמה`} : {}), ...((ax.camBy.lpen || 0) >= 60000 ? {lpen: `מתוכם ${hmm(ax.camBy.lpen)} לפי המצלמה`} : {}) })}
+    ${totals('rloc', LOC, ax.loc, { ...(ax.camPlaced >= 60000 ? {lgravel: `מתוכם ${hmm(ax.camPlaced)} לפי CAM3`} : {}), ...((ax.camBy.lcrate || 0) >= 60000 ? {lcrate: `מתוכם ${hmm(ax.camBy.lcrate)} לפי המצלמה${(ax.camUnc.lcrate || 0) >= 60000 ? ` (${hmm(ax.camUnc.lcrate)} לא ודאי)` : ''}`} : {}), ...((ax.camBy.lpen || 0) >= 60000 ? {lpen: `מתוכם ${hmm(ax.camBy.lpen)} לפי המצלמה`} : {}) })}
     <div class="pbar locbar" dir="ltr"><div class="pb">${ax.loc.segs.map(s => `<span class="pt ${s.k}" style="left:${((s.a - a) / all * 100).toFixed(2)}%;width:${((s.b - s.a) / all * 100).toFixed(2)}%" data-tip="${LOC[s.k]} ${clock(s.a)}–${s.b >= now - 1000 ? 'עכשיו' : clock(s.b)} · ${words(s.b - s.a)}"></span>`).join('')}</div>${unid.length ? `<div class="camlane">${unid.map(x => { const f = Math.max(a, x.from); return `<span style="left:${((f - a) / all * 100).toFixed(2)}%;width:${(Math.max(0, Math.min(now, x.to) - f) / all * 100).toFixed(2)}%" data-tip="CAM3: כלב בחצץ, לא זוהה ${clock(x.from)}–${clock(x.to)}"></span>`; }).join('')}</div>` : ''}<div class="ptip" dir="rtl"></div></div>
     ${unid.length ? `<small class="camnote">CAM3 ראה כלב בחצץ ${unid.length === 1 ? 'פעם אחת' : unid.length + ' פעמים'} בלי לזהות איזה: מסומן בקו מתחת לפס, ולא נכלל בסכומים.</small>` : ''}
     <div class="rb-s">מה עשתה</div>
@@ -4632,6 +4703,7 @@ const CAMJ = { ev: [], cov: [], doors: [], ready: false, unsub: null, unsubF: nu
 // LOGIC 31 (owner 02.12, "a question flashes on refresh"): the camera's events / suggestions are taken in only once her
 // answers (camera/feedback, from the server — or no access to it) are here, so an answered item is never asked for a moment.
 const camjAnsIn = () => CAMJ.fbIn || MODE !== 'live';
+let CAMJ_FB_WAIT = 8000;   // LOGIC 32: offline / no server confirmation: the cached answers are taken in after this
 // The camera has the final word on times (owner, 26.11): manual logging is often late, so a manual entry up to
 // CAMJ_LATE after the camera's time (or CAMJ_MATCH before it) is the same event, and takes the camera's time.
 const CAMJ_LATE = 30*60000;
@@ -4686,7 +4758,18 @@ function camjValid(d){
     .map(e => ({k: e.kind === 'eating_seen' ? 'food' : 'water', from: e.lo, to: e.hi, open: e.open === true, ir: e.ir === true, id: String(e.event_id).slice(0, 100)})).sort((a, b) => a.from - b.from) : [];
   const cov = d && Array.isArray(d.coverage) ? d.coverage.filter(r => r && num(r.from) && num(r.to) && r.from <= r.to).map(r => [r.from, r.to]) : [];
   const doors = d && Array.isArray(d.door_spans) ? d.door_spans.filter(r => r && num(r.from) && num(r.to) && r.from <= r.to && (r.value === 'open' || r.value === 'closed')).map(r => ({ from: r.from, to: r.to, value: r.value })) : [];
-  return { ev, cov, doors, moves, pres, pen, bowl };
+  // LOGIC 32 (CAMERA 02.12 12:15): crate intervals reconstructed from the minute grid; gaps are UNKNOWN, never "out"
+  const cpres = d && Array.isArray(d.events) ? d.events.filter(e => e && (e.test !== true || CAMJ_TEST_OK) && e.kind === 'crate_presence' && e.status !== 'retracted' && e.dog === 'kishmish' && num(e.lo) && num(e.hi) && e.hi > e.lo && e.hi - e.lo <= 26*3600000)
+    .map(e => ({from: e.lo, to: e.hi, open: e.open === true, unc: e.uncertain === true || e.conf !== 'high' || e.ir === true, ir: e.ir === true, id: String(e.event_id).slice(0, 100)})).sort((a, b) => a.from - b.from) : [];
+  // the crate door now (display only; never read by the door / session / sleep logic)
+  const dr = d && Array.isArray(d.events) ? d.events.find(e => e && e.kind === 'crate_door' && e.event_id === 'door_now' && e.status !== 'retracted') : null, DS = {OPEN: 'open', CLOSED: 'closed'};
+  const lr = dr && dr.last_reliable && DS[dr.last_reliable.state] && num(dr.last_reliable.observed_at) ? {state: DS[dr.last_reliable.state], t: dr.last_reliable.observed_at} : null;
+  const door = dr && num(dr.observed_at) ? {state: DS[dr.state] || 'unknown', t: dr.observed_at, ir: dr.ir === true, last: lr} : null;
+  // SLEEP's retrospective windows (sleep-reconstruction/1, carried by CAMERA): display only, never an entry or a model input
+  const sleepw = d && Array.isArray(d.events) ? d.events.filter(e => e && e.kind === 'sleep_window' && e.status !== 'retracted' && e.dog === 'kishmish' && (e.win === 'night' || e.win === 'day') && num(e.start_ms) && num(e.end_ms) && e.end_ms > e.start_ms && num(e.built_at) && num(e.total_lo) && num(e.total_hi))
+    .map(e => ({win: e.win, date: String(e.date || ''), a: e.start_ms, b: e.end_ms, built: e.built_at, lo: e.total_lo, hi: e.total_hi, own: num(e.owner_min) ? e.owner_min : 0, clo: num(e.cam_lo) ? e.cam_lo : 0, chi: num(e.cam_hi) ? e.cam_hi : 0, unk: num(e.unknown_min) ? e.unknown_min : null, wakes: num(e.awakenings) ? e.awakenings : null, cov: num(e.coverage) ? e.coverage : null,
+      eps: (Array.isArray(e.eps) ? e.eps : []).filter(x => Array.isArray(x) && num(x[0]) && num(x[2])).map(x => ({on0: x[0], on1: num(x[1]) ? x[1] : x[0], last: x[2], by: num(x[3]) ? x[3] : null, lo: num(x[4]) ? x[4] : 0, hi: num(x[5]) ? x[5] : 0, basis: String(x[6] || '')}))})) : [];
+  return { ev, cov, doors, moves, pres, pen, bowl, cpres, door, sleepw };
 }
 const CAMJ_KIND = { crate_entry: 'כניסה לכלוב', crate_exit: 'יציאה מהכלוב', sleep_onset: 'נרדמה', sleep_wake: 'התעוררה', food_seen: 'אכלה', water_seen: 'שתתה' };
 let CAMJ_HIDE = null;   // §18: one event's answer hidden while asking whether it would be pending without it
@@ -5209,7 +5292,7 @@ function camjTakeS(){
 function camjAnsReady(){   // her answers are in (or cannot be read): take in what the camera already sent
   if(CAMJ.fbIn) return; CAMJ.fbIn = true;
   if(CAMJ.rawS !== undefined) camjTakeS();
-  if(CAMJ.rawE !== undefined){ const d = CAMJ.rawE, v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint(); }
+  if(CAMJ.rawE !== undefined){ const d = CAMJ.rawE, v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint(); }
 }
 function camjMerge(){ CAMJ.ev = CAMJ.ev0.concat(CAMJ.sev).filter(camjFlag); }   // the feature flags decide what exists at all
 function camjSub(){
@@ -5221,7 +5304,7 @@ function camjSub(){
   if(!CAMJ.unsub) CAMJ.unsub = fb.camDoc(camjDoc(), (d, cache) => {
     if(!cache) camsUse(JSON.stringify(d || {}).length);
     CAMJ.rawE = d; if(!camjAnsIn()) return;
-    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
+    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
   }, e => { CAMJ.retryAt = Date.now() + (e && e.code === 'permission-denied' ? 3600000 : 60000); if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } });
   // camera/status (~400 B, <= 1/min) is a STATE input (owner, 30.11 20:32: the card showed "in the crate" while the state,
   // routine and timers kept the list's "out"): its own listener whenever signed in and visible — not tied to the picture
@@ -5232,7 +5315,11 @@ function camjSub(){
     if(camsStateKey(prev) !== camsStateKey(CAMS.status)){ setState(state); camjLast = ''; }
     camsPaint(); camjPaint();
   }, () => { CAMJ.unsubT = () => {}; });
-  if(!CAMJ.unsubF && MODE === 'live') CAMJ.unsubF = fb.camDoc('feedback', (d, cache) => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; if(!cache) camjAnsReady(); camjPaint(); }, () => { CAMJ.unsubF = () => {}; camjAnsReady(); });   // no access yet: decisions stay on this device
+  // LOGIC 32 (fix of 31's start-up gate): with the persistent cache, an UNCHANGED feedback doc never sent a second (server)
+  // snapshot, so the gate stayed shut on her phone — no camera crate / pen time, no camera crate status, no questions. Now the
+  // listener also hears the server's confirmation (includeMetadataChanges), and an offline phone takes its cached answers
+  // in after CAMJ_FB_WAIT.
+  if(!CAMJ.unsubF && MODE === 'live'){ CAMJ.unsubF = fb.camDoc('feedback', (d, cache) => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; if(!cache) camjAnsReady(); else if(!CAMJ.fbT) CAMJ.fbT = setTimeout(camjAnsReady, CAMJ_FB_WAIT); camjPaint(); }, () => { CAMJ.unsubF = () => {}; camjAnsReady(); }, true); }   // no access yet: decisions stay on this device
 }
 // what in camera/status can change the state (not checked_at alone: the freshness is re-read by the minute tick)
 function camsStateKey(st){ const cn = st && st.crate_now; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value].join('|') : ''; }
@@ -7270,7 +7357,12 @@ function hmCrate(p){
   if(d.start){
     lbl = 'בכלוב כבר'; val = `<span data-words="${d.start}">${words(now - d.start)}</span>`;
     det.push(`מ־${hmTime(d.start)}`); if(crateOver(p)) det.push(`<b class="h-warn">יותר מ${words(CRATE_MAX)}</b>`); det.push(crateAwakeNote(p));
+  } else if(camCrateNow(p)){   // LOGIC 32: the camera has her in the crate and nothing is recorded yet — the same reading as the full card
+    const here = camCrateNow(p);
+    lbl = 'לפי המצלמה: כנראה בכלוב'; val = here.grid ? `מ־בערך ${hmTime(here.since)}` : `כניסה שזוהתה ב־${hmTime(here.since)}`;
+    det.push(`זיהוי מצלמה · לא אושר, לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}`);
   } else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
+  det.push(camDoorLine(p));
   const door = doorBtnHTML(p, !!d.start);
   const extra = d.start ? `<div class="incr"><span>קיבלה בכלוב:</span><button class="btn" data-act="play" data-k="kong">${PLAY.kong}</button><button class="btn" data-act="play" data-k="lick">${PLAY.lick}</button><button class="btn" data-act="crfood">ארוחה</button>${door}</div>` : door ? `<div class="incr">${door}</div>` : '';
   return hmRow('crate', lbl, val, det, hmBtn('dur', 'crate', d.start ? ITEMS.crate.stop : ITEMS.crate.start), extra, 'crate');
@@ -7415,7 +7507,7 @@ function durRead(pet, k){
     if(here && k === 'crate'){   // not a running timer: nothing is recorded until the question is answered
       lbl = 'לפי המצלמה: כנראה בכלוב'; kind = 'unk';
       big = `<div class="big txt"><bdi dir="ltr">${clock(here.since)}</bdi></div>`;
-      sub = `כניסה שזוהתה · לא אושר, לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>` : ''}`;
+      sub = `${here.grid ? 'בערך, לפי שחזור המצלמה' : 'כניסה שזוהתה'} · לא אושר, לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>` : ''}`;
     } else if(live && k === 'sleep' && sleepSU(pet)){
       lbl = `<span class="dot"></span>${it.live}`; kind = 'unk';
       big = `<div class="big txt">לא ידוע ממתי</div>`;
@@ -7446,6 +7538,7 @@ function durRead(pet, k){
       big = `<div class="big txt">${words(d.lastEnd-d.lastStart)}</div>`;
       sub = `לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>`;
     } else { lbl = it.lbl; big = `<div class="big none">–</div>`; sub = 'עוד לא נרשם'; }
+  if(k === 'crate'){ const dl = camDoorLine(pet); if(dl) sub = (sub ? sub + '<br>' : '') + dl; }   // LOGIC 32: the camera's door, one quiet line
   return { lbl, big, sub, kind, gap };
 }
 function renderView(){
@@ -8263,7 +8356,13 @@ function timelineHTML(p, from, to, F){   // F: only this kind (optional)
     for(const k of bands){
       const spans = (k === 'sleep' ? V[p].spans.filter(e => e.t <= now).map(e => [e.t, e.end == null ? now : e.end, e.assumed]) : state.log.filter(e => e.p===p && e.k===k).map(e => [e.t, e.end == null ? now : e.end]))
         .filter(([x, y]) => y > a && x < b);
-      for(const [x, y, guess] of spans) m += `<i class="b ${k} ${guess ? 'guess' : ''}" style="left:${pct(x)}%;width:${Math.max(.5, pct(y)-pct(x)).toFixed(2)}%" title="${SUM_LBL[k]}${guess ? ' (משוער)' : ''} ${clock(x)}–${clock(y)}"></i>`;
+      // LOGIC 32: the camera's crate time beside the list's (only where the list has no stay; lighter, named as the camera's)
+      if(k === 'crate' && PETS[p].cycle) for(const [x0, y0] of camPlaces(p, now).filter(q => q[2] === 'lcrate')){
+        let parts = [[Math.max(x0, a), Math.min(y0, b)]];
+        for(const [x, y] of spans) parts = parts.flatMap(([u, v]) => y <= u || x >= v ? [[u, v]] : [[u, Math.min(v, x)], [Math.max(u, y), v]]).filter(([u, v]) => v - u >= 60000);
+        for(const [u, v] of parts) spans.push([u, v, 'cam']);
+      }
+      for(const [x, y, guess] of spans) m += `<i class="b ${k} ${guess ? 'guess' : ''}" style="left:${pct(x)}%;width:${Math.max(.5, pct(y)-pct(x)).toFixed(2)}%" title="${SUM_LBL[k]}${guess === 'cam' ? ' (לפי המצלמה, לא אושר)' : guess ? ' (משוער)' : ''} ${clock(x)}–${clock(y)}"></i>`;
     }
     state.log.forEach((e, i) => {
       if(e.p !== p || e.t < a || e.t >= b) return;
@@ -8470,6 +8569,7 @@ function renderSummary(){
         `<div class="tile"><div class="ic">${ico('pill')}</div><b class="t">${m[s] ? 'ניתנה ב־'+clock(m[s]) : offDay ? 'בהפסקה' : 'לא ניתנה'}</b><span>תרופת ${l}${m[s] ? byOf(pet,'med_'+s,m[s]) : ''}</span></div>`).join('')) + `</div>`;
   }
 
+  if(P.cycle && !F && sumMode === 'day') h += sleepSumHTML(pet, from);   // LOGIC 32: last night + the day's naps
   if(sumMode !== 'month') h += timelineHTML(pet, from, to, F);
   if(P.cycle && (!F || F === 'pee')) h += successHTML(pet, from, to, multi);
   if(P.cycle && !F) h += placesHTML(pet, from, to);

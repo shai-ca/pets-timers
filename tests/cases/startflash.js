@@ -51,6 +51,20 @@
     seed([{ ...K0, k: 'pee', t: T - 3*HOUR, w: 'gravel' }]); serverSeen = true; render(); await wait(3); await new Promise(r => setTimeout(r, 30)); await wait(2);
     await give('events', { ...EV, events: [E('ce_z', 'crate_entry', T - 20*MIN)] }, false);
     ok('answers unreadable (refused): the camera is taken in as before ' + JSON.stringify({ calls, mode: MODE, fbIn: CAMJ.fbIn, ready: CAMJ.ready, subs: Object.keys(subs), ev: CAMJ.ev.map(e => e.event_id), asked: asked() }), CAMJ.fbIn && CAMJ.ready && asked().includes('ce_z'));
+    // LOGIC 32: her phone — the cached answers equal the server's, so no server snapshot ever comes. The feedback listener now
+    // asks for the server's confirmation (includeMetadataChanges), and without one the cached answers are taken in after
+    // CAMJ_FB_WAIT — never the camera's events before her answers, never a gate that stays shut.
+    reset('shai', 'kishmish'); CAMJ.fbIn = false; for(const k of Object.keys(subs)) delete subs[k];
+    const meta = {}; fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on, err, m) => { meta[n] = !!m; subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
+    CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = CAMJ.unsubT = null; CAMJ.ev0 = []; CAMJ.ev = []; CAMJ.ready = false; CAMJ.rawE = CAMJ.rawS = undefined; CAMJ.fb = {}; CAMJ.fbT = null;
+    const W0 = CAMJ_FB_WAIT; CAMJ_FB_WAIT = 60;
+    seed([{ ...K0, k: 'pee', t: T - 3*HOUR, w: 'gravel' }]); serverSeen = true; pet = 'kishmish'; render(); await wait(3);
+    ok('the feedback listener asks for the server\'s confirmation of an unchanged copy', meta.feedback === true);
+    await give('events', { ...EV, events: [E('ce_c', 'crate_entry', T - 20*MIN)] }, false); await give('feedback', FB, true);
+    ok('cached answers only, just now: still waiting (no question yet)', !asked().length && !CAMJ.ready);
+    await new Promise(r => setTimeout(r, 120)); await wait(2); render(); await wait(2);
+    ok('no server snapshot ever came: after the short wait the camera is taken in with the cached answers', CAMJ.fbIn && CAMJ.ready && asked().includes('ce_c'));
+    CAMJ_FB_WAIT = W0;
     fb = null; done();
   } catch(e){ crashed(e); }
 })();
