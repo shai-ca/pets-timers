@@ -6,7 +6,7 @@
     if(!late){ ok('skipped (too close to midnight)', true); done(); return; }
     seed([{...K0, k:'pee', t: now - 200*MIN, w:'gravel'}]);
     tile('none').click();
-    ok('a retry: one gravel card, carrying the retry head, in the potty section at the top of the side column', !!retry('kishmish') && $n('.card.slim.gravel') === 1 && !!$q('#side > #sec-potty .card.gravel.retry .rt-head') && $n('.card.retry') === 1);
+    ok('a retry: one gravel card, carrying the retry head, at the top of the side column (Logic 35: above the photo)', !!retry('kishmish') && $n('.card.slim.gravel') === 1 && !!$q('#side > .card.gravel.retry .rt-head') && $n('.card.retry') === 1);
     $q('.card.retry [data-act=dur][data-k=gravel]').click();
     ok('"יצאנו לחצץ" during a retry: still one card — the head, the gravel clock, פיפי · קקי · לא עשתה and both ×', $n('.card.slim.gravel') === 1 && $n('.card.retry') === 1 && !!$q('.card.retry.on .rt-t, .card.retry.on [data-since]') && ['pee','poop','none'].every(k => !!$q(`.card.retry [data-act=pt][data-k=${k}]`)) && !!$q('.card.retry [data-act=rtstop]') && !!$q('.card.retry [data-act=dur][data-k=gravel]'));
     $q('.card.retry [data-act=pt][data-k=none]').click();

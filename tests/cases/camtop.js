@@ -30,9 +30,9 @@
     const sk = [...$q('#side').children].filter(vis);
     // release 6b: the alert cards and the three answers (`.nowtop`) come first; then the image block, above everything else
     const nt = $q('#side > .nowtop');
-    ok('the image block comes right after the alert cards and the top card', !!top && !!nt && sk.indexOf(top) === sk.indexOf(nt) + 1 && sk.slice(0, sk.indexOf(nt)).every(x => x.classList.contains('alertc')));
+    ok('the image block comes right after the alert cards and the top card', !!top && !!nt && sk.slice(sk.indexOf(nt) + 1, sk.indexOf(top)).every(x => x.classList.contains('gravel')) && sk.indexOf(top) > sk.indexOf(nt) &&   /* Logic 35: Kishmish's gravel card sits between the top card and the photo */ sk.slice(0, sk.indexOf(nt)).every(x => x.classList.contains('alertc')));
     ok('it is below the alert card and the top card, above the wheel and the tiles', !!top && !!$q('#side .card.alertc') && R(top).top >= R($q('#side .card.alertc')).bottom - 1 && R(top).top >= R(nt).bottom - 1 && R(top).bottom <= R($q('#side .card.cyc')).top + 1 && R(top).bottom <= R($q('#main')).top + 1);
-    ok('nothing above it on the page but the header, the alerts and the top card', !!top && [...document.querySelectorAll('#side .card, #main .card')].every(c => c.closest('.crtop') || c.closest('.nowtop') || c.classList.contains('alertc') || R(c).top >= R(top).bottom - 1));
+    ok('nothing above it on the page but the header, the alerts and the top card', !!top && [...document.querySelectorAll('#side .card, #main .card')].every(c => c.closest('.crtop') || c.closest('.nowtop') || c.classList.contains('alertc') || c.classList.contains('gravel') || R(c).top >= R(top).bottom - 1));
     ok('the image has real height, the full width of its block', !!img && R(img).height > 100 && R(img).width >= R(top).width - 24);
     ok('the line on the image (snapshot + IR) stays inside the image', !!o && inside(o, img) && o.textContent.includes('תמונה עדכנית מהמצלמה') && !!o.querySelector('.cam-ir'));
     ok('"תמונה חדשה" (pending) is in the block, under the image', !!l && inside(l, top) && R(l).top >= R(img).bottom - 1 && l.textContent.includes('מבקשת תמונה…'));

@@ -2,19 +2,19 @@
 (async function(){
   try {
     reset();
-    const now = Date.now(), late = now - midnight() > 400*MIN, K0 = { p:'kishmish' }, row = () => $q('#sec-potty .card.slim.gravel'), today = [midnight(), midnight() + 24*HOUR];
+    const now = Date.now(), late = now - midnight() > 400*MIN, K0 = { p:'kishmish' }, row = () => $q('#side .card.slim.gravel'), today = [midnight(), midnight() + 24*HOUR];
     if(!late){ ok('skipped (too close to midnight)', true); done(); return; }
     seed([{ ...K0, k:'crate', t: now - 200*MIN, end: now - 30*MIN }, { ...K0, k:'pee', t: now - 100*MIN, w:'gravel' }]);
-    ok('one card for the gravel, first in the group: start the clock, or just "nothing" — no second row for it', !!row() && $q('#sec-potty .card') === row() && row().textContent.includes('יוצאים לחצץ?') && [...row().querySelectorAll('button')].map(b => b.textContent).join() === 'יצאנו לחצץ,לא עשתה' && $n('#sec-potty [data-act=pt][data-k=none]') === 1 && !$q('#sec-potty').textContent.includes('יצאה לצרכים ולא עשתה כלום'));
+    ok('one card for the gravel, at the top of the side column (Logic 35, above the photo): start the clock, or just "nothing" — no second row for it', !!row() && row().textContent.includes('יוצאים לחצץ?') && [...row().querySelectorAll('button')].map(b => b.textContent).join() === 'יצאנו לחצץ,לא עשתה' && $n('.card.gravel [data-act=pt][data-k=none]') === 1 && !$q('#side .card.gravel').textContent.includes('יצאה לצרכים ולא עשתה כלום'));
     row().querySelector('button').click();
-    ok('while it runs, one card: פיפי · קקי · לא עשתה · סיום — and the separate "nothing" row steps aside', [...row().querySelectorAll('.rt-a button')].map(b => b.textContent).join() === 'פיפי,קקי,לא עשתה,סיום' && $n('#sec-potty [data-act=pt][data-k=none]') === 1 && row().textContent.includes('"לא עשתה" או "סיום" סוגרים'));
+    ok('while it runs, one card: פיפי · קקי · לא עשתה · סיום — and the separate "nothing" row steps aside', [...row().querySelectorAll('.rt-a button')].map(b => b.textContent).join() === 'פיפי,קקי,פיפי וקקי,לא עשתה,סיום' && $n('.card.gravel [data-act=pt][data-k=none]') === 1 && row().textContent.includes('"לא עשתה" או "סיום" סוגרים'));
     ok('tapping it starts a small timer; nothing else changes', !!K().gravel.start && row().classList.contains('on') && !!row().querySelector('[data-since]') && roundStarts('kishmish').length === 1 && !K().crate.start && !$q('.uni').textContent.includes('בחצץ'));
     logOf('kishmish', 'gravel')[0].t = now - 4*MIN; use(state); render();
-    tile('pee').click(); sh.querySelector('[data-w=gravel]').click();
+    tile('pee').click(); close();   // Logic 35: during a running outing the pee is logged at once, on the gravel
     const pee = logOf('kishmish', 'pee').pop();
     ok('a pee does NOT end the outing (a poop may follow); the pee knows how long it took; the card says what was logged', !!K().gravel.start && Math.abs(waitOf(pee) - 4*MIN) < 3000 && $q('.uni').textContent.includes('אחרי 4 דקות בחצץ') && row().classList.contains('on') && row().textContent.includes('נרשם: פיפי'));
     logOf('kishmish', 'gravel')[0].t = now - 6*MIN; use(state); render();
-    row().querySelector('[data-act=pt][data-k=poop]').click(); if(bg.classList.contains('show')) sh.querySelector('[data-w=gravel]').click(); close();
+    row().querySelector('[data-act=pt][data-k=poop]').click(); close();
     const pp = logOf('kishmish', 'poop').pop();
     ok('then a poop in the same outing: still running, both listed, the poop has its own wait', !!K().gravel.start && row().textContent.includes('נרשם: פיפי') && row().textContent.includes('קקי') && Math.abs(waitOf(pp) - 6*MIN) < 3000);
     row().querySelector('.gend').click();
@@ -34,7 +34,7 @@
     ok('an outing left running past an hour ends at its last result, not dropped', !K().gravel.start && logOf('kishmish', 'gravel')[0].end === now - 85*MIN);
     seed([{ ...K0, k:'gravel', t: now - 6*MIN }]); tapDur('kishmish', 'crate');
     ok('going into the crate stops it', !K().gravel.start);
-    seed([{ ...K0, k:'gravel', t: now - 90*MIN }]); tile('pee').click(); sh.querySelector('[data-w=gravel]').click();
+    seed([{ ...K0, k:'gravel', t: now - 90*MIN }]); tile('pee').click(); close();   // Logic 35: during a running outing the pee is logged at once, on the gravel
     ok('a timer forgotten for more than an hour is dropped, not believed', logOf('kishmish', 'gravel').length === 0 && waitOf(logOf('kishmish', 'pee')[0]) === null && !$q('.uni').textContent.includes('בחצץ ·'));
     // without the timer: nothing is measured — but it can be said afterwards
     seed([{ ...K0, k:'crate', t: now - 200*MIN, end: now - 30*MIN }, { ...K0, id:'n1', k:'none', t: now - 20*MIN, x: 1 }]);

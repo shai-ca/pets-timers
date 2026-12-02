@@ -26,8 +26,7 @@
     // gravel clock, pee on the gravel
     click('[data-act=dur][data-k=gravel]');
     ok('"יצאנו לחצץ": the gravel clock runs', !!(K().gravel || {}).start);
-    click('.gravel [data-act=pt][data-k=pee]');
-    pick('[data-w=gravel]');
+    click('.gravel [data-act=pt][data-k=pee]');   // Logic 35: logged at once, on the gravel
     ok('פיפי from the gravel card, "על החצץ": saved with the place and the time on the gravel; the outing stays open', last('pee').w === 'gravel' && !!(K().gravel || {}).start && waitOf(last('pee')) != null);
     click('.gravel .gend');
     ok('"סיום" closes the outing', !(K().gravel || {}).start);

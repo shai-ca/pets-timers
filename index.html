@@ -162,6 +162,11 @@
   .chips.days{margin-bottom:10px} .chips.days button{flex:1}
   .chips.mini{margin:2px 0 10px;gap:6px} .chips.mini button{padding:6px 10px;font-size:13px}
   .chips.where button{flex:1 1 40%;padding:14px 10px;font-size:16px;font-weight:500}
+  .playclock{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:6px 4px 8px}
+  .playclock b{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+  .playclock small{opacity:.75;font-size:14px}
+  .chips button.wc{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .chips button.wc .i{width:18px;height:18px;flex:none}
   /* charts: status colours for "where" (validated for colour-blind separation), neutral bands */
   .out{--c:#0ca30c} .pad{--c:#fab219} .acc{--c:#d03b3b} .unk{--c:#8a857d}
   .tl{padding:12px 14px}
@@ -1183,7 +1188,7 @@ document.getElementById('mark').innerHTML = `<svg viewBox="0 0 24 24">${ICONS.pa
 // ---------- model ----------
 const PETS = {
   kochik:   {name:'קוצ׳יק', born:'2010-03-20', treats:true, bath:true, items:['food','pee','poop','vomit','gel'], meds:true, poopType:true, where:['out','gravel','balcony','home','pad']},   // Kochik is an adult: outside is the norm; on the balcony she goes on the gravel or just on its floor
-  kishmish: {name:'קישמיש', born:'2026-09-20', poopType:true, bath:true, items:['crate','pee','poop','food','sleep','cry'], cycle:true, where:['gravel','pad','puppy_pen','floor','crate','out']}   // "in the crate" since 25.11: she pooped there once (`pottyInCrate`)
+  kishmish: {name:'קישמיש', born:'2026-09-20', poopType:true, bath:true, items:['crate','pee','poop','food','sleep','cry'], cycle:true, where:['gravel','out','pad','puppy_pen','floor','crate']}   // Logic 35 order: gravel, outside, pen pad, pen floor, house floor, crate. "in the crate" since 25.11: she pooped there once (`pottyInCrate`)
 };
 const ITEMS = {
   food:{lbl:'מאז האוכל האחרון',btn:'אכלה',log:'אכלה'},
@@ -1279,7 +1284,11 @@ function whereChoices(e){   // [value, label, selected]
   }
   return out;
 }
-const whereChipsHTML = e => whereChoices(e).map(([v, l, on]) => `<button data-w="${v}" class="${on ? 'sel' : ''}">${l}</button>`).join('');
+// LOGIC 35 (owner 02.12): Kishmish's chips are short ("חצץ · בחוץ · פד בגדר · רצפת הגדר · רצפת הבית · כלוב"), each with an icon and
+// at least 48 px tall; the stored values are unchanged. Kochik keeps her own list and labels, same styling.
+const WHERE_CHIP = {gravel:['חצץ','check'], out:['בחוץ','paw'], penpad:['פד בגדר','note'], pad:['פד (לא צוין איזה)','note'], puppy_pen:['רצפת הגדר','none'], floor:['רצפת הבית','none'], crate:['כלוב','crate'], balcony:[null,'paw'], home:[null,'none']};
+const whereChipsHTML = e => whereChoices(e).map(([v, l, on]) => { const c = WHERE_CHIP[v] || [null, 'paw'], short = penPadDog(e.p);
+  return `<button data-w="${v}" class="wc ${on ? 'sel' : ''}">${ico(c[1], 's')}<span>${short && c[0] ? (v === 'pad' && !(e.w === 'pad' && e.t >= PEN_PAD_FROM) ? 'פד' : c[0]) : l}</span></button>`; }).join('');
 const whereValue = e => isPenPad(e) ? 'penpad' : e.w;
 function setWhere(x, v){ if(v === 'penpad'){ x.w = 'pad'; x.dp = 1; } else { if(v) x.w = v; else delete x.w; delete x.dp; } }
 // Pee + poop by place in [a, b): gravel (the goal), the designated pad, other pads, the floor and the crate apart.
@@ -2712,6 +2721,7 @@ function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("
   else commit(`${PETS[p].name} · ${ITEMS[k].start}`, () => {
     if(running) stopDur(p, k, at);          // starting "earlier" while one is running: close that one first
     if(k === 'crate') endGravel(p, at || now);
+    if(k === 'playt') endManualGravel(p, at || now);   // Logic 35: play begins = the outing is over
     // 30.11 (her list: the pen timer from 15:54 stayed open through two crate stays, so the app kept saying "in the pen"):
     // going into the crate takes her out of the pen or the carrier
     if(k === 'crate' && PETS[p].cycle) for(const o of ['pen', 'carrier']) if(state.log.some(e => e.p === p && e.k === o && e.end == null && e.t <= (at || now))) stopDur(p, o, at || now);
@@ -2750,6 +2760,11 @@ function endGravel(p, t, staleOnly){   // staleOnly: a pee / poop only tidies up
     const res = state.log.filter(x => x.p===p && (x.k==='pee' || x.k==='poop') && !isTU(x) && x.t > e.t && x.t - e.t <= GRAVEL_MAX).sort((x,y) => y.t - x.t)[0];
     if(res) e.end = res.t; else state.log = state.log.filter(x => x !== e);
   }
+}
+// LOGIC 35 (owner 02.12): starting to play ends a running MANUAL outing at that moment (its results stay; with none, nothing is
+// written). An outing that came from the camera (`cam`) is never touched.
+function endManualGravel(p, t){
+  for(const e of state.log) if(e.p === p && e.k === 'gravel' && e.end == null && !e.cam && e.t < t) e.end = t;
 }
 // The gravel outing a result belongs to: started before it and still running then (or ended at / after it).
 const gravelOf = e => !isTU(e) && state.log.find(x => x.p===e.p && x.k==='gravel' && x.t < e.t && e.t - x.t <= GRAVEL_MAX && (x.end == null || x.end >= e.t));
@@ -6479,10 +6494,15 @@ function tfixApply(){
 }
 const tfixNote = e => e.tfix && typeof e.tfix.t0 === 'number' ? ` <i class="by">תוקן לפי וידאו · במקור <bdi dir="ltr">${clock(e.tfix.t0)}</bdi></i>` : '';
 document.addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-act=tfix]')) tfixApply(); });
+// LOGIC 35: a running play session, large, at the very top of the home screen in both designs (a live data-since clock).
+function playClockHTML(p){
+  const st = qPlayOn(p) ? playRunning(p) : 0;
+  return st ? `<div class="playclock"><small>משחק עכשיו</small><b data-since="${st}">${dur(Date.now() - st)}</b><small>מ־<bdi dir="ltr">${clock(st)}</bdi></small></div>` : '';
+}
 function nowTopHTML(p){
   if(!PETS[p].cycle) return '';
   const n = nowAssess(p);
-  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>
+  return `<div class="card nowtop ${n.cs.state}">${playClockHTML(p)}<div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>
     <div class="nt-r nt-l"${dogLocText(p) ? '' : ' hidden'}><i>איפה</i><span data-dloc="${p}">${dogLocText(p)}</span></div>
     <div class="nt-r nt-b"><i>מה לעשות</i><span>${n.todo}</span>${n.btn}</div>${quickPlayRowHTML(p)}</div>`;   // logic 22: the play tap in the first screen, inside the top card (nothing may sit between it and the camera block)
 }
@@ -7576,7 +7596,7 @@ function homeHTML(p, parts){
     qPlayOn(p) ? hmPlay(p) : '',
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>`, '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.html}</div>${hmCol('h-b', list(rows) + list([gravel, hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}">${playClockHTML(p)}<small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${N.gravel ? N.html : gravel ? list([gravel]) : ''}${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
@@ -7695,6 +7715,7 @@ function renderView(){
   // the tiles scroll; on a phone it is simply the top of the page.
   // release 6b: the three answers first (`nowTopHTML`, which also carries the advice line and the camera question); the
   // research detail (the rings) goes below the wheel and the sleep / cry tiles
+  let gravelTop = '';   // Logic 35: Kishmish's gravel card, above the camera photo
   let sideHTML = P.cycle ? nightRecheckHTML(pet) + sleepAskHTML(pet) + stillAsleepHTML(pet) + cycleHTML(pet) : '';
 
   const tap = P.cycle ? routineTap(pet) : [];
@@ -7771,14 +7792,15 @@ function renderView(){
           <span class="rt-a"><button class="go" data-act="dur" data-k="gravel">${ITEMS.gravel.start}</button><button class="btn" data-act="pt" data-k="pee">פיפי</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button></span></div>`
       : gv
       ? `<div class="card slim gravel on${rc}">${rh}<span><b>בחצץ כבר <span class="rt-t" data-since="${gv}">${dur(Date.now() - gv)}</span></b><small>${gravelDone(pet, gv) || 'פיפי וקקי נרשמים והשעון ממשיך · "לא עשתה" או "סיום" סוגרים את היציאה'}</small></span>
-          <span class="rt-a"><button class="go" data-act="pt" data-k="pee">פיפי</button><button class="go" data-act="pt" data-k="poop">קקי</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button><button class="btn gend" data-act="dur" data-k="gravel">סיום</button></span></div>`
+          <span class="rt-a"><button class="go" data-act="pt" data-k="pee">פיפי</button><button class="go" data-act="pt" data-k="poop">קקי</button><button class="go" data-act="gboth" data-k="both">פיפי וקקי</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button><button class="btn gend" data-act="dur" data-k="gravel">סיום</button></span></div>`
       : `<div class="card slim gravel ${glOpen(pet) ? 'glive ' : ''}${tap.includes('none') ? 'nowt' : ''}"><span>${glOpen(pet) ? glHeadHTML(pet)   // §18c: the camera's open visit, provisional — nothing written until "יצאנו לחצץ"
             : `<b>יוצאים לחצץ?</b>${slim ? '' : tryNowHTML(pet)}<small>${uw && uw.n >= 3 ? `בדרך כלל עושה פיפי תוך ${words(uw.ms)}` : 'השעון מודד כמה זמן לקח ומה יצא'}${lastOutingText(pet)}</small>`}</span>
           <span class="rt-a"><button class="go" data-act="dur" data-k="gravel">${ITEMS.gravel.start}</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button></span></div>`);   // §18c: the visit's question is in "ממתין לאימות" at the bottom (owner 02.12)
+    gravelTop = gravelRow;
     if(home){ const m = document.getElementById('main'); m.className = 'home'; m.innerHTML = homeHTML(pet, { gravelCard: gravelRow }); camsWatch(); camjSub(); return; }
     if(slim){ camsWatch(); side.innerHTML = alertsHTML(pet) + nightRecheckHTML(pet) + sleepAskHTML(pet); /* v3 validation S5: no advice line on the slim night screen */ document.getElementById('main').innerHTML = nightCardsHTML(pet, tileOf, gravelRow) + pendingHTML(pet); return; }
     h += sec('1', 'כלוב', tap.includes('crate'), tileOf('crate'), 'crate');
-    const pottySec = sec('2 · 5', 'צרכים', tap.includes('pee') || !!rt, gravelRow + gravelRatesHTML(pet) + tileOf('pee') + tileOf('poop'), 'potty');
+    const pottySec = sec('2 · 5', 'צרכים', tap.includes('pee') || !!rt, gravelRatesHTML(pet) + tileOf('pee') + tileOf('poop'), 'potty');   // Logic 35: the gravel card itself is the first thing of the side column, above the camera photo
     // Just woken up or out of the crate: on a phone the potty tiles come to the top of the page, above the wheel.
     const pottyTop = (!!pottyDue(pet) && isPhone()) || !!rt;   // a retry: the one gravel card goes to the top, on every screen
     if(!pottyTop) h += pottySec;
@@ -7790,7 +7812,7 @@ function renderView(){
     sideHTML += `<section class="duo" id="sec-rest">${tileOf('sleep')}${tileOf('cry')}</section>` + (V2 ? scoresHTML(pet) : '');
   }
 
-  if(P.cycle) sideHTML = alertsHTML(pet) + nowTopHTML(pet) + (camTop(pet) ? crateCamRowHTML(pet, 'img') : '') + sprayCardHTML(pet) + sideHTML; else h = quickPlayHTML(pet) + sprayCardHTML(pet) + camCardHTML(pet) + adviceHTML(pet) + h;   // Kochik: her calm line (Agent C); never on the slim night screen. On a phone Kishmish's camera image comes first (release 5)
+  if(P.cycle) sideHTML = alertsHTML(pet) + nowTopHTML(pet) + gravelTop + (camTop(pet) ? crateCamRowHTML(pet, 'img') : '') + sprayCardHTML(pet) + sideHTML; else h = quickPlayHTML(pet) + sprayCardHTML(pet) + camCardHTML(pet) + adviceHTML(pet) + h;   // Kochik: her calm line (Agent C); never on the slim night screen. On a phone Kishmish's camera image comes first (release 5)
   side.innerHTML = sideHTML; camsWatch(); camjSub();
   h += noteCardHTML(pet);
   if(P.cycle){
@@ -7987,6 +8009,7 @@ function logPlay(p, y, sure, t){
   commit(`${PETS[p].name} · משחק · ${PLAY[y]}`, () => {
     const now = t || Date.now();
     impliesOut(p, 'play', now);   // awake, wherever she is
+    if(PETS[p].cycle) endManualGravel(p, now);   // Logic 35
     state.log.push({p, k:'play', t:now, y});
     // Play with food is a meal too — one meal per play session, however many food games are marked.
     if(PLAY_FOOD[y] && !state.log.some(e => e.p===p && e.k==='food' && e.y==='play' && now - e.t < 30*60000)){
@@ -9465,6 +9488,8 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='ptype'){ const e = state.log.filter(x => x.p===pet && x.k===k).pop(); if(e) typeSheet(e.id); }
   else if(a==='pt' && k === 'weight') weightSheet(pet);
   else if(a==='qplay'){ if(qPlayOn(pet)) quickPlay(pet); }
+  else if(a==='gboth'){ if(PETS[pet].cycle) simpleAct(pet, 'both'); }   // Logic 35: pee + poop in one tap, during a running outing
+  else if(a==='pt' && PETS[pet].cycle && (k === 'pee' || k === 'poop' || k === 'none') && (V[pet].gravel || {}).start && b.closest('.card.gravel')) simpleAct(pet, k);   // Logic 35: during a running outing: now, on the gravel, no "מתי?" / "איפה?"
   else if(a==='pt'){
     const ask = () => askWhen(`${PETS[pet].name} · ${ITEMS[k].log} — מתי?`, ts => ts ? logAt(pet, k, ts) : tapPoint(pet, k, ts, true), '', hasWhere(k) ? {p: pet, k} : null);   // an earlier time: logAt asks if a later one is already logged; pee / poop: also "לא ידוע מתי"
     const d = recentDouble(pet, e => e.k === k);

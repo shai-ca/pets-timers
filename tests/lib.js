@@ -308,7 +308,7 @@ async function pvLayoutSuite(W){
   ok(D + 'Kishmish: her live timer is on screen, and exactly one "מה היה?" — her reliable visit', !!g && R(g).height > 0 && qs.length === 1 && q.dataset.pvq === `pv_cam3_${t0}_kishmish`);
   { const d = $q('details.pend-fold'); if(d) d.open = true; await wait(2); }   // owner 02.12: the question lives in the folded "ממתין לאימות" section; geometry needs it open
   ok(D + '…her question in the pending section (bottom), every answer button inside it, none clipped', !!q && !!q.closest('details.pend-fold') && [...q.querySelectorAll('[data-pv]')].every(b => inside(b, q) && R(b).width > 20));
-  ok(D + '…the live card is in her potty group', !!g && !!g.closest('#sec-potty, .grp'));
+  ok(D + '…the live card is in her potty group', !!g && !!g.closest('#sec-potty, .grp, #side, .h-a'));   // Logic 35: the gravel controls are above the photo, at the top
   ok(D + '…the live card\'s buttons inside it, none clipped', !!g && [...g.querySelectorAll('button')].every(b => inside(b, g) && R(b).width > 20));
   ok(D + '…no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1);
   pet = 'kochik'; render(); await pause(40); await wait(3);
@@ -844,4 +844,89 @@ async function pendSuite(){
     ok(`kishmish ${mode}: the time-correction card is inside the folded section, count 1, nothing outside it`, !!sec() && !sec().open && !!sec().querySelector('.tfix') && /ממתין לאימות · 1/.test(sec().textContent) && $n('.tfix') === 1 && !!$q('[data-act=tfix]').closest('.pend-fold'));
   }
   MODE = MODE0; PV_ASK_DOG = PV0; CALM_DETAIL = false;
+}
+
+// LOGIC 35 (owner 02.12): the gravel outing's buttons log at once, the where-chip order, play ends a manual outing, the play clock,
+// and the gravel card above the photo. Both designs (calm / full), the width comes from the case's @window.
+async function gravel35Suite(){
+  const P = 'kishmish', K0 = { p: P }, T = Date.now(), IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=', NB = 125;
+  const BYTES = () => ({ toBase64: () => IMG, toUint8Array: () => ({ length: NB }) });
+  const SEEN = (cam, loc, ago, src) => ({ view:'full', w: 800, h: 450, image: BYTES(), b64: IMG, image_type:'image/jpeg', bytes: NB, capture_ts: T - ago*MIN, published_at: T - ago*MIN,
+    detection:{ status:'positive', confidence: 0.9, capture_ts: T - ago*MIN }, model_version:'t', validated:false, experimental:true, sha256_16:'abcdabcdabcdabcd', note:`cam=${cam}|loc=${loc}|dog=kishmish|src=${src}; experimental` });
+  const modes = V2 && CALM ? ['calm', 'full'] : ['full'];
+  const base = [{ ...K0, k:'crate', t: T - 200*MIN, end: T - 30*MIN }, { ...K0, k:'pee', t: T - 100*MIN, w:'gravel' }];
+  const sheetOn = () => bg.classList.contains('show');
+  const card = () => document.querySelector('.card.gravel');
+  const btn = (k, a = 'pt') => card() && card().querySelector(`[data-act=${a}][data-k=${k}]`);
+  const scene = (mode, log, o = {}) => {
+    reset(); CALM_DETAIL = mode === 'full'; ASK_WHEN = !!o.ask; DUP_MS = 0; FOLD.clear();
+    seed(log); pet = P; view = 'now'; render(); close();
+  };
+  const undo = () => document.getElementById('undo').click();
+  for(const mode of modes){
+    const D = `${mode}${V2 ? ' v2' : ' v1'}: `;
+    // 1 pee during a running outing
+    scene(mode, [...base, { ...K0, k:'gravel', t: T - 4*MIN }]);
+    ok(D + 'running outing: card shows פיפי · קקי · פיפי וקקי · לא עשתה · סיום', !!card() && !!btn('pee') && !!btn('poop') && !!btn('both', 'gboth') && !!btn('none') && !!card().querySelector('.gend'));
+    btn('pee').click();
+    let pee = logOf(P, 'pee').filter(e => e.t > T - 60*MIN).pop();
+    ok(D + 'pee: no sheet, entry w:gravel at about now, outing still running', !sheetOn() && !!pee && pee.w === 'gravel' && Math.abs(pee.t - Date.now()) < 3000 && !!K().gravel.start);
+    undo();
+    ok(D + 'undo removes the pee', !logOf(P, 'pee').some(e => e.t > T - 60*MIN) && !!K().gravel.start);
+    // 2 both
+    scene(mode, [...base, { ...K0, k:'gravel', t: T - 4*MIN }]);
+    btn('both', 'gboth').click(); close();
+    const rec = logOf(P, 'pee').filter(e => e.t > T - 60*MIN).concat(logOf(P, 'poop'));
+    ok(D + 'פיפי וקקי: two entries on the gravel, outing running', rec.length === 2 && rec.every(e => e.w === 'gravel') && !!K().gravel.start);
+    undo();
+    ok(D + 'one undo takes back both', !logOf(P, 'poop').length && !logOf(P, 'pee').some(e => e.t > T - 60*MIN));
+    // 3 none
+    scene(mode, [...base, { ...K0, k:'gravel', t: T - 4*MIN }]);
+    btn('none').click();
+    ok(D + 'לא עשתה: no sheet, outing ended, none written', !sheetOn() && !K().gravel.start && logOf(P, 'none').length === 1 && logOf(P, 'gravel')[0].end != null);
+    // 4 end
+    scene(mode, [...base, { ...K0, k:'gravel', t: T - 4*MIN }]);
+    card().querySelector('.gend').click(); close();
+    ok(D + 'סיום: outing ended, no outcome written', !K().gravel.start && logOf(P, 'gravel')[0].end != null && !logOf(P, 'none').length && !logOf(P, 'poop').length && !logOf(P, 'pee').some(e => e.t > T - 60*MIN));
+    // 5 outside an outing the pee row still asks "when?"
+    scene(mode, base, { ask: true });
+    const row = [...document.querySelectorAll('[data-act=pt][data-k=pee]')].find(b => !b.closest('.card.gravel')); row.click();
+    ok(D + 'outside an outing: pee asks מתי?', sheetOn() && /מתי/.test(sh.textContent) && logOf(P, 'pee').length === 1);
+    close();
+    // 6 where chips
+    scene(mode, [...base, { ...K0, id:'pp1', k:'pee', t: T - 5*MIN }]);
+    whereSheet('pp1');
+    const chips = [...sh.querySelectorAll('[data-w]')];
+    ok(D + 'where chips order: ' + chips.map(b => b.dataset.w).join(), chips.map(b => b.dataset.w).join() === 'gravel,out,penpad,puppy_pen,floor,crate');
+    ok(D + 'short labels with an icon, tall enough', chips.map(b => b.textContent.trim()).join('|') === 'חצץ|בחוץ|פד בגדר|רצפת הגדר|רצפת הבית|כלוב' && chips.every(b => !!b.querySelector('svg') && b.getBoundingClientRect().height >= 47.5) && /דילוג/.test(sh.textContent));
+    close();
+    // 7 play ends a manual outing
+    for(const via of ['quick', 'typed']){
+      scene(mode, [...base, { ...K0, k:'gravel', t: T - 6*MIN }, { ...K0, k:'pee', t: T - 3*MIN, w:'gravel' }]);
+      const n0 = state.log.length;
+      if(via === 'quick') quickPlay(P); else logPlay(P, 'rope', true);
+      const g = logOf(P, 'gravel')[0], pl = via === 'quick' ? logOf(P, 'playt')[0] : logOf(P, 'play')[0];
+      ok(D + via + ' play: outing ends at the play start, its pee stays, no none', !!g.end && !!pl && g.end === pl.t && logOf(P, 'pee').some(e => e.t === T - 3*MIN) && !logOf(P, 'none').length && !K().gravel.start);
+      scene(mode, [...base, { ...K0, k:'gravel', t: T - 6*MIN }]);
+      if(via === 'quick') quickPlay(P); else logPlay(P, 'rope', true);
+      ok(D + via + ' play with no result: ends it, writes nothing else', logOf(P, 'gravel')[0].end != null && !logOf(P, 'none').length && !logOf(P, 'pee').some(e => e.t > T - 60*MIN));
+    }
+    scene(mode, [...base, { ...K0, k:'gravel', t: T - 6*MIN, cam: { src:'gravel_live', vis:'v1', it: T - 6*MIN } }]);
+    quickPlay(P);
+    ok(D + 'a camera outing is not ended by play', logOf(P, 'gravel')[0].end == null);
+    // 8 the play clock
+    scene(mode, [...base, { ...K0, k:'playt', t: T - 7*MIN }]);
+    const pc = document.querySelector('.playclock');
+    ok(D + 'running play: a large live clock at the top', !!pc && !!pc.querySelector('b[data-since]') && parseFloat(getComputedStyle(pc.querySelector('b')).fontSize) >= 28 && pc.getBoundingClientRect().top < 400 && /07:|7:|0:07/.test(pc.querySelector('b').textContent));
+    // 9 gravel above the photo
+    for(const run of [false, true]){
+      scene(mode, [...base, ...(run ? [{ ...K0, k:'gravel', t: T - 4*MIN }] : [])]);
+      fb = { auth:{ currentUser:{ uid:'t' } }, camDoc: () => () => {}, camGet: async () => null, camMerge: async () => {} };
+      obsReset(); CAMS.doc = null; CAMS.denied = false; CAMS.snapDenied = false; CAMS.snap = null;
+      const d = SEEN('cam1', 'crate', 1, 'cam1_live'); obsTake(d); CAMS.doc = d; render(); await wait(3);
+      const ph = document.querySelector(mode === 'calm' ? '.h-cam' : '.crcam'), gc = card() || document.querySelector('.h-row[data-row=gravel], .h-next [data-act=dur][data-k=gravel]');
+      ok(D + (run ? 'running outing' : 'idle') + ': gravel controls above the photo block (' + (gc ? Math.round(gc.getBoundingClientRect().top) : '-') + ' < ' + (ph ? Math.round(ph.getBoundingClientRect().top) : '-') + ')', !!ph && !!gc && gc.getBoundingClientRect().top < ph.getBoundingClientRect().top);
+    }
+  }
+  ASK_WHEN = false;
 }

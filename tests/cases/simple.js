@@ -8,7 +8,7 @@
     const now = Date.now(), K0 = { p:'kishmish' };
     const shape = () => state.log.filter(e => e.p === 'kishmish').map(e => [e.k, e.w || '', e.q || '', e.m || '', e.end == null ? 'run' : 'end', e.by || ''].join(':')).join(' | ');
     const fresh = () => state.log.filter(e => e.p === 'kishmish' && e.k !== 'gravel' && e.t > now - MIN).every(e => Math.abs(e.t - Date.now()) < 10000);
-    const gRow = () => $q('#main .card.slim.gravel'), spl = k => $q('#main [data-act=spl][data-k=' + k + ']');
+    const gRow = () => $q('#side .card.slim.gravel'), spl = k => $q('#main [data-act=spl][data-k=' + k + ']');
     const skipType = () => { if(bg.classList.contains('show') && sh.querySelector('[data-q]')) sh.querySelector('#cancel').click(); };
     const simple = on => { SIMPLE = on; render(); };
     const BASE = () => [{ ...K0, k:'crate', t: now - 60*MIN }, { ...K0, k:'pee', t: now - 150*MIN, w:'gravel' }, { ...K0, k:'food', t: now - 3*HOUR, m:'meal' }];   // 2.5 h since a pee: a "לא עשתה" calls a retry
@@ -37,8 +37,8 @@
     // a whole outing: start, pee, poop, end — then a drink and a meal
     const full1 = run(false, () => {
       gRow().querySelector('[data-act=dur][data-k=gravel]').click(); ageG();
-      gRow().querySelector('[data-act=pt][data-k=pee]').click(); sh.querySelector('[data-w=gravel]').click(); skipType();
-      gRow().querySelector('[data-act=pt][data-k=poop]').click(); sh.querySelector('[data-w=gravel]').click(); skipType();
+      gRow().querySelector('[data-act=pt][data-k=pee]').click(); skipType();   // Logic 35: the full screen's outing buttons log at once, on the gravel, like this screen's
+      gRow().querySelector('[data-act=pt][data-k=poop]').click(); skipType();   // Logic 35: the full screen's outing buttons log at once, on the gravel, like this screen's
       gRow().querySelector('.gend').click();
       $q('#main [data-act=pt][data-k=water]').click(); tile('food').click();
     });
@@ -69,8 +69,8 @@
     // ---- פיפי וקקי in one tap ----
     const full2 = run(false, () => {
       gRow().querySelector('[data-act=dur][data-k=gravel]').click(); ageG();
-      gRow().querySelector('[data-act=pt][data-k=pee]').click(); sh.querySelector('[data-w=gravel]').click(); skipType();
-      gRow().querySelector('[data-act=pt][data-k=poop]').click(); sh.querySelector('[data-w=gravel]').click(); skipType();
+      gRow().querySelector('[data-act=pt][data-k=pee]').click(); skipType();   // Logic 35: the full screen's outing buttons log at once, on the gravel, like this screen's
+      gRow().querySelector('[data-act=pt][data-k=poop]').click(); skipType();   // Logic 35: the full screen's outing buttons log at once, on the gravel, like this screen's
     });
     reset(); seed(BASE()); simple(true); spl('gravel').click(); ageG();
     const before2 = state.log.length; spl('both').click();
