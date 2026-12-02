@@ -5,6 +5,7 @@
 // through fb.camReq, once a minute per device, never outside live mode. Fakes `fb.camDoc` / `fb.camGet` / `fb.camReq`
 // as camshared.js does. SHADOW: nothing derived from a snapshot. Layout at this width (520); camsnapw.js at 1280.
 (async function(){
+  const DAY0 = CAMS_DAY_BYTES, HARD0 = CAMS_HARD_BYTES;
   try {
     const pause = ms => new Promise(r => setTimeout(r, ms));
     reset(); ['pets-timers-v1-cam', 'pets-timers-v1-camb', 'pets-timers-v1-camr'].forEach(k => localStorage.removeItem(k));
@@ -179,7 +180,7 @@
     ok('…and the request button is hidden (no listener to receive an answer); the cap refresh stays', !rq() && !!row().querySelector('[data-act=camrefresh]'));
     const g0 = gets; row().querySelector('[data-act=camrefresh]').click(); await pause(10); await wait(4);
     ok('manual refresh: latest and snapshot read once each, counted, never re-listening', gets === g0 + 2 && names.slice(-2).join() === 'get:latest,get:snapshot' && !subs.snapshot);
-    CAMS_DAY_BYTES = 12e6; CAMS.stopped = false; localStorage.removeItem('pets-timers-v1-camb'); render(); await settle();
+    CAMS_DAY_BYTES = DAY0; CAMS.stopped = false; localStorage.removeItem('pets-timers-v1-camb'); render(); await settle();
     ok('under the cap again: listening resumes', !!subs.snapshot && !!subs.latest);
 
     // permission-denied on read (the rule is not live yet): silently no snapshot, the evidence card stays

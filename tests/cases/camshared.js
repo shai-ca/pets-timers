@@ -3,6 +3,7 @@
 // separate listener (never the journal's), the per-device daily byte cap, refused/invalid documents show nothing,
 // freshness, the enlarged view, the owner's local service still wins on her device, and SHADOW (nothing written).
 (async function(){
+  const DAY0 = CAMS_DAY_BYTES, HARD0 = CAMS_HARD_BYTES;
   try {
     const pause = ms => new Promise(r => setTimeout(r, ms));
     reset(); localStorage.removeItem('pets-timers-v1-cam'); localStorage.removeItem('pets-timers-v1-camb');
@@ -74,7 +75,7 @@
     ok('…and it does not start listening again today', !subs.latest);
     CAMS_HARD_BYTES = 0; render(); await settle();
     ok('past the hard cap: no refresh button', !!card() && !card().querySelector('[data-cams=refresh]'));
-    CAMS_DAY_BYTES = 12e6; CAMS_HARD_BYTES = 20e6; CAMS.stopped = false; localStorage.removeItem('pets-timers-v1-camb');
+    CAMS_DAY_BYTES = DAY0; CAMS_HARD_BYTES = HARD0; CAMS.stopped = false; localStorage.removeItem('pets-timers-v1-camb');
 
     // the owner's local service on this device wins (full frame + labeling stay private there)
     localStorage.setItem('pets-timers-v1-cam', 'http://127.0.0.1:8787'); CAM.st = 'down'; render(); await settle();

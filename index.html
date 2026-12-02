@@ -6278,7 +6278,9 @@ function groomRowHTML(p, tiles){
 // open only while this card is on screen and the page is visible, and capped per device per day so the camera can
 // never use up the free quota the journal needs. Experimental, informational only: nothing here touches the log,
 // STATE, advice or planning. Full frames, history and labeling stay on the owner's private local service.
-let CAMS_DAY_BYTES = 12e6, CAMS_HARD_BYTES = 20e6, CAMS_IDLE_MS = 60000; const CAMS_KEY = 'pets-timers-v1-camb', CAMS_FRESH_MS = 15*60000;
+// Owner 02.12 (Blaze, 20 ILS budget alert; pictures every 5 min): the daily safeguard is 50 MB per device (was 12 MB), the
+// manual-refresh backstop 60 MB (was 20). Change these two numbers only; a re-sent document version is still counted once.
+let CAMS_DAY_BYTES = 50e6, CAMS_HARD_BYTES = 60e6, CAMS_IDLE_MS = 60000; const CAMS_KEY = 'pets-timers-v1-camb', CAMS_FRESH_MS = 15*60000;
 const CAMS = { retryAt: 0, doc: null, status: null, cnD: null, denied: false, unsub: null, unsubS: null, idle: null, io: null, stopped: false,
   snap: null, unsubN: null, snapDenied: false, snapRetry: 0, req: { at: 0, st: '' }, reqT: null };   // camera/snapshot (§16), below
 const camsDay = () => new Date().toDateString();
