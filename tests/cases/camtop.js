@@ -21,6 +21,7 @@
     const ra = camjActHTML; camjActHTML = () => '<div class="camjt" id="tq"><span><b>נכנסה לכלוב ב־12:00?</b><small>זיהוי מהמצלמה</small></span><span class="rt-a"><button class="btn">הייתה, דלת סגורה</button><button class="btn">לא הייתה בכלוב</button></span></div>';   // a camera question
     pet = 'kishmish'; view = 'now'; render(); await pause(80); await wait(3);
     const el = $q('.camc'); if(el) el.scrollIntoView(); await pause(250); await wait(3); render(); await pause(120); await wait(3);
+    render(); await pause(120); await wait(3);   // Logic 35: on a phone the block is below the routine, so it is watched once scrolled to; the data arrives after that render and the next draws the full block
     const rq = $q('[data-act=camreq]'); if(rq) rq.click(); await wait(3); await pause(60); await wait(3); window.scrollTo(0, 0);
     const R = e => e.getBoundingClientRect(), over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
     const inside = (a, b) => R(a).left >= R(b).left - 1 && R(a).right <= R(b).right + 1 && R(a).top >= R(b).top - 1 && R(a).bottom <= R(b).bottom + 1;

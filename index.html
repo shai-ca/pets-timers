@@ -7234,9 +7234,6 @@ function camsPaint(){ dogLocPatch();
 // the page jump: scroll anchoring lost its node).
 function camsRowPatch(){
   const c = document.querySelector('.crcam .camc'), row = c && c.closest('.crcam'), img = row && row.querySelector(':scope > .crcam-img');
-  if(row && !img && pet === CAMJ_P && row.classList.contains('crtop')){   // Logic 35: the block now sits below the fold on a phone, so its data often arrives after the 1 px slot was drawn: the slot becomes the full block
-    const t = document.createElement('div'); t.innerHTML = crateCamRowHTML(pet, 'img'); const n = t.querySelector('.crcam.crtop');
-    if(n && n.querySelector(':scope > .crcam-img')) row.replaceWith(n); return; }
   if(!img || pet !== CAMJ_P) return;
   const t = document.createElement('div'); t.innerHTML = crateCamRowHTML(pet, row.classList.contains('crtop') ? 'img' : undefined); const n = t.querySelector('.crcam'); if(!n) return;
   const sw = (sel, after) => { const a = row.querySelector(':scope ' + sel), b = n.querySelector(':scope ' + sel);
