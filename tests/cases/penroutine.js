@@ -16,8 +16,8 @@
     const legacy = {p:P, k:'pee', t: old, w:'pad', id:'oldpad'};
     show([legacy, E('pee', 30, {w:'crate', id:'c1'}), E('pee', 20, {id:'n1'}), E('poop', 18, {w:'puppy_pen'}), E('pee', 10, {w:'gravel'}), E('pee', 5, {w:'pad', id:'unmarkedpad'})]);
     const chips = id => whereChoices(state.log.find(e => e.id === id)).map(c => c[0] + (c[2] ? '*' : ''));
-    ok('a new entry offers the pen pad and the bare pen floor apart ' + JSON.stringify(chips('n1')), JSON.stringify(chips('n1')) === JSON.stringify(['gravel','penpad','puppy_pen','floor','crate','out']) && plain(whereChipsHTML(state.log.find(e => e.id === 'n1'))).includes('על רצפת הגדר'));
-    ok('a record from before the pad keeps the old choices: it cannot be turned into the pen pad ' + JSON.stringify(chips('oldpad')), JSON.stringify(chips('oldpad')) === JSON.stringify(['gravel','pad*','puppy_pen','floor','crate','out']));
+    ok('(Logic 35 order, owner 02.12: preferred places first, accidents last) a new entry offers the pen pad and the bare pen floor apart ' + JSON.stringify(chips('n1')), JSON.stringify(chips('n1')) === JSON.stringify(['gravel','out','penpad','puppy_pen','floor','crate']) && plain(whereChipsHTML(state.log.find(e => e.id === 'n1'))).includes('רצפת הגדר'));
+    ok('a record from before the pad keeps the old choices: it cannot be turned into the pen pad ' + JSON.stringify(chips('oldpad')), JSON.stringify(chips('oldpad')) === JSON.stringify(['gravel','out','pad*','puppy_pen','floor','crate']));
     ok('a later "pad" nobody specified stays unspecified, not selected as the pen pad', chips('unmarkedpad').includes('pad*') && !chips('unmarkedpad').includes('penpad*'));
     whereSheet('n1'); sh.querySelector('[data-w=penpad]').click(); await wait(); close();
     const n1 = () => state.log.find(e => e.id === 'n1');
