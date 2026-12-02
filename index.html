@@ -1040,14 +1040,17 @@
   .calmui .simple .card{border:0;border-radius:18px}
   .h-main{min-width:0}
   .h-main>.h-d{padding-inline-start:56px;padding-bottom:2px}
-  /* LOGIC 31: the icon IS the log button (44 px, tinted like the old button, a small "+" so it reads as an action) */
+  /* LOGIC 31: the icon IS the log button (44 px, tinted like the old button); 31b: no badge, further actions compact beside it */
   .h-top{display:flex;align-items:center;min-width:0}
   .h-top>.h-info{flex:1;padding-inline-start:8px}
   .h-ic.h-icb{width:44px;height:44px;margin-inline-start:8px;border:0;border-radius:50%;padding:0;cursor:pointer;position:relative;background:color-mix(in srgb,var(--btn) 12%,transparent);color:var(--btn)}
   .h-ic.h-icb svg{width:26px;height:26px}
   .night .h-ic.h-icb{background:color-mix(in srgb,var(--btn) 22%,transparent);color:var(--ink)}
   .h-attn .first .h-icb{background:var(--btn);color:var(--on-btn)}
-  .h-plus{position:absolute;bottom:-1px;inset-inline-end:-1px;width:17px;height:17px;border-radius:50%;background:var(--btn);color:var(--on-btn);font:700 13px/17px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--card)}
+  .h-sec{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding-inline-start:60px;margin:-10px 0 -4px}
+  .h-sec .h-lnk,.h-sec .h-btn{position:relative;min-height:44px;height:44px;padding:0 12px;font-size:13px;font-weight:500;border:0;border-radius:999px;background:none;color:var(--btn);min-width:0;width:auto}
+  .h-sec .h-lnk::before,.h-sec .h-btn::before{content:'';position:absolute;inset:6px 0;border:1px solid var(--line);border-radius:999px;pointer-events:none}
+  .night .h-sec .h-lnk,.night .h-sec .h-btn{color:var(--ink)}
   .h-icb:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
   .h-icb:active{transform:scale(.94)}
   .h-row.old .h-icb{background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
@@ -1084,7 +1087,6 @@
   /* the grouped card already offers it: the sleep row does not repeat the same button */
   .h:has(.h-ask [data-act=wokeup],.h-ask [data-act=dur][data-k=sleep],.h-next [data-act=dur][data-k=sleep]) .h-row[data-row=sleep] .h-act>[data-act=dur][data-k=sleep]{display:none}
   .h:has(.h-ask [data-act=wokeup],.h-ask [data-act=dur][data-k=sleep],.h-next [data-act=dur][data-k=sleep]) .h-row[data-row=sleep] .h-icb[data-act=dur][data-k=sleep]{pointer-events:none;background:none}
-  .h:has(.h-ask [data-act=wokeup],.h-ask [data-act=dur][data-k=sleep],.h-next [data-act=dur][data-k=sleep]) .h-row[data-row=sleep] .h-icb[data-act=dur][data-k=sleep] .h-plus{display:none}
   /* old and nothing to do about it: still there, still loggable */
   .h-row.old .h-v{font-size:13px;font-weight:400;color:var(--muted)}
   .h-row.old .h-ic{color:var(--muted)}
@@ -7196,13 +7198,16 @@ const hmWhy = wb => wb.why.replace('ב־' + clock(wb.t) + ' ', 'אז ');
 // One row = one timer and its one place to log. `val` is the answer; `det` carries place, doubt and warnings only.
 function hmRow(k, lbl, val, det, acts, extra = '', go = k){
   const D = det.filter(Boolean), meta = D.length && !/<(button|div|b)\b/.test(D[0]) && D[0].replace(/<[^>]+>/g, '').length <= 30 ? D.shift() : '';
-  // LOGIC 31 (owner 02.12, calmer rows): a row with ONE log button makes its icon that button (same data-act, so the
-  // same "מתי?", double-tap and undo paths); its label is the icon's name for screen readers. Rows with several actions keep them.
-  const one = /^<button class="h-btn ?([^"]*)" data-act="([^"]+)" data-k="([^"]*)">([^<]+)<\/button>$/.exec(String(acts || '').trim());
+  // LOGIC 31 (owner 02.12, calmer rows) + 31b (owner 02.12, consistency): the row's FIRST log button becomes its icon (same
+  // data-act / data-k, so the same "מתי?", double-tap, contradiction and undo paths); any further action ("לא אכלה", "לא נרדמה",
+  // "לא עשתה", "שומני") stays, compact, on a line right beside the icon instead of the far side. No "+" badge.
+  const A = String(acts || '').trim().replace(/^<span class="h-pair">([\s\S]*)<\/span>$/, '$1');
+  const one = /^<button class="h-btn ?([^"]*)" data-act="([^"]+)" data-k="([^"]*)">([^<]+)<\/button>/.exec(A), rest = one ? A.slice(one[0].length).trim() : '';
   const txt = `<span class="h-txt"><span class="h-l">${lbl}${meta ? ` · ${meta}` : ''}</span><b class="h-v">${val}</b></span>`, aria = `${(ITEMS[k] && ITEMS[k].lbl) || lbl}: פרטים`;
-  const head = one ? `<div class="h-top"><button class="h-ic h-icb${one[1] ? ' ' + one[1] : ''}" data-act="${one[2]}" data-k="${one[3]}" aria-label="${one[4]} · רישום" title="${one[4]}">${ico(iconOf(k))}<i class="h-plus" aria-hidden="true">+</i></button><button class="h-info" data-calm="go" data-go2="${go}" aria-label="${aria}">${txt}</button></div>`
+  const nm = String(lbl).replace(/<[^>]+>/g, '').split(' · ')[0].trim(), say = one ? (one[4].includes(nm) ? one[4] : `${nm}: ${one[4]}`) : '';
+  const head = one ? `<div class="h-top"><button class="h-ic h-icb${one[1] ? ' ' + one[1] : ''}" data-act="${one[2]}" data-k="${one[3]}" aria-label="${say} · רישום" title="${one[4]}">${ico(iconOf(k))}</button><button class="h-info" data-calm="go" data-go2="${go}" aria-label="${aria}">${txt}</button></div>${rest ? `<div class="h-sec">${rest}</div>` : ''}`
     : `<button class="h-info" data-calm="go" data-go2="${go}" aria-label="${aria}"><span class="h-ic">${ico(iconOf(k))}</span>${txt}</button>`;
-  return `<li class="h-row${one ? ' h-one' : ''}" data-row="${k}"><div class="h-main">${head}${D.map(d => `<div class="h-d">${d}</div>`).join('')}</div>${one ? '' : `<span class="h-act">${acts}</span>`}${extra ? `<div class="h-x">${extra}</div>` : ''}</li>`;
+  return `<li class="h-row${one ? ' h-one' : ''}" data-row="${k}"><div class="h-main">${head}${D.map(d => `<div class="h-d">${d}</div>`).join('')}</div>${one || !A ? '' : `<span class="h-act">${acts}</span>`}${extra ? `<div class="h-x">${extra}</div>` : ''}</li>`;
 }
 // A point event (food, pee, poop, vomit, gel): the same certainty rules as its card (`pointRead`).
 function hmPoint(p, k, name, btn){

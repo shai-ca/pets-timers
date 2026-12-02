@@ -67,7 +67,7 @@
     const row = H().querySelector('.h-row[data-row=sleep]'), t = plain(H());
     ok('quiet: the home really is in a quiet stretch', V[P].sleep.quiet === true);
     ok('quiet: the sleep row says it is not known, with no duration clock and no wake-by', plain(row).includes('לא ידוע אם ישנה') && !row.querySelector('.h-v [data-words], .h-v [data-since]') && !/לכל המאוחר|לתת לה לישון|ישנה כנראה|כנראה ישנה/.test(t));
-    ok('quiet: her own sleep button, and an optional "she is awake"', plain(row.querySelector('[data-act=dur][data-k=sleep]')) === ITEMS.sleep.start && plain(row.querySelector('[data-act=notasleep]')) === 'היא ערה' && $n('#main .h [data-act=notasleep]') === 1);
+    ok('quiet: her own sleep button (the row\'s icon, 31b), and an optional "she is awake"', (sb => !!sb && sb.classList.contains('h-icb') && sb.title === ITEMS.sleep.start && sb.getAttribute('aria-label').includes(ITEMS.sleep.start))(row.querySelector('[data-act=dur][data-k=sleep]')) && plain(row.querySelector('[data-act=notasleep]')) === 'היא ערה' && $n('#main .h [data-act=notasleep]') === 1);
     ok('quiet: no sleep question is added', !H().querySelector('.sleepq')); }
   base([...normal, ['gravel', 3]]);
   ok('an outing: the one gravel card with its results, no second gravel row', ['pee', 'poop', 'none'].every(k => vis(H().querySelector(`.h-next.out [data-act=pt][data-k=${k}]`))) && !H().querySelector('.h-row[data-row=gravel]'));

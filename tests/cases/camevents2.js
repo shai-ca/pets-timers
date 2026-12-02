@@ -58,18 +58,31 @@
     ok('her own meal within 10 min: no camera line ' + JSON.stringify([...document.querySelectorAll('*')].filter(e => !e.children.length && /המצלמה ראתה אכילה/.test(e.textContent)).map(e => e.className + '|' + e.parentElement.className + '|' + e.textContent.slice(0, 80))), !document.querySelector('.cbowl'));
     pet = 'kochik'; render(); await wait(2); ok('Kochik: never a bowl line ' + JSON.stringify([...document.querySelectorAll('.cbowl')].map(e => e.textContent)) + pet, !document.querySelector('.cbowl'));
 
-    // 4. the icon is the button
-    await fresh(L0, []);
-    { const rows = [...document.querySelectorAll('.h-row.h-one')], R = e => e.getBoundingClientRect();
-      ok('calm rows with one action: the icon is that button (pee / poop / water) ' + JSON.stringify([...document.querySelectorAll('.h-row')].map(r => r.dataset.row + ':' + !!r.querySelector('.h-icb') + ':' + (r.querySelector('.h-act') ? r.querySelector('.h-act').innerHTML.slice(0, 120) : ''))), ['pee', 'poop', 'water'].every(k => !!document.querySelector(`.h-row[data-row=${k}] .h-icb[data-act]`)));
-      ok('…no separate action button next to them', rows.every(r => !r.querySelector('.h-act, .h-btn')));
-      ok('…each at least 44×44 and labelled', rows.every(r => { const b = r.querySelector('.h-icb'); return R(b).width >= 44 && R(b).height >= 44 && /רישום/.test(b.getAttribute('aria-label') || ''); }));
+    // 4. the icon is the button (31), also on rows with two actions (31b): the second action is a compact chip right beside the
+    //    icon (start side), no "+" badge, every target ≥ 44 px, the same data-act paths
+    await fresh(L3, []);   // a meal 2 h ago: the food row is listed (no food alert)
+    { const R = e => e.getBoundingClientRect(), rows = [...document.querySelectorAll('.h-row')];
+      ok('every calm log row: its icon is its first action (food / water / pee / poop / sleep / gravel / crate / cry) ' + JSON.stringify(rows.map(r => r.dataset.row + ':' + !!r.querySelector('.h-icb') + ':' + !!r.querySelector('.h-act'))), ['food', 'water', 'pee', 'poop', 'gravel', 'crate'].every(k => !!document.querySelector(`.h-row[data-row=${k}] .h-icb[data-act]`)) && document.querySelector('.h-row[data-row=food] .h-icb').dataset.k === 'food' && document.querySelector('.h-row[data-row=gravel] .h-icb').dataset.k === 'gravel');
+      ok('…no action column on the far side, no "+" badge', !document.querySelector('.h-row .h-act') && !document.querySelector('.h-plus'));
+      ok('…each icon at least 44×44 and labelled', rows.filter(r => r.querySelector('.h-icb')).every(r => { const b = r.querySelector('.h-icb'); return R(b).width >= 44 && R(b).height >= 44 && /רישום/.test(b.getAttribute('aria-label') || ''); }));
+      const fx = document.querySelector('.h-row[data-row=food] .h-sec [data-act=nofood]'), gx = document.querySelector('.h-row[data-row=gravel] .h-sec [data-act=pt][data-k=none]'), fi = document.querySelector('.h-row[data-row=food] .h-icb');
+      ok('…the second action stays: "לא אכלה" / "לא עשתה" as chips beside the icon (start side, under the label)', !!fx && !!gx && R(fx).right <= R(fi).left + 24 && R(fx).right >= R(fi).left - 40 && R(fx).top >= R(fi).top);
+      const at = b => { b.scrollIntoView({ block: 'center' }); const r = R(b); return [r.top + 2, r.bottom - 2].map(y => { const e = document.elementFromPoint(r.left + r.width / 2, y); return e === b || b.contains(e) ? 'ok' : (e ? e.tagName + '.' + e.className : 'null'); }); };
+      { const hf = at(fx), hg = at(gx); ok('…a chip\'s tap area is at least 44 px tall ' + JSON.stringify([hf, hg, Math.round(R(fx).height)]), hf.concat(hg).every(x => x === 'ok') && R(fx).height >= 44 && R(gx).height >= 44); window.scrollTo(0, 0); }
       ok('…the time and its details stay visible', !!document.querySelector('.h-row[data-row=pee] .h-v') && document.querySelector('.h-row[data-row=pee] .h-v').textContent.trim().length > 0);
       const n0 = state.log.length; document.querySelector('.h-row[data-row=pee] .h-icb').click(); await wait(3);
       const e = state.log[state.log.length - 1];
       ok('tapping the pee icon logs a pee by the usual path (where? sheet, undo toast)', state.log.length === n0 + 1 && e.k === 'pee' && e.p === 'kishmish' && document.getElementById('toast').classList.contains('show'));
+      close(); document.getElementById('undo').click(); await wait(2); render(); await wait(2);
+      document.querySelector('.h-row[data-row=food] .h-icb').click(); await wait(3);
+      ok('tapping the food icon logs "אכלה" (the row\'s first action)', state.log.length === n0 + 1 && state.log[state.log.length - 1].k === 'food');
+      document.getElementById('undo').click(); await wait(2); render(); await wait(2);
+      document.querySelector('.h-row[data-row=food] .h-sec [data-act=nofood]').click(); await wait(3);
+      ok('…and the chip still logs "לא אכלה", with undo', state.log.length === n0 + 1 && state.log[state.log.length - 1].k === 'nofood' && document.getElementById('toast').classList.contains('show'));
+      document.getElementById('undo').click(); await wait(2); ok('…undo removes it', state.log.length === n0);
       close(); pet = 'kochik'; render(); await wait(2);
-      ok('Kochik\'s calm rows too', !!document.querySelector('.h-row[data-row=pee] .h-icb[data-act=pt][data-k=pee]') && document.documentElement.scrollWidth <= innerWidth + 1); }
+      const tr = document.querySelector('.h-row[data-row=treat]');
+      ok('Kochik\'s calm rows too: icons, and the treat row = icon (regular) + a "שומני" chip', !!document.querySelector('.h-row[data-row=pee] .h-icb[data-act=pt][data-k=pee]') && !!tr && tr.querySelector('.h-icb').dataset.act === 'treat' && tr.querySelector('.h-icb').dataset.k === 'reg' && !!tr.querySelector('.h-sec [data-act=treat][data-k=fat]') && !document.querySelector('.h-row .h-act') && document.documentElement.scrollWidth <= innerWidth + 1); }
     fb = null; done();
   } catch(e){ crashed(e); }
 })();
