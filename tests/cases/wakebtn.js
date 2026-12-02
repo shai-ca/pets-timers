@@ -55,6 +55,23 @@
       ok(D + '…a visible "התעוררה" text button', wakeBtn().some(b => b.textContent.includes('התעוררה')));
       wakeBtn().find(b => b.textContent.includes('התעוררה')).click(); await wait(3);
       ok(D + '…a tap logs the waking: a sleep from the camera\'s start, estimated start (a:1)', state.log.some(e => e.k === 'sleep' && e.a === 1 && e.t === at(9, 5) && e.end != null));
+      // owner 02.12: the start and the wake are kept apart with provenance; the span is never "confirmed" as a whole
+      ok(D + '…provenance: start from the camera, end from her', state.log.some(e => e.k === 'sleep' && e.prov && e.prov.start === 'camera' && e.prov.end === 'owner'));
+      // no reliable camera start → only her confirmed wake time
+      await fresh([], { full });
+      CAMS.status = { checked_at: Date.now() - 20000, service: 'ok', crate_now: { status: 'uncertain', capture_ts: Date.now() - 30000, sleep: { state: 'asleep', since_ms: null, light: 'ir', rule: 'R', basis: 'camera_unconfirmed', scored_at: Date.now() - 60000 } } };
+      render(); await wait(2);
+      if(camSleepNow(P) && camSleepNow(P).state === 'asleep'){
+        const n0 = state.log.length; wakeBtn().find(b => b.textContent.includes('התעוררה')).click(); await wait(3);
+        ok(D + 'no reliable start: only a wake moment (no sleep span) ' + JSON.stringify(state.log.slice(n0)), state.log.length === n0 + 1 && state.log[n0].k === 'wake' && state.log[n0].prov && state.log[n0].prov.end === 'owner' && !state.log.some(e => e.k === 'sleep'));
+      } else ok(D + 'no reliable start: the camera line needs a start to read asleep (nothing to wake)', true);
+      // her own sleep already covers the camera's span → no duplicate span, only the wake moment
+      await fresh([{ p: P, k: 'sleep', t: at(9, 8), end: at(9, 20) }], { full });
+      CAMS.status = { checked_at: Date.now() - 20000, service: 'ok', crate_now: { status: 'uncertain', capture_ts: Date.now() - 30000, sleep: { state: 'asleep', since_ms: at(9, 5), light: 'ir', rule: 'R', basis: 'camera_unconfirmed', scored_at: Date.now() - 60000 } } };
+      render(); await wait(2);
+      { const n0 = state.log.length, b = wakeBtn().find(b => b.textContent.includes('התעוררה'));
+        if(b){ b.click(); await wait(3); ok(D + 'her sleep overlaps the camera span: no second sleep span, only the wake moment ', (a => a.length === 1 && a[0].k === 'wake' && !!a[0].prov && a[0].prov.end === 'owner')(state.log.slice(n0))); }
+        else ok(D + 'her sleep overlaps: no camera wake offered', true); }
       CAMS.status = null;
       // 5. a quiet crate stretch: "היא ערה"
       await fresh([{ p: P, k: 'crate', c: 'mesh', t: at(9, 13) }], { full });

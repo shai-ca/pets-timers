@@ -176,7 +176,7 @@
       ok('an unanswered visit: the routine and the clocks do not move', JSON.stringify(routine('kishmish')) === r0 && JSON.stringify(V.kishmish.pee) === v0);
       const due0 = JSON.stringify(pottyDue('kishmish')), fc0 = JSON.stringify(peeForecast('kishmish'));
       ok('…the take-out reminder and the pee window are unchanged (unknown, never "no pee")', JSON.stringify(pottyDue('kishmish')) === due0 && JSON.stringify(peeForecast('kishmish')) === fc0 && !state.log.some(e => e.k === 'none'));
-      ok(D + '…"מה עושים עכשיו?" mentions it conditionally', $q('.cyc-n') && $q('.cyc-n').textContent.includes(`המצלמה ראתה ביקור בחצץ ב־${clock(t0)} · מה היה?`));
+      ok(D + '…"מה עושים עכשיו?" does not mention the open question (owner 02.12: questions wait in "ממתין לאימות")', $q('.cyc-n') && !$q('.cyc-n').textContent.includes('מה היה?'));
       tap('pee'); await wait(3); close(); const r1 = routine('kishmish');
       await fresh(() => [...mk(), { ...K0, k: 'gravel', t: t0, end: t0 + MIN }, { ...K0, k: 'pee', t: t0 + MIN, w: 'gravel' }]); const r2 = routine('kishmish');
       ok('…answered "פיפי": the routine is exactly what the same entries tapped by hand give', JSON.stringify(r1) === JSON.stringify(r2) && r1.i !== JSON.parse(r0).i);
@@ -271,8 +271,8 @@
     // the red pee card: one neutral line, threshold unchanged
     { await fresh(() => [{ ...K0, k: 'pee', t: T - 7*HOUR, w: 'gravel' }, { ...K0, k: 'food', t: T - HOUR, m: 'meal' }, { ...K0, k: 'play', t: T - 5*MIN, y: 'rope' }]);
       const a0 = JSON.stringify(alerts('kishmish')); const t0 = T - 50*MIN; SUG = [PV('kishmish', t0, t0 + MIN)]; await send();
-      ok('6 h without a pee + an unanswered visit: the red card stays, with one neutral camera line', JSON.stringify(alerts('kishmish')) === a0 && alerts('kishmish').some(a => a.k === 'pee') && [...document.querySelectorAll('.alertc')].some(c => c.textContent.includes(`המצלמה ראתה ביקור בחצץ ב־${clock(t0)}`)));
-      ok('…the expired pee window says the visit is unanswered (not "no pee")', (forecastLine('kishmish').includes('לא נרשם פיפי') || forecastLine('kishmish').includes('לא ידוע אם עשתה פיפי')) && forecastLine('kishmish').includes(`המצלמה ראתה ביקור בחצץ ב־<bdi dir="ltr">${clock(t0)}</bdi>, לא נענה`)); }
+      ok('6 h without a pee + an unanswered visit: the red card stays unchanged, the question is not on it (owner 02.12)', JSON.stringify(alerts('kishmish')) === a0 && alerts('kishmish').some(a => a.k === 'pee') && ![...document.querySelectorAll('.alertc')].some(c => c.textContent.includes('המצלמה ראתה ביקור בחצץ')));
+      ok('…the expired pee window is not edited by the unanswered question', !forecastLine('kishmish').includes('לא נענה')); }
 
     // 27.11 real trace: her BATCH-approved visits arrive as source 'owner_review' WITH her research-UI decision (they were
     // dropped). Accepted only with that decision; a reviewed visit 3 h old is applied (the review window, not the 6 h TTL)
