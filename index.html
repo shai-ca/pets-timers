@@ -9513,11 +9513,14 @@ if(!me) openUserSheet();
 // So: fetch the published page (bypassing the cache) when the app comes to the front and every few
 // minutes, and if its script or styles differ from the ones running here, reload. No version number
 // to maintain. The reload waits until nothing is being saved and no sheet or undo toast is open.
+// Owner 02.12 (Hosting traffic): the routine check reads only version.json (~100 B, written by deploy.sh on every
+// deploy). The full page (~290 KB) is fetched once after start-up to tie this page to a version.json, then only when
+// version.json changes, is missing or cannot be read (preview, old address) — the decision itself is unchanged.
 (function selfUpdate(){
   if(!/^https?:$/.test(location.protocol)) return;
   const mine = [document.currentScript, document.querySelector('style')].map(el => el ? el.textContent.trim() : '');
   const KEY = LS_KEY+'-reloaded';
-  let last = 0, pending = false;
+  let last = 0, pending = false, known = null;   // known: the version.json text this exact page was checked against
   const busy = () => writing || dirty || bg.classList.contains('show') || document.getElementById('toast').classList.contains('show')
     || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
   function reload(){
@@ -9531,10 +9534,15 @@ if(!me) openUserSheet();
     try {
       // Never reload twice within two minutes, whatever happens (avoids a reload loop).
       if(Date.now() - (+sessionStorage.getItem(KEY) || 0) < 120000) return;
+      let vj = null;
+      try { const v = await fetch(location.pathname.replace(/[^/]*$/, '') + 'version.json?check=' + Date.now(), {cache:'no-store'});
+        const t = v.ok ? (await v.text()).trim() : ''; if(/^\{.*"commit"/.test(t) && t.length < 2000) vj = t; } catch(e){}
+      if(vj && vj === known) return;   // the same deploy as the page last compared: nothing new
       const res = await fetch(location.pathname + '?check=' + Date.now(), {cache:'no-store'});
       if(!res.ok) return;
       const html = (await res.text()).replace(/\r\n/g, '\n');
-      if(html.length < 1000 || mine.every(t => html.includes(t))) return;
+      if(html.length < 1000) return;
+      if(mine.every(t => html.includes(t))){ known = vj; return; }   // version.json was read before the page, so a deploy in between is never missed
       pending = true; reload();
     } catch(e){}
   }
