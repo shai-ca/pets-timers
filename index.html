@@ -7382,7 +7382,8 @@ function hmSleep(p, said = {}){
     if(wb && !wb.past && !said.wake) det.push(`עד ${hmTime(wb.t)} לכל המאוחר · ${hmWhy(wb)}`);
     else if(wb && wb.unc) det.push(`לפי מה שנרשם: ${wb.why} · מאז לא תועד אם ${wb.unc}`);
     det.push(sleepPeeNote(p));
-    acts = hmBtn('dur', 'sleep', ITEMS.sleep.stop) + `<button class="h-lnk" data-act="notasleep">לא נרדמה</button>`;
+    // owner 02.12: her own "התעוררה" is always a VISIBLE button, whatever the camera says (her observation wins; ground truth for SLEEP)
+    acts = hmBtn('dur', 'sleep', ITEMS.sleep.stop) + `<button class="h-lnk h-wake" data-act="dur" data-k="sleep">${ITEMS.sleep.stop}</button><button class="h-lnk" data-act="notasleep">לא נרדמה</button>`;
   } else {
     if(r.kind === 'unk'){ lbl = r.lbl; val = `ב־${hmTime(awakeSince(p))}`; det.push(r.sub); }
     else if(d.lastEnd){ val = hmAgo(d.lastEnd); det.push(`ישנה ${words(d.lastEnd - d.lastStart)}`); if(r.kind === 'again') det.push(r.gap); }
