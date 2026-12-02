@@ -22,7 +22,9 @@
     pet = p; view = 'now'; render(); await wait(2); window.scrollTo(0, 0); await wait(1);
     const b = $q('#main [data-act=qplay][data-k=play], #side [data-act=qplay][data-k=play]');
     const r = b && b.getBoundingClientRect();
-    ok(p + ': a visible "משחק" button on the main screen (top ' + (r ? Math.round(r.top) : '-') + 'px at ' + innerWidth + 'px wide)', !!b && b.textContent.trim() === 'משחק' && r.width > 0 && r.height >= 30 && !b.closest('details:not([open])') && r.right <= innerWidth + 1);
+    // Logic 31 (owner-approved icon-as-button): the calm row's only action is its icon — titled "משחק" on the row, labelled for screen readers, ≥ 44×44
+    { const row = b && b.closest('.h-row[data-row=play]'), lb = row && row.querySelector('.h-l'), rl = lb && lb.getBoundingClientRect();
+      ok(p + ': a visible "משחק" button on the main screen (top ' + (r ? Math.round(r.top) : '-') + 'px at ' + innerWidth + 'px wide)', !!b && b.classList.contains('h-icb') && /משחק/.test(b.getAttribute('aria-label') || '') && /רישום/.test(b.getAttribute('aria-label') || '') && !!lb && lb.textContent.trim().startsWith('משחק') && rl.width > 0 && rl.bottom <= innerHeight && r.width >= 44 && r.height >= 44 && !b.closest('details:not([open])') && r.right <= innerWidth + 1 && !row.querySelector('.h-act, .h-btn')); }
     ok(p + ': the button is inside the FIRST screen (' + innerWidth + 'x' + innerHeight + '), no scrolling, no section to open: top ' + (r ? Math.round(r.top) : '-'), !!r && r.top >= 0 && r.bottom <= innerHeight && $n('[data-act=qplay]') === 1);
     const t0 = Date.now(); b.click(); await wait(2);
     const mine = plays(p), last = mine[mine.length - 1];
