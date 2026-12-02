@@ -36,5 +36,11 @@
   const base2 = norm({ v: 2, log: [mk({ id:'p1', k:'playt', t: T - 10*M })] });
   const merged2 = patch({ rem: [], chg: [], add: [mk({ id:'g1', k:'gravel', t: T - 4*M })] }, base2);
   ok('patch, other order: play ends at the gravel start', merged2.log.find(e => e.id === 'p1').end === T - 4*M);
+  // production 02.12 18:19: one outing 18:05–18:07 with a gravel pee at 18:06, then play — never summarised as "לא עשתה"
+  reset('shai', P); FOLD.clear(); CALM_DETAIL = false;
+  seed([mk({ id:'q1', k:'pee', t: T - 12*M, w:'gravel' }), mk({ id:'q2', k:'gravel', t: T - 14*M, end: T - 12*M + 11000 })]);
+  pet = P; view = 'now'; render();
+  ok('last outing with a gravel pee reads "פיפי", not "לא עשתה"', lastOuting(P) && lastOuting(P).out.startsWith('פיפי'));
+  { const r = document.querySelector('.h-gv'); ok('calm gravel row names the outcome beside the "לא עשתה" button (' + (r ? r.textContent.replace(/\s+/g, ' ').slice(0, 80) : 'no calm row') + ')', !V2 || !CALM || (r && r.textContent.includes('ניסיון אחרון: פיפי'))); }
   done();
 } catch(e){ crashed(e); } })();
