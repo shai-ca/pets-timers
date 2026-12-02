@@ -301,10 +301,11 @@ async function pvLayoutSuite(W){
   const R = e => e.getBoundingClientRect(), inside = (a, b) => R(a).left >= R(b).left - 1 && R(a).right <= R(b).right + 1;
   const D = (V2 ? 'v2 ' : 'v1 ') + W + ': ';
   ok(D + 'width as asked', Math.abs(innerWidth - W) < 30 && isPhone() === (W < 760));
-  // Logic 23 (owner 01.12): Kishmish is never asked (her reliable visit = her automatic gravel timer); Kochik is asked only
-  // for a RELIABLE visit of hers; an unknown-identity visit gives no dog-specific question on either screen.
-  const q = $q('.pvq'), g = $q('.gravel.glive');
-  ok(D + 'Kishmish: her live timer is on screen, and no "מה היה?" question for her', !!g && R(g).height > 0 && !q);
+  // Owner 02.12 (was Logic 23, 01.12: Kochik only): each dog is asked only for a RELIABLE visit of hers; an
+  // unknown-identity visit gives no dog-specific question on either screen (it stays answerable in the review).
+  const q = $q('.pvq'), qs = document.querySelectorAll('.pvq'), g = $q('.gravel.glive');
+  ok(D + 'Kishmish: her live timer is on screen, and exactly one "מה היה?" — her reliable visit', !!g && R(g).height > 0 && qs.length === 1 && q.dataset.pvq === `pv_cam3_${t0}_kishmish`);
+  ok(D + '…her question in her potty group, every answer button inside it, none clipped', !!q && !!q.closest('#sec-potty, .grp') && [...q.querySelectorAll('[data-pv]')].every(b => inside(b, q) && R(b).width > 20));
   ok(D + '…the live card is in her potty group', !!g && !!g.closest('#sec-potty, .grp'));
   ok(D + '…the live card\'s buttons inside it, none clipped', !!g && [...g.querySelectorAll('button')].every(b => inside(b, g) && R(b).width > 20));
   ok(D + '…no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1);
@@ -317,7 +318,7 @@ async function pvLayoutSuite(W){
   ok(D + '…every answer button inside the question card, none clipped', !!kq && [...kq.querySelectorAll('[data-pv]')].length > 0 && [...kq.querySelectorAll('[data-pv]')].every(b => inside(b, kq) && R(b).width > 20));
   ok(D + '…no sideways scroll', document.documentElement.scrollWidth <= innerWidth + 1);
   pet = 'kishmish'; render(); await wait(3);
-  ok(D + 'back on Kishmish: still no question for her (Kochik\'s is not shown here)', !$q('.pvq'));
+  ok(D + 'back on Kishmish: only her own question (Kochik\'s is not shown here)', document.querySelectorAll('.pvq').length === 1 && $q('.pvq').dataset.pvq === `pv_cam3_${t0}_kishmish`);
   window.scrollTo(0, ($q('#sec-potty') || g || document.body).getBoundingClientRect().top + scrollY - 10);
   fb = null; window.KEEP_FOLDS = false;
 }

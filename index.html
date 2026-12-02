@@ -5185,7 +5185,7 @@ function camjCov(t){
 // never "no pee", never moves the routine, and only adds a conditional line ("המצלמה ראתה ביקור בחצץ ב־… · מה היה?").
 // Not research data: the app writes no labels; these entries are kept out of every camera figure (`camjIsVisit`).
 const PV_DOGS = ['kishmish', 'kochik'];
-let PV_ASK_DOG = 'kochik';   // owner, 01.12: only Kochik is asked (null = the pre-01.12 behaviour, kept for the answer-mapping tests only)
+let PV_ASK_DOG = ['kochik', 'kishmish'];   // the dogs asked, each only about a visit the camera names reliably (owner 01.12: Kochik; 02.12: both, incl. unlogged visits). null = the pre-01.12 behaviour, kept for the answer-mapping tests only
 const PV_ANS = { pee: 'פיפי', poop: 'קקי', both: 'שניהם', none: 'לא עשתה', not_visit: 'לא היה ביקור', unsure: 'לא בטוחה', dismiss: 'להסתיר' };
 const PV_RES = { pee: ['pee'], poop: ['poop'], both: ['pee', 'poop'], none: ['none'] };   // answers that write results
 const PV_PAD = 5*60000;        // a manual result / outing of that dog within [t_start − 5 min, t_end + 5 min] is the same visit
@@ -5243,12 +5243,17 @@ const pvLive = (x, now) => x.rvw ? now - x.t_start <= CAMJ_RVW_MAX && !!x.owner_
 // The questions for one dog, newest first: not answered, not in the journal, not expired.
 function pvRows(p, now = Date.now()){
   if(!PETS[p]) return [];
-  // owner, 01.12: the post-visit question is Kochik's only, and only when the camera named her reliably. Kishmish's visits
-  // feed her gravel timer (§18c, glAuto); a visit of unknown / uncertain identity gets no dog-specific question.
-  if(PV_ASK_DOG && p !== PV_ASK_DOG) return [];
+  // owner, 01.12 / 02.12: a dog in PV_ASK_DOG is asked only when the camera named her reliably (Kishmish's reliable visit may
+  // also have started her gravel timer, glAuto — an outing without a result is reused by the answer). A visit of unknown /
+  // uncertain identity gets no question on a dog's screen; it stays answerable in the review (`pvUnsure`).
+  if(PV_ASK_DOG && !PV_ASK_DOG.includes(p)) return [];
   return CAMJ.pv.filter(x => (PV_ASK_DOG ? x.dog === p && !x.ask : x.dog === p || !x.dog) && pvLive(x, now) && !pvDec(x, p) && !pvCovered(x, p))
     .sort((a, b) => b.t_start - a.t_start);
 }
+// Visits the camera could not attribute reliably ('ask' / no dog): never asked on a screen, kept answerable in the review
+// (folded) while live — one row per candidate dog not yet answered and not already covered by her journal.
+const pvUnsure = (now = Date.now()) => PV_ASK_DOG ? CAMJ.pv.filter(x => (x.ask || !x.dog) && !x.rvw && pvLive(x, now)).sort((a, b) => b.t_start - a.t_start)
+  .flatMap(x => (x.dog ? [x.dog] : PV_DOGS).filter(d => !pvDec(x, d) && !pvCovered(x, d)).map(d => ({ x, d }))) : [];
 // The newest unanswered visit later than the dog's last result: what guidance and the red cards may mention (never more).
 function pvSeen(p){
   const S = V && V[p]; if(!S) return null;
@@ -5673,6 +5678,7 @@ function camjReview(){
     ${fold('ret', 'לא נשאלו (בלי תשובה)', (rv.retired || []).map(q => row(`נכנסה לכלוב ${when(q.from, q.to)}<small>${RETW[q.why]}${q.n > 1 ? ` · ${q.n} זיהויים` : ''} · לא נרשם, לא סומן כשגוי, לא נספר</small>${camjClipHTML(q.head)}`, camjAnsBtns(q.head.event_id))), 'אפשר לענות מכאן')}
     ${fold('dis', 'זיהויים במחלוקת', (rv.disputed || []).map(e => row(`${e.kind === 'crate_entry' ? 'כניסה' : 'יציאה'} ${when(e.ts)}<small>התיוג שלך לפני ואחרי סותר אותו · לא נרשם</small>${camjClipHTML(e)}`)))}
     ${fold('ans', 'התשובות שלך', ansRows, 'אפשר לשנות')}
+    ${fold('pvu', 'ביקורים בחצץ בלי זיהוי ודאי', pvUnsure(now).map(({ x, d }) => row(`${PETS[d].name}? · ביקור בחצץ ${pvWhen(x)}<small>${pvFlags(x) ? pvFlags(x) + ' · ' : ''}לא נשאל · לא נרשם עד שעונים</small>${pvClip(x)}`, pvBtns(x, d))), 'אפשר לענות כאן')}
     ${fold('pva', 'ביקורים בחצץ שנענו', pvA, 'אפשר לשנות · לא נספר בנתוני המצלמה')}
     ${fold('pvt', 'זמני הופעה (טכני)', pvT, 'במכשיר הזה בלבד')}
     ${fold('hid', 'הוסתרו', (rv.dismissed || []).map(e => row(`${kindW(e)} ${when(e.ts)}<small>הוסתר בלי לסמן כשגוי · נשמר במצלמה</small>`, chg(e))))}

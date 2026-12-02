@@ -53,9 +53,23 @@
       pet = 'kishmish'; render(); await wait(2);
       ok(D + '…and none on Kishmish\'s', !q() && !pvRows('kishmish').length && !pvRows('kochik').length);
       ok('…no journal entry for either dog', !state.log.length); }
-    { await fresh(); const t0 = T - 20*MIN; SUG = [PV('kishmish', t0, t0 + MIN)]; await send();
-      ok(D + 'Kishmish reliable completed visit: no question (her visits feed her timer)', !q() && !pvRows('kishmish').length);
-      pet = 'kochik'; render(); await wait(2); ok('…and not shown to Kochik either (no cross-dog)', !q()); }
+    // owner 02.12: both dogs are asked about a reliably attributed visit (incl. an unlogged one: uncertain:true + reasons)
+    { await fresh(); const t0 = T - 20*MIN, it = PV('kishmish', t0, t0 + MIN, { uncertain: true, uncertain_reasons: ['unlogged visit: no journal entry of either dog'] }); SUG = [it]; await send();
+      ok(D + 'Kishmish reliable unlogged visit: ONE "מה היה?" on her screen, nothing written', q() && q().dataset.pvq === it.id && pvRows('kishmish').length === 1 && !!$q('.pvq [data-dog=kishmish]') && !state.log.length);
+      SUG = [it, { ...it }]; await send(); ok('…the same item twice: still one question', document.querySelectorAll('.pvq').length === 1);
+      pet = 'kochik'; render(); await wait(2); ok('…and not shown to Kochik (no cross-dog)', !q() && !pvRows('kochik').length);
+      pet = 'kishmish'; render(); await wait(2); $q('.pvq [data-pv="pee"]').click(); await wait(3); close(); render(); await wait(2);
+      ok('…her "פיפי": one gravel outing + a pee on the gravel at the camera\'s time, question gone', gl().length === 1 && state.log.filter(e => e.k === 'pee' && e.p === 'kishmish' && e.w === 'gravel').length === 1 && !q() && camjDec('sug:' + it.id).dog === 'kishmish');
+      await send(); ok('…re-published: not asked again', !q()); }
+    { await fresh(); const t0 = T - 20*MIN; SUG = [PV('kishmish', t0, t0 + MIN, { identity_confidence: 'ask' }), PV(null, t0 - 30*MIN, t0 - 29*MIN)]; await send();
+      ok(D + 'uncertain / unknown identity: no question on Kishmish\'s screen', !q() && !pvRows('kishmish').length);
+      pet = 'kochik'; render(); await wait(2); ok('…nor on Kochik\'s', !q() && !pvRows('kochik').length);
+      const u = pvUnsure(); ok('…kept answerable: 3 review rows (her "ask" item; the unknown one for each dog)', u.length === 3 && u.filter(r => r.d === 'kishmish').length === 2 && u.filter(r => r.d === 'kochik').length === 1);
+      camjReview(); await wait(2); const f = $q('details[data-cjd="pvu"]');
+      ok('…in a folded review section with the usual answer buttons', !!f && !f.open && f.querySelectorAll('[data-pv="pee"]').length === 3 && !state.log.length);
+      f.querySelector('[data-pv="poop"][data-dog="kochik"]').click(); await wait(3); close(); render(); await wait(2);
+      ok('…answered there for Kochik: her poop on the gravel, that row gone, the rest still there, nothing for Kishmish', state.log.filter(e => e.p === 'kochik' && e.k === 'poop' && e.w === 'gravel').length === 1 && !state.log.some(e => e.p === 'kishmish') && pvUnsure().length === 2);
+      const t1 = T - 7*3600000; SUG = [PV(null, t1, t1 + MIN)]; await send(); ok('…an expired one (> 6 h) is not listed', !pvUnsure().length); }
 
     // ---------- Kishmish: her timer from a reliable visit ----------
     { await fresh(); const L0 = JSON.stringify(state.log);
