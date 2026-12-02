@@ -4190,8 +4190,10 @@ function dayAxes(p, a, b){
   const cam = camGravel(p, a, b);
   for(const x of cam) if(x.mine) places.push([x.from, x.to, 'lgravel', x.from, false]);
   for(const [x, y, k, u] of camPlaces(p, now)) if(y > a && x < b) places.push([x, y, k, x, false, !!u]);
-  // LOGIC 32: her journal wins any overlap with a camera interval (the camera only fills what the list leaves open); within one source, the later-begun place wins
-  const placeAt = m => { let best = null; for(const q of places) if(q[0] <= m && m < q[1] && (!best || (q[4] && !best[4]) || (q[4] === best[4] && (q[3] > best[3])))) best = q; return best; };
+  // The later-begun place wins (a late-logged exit yields to the camera's next place); LOGIC 32: for the SAME place, her
+  // journal wins over a camera interval, so the camera's share is only what the list leaves open (never counted twice)
+  const beats = (q, b) => q[2] === b[2] && q[4] !== b[4] ? q[4] : q[3] > b[3] || (q[3] === b[3] && q[4]);
+  const placeAt = m => { let best = null; for(const q of places) if(q[0] <= m && m < q[1] && (!best || beats(q, best))) best = q; return best; };
   const loc = splitAxis(a, b, m => { const q = placeAt(m); return q ? q[2] : 'unk'; })(places);
   // gravel time that only CAM 3 places (named apart from what her entries say)
   const camOnly = splitAxis(a, b, m => { const q = placeAt(m); return q && !q[4] && q[2] === 'lgravel' ? 'cam' : 'x'; })(places).tot.cam || 0;
@@ -4313,10 +4315,10 @@ function sleepSumHTML(p, d0){
   const ticks = [20, 0, 4, 8, 12, 16].map((h, i) => `<span style="left:${(i * 4 / 24 * 100).toFixed(2)}%">${pad(h)}</span>`).join('');
   const camNote = sw ? `<small>שחזור המצלמה ללילה: סך שינה ${sw.lo === sw.hi ? sw.lo : sw.lo + '–' + sw.hi} דק׳, מהן ${sw.clo === sw.chi ? sw.clo : sw.clo + '–' + sw.chi} דק׳ בלי רישום (לא אושר)${sw.wakes != null ? ` · ${sw.wakes} התעוררויות לפי המצלמה` : ''}</small>` : '';
   return `<div class="card ribbon sleepsum">
-    <div class="rb-h"><b>שינה</b><small>מ־20:00 בערב הקודם עד ${db > now ? 'עכשיו' : '20:00'}</small></div>
-    <div class="rb-s">הלילה (20:00–08:00)</div>
-    ${N ? `<div class="ss-k"><b>${minHM(slept(N))}</b> שינה${mins(N, 'own') && mins(N, 'own') < slept(N) ? ` · מתוכן ${minHM(mins(N, 'own'))} נרשמה` : ''}${N.runs.length ? ` · ${wakes === 0 ? 'בלי התעוררות מתועדת' : wakes === 1 ? 'התעוררות אחת' : wakes + ' התעוררויות'}` : ''}${nl ? ` · הרצף הארוך ${minHM(Math.round((nl.b - nl.a) / 60000))} (${at(nl.a)}–${at(nl.b)}${unconf(nl) ? ', כולל לא מאושר' : ''})` : ''}</div>${tot(N)}${camNote}` : ''}
-    ${D ? `<div class="rb-s">ביום (08:00–20:00)</div><div class="ss-k">${naps.length ? `<b>${naps.length === 1 ? 'תנומה אחת' : naps.length + ' תנומות'}</b> · ${minHM(napMin)} סך הכול${naps.some(unconf) ? ' · כולל לא מאושר' : ''}` : 'לא נרשמה תנומה'}</div>${tot(D)}` : ''}
+    <div class="rb-h"><b>שינה</b><small>מ־<bdi dir="ltr">20:00</bdi> בערב הקודם עד ${db > now ? 'עכשיו' : '<bdi dir="ltr">20:00</bdi>'}</small></div>
+    <div class="rb-s">הלילה (<bdi dir="ltr">20:00–08:00</bdi>)</div>
+    ${N ? `<div class="ss-k"><b>${minHM(slept(N))}</b> שינה${mins(N, 'own') && mins(N, 'own') < slept(N) ? ` · מתוכן ${minHM(mins(N, 'own'))} נרשמה` : ''}${N.runs.length ? ` · ${wakes === 0 ? 'בלי התעוררות מתועדת' : wakes === 1 ? 'התעוררות אחת' : wakes + ' התעוררויות'}` : ''}${nl ? ` · הרצף הארוך ${minHM(Math.round((nl.b - nl.a) / 60000))} (<bdi dir="ltr">${clock(nl.a)}–${clock(nl.b)}</bdi>${unconf(nl) ? ', כולל לא מאושר' : ''})` : ''}</div>${tot(N)}${camNote}` : ''}
+    ${D ? `<div class="rb-s">ביום (<bdi dir="ltr">08:00–20:00</bdi>)</div><div class="ss-k">${naps.length ? `<b>${naps.length === 1 ? 'תנומה אחת' : naps.length + ' תנומות'}</b> · ${minHM(napMin)} סך הכול${naps.some(unconf) ? ' · כולל לא מאושר' : ''}` : 'לא נרשמה תנומה'}</div>${tot(D)}` : ''}
     <div class="pbar locbar" dir="ltr"><div class="pb">${bar}</div></div><div class="ticks" dir="ltr">${ticks}</div>
     <div class="rlg rlg2"><span>״לפי המצלמה״ ו״משוער״ אינם רישום שלך ולא נכנסים לחישובים של ההתראות. ״לא ידוע״ לא נספר כשינה ולא כערות.</span></div></div>`;
 }
@@ -8555,6 +8557,7 @@ function renderSummary(){
     `<button class="${tcls(k)}" data-act="filt" data-k="${k}"><div class="ic">${ico(k)}</div><b class="t">${st[k].ms ? words(st[k].ms) : '–'}</b>
       <span>${SUM_LBL[k]} · ${st[k].n===1 ? 'פעם אחת' : st[k].n+' פעמים'}</span>
       ${k === 'crate' && P.cycle && st[k].ms ? (cs => `<small>ישנה בו ${words(cs.sl)} · ערה בו ${words(cs.aw)}</small>`)(crateSplit(pet, from, to)) : ''}
+      ${k === 'crate' && P.cycle ? (c => c >= 60000 ? `<small>ועוד ${words(c)} בכלוב לפי המצלמה (לא אושר)</small>` : '')((dayAxes(pet, from, to).camBy || {}).lcrate || 0) : ''}
       ${multi && days > 1 && st[k].ms ? `<small>ממוצע ${words(st[k].ms/days)} ליום</small>` : ''}</button>`).join('') + `</div>`;
   if(!F) h += ['carrier', 'pen', 'toy'].filter(k => st[k].n).map(k => `<div class="card slim xsum ${k}"><span><b>${ITEMS[k].lbl}: ${words(st[k].ms)}</b><small>${st[k].n === 1 ? 'פעם אחת' : st[k].n + ' פעמים'}${multi && days > 1 ? ` · ממוצע ${words(st[k].ms / days)} ליום` : ''}</small></span>${ico(iconOf(k), 's')}</div>`).join('');   // v3: only when there was any
   if(!F){ const pl = state.log.filter(e => e.p === pet && e.k === 'play' && !isTU(e) && e.t >= from && e.t < to), pm = pl.reduce((a, e) => a + (Number.isInteger(e.dm) ? e.dm : 0), 0);   // logic 22
