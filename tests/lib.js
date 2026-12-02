@@ -888,6 +888,15 @@ async function gravel35Suite(){
     scene(mode, [...base, { ...K0, k:'gravel', t: T - 4*MIN }]);
     card().querySelector('.gend').click(); close();
     ok(D + 'סיום: outing ended, no outcome written', !K().gravel.start && logOf(P, 'gravel')[0].end != null && !logOf(P, 'none').length && !logOf(P, 'poop').length && !logOf(P, 'pee').some(e => e.t > T - 60*MIN));
+    // 4b with the "when?" sheets on: סיום ends now without one; the pee row / tile OUTSIDE the card logs at once during an outing too
+    scene(mode, [...base, { ...K0, k:'gravel', t: T - 4*MIN }], { ask: true });
+    card().querySelector('.gend').click();
+    ok(D + 'סיום with "when?" on: no sheet, ended at about now', !sheetOn() && !K().gravel.start && Math.abs(logOf(P, 'gravel')[0].end - Date.now()) < 3000);
+    scene(mode, [...base, { ...K0, k:'gravel', t: T - 4*MIN }], { ask: true });
+    { const other = [...document.querySelectorAll('[data-act=pt][data-k=pee]')].find(b => !b.closest('.card.gravel'));
+      if(other){ other.click(); const e = logOf(P, 'pee').sort((a, b) => b.t - a.t)[0];
+        ok(D + 'during an outing the pee row outside the card also logs at once on the gravel', !sheetOn() && e.w === 'gravel' && Math.abs(e.t - Date.now()) < 3000 && !!K().gravel.start); }
+      close(); }
     // 5 outside an outing the pee row still asks "when?"
     scene(mode, base, { ask: true });
     const row = [...document.querySelectorAll('[data-act=pt][data-k=pee]')].find(b => !b.closest('.card.gravel')); row.click();

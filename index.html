@@ -9489,7 +9489,8 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='pt' && k === 'weight') weightSheet(pet);
   else if(a==='qplay'){ if(qPlayOn(pet)) quickPlay(pet); }
   else if(a==='gboth'){ if(PETS[pet].cycle) simpleAct(pet, 'both'); }   // Logic 35: pee + poop in one tap, during a running outing
-  else if(a==='pt' && PETS[pet].cycle && (k === 'pee' || k === 'poop' || k === 'none') && (V[pet].gravel || {}).start && b.closest('.card.gravel')) simpleAct(pet, k);   // Logic 35: during a running outing: now, on the gravel, no "מתי?" / "איפה?"
+  else if(a==='pt' && PETS[pet].cycle && (k === 'pee' || k === 'poop' || k === 'none') && (V[pet].gravel || {}).start) simpleAct(pet, k);   // Logic 35: during a running outing every pee / poop / "לא עשתה" button (card, tile, calm row): now, on the gravel, no "מתי?" / "איפה?" (earlier times: the entry's sheet)
+  else if(a==='dur' && k==='gravel' && PETS[pet].cycle && (V[pet].gravel || {}).start) simpleAct(pet, 'end');   // Logic 35: "סיום" ends the outing now, no "מתי?", no outcome
   else if(a==='pt'){
     const ask = () => askWhen(`${PETS[pet].name} · ${ITEMS[k].log} — מתי?`, ts => ts ? logAt(pet, k, ts) : tapPoint(pet, k, ts, true), '', hasWhere(k) ? {p: pet, k} : null);   // an earlier time: logAt asks if a later one is already logged; pee / poop: also "לא ידוע מתי"
     const d = recentDouble(pet, e => e.k === k);
