@@ -47,11 +47,13 @@
     { pet = 'kishmish'; window.KEEP_FOLDS = true; const h = ribbonHTML('kishmish'); ok('the day ribbon says which pen time is the camera\'s', h.includes('לפי המצלמה')); window.KEEP_FOLDS = false; }
 
     // 3. bowl sessions: a quiet unconfirmed line, never an entry or a clock
-    await fresh(L0, [BW('eating_seen', T - 30*MIN, T - 25*MIN), BW('drinking_seen', T - 28*MIN, T - 26*MIN)]);
+    // her last meal 2 h ago: no 3.5-h food alert (with the red card up, the calm home lists no food row — see the note below)
+    const L3 = () => [{ ...K0, k: 'pee', t: T - 5*HOUR, w: 'gravel' }, { ...K0, k: 'food', t: T - 2*HOUR, m: 'meal' }];
+    await fresh(L3, [BW('eating_seen', T - 30*MIN, T - 25*MIN), BW('drinking_seen', T - 28*MIN, T - 26*MIN)]);
     { const tx = [...document.querySelectorAll('.cbowl')].map(e => e.textContent).join(' | '), f0 = V.kishmish.food;
       ok('eating seen: one line "המצלמה ראתה אכילה ב־…" marked experimental and unconfirmed', tx.includes('המצלמה ראתה אכילה') && tx.includes('זיהוי ניסיוני, לא אושר'));
       ok('drinking seen: the same in the water row', tx.includes('המצלמה ראתה שתייה'));
-      ok('…the meal clock and the journal do not move', V.kishmish.food === f0 && f0 === T - 4*HOUR && state.log.length === 2 && !document.querySelector('[data-camf]')); }
+      ok('…the meal clock and the journal do not move', V.kishmish.food === f0 && f0 === T - 2*HOUR && state.log.length === 2 && !document.querySelector('[data-camf]')); }
     await fresh(() => [...L0(), { ...K0, k: 'food', t: T - 22*MIN, m: 'meal' }], [BW('eating_seen', T - 30*MIN, T - 25*MIN)]);
     ok('her own meal within 10 min: no camera line ' + JSON.stringify([...document.querySelectorAll('*')].filter(e => !e.children.length && /המצלמה ראתה אכילה/.test(e.textContent)).map(e => e.className + '|' + e.parentElement.className + '|' + e.textContent.slice(0, 80))), !document.querySelector('.cbowl'));
     pet = 'kochik'; render(); await wait(2); ok('Kochik: never a bowl line ' + JSON.stringify([...document.querySelectorAll('.cbowl')].map(e => e.textContent)) + pet, !document.querySelector('.cbowl'));
