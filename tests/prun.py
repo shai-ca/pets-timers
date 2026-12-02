@@ -3,6 +3,12 @@
 
 Usage: tests/prun.py [name-filter]          env: WORKERS (default 1), MAX_LOAD_PER_CORE (2.5), LOAD_WAIT (900 s), CLOCKS ("12:00 02:00"), WINDOW ("800,600"),
        tests/prun.py --check                BUDGET (8000), PAGE_TIMEOUT (45 s), NO_RESUME=1, NO_LOCK=1
+Tiers: --smoke (the 18 cases in areas.json, 12:00 clock only) · --area NAME (one area of areas.json, both clocks) · name filters
+(substrings, several allowed). Only a run with no selection is a FULL run (lock, resume file, PASS marker).
+Less work, same coverage (tests/TESTING.md): identical built pages run once ("same as X"); a case marked `// @dayonly` skips its
+02:00 pages without a browser; a page that passed on its FIRST try is stored under a fingerprint (page bytes, window, phone,
+way of opening, clock, Chrome version, timing constants, TODAY in Asia/Jerusalem) and is `reused` instead of rerun. Failures,
+infra errors and retry-passes are never stored. NO_REUSE=1 reruns everything; NO_DAYONLY=1 runs the marked 02:00 pages too.
 --check exits 0 only if a FULL run already passed for exactly the current index.html + tests/ (the snapshot hash).
 
 Design (27.11 lessons):
@@ -19,7 +25,7 @@ Design (27.11 lessons):
 - LOCK: fcntl.flock on one file for full runs — released by the kernel when the process dies, never by another run.
 Exit: 0 all passed · 1 test failures · 2 setup error · 3 lock wait timed out · 4 infra failures only.
 """
-import atexit, fcntl, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import atexit, fcntl, fnmatch, glob, hashlib, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -28,8 +34,70 @@ CLOCKS = os.environ.get('CLOCKS', '12:00 02:00').split()
 WINDOW = os.environ.get('WINDOW', '800,600'); BUDGET = os.environ.get('BUDGET', '8000')
 WORKERS = max(1, int(os.environ.get('WORKERS', '1'))); PAGE_TIMEOUT = int(os.environ.get('PAGE_TIMEOUT', '45'))
 CACHE = os.path.expanduser('~/.cache/pets-timers-tests')
+REUSE_DIR = os.path.join(CACHE, 'reuse'); RUNNER_REV = 'r2'   # bump when page() or the Chrome flags change meaning
 SRC = ['index.html'] + sorted(os.path.relpath(p, ROOT) for p in glob.glob(os.path.join(HERE, 'cases', '*.js'))) + \
       ['tests/lib.js', 'tests/build.py', 'tests/fake-sdk.js']
+
+# ---------- fingerprints, reuse store, tiers (pure functions; tests/test_prun_reuse.py checks them without a browser) ----------
+def today_il():
+    try:
+        from zoneinfo import ZoneInfo; import datetime
+        return datetime.datetime.now(ZoneInfo('Asia/Jerusalem')).strftime('%Y-%m-%d')
+    except Exception: return time.strftime('%Y-%m-%d', time.gmtime(time.time() + 7200))
+
+def chrome_version():
+    try: return subprocess.run([CHROME, '--version'], capture_output=True, text=True, timeout=20).stdout.strip()
+    except Exception: return 'unknown'
+
+def fingerprint(page_bytes, win, phone, variant, clk, chrome, budget, timeout, extras, date, rev=None):
+    """Everything that decides a page's result. page_bytes already holds the app, lib.js, the case and the clock shim."""
+    h = hashlib.sha256()
+    for part in (hashlib.sha256(page_bytes).hexdigest(), win, str(phone), variant, clk, chrome, str(budget), str(timeout), extras, date, rev or RUNNER_REV):
+        h.update(part.encode()); h.update(b'\0')
+    return h.hexdigest()
+
+def reuse_get(d, fp):
+    try: r = json.load(open(os.path.join(d, fp + '.json')))
+    except (OSError, ValueError): return None
+    return r if r.get('st') in ('ok', 'skip') else None
+
+def reuse_put(d, fp, r):
+    """Only a clean first-try pass is stored; never a failure, an infra error or a retry-pass."""
+    if r.get('st') not in ('ok', 'skip') or r.get('flaky'): return False
+    os.makedirs(d, exist_ok=True)
+    tmp = os.path.join(d, '.%s.%d' % (fp, os.getpid()))
+    with open(tmp, 'w') as fh: json.dump({'st': r['st'], 'title': r['title'], 's': r.get('s', 0)}, fh)
+    os.replace(tmp, os.path.join(d, fp + '.json')); return True
+
+def reuse_prune(d, days=3):
+    try:
+        for f in os.listdir(d):
+            p = os.path.join(d, f)
+            if time.time() - os.path.getmtime(p) > days * 86400: os.remove(p)
+    except OSError: pass
+
+def dedupe(jobs):
+    """jobs carry 'fp'. -> (leaders, followers); followers = [(job, leader job)]: one page per fingerprint runs."""
+    first = {}; lead = []; fol = []
+    for j in jobs:
+        if j['fp'] in first: fol.append((j, first[j['fp']]))
+        else: first[j['fp']] = j; lead.append(j)
+    return lead, fol
+
+def load_areas(): return json.load(open(os.path.join(HERE, 'areas.json')))
+
+def in_globs(case, globs): return any(fnmatch.fnmatchcase(case, g) for g in globs)
+
+def uncovered_cases(cases, areas):
+    return sorted(c for c in cases if not any(in_globs(c, g) for g in areas['areas'].values()))
+
+def select_cases(cases, smoke=False, area=None):
+    a = load_areas()
+    if smoke: return [c for c in cases if c in a['smoke']]
+    if area:
+        if area not in a['areas']: raise SystemExit('unknown area %s; known: %s' % (area, ' '.join(a['areas'])))
+        return [c for c in cases if in_globs(c, a['areas'][area])]
+    return list(cases)
 
 def snapshot_hash():
     h = hashlib.sha256()
@@ -38,8 +106,16 @@ def snapshot_hash():
     return h.hexdigest()[:16]
 
 def main():
-    args = sys.argv[1:]; check = '--check' in args; args = [a for a in args if a != '--check']
-    filt = args[0] if args else ''; full = not filt
+    args = sys.argv[1:]; check = '--check' in args; smoke = '--smoke' in args; area = None
+    if '--area' in args:
+        i = args.index('--area'); area = args[i + 1] if i + 1 < len(args) else ''; del args[i:i + 2]
+    args = [a for a in args if a not in ('--check', '--smoke')]
+    filts = args; full = not (filts or smoke or area)
+    clocks = ['12:00'] if smoke else CLOCKS
+    all_cases = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(HERE, 'cases', '*.js')))
+    miss = uncovered_cases(all_cases, load_areas())
+    if miss: print('cases in no area (add them to tests/areas.json): ' + ' '.join(miss)); return 2
+    chosen = set(select_cases(all_cases, smoke, area)) if (smoke or area) else set(all_cases)
     if not os.access(CHROME, os.X_OK): print('Chrome not found; set CHROME=/path/to/chrome'); return 2
     hsh = snapshot_hash(); cdir = os.path.join(CACHE, hsh); os.makedirs(cdir, exist_ok=True)
     if check:
@@ -64,7 +140,7 @@ def main():
         except OSError: shutil.rmtree(tmp, ignore_errors=True)   # another run made it first: identical content
     if snapshot_hash_dir(snap) != hsh: print('snapshot mismatch'); return 2
     # build once per clock
-    for clk in CLOCKS:
+    for clk in clocks:
         out = os.path.join(snap, 'tests', 'out-' + clk.replace(':', ''))
         if not os.path.isdir(out):
             b = os.path.join(snap, 'tests', 'out'); shutil.rmtree(b, ignore_errors=True)
@@ -72,34 +148,56 @@ def main():
             if r.returncode: print(r.stdout + r.stderr); return 2
             os.rename(b, out)
     # jobs
-    jobs = []
-    for clk in CLOCKS:
+    jobs = []; chrome = chrome_version(); date = today_il()
+    extras = hashlib.sha256(open(os.path.join(snap, 'tests', 'fake-sdk.js'), 'rb').read()).hexdigest()   # a file a page can embed; the page bytes already carry it
+    for clk in clocks:
         out = os.path.join(snap, 'tests', 'out-' + clk.replace(':', ''))
-        for f in sorted(glob.glob(os.path.join(out, '*%s*.html' % filt))):
-            name = os.path.basename(f)[:-5]; case = open(os.path.join(snap, 'tests', 'cases', name.replace('.v2', '') + '.js'), encoding='utf-8').read()
+        pages = sorted(glob.glob(os.path.join(out, '*.html'))) if not filts else sorted({f for ft in filts for f in glob.glob(os.path.join(out, '*%s*.html' % ft))})
+        for f in pages:
+            name = os.path.basename(f)[:-5]; cname = name.replace('.v2', '')
+            if cname not in chosen: continue
+            case = open(os.path.join(snap, 'tests', 'cases', cname + '.js'), encoding='utf-8').read()
             w = re.search(r'^// @window (\d+,\d+)', case, re.M); var = re.search(r'^// @variants (.*)$', case, re.M)
+            ph = re.search(r'^// @phone (true|false)', case, re.M); own = re.search(r'^// @clock ', case, re.M)
+            dayonly = bool(re.search(r'^// @dayonly', case, re.M)) and clk == '02:00' and not own and not os.environ.get('NO_DAYONLY')
+            data = open(f, 'rb').read()
             for v in (var.group(1).split() if var else []) + ['']:
-                jobs.append({'key': f'{name}{v}@{clk}', 'name': name + v, 'clk': clk, 'url': 'file://' + f + v, 'win': w.group(1) if w else WINDOW})
+                win = w.group(1) if w else WINDOW
+                jobs.append({'key': f'{name}{v}@{clk}', 'name': name + v, 'clk': clk, 'url': 'file://' + f + v, 'win': win, 'dayonly': dayonly,
+                             'fp': fingerprint(data, win, ph.group(1) if ph else '', v, clk, chrome, BUDGET, PAGE_TIMEOUT, extras, date)})
     resf = os.path.join(cdir, 'results.jsonl'); done = {}
     if full and not os.environ.get('NO_RESUME') and os.path.exists(resf):
         for line in open(resf):
             try: r = json.loads(line)
             except ValueError: continue
             if r['st'] in ('ok', 'skip'): done[r['key']] = r
-    todo = [j for j in jobs if j['key'] not in done]
+    results = {}; counts = {'dayonly': 0, 'reused': 0, 'same': 0}
+    for j in jobs:      # a night page of a day-only test: recorded as skipped, no browser (the marker was checked against the saved run history)
+        if j['dayonly']:
+            results[j['key']] = {'key': j['key'], 'name': j['name'], 'clk': j['clk'], 'st': 'skip', 'title': 'ALL PASS 1 SKIPPED :: dayonly, not started', 's': 0, 'dayonly': 1}; counts['dayonly'] += 1
+    rest = [j for j in jobs if j['key'] not in results and j['key'] not in done]; results.update(done)
+    lead, fol = dedupe(rest); todo = []
     if done: print(f'resuming {hsh}: {len(done)} of {len(jobs)} pages already passed for this exact snapshot')
+    for j in lead:
+        rr = None if os.environ.get('NO_REUSE') else reuse_get(REUSE_DIR, j['fp'])
+        if rr:
+            results[j['key']] = {'key': j['key'], 'name': j['name'], 'clk': j['clk'], 'st': rr['st'], 'title': rr['title'], 's': 0, 'reused': 1}; counts['reused'] += 1
+        else: todo.append(j)
+    print(f"{len(jobs)} pages: {counts['dayonly']} day-only skipped · {len(fol)} identical to another page · {counts['reused']} reused · {len(todo)} to run", flush=True)
+    reuse_prune(REUSE_DIR)
     stop = threading.Event(); samples = []; threading.Thread(target=sample, args=(stop, samples), daemon=True).start()
-    lk = threading.Lock(); t0 = time.time(); results = dict(done)
+    lk = threading.Lock(); t0 = time.time()
     def run(j):
         r = page(j); line = fmt(r)
         with lk:
             print(line, flush=True); results[j['key']] = r
+            reuse_put(REUSE_DIR, j['fp'], r)   # first try only: a retry-pass below is never stored
             if full:
                 with open(resf, 'a') as fh: fh.write(json.dumps(r) + '\n')
         return r
     with ThreadPoolExecutor(WORKERS) as ex: list(ex.map(run, todo))
     # one retry, alone
-    failed = [j for j in jobs if results[j['key']]['st'] in ('fail', 'infra')]; flaky = 0
+    failed = [j for j in todo if results[j['key']]['st'] in ('fail', 'infra')]; flaky = 0
     for j in failed:
         first = results[j['key']]; r = page(j)
         if r['st'] in ('ok', 'skip'):
@@ -109,6 +207,11 @@ def main():
         results[j['key']] = r
         if full:
             with open(resf, 'a') as fh: fh.write(json.dumps(r) + '\n')
+    for j, ld in fol:    # identical pages: the same result as the one that ran (or was reused / resumed)
+        r = dict(results[ld['key']]); r.update(key=j['key'], name=j['name'], clk=j['clk'], same_as=ld['key']); r.pop('reused', None); results[j['key']] = r; counts['same'] += 1
+        if r['st'] in ('fail', 'infra'): print(fmt(r), flush=True)
+        if full and r['st'] in ('ok', 'skip'):
+            with open(resf, 'a') as fh: fh.write(json.dumps(r) + '\n')
     stop.set(); wall = time.time() - t0
     st = [results[j['key']]['st'] for j in jobs]
     sk = {j['name'] for j in jobs if results[j['key']]['st'] == 'skip'}; ran = {j['name'] for j in jobs if results[j['key']]['st'] == 'ok'}
@@ -117,7 +220,8 @@ def main():
     if never: print('NEVER RAN: ' + ' '.join(never))
     nf, ni = st.count('fail'), st.count('infra')
     summ = {'hash': hsh, 'workers': WORKERS, 'pages': len(jobs), 'ok': st.count('ok'), 'skip': st.count('skip'), 'fail': nf, 'infra': ni,
-            'flaky': flaky, 'resumed': len(done), 'wall_s': round(wall, 1), 'resources': summarize(samples)}
+            'flaky': flaky, 'resumed': len(done), 'dayonly': counts['dayonly'], 'reused': counts['reused'], 'same_as': counts['same'], 'ran': len(todo),
+            'mode': 'smoke' if smoke else 'area:' + area if area else 'filter' if filts else 'full', 'wall_s': round(wall, 1), 'resources': summarize(samples)}
     print('summary ' + json.dumps(summ))
     with open(os.path.join(cdir, 'last-summary.json'), 'w') as fh: json.dump(summ, fh)
     if nf or never: print('SOME TESTS FAILED'); return 1

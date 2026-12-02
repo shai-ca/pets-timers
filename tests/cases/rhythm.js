@@ -52,3 +52,5 @@
     done();
   } catch(e){ crashed(e); }
 })();
+
+// @dayonly (every recorded 02:00 run of this case was a skip: the case skips itself at night)
