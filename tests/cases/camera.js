@@ -13,7 +13,7 @@
     // ----- the fake service -----
     const calls = []; let mode = 'ok';
     const SEEN = now - 7*MIN;
-    let LS = { schema:'cam-api/1', last_seen: { image_id:'c:1', capture_ts: SEEN, capture_uncertainty_s: 2, img:'/img?id=c%3A1', where:'crate', basis:'model',
+    let LS = { schema:'cam-api/1', last_seen: { photo_attributed: true, image_id:'c:1', capture_ts: SEEN, capture_uncertainty_s: 2, img:'/img?id=c%3A1', where:'crate', basis:'model',
                  confidence: 0.93, model:'occ-test', model_version:'t1', ir:false, age_s: 420 },
                detector: { available:true, model_version:'t1', validated:false, crate_now:{ status:'uncertain', confidence:0.5, capture_ts: now - 30000 } },
                latest: { capture_ts: now - 30000, age_s: 30 }, frame_dog_unverified: { capture_ts: now - 3*MIN, identity:'unverified' }, future_field: 1 };
@@ -65,6 +65,8 @@
     fb = { auth:{ currentUser:{ getIdToken: async () => TOK } } };
     await poll();
     ok('on: the thumbnail as a blob URL', /^blob:/.test((card().querySelector('img') || {}).src || ''));
+    { const ls = CAM.data && CAM.data.ls; if(ls){ ls.photo_attributed = false; render(); await wait(1);
+      ok('LOGIC 35: photo_attributed false → the thumbnail is not shown as hers', !card().querySelector('img')); ls.photo_attributed = true; render(); await wait(1); } }
     ok('on: place, exact time, "לפני", status', txt().includes('נצפתה לאחרונה') && txt().includes('בכלוב') && txt().includes(clock(SEEN)) && txt().includes('לפני 7 דקות') && txt().includes('מחובר'));
     ok('on: provisional, the model\'s "now" in words, no numbers', txt().includes('זוהה במצלמה') && txt().includes('עכשיו לפי המצלמה: לא בטוח') && !/%|0\.9/.test(txt()));
     ok('the frame-wide dog is never shown as her on the card', !txt().includes('כלב'));

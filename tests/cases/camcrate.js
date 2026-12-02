@@ -65,7 +65,8 @@
   // 30.11 18:44: her gravel timer, her pee 18:42, CAM3 sees a dog 18:43
   scene({ log: [...log, ['gravel', 4], ['pee', 2]], events: [], status: 'negative' });
   CAM_PRES = camjValid({ events:[{ event_id:'gp_x', kind:'gravel_presence', status:'active', lo: T - MIN, hi: T - 10000, open:true, view:'unverified' }] }).pres; render();
-  ok('gravel: her running timer names her as the list\'s inference', /כנראה קישמיש: ברשימה בחצץ/.test(dogLocText('kishmish')) && /לא זוהתה בתמונה/.test(dogLocText('kishmish')));
+  // LOGIC 35 (owner 02.12): her running timer places HER ("לפי הרישום"); CAM3's dog stays unidentified (was: "כנראה קישמיש: ברשימה בחצץ")
+  ok('gravel: her running timer places her by the list, the CAM3 dog unidentified', /בחצץ · לפי הרישום שלך מ־/.test(dogLocText('kishmish').replace(/<[^>]+>/g, '')) && /לא זוהה איזו מהן/.test(dogLocText('kishmish')) && !/כנראה קישמיש/.test(dogLocText('kishmish')));
   seed([...state.log, { p:'kochik', k:'gravel', t: T - 3*MIN }]); render();
   ok('gravel: both dogs on gravel timers stays unidentified', /לא זוהה איזו מהן/.test(dogLocText('kishmish')));
   CAM_PRES = [];

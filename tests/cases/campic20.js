@@ -57,8 +57,11 @@
       obsTake(pic); CAMS.doc = pic; render(); await wait(3);
       d = camsShown();
       // owner 02.12 (replaces the earlier rule): a plain frame, however fresh, never replaces her own picture
-      ok('with an older sighting of hers, her sighting stays the picture (the fresh crate frame never replaces it)', !!d && !d.snap && d.capture_ts === now - 60*MIN);
-      ok('the card carries the sighting\'s own time ' + clock(now - 60*MIN) + ', not the frame\'s as hers', txt().includes(clock(now - 60*MIN)) && !txt().includes('תמונה עדכנית מהמצלמה'));
+      // LOGIC 35 (owner + CAMERA 02.12): a camera/latest frame is never her photo, and this one (crate, 60 min ago) is contradicted by
+      // her gravel outing 40 min ago; her last known place is the gravel, so the fresh crate frame does not stand in either
+      // (was: the 60-min sighting stayed the picture)
+      ok('a contradicted camera/latest frame is not her picture, and the fresh crate frame does not replace it as hers', !(d && d.note) && !(d && d.snap && !d.ev));
+      ok('the card carries neither the frame\'s time ' + clock(now - 60*MIN) + ' as hers nor "תמונה עדכנית מהמצלמה"', !txt().includes(clock(now - 60*MIN)) && !txt().includes('תמונה עדכנית מהמצלמה'));
       // 5. her running outing: the plain gravel frame comes first, even over her event picture
       state.log.push({ ...K, id:'t-kg2', k:'gravel', t: Date.now() - 3*MIN }); CAMS.snap = SNAP(Date.now() - 60000, { camera:'cam3' }); render(); await wait(4);
       d = camsShown();

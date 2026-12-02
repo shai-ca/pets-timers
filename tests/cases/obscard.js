@@ -39,12 +39,15 @@
       ['an unknown camera', NOTE('cam9', 'crate', 'cam1_live')], ['camera and location disagree', NOTE('cam2', 'crate', 'cam2_yolo')], ['a location without a camera', 'loc=crate|dog=kishmish; x'],
       ['a camera without a location', 'cam=cam1|dog=kishmish; x'], ['a prototype key', 'cam=constructor|loc=crate; x'], ['junk after the value', 'cam=cam1|loc=crate extra|dog=kishmish; x']]){
       await give(DOC(note));
-      ok(`${name}: "מיקום לא ידוע", never the crate`, shown() === 1 && where() === 'מיקום לא ידוע' && !where().includes('כלוב'));
+      // LOGIC 35 (owner 02.12): a frame that does not name her with a known source is nobody's — not her "last seen" (was: shown as "מיקום לא ידוע")
+      ok(`${name}: "מיקום לא ידוע", never the crate — and not on her screen at all`, camsMeta(DOC(note)).where === 'מיקום לא ידוע' && (camsMeta(DOC(note)).dog && camsMeta(DOC(note)).src ? shown() === 1 && where() === 'מיקום לא ידוע' : shown() === 0) && !/נצפתה לאחרונה בכלוב/.test(document.body.innerText));
     }
-    await give(DOC(null)); ok('no metadata: the dog is unknown too', idt() === 'לא ידוע איזו כלבה זו');
-    await give(DOC('cam=cam2|loc=puppy_pen|dog=kishmish; x')); ok('no source: the place stands, the identity is unknown', where() === 'בגדר הגורים' && idt() === 'לא ידוע איזו כלבה זו');
-    await give(DOC(NOTE('cam1', 'crate', 'cam2_presence'))); ok('a pen presence source on CAM1: the identity stays unknown', idt() === 'לא ידוע איזו כלבה זו');
-    await give(DOC(NOTE('cam2', 'puppy_pen', 'cam3_matched'))); ok('a source of another camera: identity unknown', idt() === 'לא ידוע איזו כלבה זו');
+    // LOGIC 35: with no known basis the identity is unknown — and such a frame is not her sighting (no section on her screen)
+    const unk = n => obsIdText(camsMeta(DOC(n))) === 'לא ידוע איזו כלבה זו';
+    await give(DOC(null)); ok('no metadata: the dog is unknown too', unk(null) && shown() === 0);
+    await give(DOC('cam=cam2|loc=puppy_pen|dog=kishmish; x')); ok('no source: the place stands, the identity is unknown', camsMeta(DOC('cam=cam2|loc=puppy_pen|dog=kishmish; x')).where === 'בגדר הגורים' && unk('cam=cam2|loc=puppy_pen|dog=kishmish; x') && shown() === 0);
+    await give(DOC(NOTE('cam1', 'crate', 'cam2_presence'))); ok('a pen presence source on CAM1: the identity stays unknown', unk(NOTE('cam1', 'crate', 'cam2_presence')) && shown() === 0);
+    await give(DOC(NOTE('cam2', 'puppy_pen', 'cam3_matched'))); ok('a source of another camera: identity unknown', unk(NOTE('cam2', 'puppy_pen', 'cam3_matched')) && shown() === 0);
 
     // staleness and the observation's own time
     await give(DOC(NOTE('cam2', 'puppy_pen', 'cam2_yolo'), { capture_ts: now - 25*MIN }));

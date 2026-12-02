@@ -384,7 +384,7 @@ async function obskSuite(tag, FX){
   ok(D + 'never "now": the caption says last seen', !/עכשיו (בכלוב|בחצץ|בגדר)/.test(txt()));
   // the enlarged view
   const el = $q('[data-cams="open"]'); if(el){ el.click(); await wait(2); }
-  ok(D + 'enlarged: last seen, its camera, not an event, nothing into the journal', !!el && $q('.cam-sheet') && $q('.cam-sheet').textContent.includes('נצפתה לאחרונה בחצץ · CAM3') && $q('.cam-sheet').textContent.includes('לא אירוע'));
+  ok(D + 'enlarged: last seen, its camera, not an event, nothing into the journal', !!el && $q('.cam-sheet') && /(נצפתה לאחרונה|תמונה אחרונה שלה ·) בחצץ · CAM3/.test($q('.cam-sheet').textContent) && $q('.cam-sheet').textContent.includes('לא אירוע'));   // LOGIC 35: titled "תמונה אחרונה שלה" (CAMERA 02.12)
   close();
   // lifecycle + shadow
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); await wait(2);
@@ -968,4 +968,68 @@ async function gravel35Suite(){
       ok(D + 'play: "אחר כך" is the routine step not done yet (' + txt + ' · i=' + r.i + ')', r.i === 2 ? !txt.includes('אחר כך: ' + CYCLE[1].n) : txt.includes('אחר כך: ' + CYCLE[r.i].n)); }
   }
   ASK_WHEN = false;
+}
+
+// LOGIC 35 (owner 02.12, her 15:49 screen): a times-only replica of the incident. Synthetic ids and a tiny JPEG only.
+// now = her gravel pee + 1:30. Body shared by obs1549.js (520, calm) and obs1549w.js (1280).
+async function obs1549Suite(tag){
+  const T = Date.now(), PEE = T - 90000, p = 'kishmish', K0 = { p };
+  const IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=', NB = 125;
+  const BYTES = () => ({ toBase64: () => IMG, toUint8Array: () => ({ length: NB }) });
+  const OBSK0 = (o = {}) => ({ schema:'cam-obs-latest/1', dog:'kishmish', cam:'cam1', loc:'crate', src:'crate_state', identity_basis:'camera_access', capture_ts: T - 32*MIN, ir: false,
+    published_at: T - 32*MIN, image: BYTES(), image_type:'image/jpeg', bytes: NB, w: 640, h: 360, sha256_16:'0123456789abcdef', ...o });
+  const REC = (o = {}) => ({ schema:'dog-location/1', dog:'kishmish', cam:'cam3', loc:'gravel', src:'cam3_journal_match', identity_basis:'journal_match',
+    identity_confidence: 0.6, location_confidence: 0.9, observed_at: PEE + 83000, published_at: PEE + 90000, ...o });
+  const LATEST = (t, note) => ({ view:'full', w: 640, h: 360, image: BYTES(), b64: IMG, image_type:'image/jpeg', bytes: NB, capture_ts: t, published_at: t,
+    detection:{ status:'positive', confidence: 0.9, capture_ts: t }, model_version:'t', validated:false, experimental:true, sha256_16:'abcdabcdabcdabcd', note });
+  const CP = { event_id:'cp_t1', kind:'crate_presence', status:'active', source:'camera_reconstruction', basis:'cam1_cam2_tracker', ts: T - 111*MIN, lo: T - 111*MIN, hi: T - 20000, open: true, dog:'kishmish', conf:'high', uncertain:false, observed_min: 100, inferred_min: 0, ir:false };
+  const GP = (o = {}) => ({ event_id:'gp_t1', kind:'gravel_presence', status:'active', lo: PEE + 9000, hi: PEE + 83000, open: false, view:'unverified', dog: null, identity_basis: null, identity_p: 0.5, ...o });
+  const DOOR = { event_id:'door_now', kind:'crate_door', status:'active', source:'live_model', state:'OPEN', observed_at: T - MIN, confidence: .9, ir:false, last_reliable:{ state:'OPEN', observed_at: T - MIN, confidence: .9 }, validated:false, model_version:'t' };
+  const LOG = [{ ...K0, k:'cset', t: T - 16*HOUR - 24*MIN, door:'open' }, { ...K0, k:'sleep', t: T - 129*MIN, end: PEE }, { ...K0, k:'pee', t: PEE, w:'gravel' },
+    { ...K0, k:'food', t: T - 150*MIN, m:'meal' }, { p:'kochik', k:'pee', t: T - 5*HOUR, w:'out' }];
+  function scene({ log = LOG, gp = GP(), latest = LATEST(PEE - 60000, 'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; experimental'), obsk = OBSK0(), rec = REC(), cn = 'uncertain' } = {}){
+    reset('shai', p); seed(log); FOLD.clear(); if(typeof CALM_DETAIL !== 'undefined') CALM_DETAIL = false;
+    fb = { auth:{ currentUser:{ uid:'t' } }, camDoc: () => () => {}, camGet: async () => null, camMerge: async () => {} };
+    obsReset(); CAMS.doc = null; CAMS.denied = false; CAMS.snap = null; DOORS.doc = null;
+    LREC.rec = rec ? locValid(rec) : null; OBSK.doc = obsk ? obskValid(obsk) : null;
+    const v = camjValid({ schema:'cam-events/1', events: [CP, DOOR, ...(gp ? [gp] : [])], coverage: [{ from: T - 30*HOUR, to: Date.now() }], door_spans: [] });
+    CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_CPRES = v.cpres || []; CAM_PRES = v.pres || []; CAM_DOORNOW = v.door || null; CAM_PEN = v.pen || [];
+    CAMJ.fb = {}; CAMJ.fbLocal = {}; CAMJ.sev = []; CAMJ.sready = false; camjMerge();
+    CAMS.status = { checked_at: Date.now() - 20000, crate_now: { status: cn, capture_ts: Date.now() - 45000 } };
+    if(latest){ obsTake(latest); CAMS.doc = latest; }
+    pet = p; view = 'now'; setState(state); render();
+  }
+  const txt = h => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  const side = () => txt(($q('#side') || {}).innerHTML) + ' ' + txt(($q('#main') || {}).innerHTML);
+  const body = () => document.body.innerText.replace(/\s+/g, ' ');
+  const nw = n => txt(n.doing + ' ' + n.todo);
+  const check = async (D2) => {
+    const cs = currentState(p), dl = dogLoc(p), lt = txt(dogLocText(p)), sh = camsShown(), n = nowAssess(p), G = guidance(p), b = body();
+    ok(D2 + '(a) location from her journal (gravel pee), not CAM3: ' + lt, dl.basis === 'journal' && dl.loc === 'gravel' && lt.includes('לפי הרישום') && !lt.includes('כנראה קישמיש') && !/לפי CAM3/.test(lt));
+    ok(D2 + '(a) …the CAM3 dog stays unidentified', lt.includes('לא זוהה איזו מהן') && !camGravel(p, PEE, T).some(x => x.prob));
+    ok(D2 + '(b) no current crate claim: no live crate interval, no "last seen in the crate" from the 1-min-old frame', !camCrateNow(p) && cs.occ !== 'in' && obsHTML(p) === '' && !b.includes('נצפתה לאחרונה בכלוב · ' + clock(PEE - 60000)) && !new RegExp('בכלוב[^·]*' + clock(PEE - 60000)).test(b));
+    ok(D2 + '(c) the photo is not the camera/latest frame: her obs picture, said as history', !!sh && sh.obsk && !sh.note && /לא עדכנית|מלפני/.test(txt(camsSnapWhen(sh, Date.now()))) && !obsList(p).some(d => d === sh));
+    ok(D2 + '(d) currentState not in the crate: ' + cs.state, cs.state !== 'in_crate');
+    ok(D2 + '(e) no stale manual door line', !/ידוע לאחרונה: ?פתוחה/.test(b) && !txt(doorStateHTML(p)).includes('אישרת') && !b.includes('בשהייה קודמת'));
+    ok(D2 + '(f) guidance does not take her to be in the crate: ' + nw(n), G.mode !== 'crate' && !/בכלוב/.test(nw(n)) && !/בכלוב/.test(txt(G.what || '')));
+    ok(D2 + 'nothing written', state.log.length === LOG.length);
+  };
+  scene(); await wait(2); await check(tag + 'gp closed: ');
+  scene({ gp: GP({ hi: T - 10000, open: true }) }); await wait(2); await check(tag + 'gp open: ');
+  ok(tag + 'gp open: …the visit is shown as a dog, unidentified ' + txt(dogLocText(p)), txt(dogLocText(p)).includes('CAM3 רואה כלב בחצץ'));
+  // the incident without the obs picture: the only frame is camera/latest's cam1_live (named, no animal box) → no photo of hers
+  scene({ obsk: null }); await wait(2);
+  { const sh = camsShown(); ok(tag + 'no obs picture: the cam1_live dog=kishmish frame is not her photo nor her last-seen', !(sh && sh.note) && obsHTML(p) === '' && dogLoc(p).basis === 'journal'); }
+  ok(tag + 'cam1_live_unattributed: a known source that never names her', camsMeta({ note:'cam=cam1|loc=crate|dog=kishmish|src=cam1_live_unattributed' }).dog === null && camsMeta({ note:'cam=cam1|loc=crate|src=cam1_live_unattributed' }).src === 'cam1_live_unattributed');
+  // Logic 33 unchanged: a CAM 3 visit the identity model names her (no journal after it) reads probable, model
+  scene({ log: LOG.filter(e => e.k !== 'pee').concat([{ ...K0, k:'pee', t: T - 3*HOUR, w:'pad' }]), gp: GP({ hi: T - 10000, open: true, dog:'kishmish', identity_basis:'model_probable' }), rec: null, latest: null, obsk: null }); await wait(2);
+  ok(tag + 'model_probable visit: still "probably her, model" ' + txt(dogLocText(p)), txt(dogLocText(p)).includes('זיהוי מודל, לא מאומת') && txt(dogLocText(p)).includes('כנראה קישמיש'));
+  // she went back: a fresh obs picture in the crate AFTER the pee is current
+  scene({ obsk: OBSK0({ capture_ts: T - 20000, published_at: T - 15000 }) }); await wait(2);
+  { const sh = camsShown(), w = txt(camsSnapWhen(sh, Date.now())), dl = dogLoc(p);
+    ok(tag + 'fresh obs in the crate after the pee: her photo, current, and the location follows it ' + w + ' ' + JSON.stringify({ s: dl.status, l: dl.loc, b: dl.basis }), sh.obsk && w.includes('תמונה אחרונה שלה · נצפתה לאחרונה בכלוב') && !/מלפני|לא עדכנית/.test(w) && dl.status === 'seen' && dl.loc === 'crate' && dl.basis !== 'journal'); }
+  // the stale crate_presence would have said "in the crate" without her pee
+  scene({ log: LOG.filter(e => e.k !== 'pee').map(e => e.k === 'sleep' ? { ...e, end: T - 115*MIN } : e) }); await wait(2);
+  ok(tag + 'control: without the pee the open crate interval is "now" (guard is what cuts it)', !!camCrateNow(p));
+  done();
 }

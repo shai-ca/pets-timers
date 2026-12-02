@@ -47,7 +47,8 @@
       ok(D + '…the old answer stays as last-known (time + source kept), not a current confirmation', r.kind === 'last' && r.src === 'owner' && r.state === 'closed' && r.t === now - 38*MIN);
       fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: () => () => {}, camGet: async () => null };
       render(); const ds = ($q('.dstate') || {}).textContent || '';
-      ok(D + '…said as "ידוע לאחרונה … בשהייה קודמת", never "דלת הכלוב: סגורה" now', ds.includes('ידוע לאחרונה') && ds.includes('בשהייה קודמת') && !ds.includes('דלת הכלוב: סגורה'));
+      // LOGIC 35 (owner 02.12): a previous stay's manual answer is not shown at all (was: "ידוע לאחרונה … בשהייה קודמת")
+      ok(D + '…not shown at all, never "דלת הכלוב: סגורה" now', !ds.includes('ידוע לאחרונה') && !ds.includes('בשהייה קודמת') && !ds.includes('דלת הכלוב: סגורה'));
       DOORS.doc = { pub: Date.now(), crate_door: { state: 'closed', cam: 'cam1', t: Date.now() - MIN, conf: 0.95, visible: true }, pen_gate: null };
       ok(D + 'the camera observes the door now: no question', camjDoorAsk('kishmish') === null && doorRead('kishmish', 'crate_door').kind === 'observed');
       DOORS.doc = { pub: Date.now(), crate_door: { state: 'unknown', cam: 'cam1', t: null, conf: null, visible: false }, pen_gate: null };

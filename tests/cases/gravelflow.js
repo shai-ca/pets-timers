@@ -139,10 +139,11 @@
       await put(LD('cam1', 2*MIN)); ok('CAM1 (camera access): "בכלוב" by CAM1, not "כנראה"', dogLocText('kishmish').includes('בכלוב') && dogLocText('kishmish').includes('CAM1') && !dogLocText('kishmish').includes('כנראה'));
       await put(LD('cam2', MIN)); ok('CAM2 newer: "בגדר הגורים" by CAM2', dogLocText('kishmish').includes('בגדר הגורים') && dogLocText('kishmish').includes('CAM2'));
       await put(LD('cam1', 5*MIN)); ok('an older reading arriving late never replaces the newer one', dogLocText('kishmish').includes('בגדר הגורים'));
-      await put(LD('cam3', 30000)); ok('CAM3 journal match: "כנראה בחצץ" (probable)', dogLocText('kishmish').includes('כנראה') && dogLocText('kishmish').includes('בחצץ'));
-      await put(LD('cam1', 20000, { identity_basis: 'journal_match' })); ok('a CAM1 record not by camera access: refused (the previous one stays)', dogLoc('kishmish').cam === 'cam3');
+      await put(LD('cam3', 30000)); ok('CAM3 journal match: "בחצץ (לפי הרישום שלך)" — the journal echoed, never CAM3 evidence (LOGIC 35; was "כנראה בחצץ")', dogLocText('kishmish').includes('בחצץ') && dogLocText('kishmish').includes('לפי הרישום') && !dogLocText('kishmish').includes('CAM3') && !dogLocText('kishmish').includes('כנראה'));
+      const echo = () => dogLoc('kishmish').basis === 'journal' && dogLoc('kishmish').loc === 'gravel';
+      await put(LD('cam1', 20000, { identity_basis: 'journal_match' })); ok('a CAM1 record not by camera access: refused (the previous one stays)', echo());
       await put(LD('cam3', 10000, { identity_basis: 'camera_access' })); ok('a CAM3 record claiming camera access: refused', dogLoc('kishmish').t < Date.now() - 20000);
-      await put(LD('cam2', 5000, { dog: 'kochik' })); ok('a record for Kochik: refused (Kishmish only)', dogLoc('kishmish').cam === 'cam3' && dogLoc('kochik').status === 'none');
+      await put(LD('cam2', 5000, { dog: 'kochik' })); ok('a record for Kochik: refused (Kishmish only)', echo() && dogLoc('kochik').status === 'none');
       LREC.rec = null; await put(LD('cam2', 15*MIN)); ok('15 min old: "מיקום לא ידוע" + last seen (stale, never current presence)', dogLoc('kishmish').status === 'stale' && dogLocText('kishmish').includes('מיקום לא ידוע') && dogLocText('kishmish').includes('נצפתה לאחרונה'));
       LREC.rec = null; render(); ok('no record and no sighting: nothing claimed', dogLoc('kishmish').status === 'none');
       ok('Kochik has no location row from the record', !dogLocText('kochik').includes('CAM')); }

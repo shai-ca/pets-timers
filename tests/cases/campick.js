@@ -18,18 +18,21 @@
   CAM_PRES = camjValid({ events:[{ event_id:'gp_t', kind:'gravel_presence', status:'active', lo: T - 2*MIN, hi: T - 20000, open:true, view:'unverified' }] }).pres; render();
   let none = camNoCurrent('kishmish');
   ok('incident: the crate picture is not the current one', !!none && none.loc === 'gravel');
-  ok('incident: the crate picture does not place her', dogLoc('kishmish').status !== 'seen' && !dogLoc('kishmish').loc);
+  // LOGIC 35: her running outing places her (the journal), the crate picture does not
+  ok('incident: the crate picture does not place her', dogLoc('kishmish').basis === 'journal' && dogLoc('kishmish').loc === 'gravel');
   const row = crateCamRowHTML('kishmish', 'img');
-  ok('incident: the card says there is no current gravel picture', row.includes('אין תמונה עדכנית מהחצץ'));
+  ok('incident: the card says there is no recent picture of hers', row.includes('אין תמונה שלה מהדקות האחרונות'));   // LOGIC 35 (was: "אין תמונה עדכנית מהחצץ" over the folded crate frame)
   // 30.11 18:44 (owner): her running gravel timer and none for Kochik -> "probably Kishmish", said as the list's inference
-  ok(`incident: CAM 3 presence names her only from the list, never as recognised ("${row.replace(/<[^>]+>/g, '').slice(0, 220)}")`, row.includes('כנראה קישמיש: ברשימה בחצץ') && row.includes('לא זוהתה בתמונה'));
+  ok(`incident: CAM 3 presence names her only from the list, never as recognised ("${row.replace(/<[^>]+>/g, '').slice(0, 220)}")`, row.includes('לפי הרישום') && row.includes('לא זוהה איזו מהן') && !row.includes('כנראה קישמיש'));   // LOGIC 35: the journal places her, CAM3's dog stays unidentified
   const box = document.createElement('div'); box.innerHTML = row;
-  ok('incident: the earlier picture is kept, folded, below', !!box.querySelector('details.cam-hist img') && !box.querySelector('details.cam-hist[open]') && !box.querySelector('.crcam-none > .crcam-img'));
+  // LOGIC 35 (owner + CAMERA 02.12): a camera/latest frame is never her photo; one her journal has since contradicted is not shown at all (was: kept, folded)
+  ok('incident: the contradicted crate frame is not shown as hers', !box.querySelector('img') && camsShown() === null);
   // the same moment once a CAM 3 picture exists: it is the current one, and it names nobody
   scene(incident, [img('cam3', 'gravel', 1, null, 'cam3_live'), crateImg()]);
-  ok('a fitting CAM 3 picture becomes the current one', camNoCurrent('kishmish') === null && camsMeta(obsLast('kishmish')).cam === 'cam3');
-  ok('...even when a newer picture from another camera arrives', (() => { obsTake(img('cam1', 'crate', 0, 'kishmish', 'cam1_live')); render(); return camsMeta(obsLast('kishmish')).cam === 'cam3' && camNoCurrent('kishmish') === null; })());
-  ok('...and stays unidentified (the open tab and the outing name nobody)', !camsMeta(obsLast('kishmish')).dog && obsHTML('kishmish').includes('לא ידוע איזו כלבה זו'));
+  // LOGIC 35 (owner 02.12): an unnamed CAM 3 frame is never hers, even during her outing (was: "a fitting CAM 3 picture becomes the current one")
+  ok('an unnamed CAM 3 picture during her outing is not hers', !obsList('kishmish').some(d => camsMeta(d).cam === 'cam3') && !(camsShown() && camsShown().note && camsMeta(camsShown()).cam === 'cam3'));
+  ok('...a newer named crate frame during the running outing: the journal and the camera disagree → unknown, never "in the crate"', (() => { obsTake(img('cam1', 'crate', 0, 'kishmish', 'cam1_live')); render(); const r = dogLoc('kishmish'); return r.status === 'conflict' && !r.loc && /לא מסכימה/.test(dogLocText('kishmish')); })());
+  ok('...and the CAM3 frame stays unidentified', obsIdText(camsMeta(img('cam3', 'gravel', 1, null, 'cam3_live'))) === 'לא ידוע איזו כלבה זו');
   // an unidentified gravel picture with no outing logged places nobody
   scene([['food', 90]], [img('cam3', 'gravel', 1, null, 'cam3_live')]);
   ok('no outing: an unidentified gravel picture does not place her — and since 01.12 is not her picture at all', dogLoc('kishmish').loc === null && !obsList('kishmish').some(d => camsMeta(d).cam === 'cam3'));
@@ -54,18 +57,20 @@
   let h = crateCamRowHTML('kishmish', 'img');
   ok('Kishmish outing: the plain CAM 3 picture is the card picture', camsFor('kishmish') === CAMS.snap && camNoCurrent('kishmish') === null && h.includes(IMG));
   ok('...said as a plain picture, not a sighting, without the old crate words under it', h.includes('צילום רגיל, בלי זיהוי') && h.includes('CAM3') && !h.includes('class="obs'));
-  ok('...and it places nobody', dogLoc('kishmish').loc !== 'gravel');
+  ok('...and it places nobody (her running outing — the journal — is what places her, LOGIC 35)', dogLoc('kishmish').basis === 'journal');
   withSnap(raw({ camera:'cam3' }), [['gravel', 90]], []);
   ok('a long outing (90 min) keeps its picture', camsFor('kishmish') === CAMS.snap);
   withSnap(raw({ camera:'cam3' }), incident, [img('cam3', 'gravel', 0.1, null, 'cam3_live')]);
-  ok('a newer CAM 3 dog observation comes before the plain picture', !camsFor('kishmish').snap && camsMeta(camsFor('kishmish')).cam === 'cam3');
+  // LOGIC 35 (owner 02.12): an unnamed CAM 3 observation is never hers, so it does not displace the outing's plain picture (was: it came first)
+  ok('a newer unnamed CAM 3 dog observation does not replace the plain picture', camsFor('kishmish') === CAMS.snap);
   withSnap(raw({ camera:'cam3', capture_ts: T - 4*MIN, published_at: T - 4*MIN }), [['gravel', 30]], []);
   ok('a plain picture older than 3 minutes is not shown as the current one', !camPlain('kishmish') && !!camNoCurrent('kishmish'));
   withSnap(raw(), incident, [crateImg()]);
   ok('an unlabelled snapshot is never taken for the gravel picture', !camPlain('kishmish') && !!camNoCurrent('kishmish'));
   // return indoors: the timer ended
   withSnap(raw({ camera:'cam3' }), [['gravel', 10, 1]], [crateImg()]);
-  ok('after the outing the plain CAM 3 picture leaves the card', !camPlain('kishmish') && !camsFor('kishmish').snap && camsMeta(camsFor('kishmish')).cam === 'cam1');
+  // LOGIC 35: the 5-min-old crate frame predates the outing's end in her journal → not her picture either (was: the crate frame came back)
+  ok('after the outing the plain CAM 3 picture leaves the card', !camPlain('kishmish') && !(camsFor('kishmish') && camsFor('kishmish').snap) && !camsFor('kishmish'));
   withSnap(raw({ camera:'cam3' }), [['food', 90]], []);
   ok('no outing: a CAM 3 plain frame is not the card picture at all', !(camsShown() || {}).snap);
   withSnap(raw({ camera:'cam1' }), [['food', 90]], []);

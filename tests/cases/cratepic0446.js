@@ -7,7 +7,7 @@
 (async function(){ try {
   const now = Date.now(), A = m => now - m*60000;
   const IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=', BY = { toBase64: () => IMG, toUint8Array: () => ({ length: 125 }) };
-  const PEN = { view:'full', w: 800, h: 450, image: BY, image_type:'image/jpeg', bytes: 125, capture_ts: A(17), published_at: A(17), detection:{ status:'positive', capture_ts: A(17) }, sha256_16:'pen0pen0pen0pen0', note:'cam=cam2|loc=puppy_pen|dog=kishmish|src=cam2_live; experimental, not validated' };
+  const PEN = { view:'full', w: 800, h: 450, image: BY, image_type:'image/jpeg', bytes: 125, capture_ts: A(17), published_at: A(17), detection:{ status:'positive', capture_ts: A(17) }, sha256_16:'pen0pen0pen0pen0', note:'cam=cam2|loc=puppy_pen|dog=kishmish|src=cam2_presence; experimental, not validated' };   // LOGIC 35: a named frame carries a known basis (cam2_live is none)
   const SNAP = (t, o = {}) => ({ schema:'cam-snapshot/1', image: BY, image_type:'image/jpeg', view:'full', w: 800, h: 450, bytes: 125, capture_ts: t, published_at: t + 4000, ir: true, trigger:'periodic', request_ts: 0, sha256_16: ('s' + t + '00000000').slice(0, 16), ...o });
   const subs = {};
   const scene = async (snap, st) => {
@@ -36,7 +36,9 @@
   ok('camera field absent counts as CAM1', camPlain('kishmish') === CAMS.snap && !/אין תמונה עדכנית/.test(rt()));
   // negatives
   await scene(SNAP(A(19), { camera:'cam1' }));   // before the crate timer (and older than the window)
-  ok('a frame from before the timer started: the none-block stays', camPlain('kishmish') === null && /אין תמונה עדכנית/.test(rt()));
+  // LOGIC 35: the pen sighting predates her logged crate entry and a camera/latest frame is never her photo, so no picture of hers
+  // stands at all (was: the "אין תמונה עדכנית" block over the folded pen picture); the early frame is still not the crate's picture
+  ok('a frame from before the timer started: not the crate picture, and nothing shown as hers', camPlain('kishmish') === null && !(camsShown() && camsShown().snap) && !/ממצלמת הכלוב/.test(rt()));
   await scene(SNAP(A(4.6), { camera:'cam3' }));
   ok('a CAM3 frame is never a crate picture', camPlain('kishmish') === null && !/ממצלמת הכלוב/.test(rt()));
   reset(); seed([{ id:'k-c', p:'kishmish', k:'crate', t: A(30), c:'mesh' }]);

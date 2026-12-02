@@ -86,9 +86,9 @@
     localStorage.removeItem('pets-timers-v1-cam'); render(); await settle();
 
     // multi-camera switching, stale/unknown-location wording, and dog identity isolation
-    obsReset(); subs.latest.onData(DOC({ capture_ts: now - 3*MIN, note: 'cam=cam2|loc=puppy_pen|dog=kishmish' }), false); await wait(2);
+    obsReset(); subs.latest.onData(DOC({ capture_ts: now - 3*MIN, note: 'cam=cam2|loc=puppy_pen|dog=kishmish|src=cam2_yolo' }), false); await wait(2);
     ok('CAM2 puppy pen preview shows the place, the age, that it is not necessarily where she is now, and refresh', txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בגדר הגורים' && txt().includes('CAM2') && txt().includes('לפני') && txt().includes('לא בהכרח עכשיו') && !!card().querySelector('[data-cams=refresh]'));
-    obsReset(); subs.latest.onData(DOC({ capture_ts: now - 25*MIN, note: 'cam=cam3|loc=gravel|dog=kishmish' }), false); await wait(2);
+    obsReset(); subs.latest.onData(DOC({ capture_ts: now - 25*MIN, note: 'cam=cam3|loc=gravel|dog=kishmish|src=cam3_matched' }), false); await wait(2);
     ok('CAM3 stale sighting (>20 min) is marked not current, with where she is now unknown', card().querySelector('.obs-w').textContent === 'בחצץ' && txt().includes('CAM3') && txt().includes('לא עדכני') && txt().includes('לא ידוע איפה היא עכשיו'));
     pet = 'kochik'; render(); await settle();
     ok('Kochik never displays Kishmish image', !card());

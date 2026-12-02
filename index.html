@@ -3754,14 +3754,17 @@ function gravelWho(p, g){
   const o = p === 'kishmish' ? 'kochik' : 'kishmish', run = d => { const x = V && V[d] && V[d].gravel; return !!(x && x.start && x.start <= g.to + 60000); };
   return run(p) && !run(o) ? { p, since: V[p].gravel.start } : !run(p) && !run(o) && g.mdog === p ? { p, model: true } : null;
 }
-function gravelLocText(p, now){
-  const g = gravelSeen(p, now); if(!g) return '';
+// LOGIC 35: the location line while CAM3 sees a dog — the one resolved reading (`dogLocText`); '' when it sees none
+function gravelLocText(p, now = Date.now()){ return gravelSeen(p, now) ? dogLocText(p, now) : ''; }
+// LOGIC 35 (owner 02.12): what CAM3 sees, said apart from where she is. Only the identity MODEL may name her (Logic 33,
+// "probable"); an unidentified dog never becomes her, and her journal (a running outing) is what places her, not CAM3.
+function cam3Clause(p, now, g){
   const who = gravelWho(p, g);
-  return `כנראה <b>בחצץ</b> · CAM3 רואה שם כלב, לפני <span data-words="${g.to}">${words(now - g.to)}</span> · ${who ? who.model ? `כנראה ${PETS[p].name} · ${OBS_MODEL}` : `כנראה ${PETS[p].name}: ברשימה בחצץ מ־<bdi dir="ltr">${clock(who.since)}</bdi> (לא זוהתה בתמונה)` : 'לא זוהה איזו מהן'}${V[p].crate && V[p].crate.start ? ' · ברשימה רשום כלוב' : ''}`;
+  return `CAM3 רואה כלב בחצץ, לפני <span data-words="${g.to}">${words(now - g.to)}</span> · ${who && who.model ? `כנראה ${PETS[p].name} · ${OBS_MODEL}` : 'לא זוהה איזו מהן'}${V[p].crate && V[p].crate.start ? ' · ברשימה רשום כלוב' : ''}`;
 }
 function gravelWasText(p, now){   // just after: where a dog was, never where she is
   const x = p === 'kishmish' ? CAM_PRES[CAM_PRES.length - 1] : null;
-  return x && !gravelSeen(p, now) && now - x.to <= PRES_RECENT && x.to <= now + 60000 ? ` · CAM3 ראה כלב בחצץ <bdi dir="ltr">${clock(x.from)}–${clock(x.to)}</bdi>` : '';
+  return x && !gravelSeen(p, now) && now - x.to <= PRES_RECENT && x.to <= now + 60000 ? ` · CAM3 ראה כלב בחצץ <bdi dir="ltr">${clock(x.from)}–${clock(x.to)}</bdi>${x.mdog === p ? ` (כנראה ${PETS[p].name} · ${OBS_MODEL})` : ' (לא זוהה איזו מהן)'}` : '';
 }
 
 function retryHead(r){
@@ -3929,6 +3932,26 @@ function listOutsideAt(p){
     if(HERE_OUTSIDE[e.k]) at = Math.max(at, e.t, e.k === 'gravel' || e.k === 'carrier' || e.k === 'pen' ? ended : 0);
   }
   return at;
+}
+// LOGIC 35 (owner 02.12, her 15:49 screen): WHERE HER JOURNAL PUTS HER — the newest place fact of her own list: a running
+// gravel outing / pen / crate stay, the end of an outing, a pee / poop / "לא עשתה" marked on the gravel. Display only, the
+// journal's own word ("לפי הרישום"); a camera echo of it (loc_kishmish journal_match) is the same fact, never camera evidence.
+const J_PLACE = {gravel:'gravel', pen:'puppy_pen', crate:'crate'};
+function jPlace(p, now = Date.now()){
+  if(!V || !V[p]) return null;
+  let best = null; const put = (loc, t, what, run) => { if(t <= now + 60000 && (!best || t > best.t || (t === best.t && run))) best = {loc, t, what, run: !!run}; };
+  for(const k of Object.keys(J_PLACE)){ const x = V[p][k]; if(x && x.start) put(J_PLACE[k], x.start, k, true); }
+  for(const e of state.log){
+    if(e.p !== p || isTU(e) || e.t > now) continue;
+    if((e.k === 'pee' || e.k === 'poop' || e.k === 'none') && e.w === 'gravel') put('gravel', e.t, e.k);
+    else if(e.k === 'gravel' && e.end != null && e.end <= now) put('gravel', e.end, 'gravel');
+  }
+  return best;
+}
+// the journal has her OUT of `loc` after t (a camera sighting there at t is then history, never now)
+function jLeft(p, loc, t, now = Date.now()){
+  if(loc === 'crate') return listOutsideAt(p) > t || state.log.some(e => e.p === p && e.k === 'water' && e.t > t && e.t <= now);
+  return state.log.some(e => e.p === p && !isTU(e) && e.t > t && e.t <= now && (e.k === 'crate' || (loc === 'gravel' ? e.k === 'pen' || e.k === 'carrier' : e.k === 'gravel' || ((e.k === 'pee' || e.k === 'poop') && e.w === 'gravel'))));
 }
 // LOGIC 32 (CAMERA 02.12): the crate door as the camera sees it — one quiet experimental line, display only (the door
 // questions, sessions, visits and sleep never read it). UNKNOWN now: the last confident reading with its own time.
@@ -4236,7 +4259,8 @@ function camPlaces(p, now = Date.now()){
   for(const x of CAM_PEN){ const to = x.open ? Math.min(now, Math.max(x.to, x.from)) : x.to; if(to > x.from) out.push([x.from, to, 'lpen']); }
   // LOGIC 32: CAMERA's crate intervals (minute grid). An open one reaches now only while it is fresh (it is rewritten at
   // least every 10 min); otherwise it ends at its last minute. Gaps stay unknown.
-  for(const x of CAM_CPRES){ const to = x.open && now - x.to <= CPRES_FRESH ? now : Math.min(x.to, now); if(to > x.from) out.push([x.from, to, 'lcrate', x.unc]); }
+  const jo = p === CAMJ_P ? listOutsideAt(p) : 0;   // LOGIC 35: an open interval never runs on past her journal's "out" (a gravel pee after it)
+  for(const x of CAM_CPRES){ const to = x.open && now - x.to <= CPRES_FRESH ? (jo > x.from ? Math.min(jo, now) : now) : Math.min(x.to, now); if(to > x.from) out.push([x.from, to, 'lcrate', x.unc]); }
   return out;
 }
 function dayAxes(p, a, b){
@@ -4738,7 +4762,7 @@ function camPrivHTML(p){
   else body = `<span class="cam-w">—</span>`;
   const now = d && d.detector && d.detector.crate_now && CAM_NOW[d.detector.crate_now.status];
   return `<div class="card camc${ls && live && Date.now() - ls.capture_ts <= OBS_FRESH_MS ? '' : ' cam-aged'}" role="button" tabindex="0" data-cam="open">
-    <span class="cam-th">${CAM.thumb && ls && live ? `<img src="${CAM.thumb}" alt="">` : ico('crate')}</span>
+    <span class="cam-th">${CAM.thumb && ls && live && ls.photo_attributed === true ? `<img src="${CAM.thumb}" alt="">` : ico('crate')}</span>
     <span class="cam-b"><span class="cam-h"><b>נצפתה לאחרונה</b><small>זוהה במצלמה</small></span>${body}
       ${now && live ? `<span class="cam-t">עכשיו לפי המצלמה: ${now}</span>` : ''}${live ? camDoorHTML() : ''}${ls && live && !CAM.thumb && CAM.imgErr ? `<span class="cam-t cam-err">התמונה לא נטענה · ${esc(CAM.imgErr)}</span>` : ''}${camStatusHTML()}</span></div>`;
 }
@@ -6704,17 +6728,22 @@ function camsShown(){
   const plain = camPlain(CAMJ_P); if(plain) return plain;
   const now = Date.now(), seen = obsLast(CAMJ_P), s0 = CAMS.snapDenied || (CAMS.snap && CAMS.snap.camera === 'cam3') ? null : CAMS.snap;   // a CAM 3 frame has no place outside her outing
   const ev = evidPic(CAMJ_P), ok = obskPic(), tOf = d => d.snap ? d.capture_ts : obsT(d);
-  const own = [seen, ev, ok].filter(Boolean), at = camHerPlace(CAMJ_P, now, seen, ev, ok);
+  // LOGIC 35 (owner + CAMERA 02.12): HER PHOTO is only camera/obs_kishmish_latest (or her own event picture). A camera/latest
+  // frame — even one whose note names her (the 15:47 cam1_live frame had no animal box behind it) — is never her photo: it
+  // stands in as a frame of the place only when nothing of hers exists and the journal has not moved her on since.
+  const at = camHerPlace(CAMJ_P, now, seen, ev, ok), mine = [ev, ok].filter(Boolean).sort((a, b) => tOf(b) - tOf(a));
+  if(mine.length) return mine[0];
+  const sm = seen && camsMeta(seen), live = seen && !(sm.loc && jLeft(CAMJ_P, sm.loc, obsT(seen), now)) ? seen : null;
   const s = !s0 ? null : !at ? { ...s0, notHers: true } : at.loc === 'crate' && s0.capture_ts >= at.t - CAM_CTX_SLACK ? s0 : null;
-  const L = own.sort((a, b) => tOf(b) - tOf(a));
-  if(s && !L.length) return s;   // owner 02.12: a plain frame (possibly empty) NEVER replaces her own picture, however much newer — only stands in when there is none
-  if(L.length) return L[0];
+  if(live) return live;
+  if(s) return s;   // owner 02.12: a plain frame (possibly empty) only stands in when there is no picture of hers
   const doc = CAMS.doc && camsMeta(CAMS.doc).cam === 'cam3' && !camsMeta(CAMS.doc).dog ? null : CAMS.doc;   // an unnamed CAM 3 frame names nobody: not hers by default
   return !at && !s0 ? doc : null;
 }
 // her newest known PLACE: her location record (camera/loc_kishmish) or an attributed picture of hers, whichever is newer
 function camHerPlace(p, now, ...pics){
   const c = [], r = locRec(p, now); if(r && r.loc) c.push({ loc: r.loc, t: r.t });
+  const j = jPlace(p, now); if(j && (r || pics.some(Boolean))) c.push({ loc: j.loc, t: j.run ? now : j.t, j: true });   // LOGIC 35: her journal's place joins (only beside camera input)
   for(const d of pics) if(d){ const loc = d.obsk ? d.loc : d.ev ? 'gravel' : camsMeta(d).loc; if(loc) c.push({ loc, t: d.snap ? d.capture_ts : obsT(d) }); }
   return c.sort((a, b) => b.t - a.t)[0] || null;
 }
@@ -6794,6 +6823,7 @@ const OBS_LOC = {crate:'בכלוב', puppy_pen:'בגדר הגורים', gravel:'
 const OBS_CAM = {cam1:'crate', cam2:'puppy_pen', cam3:'gravel'};
 const OBS_SRC = {   // src -> [its camera, how the dog was assumed (the dog is filled in)]
   cam1_live:   ['cam1', () => 'זה הכלוב של קישמיש'],
+  cam1_live_unattributed: ['cam1', () => ''],   // LOGIC 35 (CAMERA 02.12): a crate frame with no animal box behind it — a known source, NEVER hers
   crate_entry: ['cam1', () => 'זה הכלוב של קישמיש'],
   cam2_yolo:   ['cam2', () => 'כל כלבה בגדר נחשבת קישמיש'],
   cam2_eating: ['cam2', () => 'כל כלבה בגדר נחשבת קישמיש'],
@@ -6809,7 +6839,7 @@ function camsMeta(d){
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const cam = own(OBS_CAM, f.cam) ? f.cam : null, loc = cam && OBS_CAM[cam] === f.loc ? f.loc : null;
   // WHOSE SCREEN: only a note that names Kochik goes to Kochik, and then never to Kishmish — also when the rest is garbled
-  const dog = /(^|[|;\s])dog=kochik(?![a-z0-9_])/.test(note) ? 'kochik' : f.dog === 'kishmish' ? 'kishmish' : null;
+  const dog = /(^|[|;\s])dog=kochik(?![a-z0-9_])/.test(note) ? 'kochik' : f.dog === 'kishmish' && f.src !== 'cam1_live_unattributed' ? 'kishmish' : null;
   const src = cam && own(OBS_SRC, f.src) && OBS_SRC[f.src][0] === cam ? f.src : null;
   return { cam, loc, dog, src, screen: dog === 'kochik' ? 'kochik' : 'kishmish', where: loc ? OBS_LOC[loc] : OBS_UNKNOWN, badge: cam ? cam.toUpperCase() : '' };
 }
@@ -6855,6 +6885,7 @@ function camContext(p){
 }
 function camRetired(p, loc, t){   // the list says she left that place after the picture
   const S = (typeof V !== 'undefined' && V[p]) || {};
+  if(p === CAMJ_P && loc && jLeft(p, loc, t)) return true;   // LOGIC 35: any later journal fact of her elsewhere (a gravel pee after a crate frame)
   return CAM_CTX.some(([k, l]) => l === loc && S[k] && !S[k].start && S[k].lastEnd > t + 60000);
 }
 function camFits(p, d){
@@ -6877,7 +6908,8 @@ function obsList(p, now = Date.now()){   // her sightings, one per camera: a fre
   const rank = d => now - obsT(d) <= OBS_FRESH_MS && camFits(p, d) ? 1 : 0;
   // unnamed gravel: on Kochik's screen only during HER outing or a CAM 3 visit her own entries claim; never on a dog's screen
   // while the visit it was taken in is the OTHER dog's by the list (owner, 01.12: Kochik's 02:10 visit under Kishmish)
-  const mine = d => (m => { if(m.cam !== 'cam3' || !!m.dog) return true; const o = camPicOwner(d); return o ? o === p : camFits(p, d); })(camsMeta(d));
+  const mine = d => (m => { if(p === CAMJ_P) return m.dog === p && !!m.src;   // LOGIC 35: her sighting only with her name and a known basis — an unnamed / unattributed frame (any camera) is nobody's
+    if(m.cam !== 'cam3' || !!m.dog) return true; const o = camPicOwner(d); return o ? o === p : camFits(p, d); })(camsMeta(d));
   const S = OBS_SEEN[p] || {}, un = (S['cam3?'] || []).filter(d => now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000 && mine(d))[0];   // the newest unnamed frame that is hers
   return Object.entries(S).filter(([k]) => k !== 'cam3?').map(([, d]) => d).concat(un ? [un] : []).filter(d => d && typeof d.capture_ts === 'number' && now - obsT(d) <= OBS_KEEP_MS && obsT(d) <= now + 5*60000 && mine(d)).sort((a, b) => rank(b) - rank(a) || obsT(b) - obsT(a));
 }
@@ -6906,7 +6938,7 @@ function locValid(d, now = Date.now()){
   const c01 = v => typeof v === 'number' && v >= 0 && v <= 1;
   if(!Number.isInteger(d.observed_at) || d.observed_at > now + 5*60000 || !Number.isInteger(d.published_at) || !c01(d.identity_confidence) || !c01(d.location_confidence)
     || typeof d.src !== 'string' || d.src.length > 40) return null;
-  return { loc: d.loc, cam: d.cam, t: d.observed_at, assumed: d.identity_basis !== 'camera_access', model: d.identity_basis === 'model_probable', src: d.src, idc: d.identity_confidence, lc: d.location_confidence };
+  return { loc: d.loc, cam: d.cam, t: d.observed_at, assumed: d.identity_basis !== 'camera_access', model: d.identity_basis === 'model_probable', echo: d.identity_basis === 'journal_match', src: d.src, idc: d.identity_confidence, lc: d.location_confidence };
 }
 function locStop(){ if(LREC.unsub){ try { LREC.unsub(); } catch(e){} LREC.unsub = null; } }
 function locLoad(){   // after every render: one listener while the page is visible
@@ -7000,6 +7032,7 @@ function gateAsk(p, now = Date.now()){   // the pen gate: asked only while she i
   return !state.log.some(e => e.p === p && e.k === 'cset' && (e.gate === 'open' || e.gate === 'closed') && e.t >= pen);
 }
 function gateSet(p, v){ if(v !== 'open' && v !== 'closed') return; commit(`${PETS[p].name} · ${CSET_GATE[v]}`, () => { state.log.push({ p, k: 'cset', t: Date.now(), gate: v }); }); }
+const DOOR_OWN_MAX = 2*3600000;
 function doorStateHTML(p, now = Date.now()){
   if(p !== CAMJ_P) return '';
   const ago = t => `<span data-words="${t}">${words(now - t)}</span>`, at = t => `<bdi dir="ltr">${clock(t)}</bdi>`, cf = c => typeof c === 'number' ? ` · ביטחון ${Math.round(c*100)}%` : '';
@@ -7008,6 +7041,10 @@ function doorStateHTML(p, now = Date.now()){
     if(!r || (r.kind === 'unknown' && !cam && !(part === 'pen_gate' && gateAsk(p, now)))) return '';
     const st = r.state === 'open' ? P.open : r.state === 'closed' ? P.closed : '';
     if(r.kind === 'observed') return `<div class="ds ds-obs"><b>${P.name}: ${st}</b> · לפי ${r.cam.toUpperCase()} · ${at(r.t)}${cf(r.conf)}</div>`;
+    // LOGIC 35 (owner 02.12): her own door answer is said only while it is current — inside the running stay it was given
+    // in, or under DOOR_OWN_MAX old; a previous stay's / a 16-hour-old answer is not shown at all (no "ידוע לאחרונה")
+    if(r.src === 'owner' || r.kind === 'owner'){ const cs = part === 'crate_door' && V[p].crate && V[p].crate.start;
+      if(r.kind !== 'owner' || (now - r.t > DOOR_OWN_MAX && !(cs && r.t >= cs))) return ''; }
     if(r.kind === 'owner') return `<div class="ds ds-own"><b>${P.name}: ${st}</b> · אישרת ב־${at(r.t)} · לפני ${ago(r.t)}</div>`;
     if(r.kind === 'last' && r.src === 'owner') return `<div class="ds ds-last">${P.name}: לא ידוע כרגע · ידוע לאחרונה: <b>${st}</b>, אישרת ב־${at(r.t)} (לפני ${ago(r.t)}), בשהייה קודמת</div>`;
     if(r.kind === 'last') return `<div class="ds ds-last">${P.name} ${r.why === 'hidden' ? 'לא נראית כרגע' : 'לא ודאית כרגע'} · ידוע לאחרונה: <b>${st}</b>, לפני ${ago(r.t)} (${r.cam.toUpperCase()}, ${at(r.t)}${cf(r.conf)})</div>`;
@@ -7039,25 +7076,51 @@ function obskWhen(d, now = Date.now()){
   const ago = `<span data-words="${d.capture_ts}">${words(now - d.capture_ts)}</span>`, day = dayLabel(d.capture_ts) === 'היום' ? '' : ' · ' + dayLabel(d.capture_ts);
   const ir = d.ir ? ' <span class="cam-ir" title="IR">תמונת לילה</span>' : '', at = `<bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day}`;
   const src = `${OBS_LOC[d.loc]} · ${String(d.ocam).toUpperCase()}${d.basis === 'model_probable' ? ` · כנראה ${PETS[OBSK_P].name} · ${OBS_MODEL}` : d.basis === 'direct_validated' ? ` · ${PETS[OBSK_P].name} · זיהוי מאומת` : ''}`;
-  return now - d.capture_ts > CAMS_SNAP_STALE_MS ? `<span class="cam-old">תצפית לא עדכנית (לפני ${ago})</span> · נצפתה ${src} · ${at} · לא ידוע איפה היא עכשיו${ir}`
-    : `נצפתה לאחרונה ${src} · ${at} · לפני ${ago}${ir}`;
+  if(now - d.capture_ts > CAMS_SNAP_STALE_MS) return `<span class="cam-old">תצפית לא עדכנית (לפני ${ago})</span> · נצפתה ${src} · ${at} · לא ידוע איפה היא עכשיו${ir}`;
+  // LOGIC 35: older than where she is now known to be (her journal or a newer sighting elsewhere) → history, never now
+  const r = dogLoc(OBSK_P, now), past = jLeft(OBSK_P, d.loc, d.capture_ts, now) || (r.t > d.capture_ts + 60000 && (r.loc || r.last) && (r.loc || r.last) !== d.loc);
+  return past ? `<span class="cam-old">תמונה אחרונה שלה, מלפני ${r.basis === 'journal' ? 'הרישום האחרון' : 'התצפית האחרונה'}</span> · נצפתה ${src} · ${at} · לפני ${ago}${ir}`
+    : `תמונה אחרונה שלה · נצפתה לאחרונה ${src} · ${at} · לפני ${ago}${ir}`;
 }
 // status: seen (fresh, one place) · stale · conflict (cameras disagree) · left (the crate camera stopped seeing her after
 // a crate sighting) · unknown (the newest sighting names no place) · none. `loc` is claimed only under 'seen'.
+// LOGIC 35 (owner 02.12, her 15:49 screen): THE resolved reading of where she is / was last known. Camera sightings that
+// name her (camera/latest with her name, loc_kishmish by camera access or the identity model) and her JOURNAL's newest
+// place fact (`jPlace`; loc_kishmish journal_match is that same fact echoed, `basis:'journal'`) — the newest wins; a camera
+// sighting the journal contradicts afterwards (she peed on the gravel after a crate frame) is history, never now. With no
+// camera input at all there is no line (as before).
 function dogLoc(p, now = Date.now()){
-  const L = fb && fb.camDoc && !CAMS.denied ? obsList(p, now) : [], rec = locRec(p, now);
+  const L = fb && fb.camDoc && !CAMS.denied ? obsList(p, now) : [], rec1 = locRec(p, now), ok = p === OBSK_P ? obskPic() : null;
+  // her observation picture is a sighting of her too (camera access / the identity model), as reliable as her location record
+  const okr = ok && ok.capture_ts <= now + 5*60000 && now - ok.capture_ts <= OBS_KEEP_MS ? { loc: ok.loc, cam: ok.ocam, t: ok.capture_ts, assumed: ok.basis !== 'camera_access', model: ok.basis === 'model_probable' } : null;
+  const echo = rec1 && rec1.echo ? rec1 : null, rc = rec1 && !rec1.echo ? rec1 : null, rec = rc && okr ? (okr.t > rc.t ? okr : rc) : rc || okr;
+  const g = p === CAMJ_P && typeof gravelSeen === 'function' ? gravelSeen(p, now) : null;
+  if(!L.length && !rec && !echo && !g) return { status: 'none', loc: null };
+  const jp = p === CAMJ_P ? jPlace(p, now) : null, jx = jp || (echo ? { loc: echo.loc, t: echo.t, what: 'echo' } : null);
+  const camT = Math.max(rec ? rec.t : -Infinity, L.length ? obsT(L[0]) : -Infinity);
+  if(jx && jx.t >= camT){
+    const base = { basis: 'journal', t: jx.t, what: jx.what, run: jx.run, last: jx.loc, loc: null };
+    return jx.run || now - jx.t <= OBS_FRESH_MS ? { ...base, status: 'seen', loc: jx.loc } : { ...base, status: 'stale' };
+  }
   if(!L.length && !rec) return { status: 'none', loc: null };
+  const r = dogLocCam(p, now, L, rec);
+  // a running outing / pen of hers against a newer camera sighting elsewhere: neither wins — unknown, both said (a crate stay
+  // with no logged exit keeps the camera's newer sighting, "ברשימה רשום כלוב", as before)
+  return jx && jx.run && jx.loc !== 'crate' && r.status === 'seen' && r.loc !== jx.loc ? { ...r, status: 'conflict', loc: null, jc: jx } : r;
+}
+function dogLocCam(p, now, L, rec){
   const st = p === CAMJ_P ? CAMS.status : null, cn = st && st.crate_now, ct = cn && typeof cn.capture_ts === 'number' && cn.capture_ts <= now + 5*60000 ? cn.capture_ts : null;
   if(rec && (!L.length || rec.t > obsT(L[0]))){   // her location record is newer than any sighting this device holds
     const t = rec.t, base = { loc: null, last: rec.loc, t, cam: rec.cam, assumed: rec.assumed, model: !!rec.model, rec: true };
     if(now - t > OBS_FRESH_MS) return { ...base, status: 'stale' };
+    if(p === CAMJ_P && jLeft(p, rec.loc, t, now)) return { ...base, status: 'unknown', jl: true };
     if(rec.loc !== 'crate' && ct != null && cn.status === 'positive' && ct >= t - OBS_CLASH_MS && now - ct <= OBS_FRESH_MS) return { ...base, status: 'conflict' };
     if(rec.loc === 'crate' && ct != null && cn.status === 'negative' && ct - t > OBS_LEFT_MS) return { ...base, status: 'left', since: ct };
     return { ...base, status: 'seen', loc: rec.loc };
   }
   const d = L[0], m = camsMeta(d), t = obsT(d), base = { loc: null, last: m.loc, t, cam: m.cam, assumed: !!(m.dog && m.src) };
   if(now - t > OBS_FRESH_MS) return { ...base, status: 'stale' };
-  if(camOver(p, d)) return { ...base, status: 'unknown' };
+  if(camOver(p, d)) return { ...base, status: 'unknown', jl: p === CAMJ_P && !!m.loc && jLeft(p, m.loc, t, now) };
   if(!m.loc) return { ...base, status: 'unknown' };
   if(L.slice(1).some(x => { const o = camsMeta(x); return o.loc && o.loc !== m.loc && t - obsT(x) <= OBS_CLASH_MS; })) return { ...base, status: 'conflict' };
   // the crate camera positively sees a dog at / after the moment she was seen elsewhere. An EMPTY crate reading never counts here.
@@ -7066,30 +7129,39 @@ function dogLoc(p, now = Date.now()){
   return { ...base, status: 'seen', loc: m.loc };
 }
 function dogLocText(p, now = Date.now()){
-  const gt = gravelLocText(p, now); if(gt) return gt;
-  const t = dogLocBase(p, now), was = gravelWasText(p, now); return t ? t + was : was ? `<b>מיקום לא ידוע</b>${was}` : '';
+  const g = gravelSeen(p, now), t = dogLocBase(p, now);
+  if(g){ const who = gravelWho(p, g), r = dogLoc(p, now);
+    // the model names her and nothing newer of hers says otherwise: Logic 33's probable location stands
+    if(who && who.model && !(r.basis === 'journal' && r.t > g.from)) return `כנראה <b>בחצץ</b> · ${cam3Clause(p, now, g)}`;
+    return `${t || '<b>מיקום לא ידוע</b>'} · ${cam3Clause(p, now, g)}`; }
+  const was = gravelWasText(p, now); return t ? t + was : was ? `<b>מיקום לא ידוע</b>${was}` : '';
 }
 function dogLocBase(p, now){
   const r = dogLoc(p, now); if(r.status === 'none') return '';
   const at = x => `<bdi dir="ltr">${clock(x)}</bdi>`, ago = x => `<span data-words="${x}">${words(now - x)}</span>`, was = r.last ? OBS_LOC[r.last] : '';
   const open = V && V[p] && V[p].crate && V[p].crate.start;   // what the LIST says is said next to it, never merged with it
+  if(r.basis === 'journal'){   // LOGIC 35: her own list places her — never worded as the camera's
+    const w = r.what === 'echo' ? '' : r.run ? ` מ־${at(r.t)}` : ` (${(ITEMS[r.what] || {}).log || ''} ${at(r.t)})`.replace('( ', '(');
+    return r.status === 'seen' ? `<b>${OBS_LOC[r.loc]}</b> · לפי הרישום שלך${w}` : `<b>מיקום לא ידוע</b> · לאחרונה ${OBS_LOC[r.last]} לפי הרישום שלך, ${at(r.t)}`;
+  }
   if(r.status === 'seen') return `${r.assumed ? 'כנראה ' : ''}<b>${OBS_LOC[r.loc]}</b> · לפי ${String(r.cam).toUpperCase()}${r.model ? ' · ' + OBS_MODEL : ''}, לפני ${ago(r.t)}${open && r.loc !== 'crate' && r.t > open ? ' · ברשימה רשום כלוב' : ''}`;
-  const why = r.status === 'conflict' ? 'המצלמות לא מסכימות' : r.status === 'left' ? `מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה` : r.status === 'stale' ? 'אין תצפית עדכנית' : '';
+  const why = r.jl ? 'אחר כך נרשם שיצאה משם' : r.jc ? `ברישום ${OBS_LOC[r.jc.loc]} מ־${at(r.jc.t)}, והמצלמה לא מסכימה` : r.status === 'conflict' ? 'המצלמות לא מסכימות' : r.status === 'left' ? `מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה` : r.status === 'stale' ? 'אין תצפית עדכנית' : '';
   return `<b>מיקום לא ידוע</b>${why ? ' · ' + why : ''}${was ? ` · נצפתה לאחרונה ${was} ב־${at(r.t)}${r.model ? ' (' + OBS_MODEL + ')' : ''}` : ''}`;
 }
 function dogLocPatch(){ document.querySelectorAll('[data-dloc]').forEach(el => { const h = dogLocText(el.dataset.dloc); if(el.innerHTML !== h) el.innerHTML = h; const row = el.closest('.nt-l'); if(row) row.hidden = !h; }); }
 function obsHTML(p, now = Date.now()){   // the section's words, for this dog's screen only; '' with no sighting of hers
   const d = fb && fb.camDoc && !CAMS.denied ? obsLast(p, now) : null; if(!d) return '';
   const m = camsMeta(d), r = dogLoc(p, now);
-  const t = obsT(d), old = r.status !== 'seen', at = x => `<bdi dir="ltr">${clock(x)}</bdi>`;
+  if(p === CAMJ_P && m.loc && jLeft(p, m.loc, obsT(d), now)) return '';   // LOGIC 35: her journal has her elsewhere since: not her "last seen"
+  const t = obsT(d), old = r.status !== 'seen' || r.basis === 'journal', at = x => `<bdi dir="ltr">${clock(x)}</bdi>`;
   return `<span class="obs${old ? ' old' : ''}"><span class="cam-h"><b>נצפתה לאחרונה</b><small>${m.badge ? m.badge + ' · ' : ''}זוהה במצלמה</small></span>
     <b class="obs-w">${m.where}</b>
     <span class="cam-t">${at(t)}${dayLabel(t) === 'היום' ? '' : ' · ' + dayLabel(t)} · לפני <span data-words="${t}">${words(now - t)}</span>${d.capture_ts - t > 60000 ? ` · התמונה עצמה מ־${at(d.capture_ts)}` : ''}</span>
     <span class="cam-t obs-id">${obsIdText(m)}</span>${CALM && V2 ? `<span class="cam-t obs-short">${m.dog && m.src ? `כנראה ${PETS[m.dog].name} (לא זוהתה בתמונה)` : 'לא ידוע איזו כלבה זו'} · לא מאומת${r.status === 'seen' ? ' · אולי כבר לא שם' : ''}</span>` : ''}
-    <span class="cam-t obs-note">${r.status === 'stale' ? '<span class="cam-old">לא עדכני</span> · לא ידוע איפה היא עכשיו' : r.status === 'conflict' ? '<span class="cam-old">המצלמות לא מסכימות</span> · לא ידוע איפה היא עכשיו' : r.status === 'left' ? `<span class="cam-old">מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה</span> · לא ידוע איפה היא עכשיו` : old ? 'לא ידוע איפה היא עכשיו' : 'מאותה שעה, לא בהכרח עכשיו'}</span></span>`;
+    <span class="cam-t obs-note">${r.status === 'stale' || (r.basis === 'journal' && now - t > OBS_FRESH_MS) ? '<span class="cam-old">לא עדכני</span> · לא ידוע איפה היא עכשיו' : r.status === 'conflict' ? '<span class="cam-old">המצלמות לא מסכימות</span> · לא ידוע איפה היא עכשיו' : r.status === 'left' ? `<span class="cam-old">מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה</span> · לא ידוע איפה היא עכשיו` : old ? 'לא ידוע איפה היא עכשיו' : 'מאותה שעה, לא בהכרח עכשיו'}</span></span>`;
 }
 const CAMS_PLAIN_NOTE = 'צילום רגיל, בלי זיהוי';
-const camsSnapTitle = d => d.obsk ? `נצפתה לאחרונה ${OBS_LOC[d.loc]} · ${String(d.ocam).toUpperCase()}` : d.ev ? (d.kind === 'poop' ? 'קקי בחצץ' : 'פיפי בחצץ') : camsCrateFrame(d) ? 'תמונה ממצלמת הכלוב' : d.camera === 'cam3' ? 'תמונה מהחצץ · CAM3' : 'תמונה עדכנית מהמצלמה';
+const camsSnapTitle = d => d.obsk ? `תמונה אחרונה שלה · ${OBS_LOC[d.loc]} · ${String(d.ocam).toUpperCase()}` : d.ev ? (d.kind === 'poop' ? 'קקי בחצץ' : 'פיפי בחצץ') : camsCrateFrame(d) ? 'תמונה ממצלמת הכלוב' : d.camera === 'cam3' ? 'תמונה מהחצץ · CAM3' : 'תמונה עדכנית מהמצלמה';
 // Brightening is for the eyes only: a CSS filter on this device. No new picture is asked for, nothing is sent or analysed.
 const CAMS_BRIGHT_KEY = 'pets-timers-v1-cambright';
 function camsBright(){ try { return localStorage.getItem(CAMS_BRIGHT_KEY) === '1'; } catch(e){ return false; } }
@@ -7175,7 +7247,7 @@ function camSheet(repaint){
   const d = CAM.data, ls = d && d.ls, dt = d && d.detector, dog = d && d.dog;
   const how = ls ? (ls.basis === 'label' ? 'לפי תיוג ידני שלך על התמונה הזו.' : `לפי מודל זיהוי (${esc(ls.model || (dt && dt.model) || '')} ${esc(ls.model_version || (dt && dt.model_version) || '')}), ניסיוני ולא מאומת.`) + (ls.ir ? ' צילום לילה (אינפרא־אדום): פחות ודאי.' : '') : 'אין עדיין זיהוי של קישמיש.';
   sh.innerHTML = `<div class="cam-sheet cam-main"><h3>נראתה לאחרונה <small class="cam-x">ניסיוני · מצב צל</small></h3>
-    ${CAM.thumb && ls ? `<img class="cam-big" src="${CAM.thumb}" alt="">` : ''}
+    ${CAM.thumb && ls && ls.photo_attributed === true ? `<img class="cam-big" src="${CAM.thumb}" alt="">` : ''}
     <div class="cam-meta">${ls ? `<b>${CAM_WHERE[ls.where] || CAM_WHERE.unknown}</b> · ${dayLabel(ls.capture_ts)} <bdi dir="ltr">${new Date(ls.capture_ts).toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</bdi> · לפני <span data-words="${ls.capture_ts}">${words(Date.now() - ls.capture_ts)}</span>` : (dt ? 'לא זוהתה ב־36 השעות האחרונות' : 'זיהוי עוד לא זמין')}</div>
     <div class="cam-meta">${camStatusHTML()}</div>
     ${ls ? `<div class="cam-meta">בזמן התמונה: ${camDoorHTML(ls.door && (ls.door.value === 'open' || ls.door.value === 'closed') ? ls.door : null).replace(/<\/?span[^>]*>/g, '')}</div>` : ''}

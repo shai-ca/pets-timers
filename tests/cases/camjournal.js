@@ -125,11 +125,11 @@
     ok('…one session at the camera time', !!byId('cam:ce_T') && nOpen() === 1);
 
     // 9. the crate card: image card inside, "now" only from a fresh frame, outage brings manual buttons back
-    CAMS.doc = { b64: 'AAAA', capture_ts: Date.now() - 3*HOUR, detection: { status: 'positive' }, image_type: 'image/jpeg' };
+    CAMS.doc = { b64: 'AAAA', capture_ts: Date.now() - 3*HOUR, detection: { status: 'positive' }, image_type: 'image/jpeg', note: 'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; x' };   // LOGIC 35: an unnamed frame is nobody's sighting
     CAMS.status = { checked_at: Date.now() - MIN, crate_now: { status: 'negative', capture_ts: Date.now() - MIN } }; render(); await wait(2);
     { const cc = $q('#side > .crcam.crtop');
       ok('the camera is its own block: large image, refresh on its corner', !!cc && !!cc.querySelector('.camc') && $n('.camc') === 1 && !!cc.querySelector('.crcam-ov [data-act=camrefresh]'));
-      ok('an old image says when it was seen, never "now"', cc.querySelector('.obs').textContent.includes('נצפתה לאחרונה') && cc.querySelector('.obs').textContent.includes(clock(CAMS.doc.capture_ts)) && cc.querySelector('.obs').textContent.includes('לא עדכני') && !cc.textContent.includes('עכשיו: בכלוב'));
+      ok('an old image says when it was seen, never "now"', jLeft('kishmish', 'crate', CAMS.doc.capture_ts) ? !cc.querySelector('.obs') && !cc.textContent.includes('עכשיו: בכלוב') : cc.querySelector('.obs').textContent.includes('נצפתה לאחרונה') && cc.querySelector('.obs').textContent.includes(clock(CAMS.doc.capture_ts)) && cc.querySelector('.obs').textContent.includes('לא עדכני') && !cc.textContent.includes('עכשיו: בכלוב'));
       ok('camera working: manual crate buttons folded under "עוד"', !!$q('.card details.cr-more [data-act=dur][data-k=crate]')); }
     CAMS.status = { checked_at: Date.now() - 40*MIN, crate_now: null }; render(); await wait(2);
     ok('camera not updating: says since when, and the manual buttons are up front again', $q('#side > .crcam.crtop').textContent.includes('המצלמה לא מעדכנת') && !$q('details.cr-more') && !!$q('.card [data-act=dur][data-k=crate]'));

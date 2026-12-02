@@ -7,7 +7,7 @@
   const now = Date.now(), A = m => now - m*MIN;
   const IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=', BY = { toBase64: () => IMG, toUint8Array: () => ({ length: 125 }) };
   const DOC = (t, cam, loc, dog) => ({ view:'full', w: 800, h: 450, image: BY, image_type:'image/jpeg', bytes: 125, capture_ts: t, published_at: t + 3000, detection:{ status:'positive', capture_ts: t }, sha256_16: ('x' + t).slice(0, 16),
-    note: 'cam=' + cam + '|loc=' + loc + '|' + (dog ? 'dog=' + dog + '|' : '') + 'src=' + cam + '_live; experimental, not validated' });
+    note: 'cam=' + cam + '|loc=' + loc + '|' + (dog ? 'dog=' + dog + '|src=' + ({ cam3:'cam3_matched', cam2:'cam2_yolo', cam1:'cam1_live' })[cam] : 'src=' + cam + '_live') + '; experimental, not validated' });   // LOGIC 35: a named frame carries a known basis
   reset(); seed([{ id:'k-g', p:'kishmish', k:'gravel', t: A(30), end: A(27) }, { id:'k-pe', p:'kishmish', k:'pee', t: A(29), w:'gravel' }, { id:'k-po', p:'kishmish', k:'poop', t: A(28), w:'gravel' },
     { id:'k-c', p:'kishmish', k:'crate', t: A(26) }, { id:'o-pe', p:'kochik', k:'pee', t: A(13.5), w:'gravel' }]);
   const subs = {}; fb = { auth:{ currentUser:{ uid:'U1', getIdToken: async () => 'T' } }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camReq: async () => {} };
@@ -25,7 +25,8 @@
   obsReset(); state.log.push({ id:'k-pe2', p:'kishmish', k:'pee', t: A(6), w:'gravel' }); setState(state);
   CAM_PRES = CAM_PRES.concat(camjValid({ events: [{ event_id:'gp_c', kind:'gravel_presence', status:'active', lo: A(6.3), hi: A(5.5), open: false, view:'unverified' }] }).pres);
   subs.latest(HERS, false); await wait(1); subs.latest(DOC(A(5.8), 'cam3', 'gravel', null), false); await wait(1);
-  ok('an unnamed frame of HER own visit is hers, beside her named one', obsList('kishmish').filter(d => camsMeta(d).cam === 'cam3').length === 2 && !obsList('kochik').length);
+  // LOGIC 35 (owner 02.12): an unnamed CAM 3 frame is never hers, even inside a visit her journal places her in (was: counted as hers)
+  ok('an unnamed frame of HER own visit is NOT hers (her journal places her, not the picture)', obsList('kishmish').filter(d => camsMeta(d).cam === 'cam3').length === 1 && !obsList('kochik').length);
   // live check 01.12 06:4x: an unnamed frame that is NOBODY's (no entry inside its visit) must not evict his own frame
   obsReset(); state.log = state.log.filter(e => e.id !== 'k-pe2'); setState(state);
   subs.latest(DOC(A(12.8), 'cam3', 'gravel', null), false); await wait(1); subs.latest(DOC(A(2), 'cam3', 'gravel', null), false); await wait(1);
