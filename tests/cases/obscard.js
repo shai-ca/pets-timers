@@ -25,6 +25,8 @@
       ['CAM1 crate', NOTE('cam1', 'crate', 'cam1_live'), 'בכלוב', 'זה הכלוב של קישמיש'],
       ['CAM2 pen (presence)', NOTE('cam2', 'puppy_pen', 'cam2_yolo'), 'בגדר הגורים', 'כל כלבה בגדר נחשבת קישמיש'],
       ['CAM2 pen (eating source)', NOTE('cam2', 'puppy_pen', 'cam2_eating'), 'בגדר הגורים', 'כל כלבה בגדר נחשבת קישמיש'],
+      ['CAM2 pen (presence, moving)', NOTE('cam2', 'puppy_pen', 'cam2_presence'), 'בגדר הגורים', 'כל כלבה בגדר נחשבת קישמיש'],
+      ['CAM2 pen (presence, still)', NOTE('cam2', 'puppy_pen', 'cam2_presence_still'), 'בגדר הגורים', 'כל כלבה בגדר נחשבת קישמיש'],
       ['CAM3 gravel', NOTE('cam3', 'gravel', 'cam3_matched'), 'בחצץ', 'לפי רישום ידני בזמן קרוב'],
       ['the crate-entry frame', 'frame of live crate_entry ce_cam1_123 awaiting approval; experimental, not validated', 'בכלוב', 'זה הכלוב של קישמיש']]){
       await give(DOC(note));
@@ -41,6 +43,7 @@
     }
     await give(DOC(null)); ok('no metadata: the dog is unknown too', idt() === 'לא ידוע איזו כלבה זו');
     await give(DOC('cam=cam2|loc=puppy_pen|dog=kishmish; x')); ok('no source: the place stands, the identity is unknown', where() === 'בגדר הגורים' && idt() === 'לא ידוע איזו כלבה זו');
+    await give(DOC(NOTE('cam1', 'crate', 'cam2_presence'))); ok('a pen presence source on CAM1: the identity stays unknown', idt() === 'לא ידוע איזו כלבה זו');
     await give(DOC(NOTE('cam2', 'puppy_pen', 'cam3_matched'))); ok('a source of another camera: identity unknown', idt() === 'לא ידוע איזו כלבה זו');
 
     // staleness and the observation's own time

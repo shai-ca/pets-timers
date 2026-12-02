@@ -6492,6 +6492,8 @@ const OBS_SRC = {   // src -> [its camera, how the dog was assumed (the dog is f
   crate_entry: ['cam1', () => 'זה הכלוב של קישמיש'],
   cam2_yolo:   ['cam2', () => 'כל כלבה בגדר נחשבת קישמיש'],
   cam2_eating: ['cam2', () => 'כל כלבה בגדר נחשבת קישמיש'],
+  cam2_presence:       ['cam2', () => 'כל כלבה בגדר נחשבת קישמיש'],   // publisher best_dog_observation (01.12): a moving dog in the pen ROI
+  cam2_presence_still: ['cam2', () => 'כל כלבה בגדר נחשבת קישמיש'],   // a still box in the pen ROI while she is out of the crate
   cam3_matched:['cam3', () => 'לפי רישום ידני בזמן קרוב'],
 };
 function camsMeta(d){
