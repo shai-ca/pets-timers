@@ -13,7 +13,7 @@
     let n = 0; const SNAP = t => ({ schema:'cam-snapshot/1', image: BYTES(IMG), image_type:'image/jpeg', view:'full', w: 800, h: 450, bytes: NB, capture_ts: t, published_at: t + 1000, ir: true, trigger:'periodic', request_ts: 0, sha256_16: ('s' + (n++) + '0000000000000000').slice(0, 16), camera:'cam1' });
     const subs = {}, errs = {}; let opened = 0;
     fb = { auth:{ currentUser:{ uid:'U1', getIdToken: async () => 'T' } }, camDoc: (nm, on, er) => { opened++; subs[nm] = on; errs[nm] = er; return () => { if(subs[nm] === on) delete subs[nm]; }; }, camGet: async () => null, camReq: async () => {} };
-    pet = 'kishmish'; view = 'now'; render(); await wait(3);
+    pet = 'kishmish'; view = 'now'; render(); await wait(3); { const c0 = document.querySelector('.camc'); if(c0) c0.scrollIntoView(); await new Promise(r => setTimeout(r, 150)); await wait(3); }   // Logic 35: photo block below the fold on a phone; listening starts when on screen
     const card = () => $q('.card.cams'), txt = () => (card() || {}).textContent || '';
     const used = () => camsUsed();
     const fg = async () => { camsUnsub(); camsSub(); await wait(1); };   // a foreground: the listeners are opened again

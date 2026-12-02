@@ -5,7 +5,7 @@
     const now = Date.now(), near = (a, b) => Math.abs(a - b) < 3000, late = now - midnight() > 200*MIN;
     const type = v => { const a = sh.querySelector('#agoIn'); a.value = v; a.dispatchEvent(new Event('input', { bubbles: true })); };
     tapPoint('kishmish', 'pee');
-    ok('after a pee the app asks where: gravel first, puppy_pen and "in the crate" too', bg.classList.contains('show') && [...sh.querySelectorAll('[data-w]')].map(b => b.dataset.w).join() === 'gravel,penpad,puppy_pen,floor,crate,out');
+    ok('after a pee the app asks where: gravel first, puppy_pen and "in the crate" too', bg.classList.contains('show') && [...sh.querySelectorAll('[data-w]')].map(b => b.dataset.w).join() === 'gravel,out,penpad,puppy_pen,floor,crate');
     sh.querySelector('#cancel').click();
     ok('skipped -> the tile offers "where?"', !logOf('kishmish', 'pee')[0].w && !!$q('[data-act=where][data-k=pee]'));
     $q('[data-act=where][data-k=pee]').click(); sh.querySelector('[data-w=penpad]').click();

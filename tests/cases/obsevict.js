@@ -13,7 +13,7 @@
   const subs = {}; fb = { auth:{ currentUser:{ uid:'U1', getIdToken: async () => 'T' } }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camReq: async () => {} };
   CAM_PRES = camjValid({ events: [{ event_id:'gp_a', kind:'gravel_presence', status:'active', lo: A(29.6), hi: A(27.4), open: false, view:'unverified' },
     { event_id:'gp_b', kind:'gravel_presence', status:'active', lo: A(13.7), hi: A(12.8), open: false, view:'unverified' }] }).pres;
-  pet = 'kishmish'; view = 'now'; render(); await wait(3);
+  pet = 'kishmish'; view = 'now'; render(); await wait(3); { const c0 = document.querySelector('.camc'); if(c0) c0.scrollIntoView(); await new Promise(r => setTimeout(r, 150)); await wait(3); }   // Logic 35: photo block below the fold on a phone; listening starts when on screen
   const HERS = DOC(A(28.2), 'cam3', 'gravel', 'kishmish');
   for(const d of [DOC(A(29.4), 'cam3', 'gravel', 'kishmish'), HERS, DOC(A(26.5), 'cam2', 'puppy_pen', 'kishmish'), DOC(A(13.6), 'cam3', 'gravel', null), DOC(A(12.8), 'cam3', 'gravel', null)]){ subs.latest(d, false); await wait(1); }
   const her = obsList('kishmish'), his = obsList('kochik');

@@ -6,7 +6,7 @@
     if(!late){ ok('skipped (too close to midnight)', true); done(); return; }
     seed([{ ...K0, k:'crate', t: now - 30*MIN }]);
     tile('poop').click();
-    ok('"בכלוב" is offered for Kishmish', !!sh.querySelector('[data-w=crate]') && sh.querySelector('[data-w=crate]').textContent === 'בכלוב');
+    ok('"בכלוב" is offered for Kishmish', !!sh.querySelector('[data-w=crate]') && sh.querySelector('[data-w=crate]').textContent === 'כלוב');
     sh.querySelector('[data-w=crate]').click();
     const pp = logOf('kishmish', 'poop')[0];
     ok('a poop in the crate: saved with the place, and she is still in the crate (same stay, same round)', pp.w === 'crate' && stays().length === 1 && !stays()[0].end && !!K().crate.start && roundStarts('kishmish').length === 1);

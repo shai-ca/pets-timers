@@ -13,7 +13,7 @@
       { ...K, id:'t-kc', k:'crate', t: now - 176*MIN, end: now - 40*MIN }, { ...O, id:'t-op', k:'pee', t: now - 165*MIN, w:'gravel' },
       { ...K, id:'t-kc2', k:'crate', t: now - 25*MIN }];
     const IT = o => ({ evidence_id:'ev:kochik/uncertain/v3_t_op_kochik_pee', entry_id:'t-op', dog:'kochik', kind:'pee', tier:'uncertain', provenance:'uncertain', camera:'cam3', primary:true, ...o });
-    const HIS = IT(), HERS = IT({ evidence_id:'ev:kishmish/uncertain/v3_t_kp_kishmish_pee', entry_id:'t-kp', dog:'kishmish' }),
+    const HIS = IT(), HERS = IT({ evidence_id:'ev:kishmish/uncertain/v3_t_kp_kishmish_pee', entry_id:'t-kp', dog:'kishmish', identity_basis:'camera_access' }),
       FORGED = IT({ evidence_id:'ev:kishmish/uncertain/v3_t_forged_kishmish_pee', dog:'kishmish' }),   // a "kishmish" item claiming HIS entry
       FORGED2 = IT({ evidence_id:'ev:kochik/uncertain/v3_t_forged2_kochik_pee', entry_id:'t-kp' });     // a "kochik" item claiming HER entry
     const imgs = []; const rq = camReq, ri = camImage, rb = camBase;

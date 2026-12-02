@@ -40,7 +40,7 @@
     ok('the 3.4 h food is a bite', mealKind(logOf(P, 'food').find(e => e.t === n(3.4))) === 'bite');
     const r = gravelRates(P);
     ok('rates: waking 1/1, meal 0/1, crate 1/2', JSON.stringify(r) === '{"wake":{"n":1,"good":1},"meal":{"n":1,"good":0},"crate":{"n":2,"good":1}}');
-    const line = $q('#sec-potty .sub.hint.rates');
+    const line = $q('#side .sub.hint.rates');
     ok('the line under the gravel card', line && line.textContent.includes('אחרי התעוררות: 1 מתוך 1 · אחרי ארוחה: 0 מתוך 1 · לפני כלוב: 1 מתוך 2') && line.previousElementSibling.classList.contains('gravel'));
     ok('visible in both designs (not folded)', line && line.offsetParent !== null && !line.classList.contains('x'));
     // only the crate situation → only that part

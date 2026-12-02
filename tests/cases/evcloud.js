@@ -51,6 +51,9 @@
     const kp = rowOf('t-kp');
     ok('Kishmish\'s pee shows HER picture from ev_kishmish_latest, said as camera-only', !!kp && !!kp.querySelector('.evid[data-evdog=kishmish] img') && kp.querySelector('.evp').textContent.includes('זוהה במצלמה · לא אושר'));
     ok('her screen has none of his pictures', !document.querySelector('#main [data-evdog=kochik], #side [data-evdog=kochik]'));
+    // LOGIC 35: an UNCONFIRMED picture stays on its row but is not her card's photo; one she confirmed on the footage is
+    ok('Logic 35: an unconfirmed event picture is not her card photo', evidPic('kishmish') === null);
+    await push('ev_kishmish_latest', EV('kishmish', 't-kp', 'pee', { tier:'verified', provenance:'owner_review', capture_ts: A(30), published_at: now + 1 }));
     const hc = evidPic('kishmish');
     ok('her card: t-kp with its own time, her newer t-kq (no picture) said', !!hc && hc.entry === 't-kp' && hc.newer === A(10) && camsSnapWhen(hc, Date.now()).includes(clock(A(10))));
     ok('cross-dog: his document never lands on her entries and hers never on his', evcOf(state.log.find(e => e.id === 't-o2')) && evcOf(state.log.find(e => e.id === 't-o2')).dog === 'kochik' && !state.log.filter(e => e.p === 'kishmish').some(e => evcOf(e) && evcOf(e).dog !== 'kishmish'));

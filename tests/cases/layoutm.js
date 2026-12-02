@@ -13,6 +13,8 @@
     const IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=';
     const DOC = { image: { toBase64: () => IMG, toUint8Array: () => ({ length: 80 }) }, image_type:'image/jpeg', capture_ts: now - 20*MIN, detection:{ status:'positive' }, view:'full', w: 800, h: 450 };
     fb = { auth:{ currentUser:{} }, camDoc: (n, on) => { if(n === 'latest') setTimeout(() => on(DOC, false), 0); if(n === 'status') setTimeout(() => on({ checked_at: Date.now() - MIN, crate_now: { status: 'negative', capture_ts: Date.now() - MIN } }, false), 0); return () => {}; }, camGet: async () => DOC, camMerge: async () => {} };
+    // Logic 35: HER photo is only her observation picture (camera/obs_kishmish_latest), never a plain camera/latest frame
+    OBSK.doc = obskValid({ schema:'cam-obs-latest/1', dog:'kishmish', cam:'cam1', loc:'crate', src:'cam1_live', identity_basis:'camera_access', capture_ts: now - 20*MIN, ir:false, published_at: now - 19*MIN, image: DOC.image, image_type:'image/jpeg', bytes: 80, w: 800, h: 450, sha256_16:'0123456789abcdef' });
     pet = 'kishmish'; view = 'now'; render(); await pause(80); await wait(3);
     const el = $q('.camc'); if(el) el.scrollIntoView(); await pause(250); await wait(3); render(); await pause(120); await wait(3); window.scrollTo(0, 0);
     const R = e => e.getBoundingClientRect(), over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));

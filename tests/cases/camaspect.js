@@ -13,7 +13,7 @@ window.CAMASPECT = async function(tag){
       { ...K, id:'a-kc2', k:'crate', t: now - 25*MIN }];
     const IMG = { w169: ['R0lGODdhIAASAIEAAHh4eAAAAAAAAAAAACwAAAAAIAASAEAIKQABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDPgwIADs=', 32, 18],
       w43: ['R0lGODdhGAASAIEAAHh4eAAAAAAAAAAAACwAAAAAGAASAEAIIwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIUWNAADs=', 24, 18] };
-    const IT = (dog, entry) => ({ evidence_id:`ev:${dog}/uncertain/v3_${entry}_${dog}_pee`, entry_id: entry, dog, kind:'pee', tier:'uncertain', provenance:'uncertain', camera:'cam3', primary:true });
+    const IT = (dog, entry) => ({ evidence_id:`ev:${dog}/uncertain/v3_${entry}_${dog}_pee`, entry_id: entry, dog, kind:'pee', tier:'uncertain', provenance:'uncertain', camera:'cam3', primary:true, ...(dog === 'kishmish' ? { identity_basis:'camera_access' } : {}) });
     const rq = camReq, ri = camImage, rb = camBase; let shape = 'w169';
     camReq = async path => path === '/api/evidence' ? { ok: true, json: { schema:'evidence-index/1', items: [IT('kochik', 'a-op'), IT('kishmish', 'a-kp')] } } : { ok: false, status: 404 };
     camImage = async path => ({ ok: true, url: 'data:image/gif;base64,' + IMG[shape][0] + '#' + encodeURIComponent(path) });
