@@ -1056,8 +1056,10 @@
   .h-ic.h-icb svg{width:26px;height:26px}
   .night .h-ic.h-icb{background:color-mix(in srgb,var(--btn) 22%,transparent);color:var(--ink)}
   .h-attn .first .h-icb{background:var(--btn);color:var(--on-btn)}
-  .h-sec{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding-inline-start:60px;margin:-10px 0 -4px}
-  .h-sec .h-lnk,.h-sec .h-btn{position:relative;min-height:44px;height:44px;padding:0 12px;font-size:13px;font-weight:500;border:0;border-radius:999px;background:none;color:var(--btn);min-width:0;width:auto}
+  .h-sec{position:relative;z-index:1;display:flex;flex-wrap:nowrap;align-items:center;gap:0 4px;flex:none;margin:0}   /* Logic 35: inline in the row, end side */
+  .h-main>.h-dx{padding-inline-start:56px;margin:0 0 2px}
+  @media (max-width:400px){ .h-sec .h-lnk,.h-sec .h-btn{padding:0 7px;font-size:12px} .h-top>.h-info{gap:8px;padding-inline-start:6px} }   /* narrow phones: compact, never wrapped onto a line of their own */
+  .h-sec .h-lnk,.h-sec .h-btn{position:relative;min-height:44px;height:44px;padding:0 10px;font-size:13px;font-weight:500;border:0;border-radius:999px;background:none;color:var(--btn);min-width:0;width:auto}
   .h-sec .h-lnk::before,.h-sec .h-btn::before{content:'';position:absolute;inset:6px 0;border:1px solid var(--line);border-radius:999px;pointer-events:none}
   .night .h-sec .h-lnk,.night .h-sec .h-btn{color:var(--ink)}
   .h-icb:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
@@ -6327,13 +6329,14 @@ function nowWhat(p){
   if(qPlayOn(p) && playRunning(p) && !asleep) return { t: playNextText(p), s: '', b: '' };
   if(rt && !asleep) return { t: 'ניסיון חוזר: לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   const pd = !asleep && pottyDue(p);
-  if(pd) return { t: pd.poop ? POOP_CHECK : 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
+  const ifUp = crateHere(p) && !currentState(p).awake ? 'אם היא ערה: ' : '';   // LOGIC 35: in the crate by the camera, awake unknown — the same condition as the wheel's line
+  if(pd) return { t: ifUp + (pd.poop ? POOP_CHECK : 'לצאת לחצץ'), s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   const k = tap[0];
   if(!asleep && camjOccNow(p)) return { t: 'בכלוב לפי התיוג שלך', s: '', b: B('dur', 'sleep', ITEMS.sleep.start) };   // in the crate by her labels: the useful tap is "נרדמה"
   if(!asleep && k === 'crate' && !inCrate) return inPen(p) ? { t: 'אפשר להשאיר אותה בגדר', s: '', b: '' }
     : gravelMiss(p) ? { t: 'לגדר', s: '', b: B('dur', 'pen', ITEMS.pen.start) } : { t: 'לכלוב', s: '', b: B('dur', 'crate', ITEMS.crate.start) };
   if(!asleep && k === 'food') return { t: 'זמן אוכל', s: '', b: B('pt', 'food', ITEMS.food.btn) };
-  if(!asleep && (k === 'pee' || k === 'none')) return { t: mealAfterPee(p) ? POOP_CHECK : 'לצאת לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
+  if(!asleep && (k === 'pee' || k === 'none')) return { t: ifUp + (mealAfterPee(p) ? POOP_CHECK : 'לצאת לחצץ'), s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   if(wb && !sleepQuiet(p)) return { t: `לתת לה לישון עד ${clock(wb.t)}`, s: '', b: '' };
   const a = advice(p); return { t: a.level === 'none' ? '' : a.text, s: '', b: '' };
 }
@@ -7569,9 +7572,13 @@ function hmRow(k, lbl, val, det, acts, extra = '', go = k){
   const one = /^<button class="h-btn ?([^"]*)" data-act="([^"]+)" data-k="([^"]*)">([^<]+)<\/button>/.exec(A), rest = one ? A.slice(one[0].length).trim() : '';
   const txt = `<span class="h-txt"><span class="h-l">${lbl}${meta ? ` · ${meta}` : ''}</span><b class="h-v">${val}</b></span>`, aria = `${(ITEMS[k] && ITEMS[k].lbl) || lbl}: פרטים`;
   const nm = String(lbl).replace(/<[^>]+>/g, '').split(' · ')[0].trim(), say = one ? (one[4].includes(nm) ? one[4] : `${nm}: ${one[4]}`) : '';
-  const head = one ? `<div class="h-top"><button class="h-ic h-icb${one[1] ? ' ' + one[1] : ''}" data-act="${one[2]}" data-k="${one[3]}" aria-label="${say} · רישום" title="${one[4]}">${ico(iconOf(k))}</button><button class="h-info" data-calm="go" data-go2="${go}" aria-label="${aria}">${txt}</button></div>${rest ? `<div class="h-sec">${rest}</div>` : ''}`
+  // LOGIC 35 (owner 02.12, one row component): the secondary actions sit INLINE in the row, on the end side of the label and
+  // value (never on a line of their own); the first detail line, warnings and links stay visible, the rest fold into "פרטים".
+  const head = one ? `<div class="h-top"><button class="h-ic h-icb${one[1] ? ' ' + one[1] : ''}" data-act="${one[2]}" data-k="${one[3]}" aria-label="${say} · רישום" title="${one[4]}">${ico(iconOf(k))}</button><button class="h-info" data-calm="go" data-go2="${go}" aria-label="${aria}">${txt}</button>${rest ? `<div class="h-sec">${rest}</div>` : ''}</div>`
     : `<button class="h-info" data-calm="go" data-go2="${go}" aria-label="${aria}"><span class="h-ic">${ico(iconOf(k))}</span>${txt}</button>`;
-  return `<li class="h-row${one ? ' h-one' : ''}" data-row="${k}"><div class="h-main">${head}${D.map(d => `<div class="h-d">${d}</div>`).join('')}</div>${one || !A ? '' : `<span class="h-act">${acts}</span>`}${extra ? `<div class="h-x">${extra}</div>` : ''}</li>`;
+  const keep = (d, i) => i === 0 || /h-warn|unkc|class="(?:late|warn|now)|<button|<b\b/.test(d), vis = D.filter(keep), more = D.filter((d, i) => !keep(d, i)), fid = 'hd-' + k;
+  const dets = vis.map(d => `<div class="h-d">${d}</div>`).join('') + (more.length ? `<details class="fold dlocf h-dx" data-f="${fid}"${FOLD.has(fid) ? ' open' : ''}><summary>פרטים</summary><div class="fold-b">${more.map(d => `<div class="h-d">${d}</div>`).join('')}</div></details>` : '');
+  return `<li class="h-row${one ? ' h-one' : ''}" data-row="${k}"><div class="h-main">${head}${dets}</div>${one || !A ? '' : `<span class="h-act">${acts}</span>`}${extra ? `<div class="h-x">${extra}</div>` : ''}</li>`;
 }
 // A point event (food, pee, poop, vomit, gel): the same certainty rules as its card (`pointRead`).
 const HM_DONE = {food:'אכלה'};
