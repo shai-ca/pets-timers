@@ -1040,6 +1040,19 @@
   .calmui .simple .card{border:0;border-radius:18px}
   .h-main{min-width:0}
   .h-main>.h-d{padding-inline-start:56px;padding-bottom:2px}
+  /* LOGIC 31: the icon IS the log button (44 px, tinted like the old button, a small "+" so it reads as an action) */
+  .h-top{display:flex;align-items:center;min-width:0}
+  .h-top>.h-info{flex:1;padding-inline-start:8px}
+  .h-ic.h-icb{width:44px;height:44px;margin-inline-start:8px;border:0;border-radius:50%;padding:0;cursor:pointer;position:relative;background:color-mix(in srgb,var(--btn) 12%,transparent);color:var(--btn)}
+  .h-ic.h-icb svg{width:26px;height:26px}
+  .night .h-ic.h-icb{background:color-mix(in srgb,var(--btn) 22%,transparent);color:var(--ink)}
+  .h-attn .first .h-icb{background:var(--btn);color:var(--on-btn)}
+  .h-plus{position:absolute;bottom:-1px;inset-inline-end:-1px;width:17px;height:17px;border-radius:50%;background:var(--btn);color:var(--on-btn);font:700 13px/17px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--card)}
+  .h-icb:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
+  .h-icb:active{transform:scale(.94)}
+  .h-row.old .h-icb{background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+  .h-row.h-one{grid-template-columns:minmax(0,1fr)}
+  .cbowl{color:var(--muted);font-style:italic}
   .h-info{width:100%}
   .h-pair{display:flex;gap:6px} .h-pair .h-btn{min-width:56px;padding:0 10px}
   .h-eyebrow{display:block;font-size:13px;color:var(--muted);line-height:1.2}
@@ -1070,6 +1083,8 @@
   .h-a>.h-cam{order:4}
   /* the grouped card already offers it: the sleep row does not repeat the same button */
   .h:has(.h-ask [data-act=wokeup],.h-ask [data-act=dur][data-k=sleep],.h-next [data-act=dur][data-k=sleep]) .h-row[data-row=sleep] .h-act>[data-act=dur][data-k=sleep]{display:none}
+  .h:has(.h-ask [data-act=wokeup],.h-ask [data-act=dur][data-k=sleep],.h-next [data-act=dur][data-k=sleep]) .h-row[data-row=sleep] .h-icb[data-act=dur][data-k=sleep]{pointer-events:none;background:none}
+  .h:has(.h-ask [data-act=wokeup],.h-ask [data-act=dur][data-k=sleep],.h-next [data-act=dur][data-k=sleep]) .h-row[data-row=sleep] .h-icb[data-act=dur][data-k=sleep] .h-plus{display:none}
   /* old and nothing to do about it: still there, still loggable */
   .h-row.old .h-v{font-size:13px;font-weight:400;color:var(--muted)}
   .h-row.old .h-ic{color:var(--muted)}
@@ -1346,7 +1361,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 30;
+const LOGIC_VERSION = 31;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -1538,6 +1553,7 @@ const QUIET_TXT = 'בכלוב ובשקט · לא ידוע אם ישנה';
 const MOVE_FRESH = 3*60000;
 let CAM_PRES = [];    // CAM 3 gravel presence, from the camera document (declared early, like CAM_MOVES)
 let CAM_MOVES = [];   // [{from, to}] — filled from the camera document
+let CAM_PEN = [], CAM_BOWL = [];   // LOGIC 31: CAM2 pen stays / bowl sessions (display only)
 const camMoves = p => p === 'kishmish' ? CAM_MOVES : [];   // CAM1 sees only her crate
 const SLEEP_PIECE = 5*60000;
 // Retries: a crate stay counts as one when it began within `gap` of a "לא עשתה" and lasted at most `max`;
@@ -3105,9 +3121,19 @@ function crateCompareHTML(p, from, to){
   return `<h2>השוואה בין הכלובים</h2><div class="card cmp">${kinds.map(k => `<div class="cmp-r"><b>${CRATES[k]}</b><span>בכלוב ${words(R[k].crate)} · שינה ${R[k].sleep >= 60000 ? words(R[k].sleep) : '–'} · בכי ${R[k].cry >= 60000 ? words(R[k].cry) : '–'}</span></div>`).join('')}</div>`;
 }
 // One row for "I saw her drink" — no amount. The same row for both dogs.
+// LOGIC 31 (CAMERA 02.12, owner): the camera's bowl sessions (CAM2, eating_seen / drinking_seen) — ONE quiet line, the newest
+// session later than her last entry of that kind and with no entry of it within ±10 min. "ראתה המצלמה · לא אושר": never a
+// journal entry, never a clock, never a card to confirm (owner: no new manual tasks). Kishmish only.
+const BOWL_PAD = 10*60000;
+function camBowl(p, k, now = Date.now()){
+  if(p !== CAMJ_P || !CAM_BOWL.length) return null;
+  const mine = state.log.filter(e => e.p === p && e.k === k && !isTU(e)).map(e => e.t), last = Math.max(0, ...mine);
+  return CAM_BOWL.filter(x => x.k === k && x.from > last && x.from <= now && now - x.from <= 6*3600000 && !mine.some(t => t >= x.from - BOWL_PAD && t <= x.to + BOWL_PAD)).pop() || null;
+}
+const camBowlLine = (p, k) => { const x = camBowl(p, k); return x ? `<span class="cbowl">המצלמה ראתה ${k === 'food' ? 'אכילה' : 'שתייה'} ב־<bdi dir="ltr">${clock(x.from)}</bdi>${x.open ? ' (עכשיו)' : ''} · זיהוי ניסיוני, לא אושר</span>` : ''; };
 function waterRowHTML(p){
   const lw = V[p].water, cam = typeof camjFeedHTML === 'function' && CAM_FEATURES.drinkSuggest ? camjFeedHTML(p, 'water') : '';   // §12c: a camera detection to approve, inside the row
-  return `<div class="card slim water${cam ? ' hascam' : ''}"><span><b>שתתה מים?</b><small>${lw ? `${PETS[p].cycle ? 'פעם אחרונה שנרשמה' : 'פעם אחרונה'}: ${dayLabel(lw)} <bdi dir="ltr">${clock(lw)}</bdi>${byOf(p,'water',lw)}${PETS[p].cycle && !coveredSince(p, lw) ? ' · לא תועד מאז' : ''}` : 'עוד לא נרשמה שתייה'}</small></span><button class="btn" data-act="pt" data-k="water">שתתה</button>${cam}</div>`;
+  return `<div class="card slim water${cam ? ' hascam' : ''}"><span><b>שתתה מים?</b><small>${lw ? `${PETS[p].cycle ? 'פעם אחרונה שנרשמה' : 'פעם אחרונה'}: ${dayLabel(lw)} <bdi dir="ltr">${clock(lw)}</bdi>${byOf(p,'water',lw)}${PETS[p].cycle && !coveredSince(p, lw) ? ' · לא תועד מאז' : ''}` : 'עוד לא נרשמה שתייה'}${camBowlLine(p, 'water') ? ' · ' + camBowlLine(p, 'water') : ''}</small></span><button class="btn" data-act="pt" data-k="water">שתתה</button>${cam}</div>`;
 }
 // NIGHT: between 23:00 and 06:00 the page is dark and shows only what is needed half asleep (crate, pee, poop
 // and a cry row); the food alert is silent. `FAKE_HOUR` / `FAKE_PHONE` are for the tests only.
@@ -3881,8 +3907,10 @@ function currentState(p){
   // preview said "the camera sees her in the crate since 18:55" next to "not in the crate according to the camera"): the
   // camera contradicts itself — neither wins, the state is UNKNOWN with both readings (no exit event came yet)
   const peT = pe ? (pe.epFrom || pe.ts) : 0, peNeg = !!(pe && rd && rd.occ === 'out' && rd.t > pe.ts);
+  const c2 = cam && !lab && !pe ? camjFusedIn(p) : 0;   // LOGIC 31: a CAM2-led entry (never asked) with no exit / "out" since
   const camIn = lab ? {t: lab, basis:'camera-confirmed', src:'label', fresh: !!(rd && rd.occ === 'in')}
     : pe && !peNeg ? {t: peT, basis:'camera-unconfirmed', src:'live', fresh: !!(rd && rd.occ === 'in'), n: pe.epN || 1}
+    : c2 && !(rd && rd.occ === 'out' && rd.t > c2) ? {t: c2, basis:'camera-unconfirmed', src:'live', fresh: !!(rd && rd.occ === 'in')}
     : rd && rd.occ === 'in' ? {t: 0, basis:'camera-unconfirmed', src:'now', fresh: true} : null;
   const here = camCrateNow(p);   // newer camera evidence than the list's: she is PROBABLY in the crate (not recorded)
   if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
@@ -4115,22 +4143,35 @@ function splitAxis(a, b, pick){   // pick(m, cuts) -> key; `edges` are every pos
       if(last && last.k === k) last.b = c[i+1]; else segs.push({k, a:c[i], b:c[i+1]}); }
     return {segs, tot}; };
 }
+// LOGIC 31 (owner 02.12): where the camera RELIABLY placed her — crate stays from crate_entry / crate_exit (all bases;
+// not rejected, not IR / uncertain / wide; an open stay ends at the next exit, at the journal's "out", or now) and CAM2 pen
+// stays (pen_presence, moving dog; a conf-0.75 stay only until it went still). Display only: no journal, no state change.
+function camPlaces(p, now = Date.now()){
+  if(p !== CAMJ_P || typeof CAMJ === 'undefined' || !CAMJ.ready || typeof camjStays !== 'function') return [];
+  const out = [];
+  for(const s of camjStays(now)){ if(s.wide || camjCtx(s.e) || (s.x && camjCtx(s.x))) continue;
+    const o = camjOutAfter(s.from), to = s.to != null ? s.to : Math.min(now, o ? o.t : now); if(to > s.from) out.push([s.from, to, 'lcrate']); }
+  for(const x of CAM_PEN){ const to = x.open ? Math.min(now, Math.max(x.to, x.from)) : x.to; if(to > x.from) out.push([x.from, to, 'lpen']); }
+  return out;
+}
 function dayAxes(p, a, b){
   const now = Date.now(); b = Math.min(b, now);
-  const empty = {segs:[], tot:{}}; if(b <= a) return {loc: empty, beh: empty, cam: [], camPlaced: 0};
+  const empty = {segs:[], tot:{}}; if(b <= a) return {loc: empty, beh: empty, cam: [], camPlaced: 0, camBy: {}};
   const inn = (L, t) => L.some(([x, y]) => x <= t && t < y), span = e => [e.t, e.end == null ? now : e.end];
   const places = state.log.filter(e => e.p === p && LOC_KIND[e.k] && !isTU(e) && (e.end != null || (V[p][e.k] && V[p][e.k].start === e.t))).map(e => [...span(e), LOC_KIND[e.k], e.t, true]);
   const cam = camGravel(p, a, b);
   for(const x of cam) if(x.mine) places.push([x.from, x.to, 'lgravel', x.from, false]);
+  for(const [x, y, k] of camPlaces(p, now)) if(y > a && x < b) places.push([x, y, k, x, false]);
   const placeAt = m => { let best = null; for(const q of places) if(q[0] <= m && m < q[1] && (!best || q[3] > best[3] || (q[3] === best[3] && q[4]))) best = q; return best; };
   const loc = splitAxis(a, b, m => { const q = placeAt(m); return q ? q[2] : 'unk'; })(places);
   // gravel time that only CAM 3 places (named apart from what her entries say)
-  const camOnly = splitAxis(a, b, m => { const q = placeAt(m); return q && !q[4] ? 'cam' : 'x'; })(places).tot.cam || 0;
+  const camOnly = splitAxis(a, b, m => { const q = placeAt(m); return q && !q[4] && q[2] === 'lgravel' ? 'cam' : 'x'; })(places).tot.cam || 0;
+  const camBy = splitAxis(a, b, m => { const q = placeAt(m); return q && !q[4] ? q[2] : 'x'; })(places).tot;   // LOGIC 31: crate / pen time only the camera placed
   const live = V[p].spans.filter(x => x.t <= now), marked = live.filter(x => !x.assumed).map(span), guessed = live.filter(x => x.assumed).map(span);
   const moves = camMoves(p).map(x => [x.from, x.to]), quiet = quietAwakeIvs(p), aw = PETS[p].cycle ? awakeIvs(p, a, b) : [];
   const seen = aw.filter(x => x.k === 'seen' && !camMoves(p).some(mv => mv.from === x.at)).map(x => [x.a, x.b]), inf = aw.filter(x => x.k === 'inf').map(x => [x.a, x.b]);
   const beh = splitAxis(a, b, m => inn(marked, m) ? 'sleep' : inn(moves, m) ? 'active' : inn(guessed, m) ? 'sleepe' : inn(quiet, m) ? 'quiet' : inn(seen, m) ? 'awake' : inn(inf, m) ? 'awakee' : 'unk')(marked.concat(guessed, moves, quiet, seen, inf));
-  return {loc, beh, cam, camPlaced: camOnly};
+  return {loc, beh, cam, camPlaced: camOnly, camBy};
 }
 // whole minutes that add up exactly: each part rounded down, the minutes left over given to the largest remainders
 function exactMins(tot, keys, spanMs){
@@ -4219,7 +4260,7 @@ function ribbonHTML(p){
   return `<div class="card ribbon">
     <div class="rb-h"><b>היום במבט אחד</b><small>מ־00:00 עד עכשיו · בכל חלק הסך: <bdi dir="ltr">${minHM(Math.round(all / 60000))}</bdi></small></div>
     <div class="rb-s">איפה הייתה</div>
-    ${totals('rloc', LOC, ax.loc, ax.camPlaced >= 60000 ? {lgravel: `מתוכם ${hmm(ax.camPlaced)} לפי CAM3`} : null)}
+    ${totals('rloc', LOC, ax.loc, { ...(ax.camPlaced >= 60000 ? {lgravel: `מתוכם ${hmm(ax.camPlaced)} לפי CAM3`} : {}), ...((ax.camBy.lcrate || 0) >= 60000 ? {lcrate: `מתוכם ${hmm(ax.camBy.lcrate)} לפי המצלמה`} : {}), ...((ax.camBy.lpen || 0) >= 60000 ? {lpen: `מתוכם ${hmm(ax.camBy.lpen)} לפי המצלמה`} : {}) })}
     <div class="pbar locbar" dir="ltr"><div class="pb">${ax.loc.segs.map(s => `<span class="pt ${s.k}" style="left:${((s.a - a) / all * 100).toFixed(2)}%;width:${((s.b - s.a) / all * 100).toFixed(2)}%" data-tip="${LOC[s.k]} ${clock(s.a)}–${s.b >= now - 1000 ? 'עכשיו' : clock(s.b)} · ${words(s.b - s.a)}"></span>`).join('')}</div>${unid.length ? `<div class="camlane">${unid.map(x => { const f = Math.max(a, x.from); return `<span style="left:${((f - a) / all * 100).toFixed(2)}%;width:${(Math.max(0, Math.min(now, x.to) - f) / all * 100).toFixed(2)}%" data-tip="CAM3: כלב בחצץ, לא זוהה ${clock(x.from)}–${clock(x.to)}"></span>`; }).join('')}</div>` : ''}<div class="ptip" dir="rtl"></div></div>
     ${unid.length ? `<small class="camnote">CAM3 ראה כלב בחצץ ${unid.length === 1 ? 'פעם אחת' : unid.length + ' פעמים'} בלי לזהות איזה: מסומן בקו מתחת לפס, ולא נכלל בסכומים.</small>` : ''}
     <div class="rb-s">מה עשתה</div>
@@ -4585,7 +4626,10 @@ function camPaint(){   // repaint just the card and the setting link (never `ren
 // and is offered only where it matters. Decisions go to `camera/feedback` (negative / positive examples for the camera),
 // never into the journal's shape: the data version stays 2. Written as observations -> reconcile -> journal actions,
 // so sleep / food / water can use the same pattern once they have detectors.
-const CAMJ = { ev: [], cov: [], doors: [], ready: false, unsub: null, unsubF: null, retryAt: 0, fb: {}, fbLocal: {} };
+const CAMJ = { ev: [], cov: [], doors: [], ready: false, unsub: null, unsubF: null, retryAt: 0, fb: {}, fbLocal: {}, fbIn: false, rawE: undefined, rawS: undefined, pv: [] };
+// LOGIC 31 (owner 02.12, "a question flashes on refresh"): the camera's events / suggestions are taken in only once her
+// answers (camera/feedback, from the server — or no access to it) are here, so an answered item is never asked for a moment.
+const camjAnsIn = () => CAMJ.fbIn || MODE !== 'live';
 // The camera has the final word on times (owner, 26.11): manual logging is often late, so a manual entry up to
 // CAMJ_LATE after the camera's time (or CAMJ_MATCH before it) is the same event, and takes the camera's time.
 const CAMJ_LATE = 30*60000;
@@ -4632,15 +4676,25 @@ function camjValid(d){
     .map(e => ({from: e.lo, to: e.hi})).sort((a, b) => a.from - b.from) : [];
   const pres = d && Array.isArray(d.events) ? d.events.filter(e => e && (e.test !== true || CAMJ_TEST_OK) && e.kind === 'gravel_presence' && e.status === 'active' && num(e.lo) && num(e.hi) && e.hi >= e.lo && e.hi - e.lo <= 3600000)
     .map(e => ({from: e.lo, to: e.hi, open: e.open === true, view: e.view === 'aligned' ? 'aligned' : 'unverified', id: String(e.event_id).slice(0, 100)})).sort((a, b) => a.from - b.from) : [];
+  // LOGIC 31 (CAMERA 02.12, owner-approved, DISPLAY ONLY): CAM2 pen stays and bowl sessions. Never a question, never an entry.
+  const okE = e => e && (e.test !== true || CAMJ_TEST_OK) && e.status === 'active' && e.dog === 'kishmish' && e.basis === 'camera_access' && num(e.lo) && num(e.hi) && e.hi >= e.lo;
+  const pen = d && Array.isArray(d.events) ? d.events.filter(e => okE(e) && e.kind === 'pen_presence' && e.hi - e.lo <= 12*3600000 && e.ir !== true)
+    .map(e => ({from: e.lo, to: num(e.still_from) && e.conf < 0.9 ? Math.max(e.lo, Math.min(e.hi, e.still_from)) : e.hi, open: e.open === true, still: num(e.still_from) ? e.still_from : null, id: String(e.event_id).slice(0, 100)})).sort((a, b) => a.from - b.from) : [];
+  const bowl = d && Array.isArray(d.events) ? d.events.filter(e => okE(e) && (e.kind === 'eating_seen' || e.kind === 'drinking_seen') && e.hi - e.lo <= 2*3600000 && e.confirmed !== true)
+    .map(e => ({k: e.kind === 'eating_seen' ? 'food' : 'water', from: e.lo, to: e.hi, open: e.open === true, ir: e.ir === true, id: String(e.event_id).slice(0, 100)})).sort((a, b) => a.from - b.from) : [];
   const cov = d && Array.isArray(d.coverage) ? d.coverage.filter(r => r && num(r.from) && num(r.to) && r.from <= r.to).map(r => [r.from, r.to]) : [];
   const doors = d && Array.isArray(d.door_spans) ? d.door_spans.filter(r => r && num(r.from) && num(r.to) && r.from <= r.to && (r.value === 'open' || r.value === 'closed')).map(r => ({ from: r.from, to: r.to, value: r.value })) : [];
-  return { ev, cov, doors, moves, pres };
+  return { ev, cov, doors, moves, pres, pen, bowl };
 }
 const CAMJ_KIND = { crate_entry: 'כניסה לכלוב', crate_exit: 'יציאה מהכלוב', sleep_onset: 'נרדמה', sleep_wake: 'התעוררה', food_seen: 'אכלה', water_seen: 'שתתה' };
 let CAMJ_HIDE = null;   // §18: one event's answer hidden while asking whether it would be pending without it
 const camjDec = id => id === CAMJ_HIDE ? null : CAMJ.fbLocal[id] || CAMJ.fb[id] || null;
 // §12a — IR / capped live calls are CONTEXT ONLY: never offered, never estimated sleep, never a timer change.
 const camjCtx = e => !!e && e.source === 'live_model' && (e.ir || e.uncertain || camjModelFlag(e));
+// LOGIC 31 (CAMERA 02.12): crate transitions led by CAM2 (`basis:'cam2'`) or the night "IR return" (`'cam1_ir'`, also
+// uncertain) come from ONE fused state with the CAM1 ones (no duplicates). They are occupancy for the state and the day's
+// timeline, NEVER a question (owner: less manual work). A missing basis = the CAM1 events as before.
+const camjNoAsk = e => camjCtx(e) || (!!e && (e.basis === 'cam2' || e.basis === 'cam1_ir'));
 // §15 — a live event whose new state came from a DIFFERENT model version than the state before it (the camera flags it:
 // `model_switch:true` / `prev_model_version`; production 26.11, 17:06). It may only reflect the switch: uncertain, so
 // context only — never offered as a new entry; listed (folded) in the review with a neutral note, and dismissible.
@@ -4668,7 +4722,9 @@ function camjDoorSpans(now){
   // her door answer is about THAT stay: it runs to the next exit the camera saw (not "until now", which made one answer
   // decide every later entry — next-review, 26.11)
   const exits = CAMJ.ev.filter(x => x.status === 'active' && x.kind === 'crate_exit' && !(camjDec(x.event_id) && camjDec(x.event_id).d === 'rejected')).map(x => x.ts).sort((a, b) => a - b);
-  for(const e of CAMJ.ev){ const d = camjDec('door:' + e.event_id); if(e.kind === 'crate_entry' && d && (d.d === 'door_closed' || d.d === 'door_open')){ const nx = exits.find(t => t > e.ts); out.push({ from: e.ts, to: nx != null ? Math.min(nx, now) : now, value: d.d === 'door_closed' ? 'closed' : 'open', ans: 1 }); } }
+  // LOGIC 31 (owner 02.12): …or to where the journal has her out (`camjEntryEnd`). With no camera exit published since
+  // 01.12 18:54, that evening's "door open" ran to now and made the unanswered 09:34 entry a visit (it flashed and vanished).
+  for(const e of CAMJ.ev){ const d = camjDec('door:' + e.event_id); if(e.kind === 'crate_entry' && d && (d.d === 'door_closed' || d.d === 'door_open')){ const nx = exits.find(t => t > e.ts), o = camjOutAfter(e.ts); out.push({ from: e.ts, to: Math.min(nx != null ? nx : now, o ? o.t : now, now), value: d.d === 'door_closed' ? 'closed' : 'open', ans: 1 }); } }
   const cs = state.log.filter(e => e.p === CAMJ_P && e.k === 'cset' && CSET_DOOR[e.door]).sort(byT);
   // a door setting lasts until the next one — or until LATER door evidence says otherwise (her painted span / her door
   // answer for a stay). Release 6b: the "door closed" set at 20:36 the night before still made every visit of 27.11 a
@@ -4962,7 +5018,7 @@ function camjPlan(log, now){
   const sup = new Set(CAMJ.ev.map(e => e.supersedes).filter(Boolean));
   const lives0 = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && !sup.has(e.event_id) && now - e.ts <= CAMJ_TTL);
   rv.context = CAMJ.ev.filter(e => e.status === 'active' && camjCtx(e) && (CAM_FEATURES.irContext || camjModelFlag(e)) && !(camjDec(e.event_id) && camjDec(e.event_id).d === 'dismissed') && !sup.has(e.event_id) && now - e.ts <= CAMJ_TTL).sort((a, b) => b.ts - a.ts);   // a dismissed one moves to "הוסתרו"   // §12a: IR / uncertain — context only
-  const lives = lives0.filter(e => !camjCtx(e));
+  const lives = lives0.filter(e => !camjNoAsk(e));
   rv.dismissed = CAMJ.ev.filter(e => camjDec(e.event_id) && camjDec(e.event_id).d === 'dismissed' && e.source === 'live_model').sort((a, b) => b.ts - a.ts);   // hidden, not "wrong"; kept
   rv.vdec = CAMJ.ev.filter(e => e.kind === 'crate_entry' && camjDec(e.event_id) && camjDec(e.event_id).d === 'visit').sort((a, b) => b.ts - a.ts);   // her "ביקור מרצון" answers
   for(const e of lives) if(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected') rv.rejected.push(e);
@@ -4976,7 +5032,7 @@ function camjPlan(log, now){
   }
   rv.liveMore = Math.max(0, undecided.length - rv.live.length);
   camjFeedPlan(L, now, rv, acts);
-  rv.pending = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && e.kind === 'crate_entry' && !camjCtx(e) && !sup.has(e.event_id) && !e.disputed_by_labels && !camjDec(e.event_id)
+  rv.pending = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && e.kind === 'crate_entry' && !camjNoAsk(e) && !sup.has(e.event_id) && !e.disputed_by_labels && !camjDec(e.event_id)
     && !sess.some(s => Math.abs(s.t - e.ts) <= CAMJ_MATCH || (s.t <= e.ts && (s.end == null || s.end >= e.ts)) || (s.t >= e.ts && s.t <= camjEntryEnd(e, now))) && camjLiveDoor(e, now) !== 'open').sort((a, b) => b.ts - a.ts);
   camjQueue(rv, now);
   if(!op && rv.eps[0] && now - rv.eps[0].head.ts <= CAMJ_TTL){ const q = rv.eps[0]; rv.live.push({ ev: q.head, kind: 'start', door: camjLiveDoor(q.head, now), ep: q }); }
@@ -5142,18 +5198,28 @@ function camjSugValid(d){
   }
   return camjValid({ events: out }).ev.map(e => ({ ...e, sug: true, ...(e.rvw ? { source: 'owner_review' } : {}) }));
 }
+function camjTakeS(){
+  if(!camjAnsIn()) return; const d = CAMJ.rawS;
+  CAMJ.sev = camjSugValid(d); CAMJ.sready = !!(d && CAMJ.sev.length); CAMJ.sAt = d && typeof d.published_at === 'number' ? d.published_at : 0;
+  CAMJ.pv = pvValid(d);   // §18c: completed gravel visits (their own path, never CAMJ.ev)
+  camjMerge(); setState(state); camjOwnerApply(); pvOwnerApply(); camjLast = ''; camjPaint();
+}
+function camjAnsReady(){   // her answers are in (or cannot be read): take in what the camera already sent
+  if(CAMJ.fbIn) return; CAMJ.fbIn = true;
+  if(CAMJ.rawS !== undefined) camjTakeS();
+  if(CAMJ.rawE !== undefined){ const d = CAMJ.rawE, v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint(); }
+}
 function camjMerge(){ CAMJ.ev = CAMJ.ev0.concat(CAMJ.sev).filter(camjFlag); }   // the feature flags decide what exists at all
 function camjSub(){
   if(document.hidden || Date.now() < CAMJ.retryAt || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser) return;
   if(!CAMJ.unsubS) CAMJ.unsubS = fb.camDoc(camjSugDoc(), (d, cache) => {
     if(!cache) camsUse(JSON.stringify(d || {}).length);
-    CAMJ.sev = camjSugValid(d); CAMJ.sready = !!(d && CAMJ.sev.length); CAMJ.sAt = d && typeof d.published_at === 'number' ? d.published_at : 0;
-    CAMJ.pv = pvValid(d);   // §18c: completed gravel visits (their own path, never CAMJ.ev)
-    camjMerge(); setState(state); camjOwnerApply(); pvOwnerApply(); camjLast = ''; camjPaint();
+    CAMJ.rawS = d; camjTakeS();
   }, () => { CAMJ.unsubS = () => {}; });   // no access / no doc: nothing (tonight's state)
   if(!CAMJ.unsub) CAMJ.unsub = fb.camDoc(camjDoc(), (d, cache) => {
     if(!cache) camsUse(JSON.stringify(d || {}).length);
-    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
+    CAMJ.rawE = d; if(!camjAnsIn()) return;
+    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
   }, e => { CAMJ.retryAt = Date.now() + (e && e.code === 'permission-denied' ? 3600000 : 60000); if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } });
   // camera/status (~400 B, <= 1/min) is a STATE input (owner, 30.11 20:32: the card showed "in the crate" while the state,
   // routine and timers kept the list's "out"): its own listener whenever signed in and visible — not tied to the picture
@@ -5164,7 +5230,7 @@ function camjSub(){
     if(camsStateKey(prev) !== camsStateKey(CAMS.status)){ setState(state); camjLast = ''; }
     camsPaint(); camjPaint();
   }, () => { CAMJ.unsubT = () => {}; });
-  if(!CAMJ.unsubF && MODE === 'live') CAMJ.unsubF = fb.camDoc('feedback', d => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; camjPaint(); }, () => { CAMJ.unsubF = () => {}; });   // no access yet: decisions stay on this device
+  if(!CAMJ.unsubF && MODE === 'live') CAMJ.unsubF = fb.camDoc('feedback', (d, cache) => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; if(!cache) camjAnsReady(); camjPaint(); }, () => { CAMJ.unsubF = () => {}; camjAnsReady(); });   // no access yet: decisions stay on this device
 }
 // what in camera/status can change the state (not checked_at alone: the freshness is re-read by the minute tick)
 function camsStateKey(st){ const cn = st && st.crate_now; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value].join('|') : ''; }
@@ -6020,6 +6086,13 @@ const FOLD = new Set();   // which folded parts are open (survives re-renders)
 document.addEventListener('toggle', e => { const d = e.target; if(d && d.matches && d.matches('details[data-f]')) d.open ? FOLD.add(d.dataset.f) : FOLD.delete(d.dataset.f); }, true);
 const fold = (id, summary, body, cls) => `<details class="fold ${cls || ''}" data-f="${id}" id="sec-${id}"${FOLD.has(id) ? ' open' : ''}><summary>${summary}</summary><div class="fold-b">${body}</div></details>`;
 // Her own camera labels say she is inside right now (an open, verified stay): the latest such entry, else null.
+// LOGIC 31: an open crate stay that began with a display-only CAM2 entry (`basis:'cam2'`, not IR / uncertain) and that
+// neither a camera exit nor the journal ("out" kinds) has ended → its start; else 0. Camera-unconfirmed, never an entry.
+function camjFusedIn(p){
+  if(p !== CAMJ_P || !CAMJ.ready) return 0;
+  const s = camjStays(Date.now()).filter(s => s.to == null && s.e.basis === 'cam2' && !camjCtx(s.e)).pop(); if(!s) return 0;
+  return camjOutAfter(s.from) ? 0 : s.from;
+}
 function camjOccNow(p){
   if(p !== CAMJ_P || !CAMJ.ready) return null;
   const s = camjStays(Date.now()).filter(s => s.verified && s.to == null).pop(); if(!s) return null;
@@ -7123,7 +7196,13 @@ const hmWhy = wb => wb.why.replace('ב־' + clock(wb.t) + ' ', 'אז ');
 // One row = one timer and its one place to log. `val` is the answer; `det` carries place, doubt and warnings only.
 function hmRow(k, lbl, val, det, acts, extra = '', go = k){
   const D = det.filter(Boolean), meta = D.length && !/<(button|div|b)\b/.test(D[0]) && D[0].replace(/<[^>]+>/g, '').length <= 30 ? D.shift() : '';
-  return `<li class="h-row" data-row="${k}"><div class="h-main"><button class="h-info" data-calm="go" data-go2="${go}" aria-label="${(ITEMS[k] && ITEMS[k].lbl) || lbl}: פרטים"><span class="h-ic">${ico(iconOf(k))}</span><span class="h-txt"><span class="h-l">${lbl}${meta ? ` · ${meta}` : ''}</span><b class="h-v">${val}</b></span></button>${D.map(d => `<div class="h-d">${d}</div>`).join('')}</div><span class="h-act">${acts}</span>${extra ? `<div class="h-x">${extra}</div>` : ''}</li>`;
+  // LOGIC 31 (owner 02.12, calmer rows): a row with ONE log button makes its icon that button (same data-act, so the
+  // same "מתי?", double-tap and undo paths); its label is the icon's name for screen readers. Rows with several actions keep them.
+  const one = /^<button class="h-btn ?([^"]*)" data-act="([^"]+)" data-k="([^"]*)">([^<]+)<\/button>$/.exec(String(acts || '').trim());
+  const txt = `<span class="h-txt"><span class="h-l">${lbl}${meta ? ` · ${meta}` : ''}</span><b class="h-v">${val}</b></span>`, aria = `${(ITEMS[k] && ITEMS[k].lbl) || lbl}: פרטים`;
+  const head = one ? `<div class="h-top"><button class="h-ic h-icb${one[1] ? ' ' + one[1] : ''}" data-act="${one[2]}" data-k="${one[3]}" aria-label="${one[4]} · רישום" title="${one[4]}">${ico(iconOf(k))}<i class="h-plus" aria-hidden="true">+</i></button><button class="h-info" data-calm="go" data-go2="${go}" aria-label="${aria}">${txt}</button></div>`
+    : `<button class="h-info" data-calm="go" data-go2="${go}" aria-label="${aria}"><span class="h-ic">${ico(iconOf(k))}</span>${txt}</button>`;
+  return `<li class="h-row${one ? ' h-one' : ''}" data-row="${k}"><div class="h-main">${head}${D.map(d => `<div class="h-d">${d}</div>`).join('')}</div>${one ? '' : `<span class="h-act">${acts}</span>`}${extra ? `<div class="h-x">${extra}</div>` : ''}</li>`;
 }
 // A point event (food, pee, poop, vomit, gel): the same certainty rules as its card (`pointRead`).
 function hmPoint(p, k, name, btn){
@@ -7140,6 +7219,7 @@ function hmPoint(p, k, name, btn){
   }
   if(hasWhere(k)) det.push(unknownLine(p, k));
   if(cyc && k === 'food' && V[p].bite > (V[p].food || 0)) det.push(`ביס אחרון ב־${hmTime(V[p].bite)}`);
+  if(cyc && k === 'food') det.push(camBowlLine(p, 'food'));
   if(cyc && k === 'pee' && !tun){   // only what asks for attention: waking, due now, or the window passed
     const f = peeForecast(p);
     if(peeAsleep(p) === 'wake') det.push('פיפי צפוי מיד כשהיא מתעוררת');
@@ -7151,7 +7231,7 @@ function hmPoint(p, k, name, btn){
 }
 function hmWater(p){
   const lw = V[p].water;
-  return hmRow('water', 'מים', lw ? hmAgo(lw) : 'עוד לא נרשם', [lw ? `${hmDay(lw)}${hmTime(lw)}${PETS[p].cycle && !coveredSince(p, lw) ? ' · <b class="unkc">לא תועד מאז</b>' : ''}` : ''], hmBtn('pt', 'water', 'שתתה'), '', 'water');
+  return hmRow('water', 'מים', lw ? hmAgo(lw) : 'עוד לא נרשם', [lw ? `${hmDay(lw)}${hmTime(lw)}${PETS[p].cycle && !coveredSince(p, lw) ? ' · <b class="unkc">לא תועד מאז</b>' : ''}` : '', camBowlLine(p, 'water')], hmBtn('pt', 'water', 'שתתה'), '', 'water');
 }
 function hmSleep(p, said = {}){
   const d = V[p].sleep || {}, r = durRead(p, 'sleep'), det = [], now = Date.now();
@@ -7427,7 +7507,7 @@ function renderView(){
                     : `<div class="big ${t?'':'none'}" ${t?`data-since="${t}"`:''}>${t ? dur(Date.now()-t) : '–'}</div>`}
           <div class="sub">${t ? `${unc ? (() => { const u = unobserved(pet, t, Date.now()); return `<b class="unkc">${u >= (Date.now() - t) / 2 ? 'לא תועד מאז' : 'תיעוד חלקי מאז'}</b> · ${hmm(u)} ללא תיעוד · `; })() : ''}${tun ? 'בשעה ידועה לאחרונה: ' : ''}${dayLabel(t)} ב־${clock(t)}${P.cycle && k === 'food' ? camOkd(pet, t) : ''}${whereOf(pet,k,t) || (hasWhere(k) ? ` · <button class="lnk" data-act="where" data-k="${k}">איפה?</button>` : '')}${typeOf(pet,k,t)}${byOf(pet,k,t)}` : 'עוד לא נרשם'}</div>
           ${hasWhere(k) ? unknownLine(pet, k) : ''}${P.cycle && k === 'pee' ? peeCardLines(pet) : ''}${k === 'pee' ? holdHint(pet) : ''}${P.cycle && k === 'poop' ? mealPoopHTML(pet) + poopLine(pet) + (V2 && !mealPoopCue(pet) ? gaugeHTML(poopWindow(pet), 'לחלון', 'הקקי האחרון ב־') : '') + poopHints(pet) : ''}${P.cycle && k === 'food' && S.bite > (S.food || 0) ? `<div class="sub hint bite">ביס אחרון ב־<bdi dir="ltr">${clock(S.bite)}</bdi>${camOkd(pet, S.bite)} · לא מאפס את השעון</div>` : ''}${P.cycle && k === 'food' ? mealLine(pet) + (V2 ? gaugeHTML(mealWindow(pet), 'לארוחה', 'הארוחה האחרונה ב־') : '') : ''}${k === 'bath' ? bathLine(pet) + (V2 && !noBathUntil(pet) ? gaugeHTML(bathWindow(pet), 'למקלחת', 'המקלחת האחרונה ב־') : '') : ''}${GROOM[pet] && ['flea','brush','teeth','weight'].includes(k) ? groomLine(pet, k) : ''}${todayWhere(pet,k) ? `<div class="sub hint x">${todayWhere(pet,k)}</div>` : ''}${P.cycle && typical(pet,k) ? `<div class="sub hint x">${typical(pet,k)}</div>` : ''}${it.note ? `<div class="sub hint x">${it.note}</div>` : ''}MOREBTN</div>
-        <div class="acts"><button class="go" data-act="pt" data-k="${k}">${it.btn}</button>
+        ${P.cycle && k === 'food' && camBowlLine(pet, 'food') ? `<div class="sub">${camBowlLine(pet, 'food')}</div>` : ''}<div class="acts"><button class="go" data-act="pt" data-k="${k}">${it.btn}</button>
           ${P.cycle && k === 'food' ? `<button class="ghost" data-act="nofood">${ico('none','s')}לא אכלה</button>` : ''}</div>${P.cycle && k === 'food' && !slim ? camjFeedRowHTML(pet, 'food') : ''}</div>`;
       // "עוד" (new design): the reference lines (class `x`) fold away until asked for; the old design shows them as always.
       h = h.replace('MOREBTN', '');   // no "עוד" (owner, 25.11): it only ever hid a line or two

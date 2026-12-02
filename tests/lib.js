@@ -14,6 +14,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   PEN_PAD_FROM = 0;   // the pen pad counts as installed whatever the simulated hour; penroutine.js sets its own date
   if(typeof FOLD !== 'undefined'){ FOLD.clear(); if(!window.KEEP_FOLDS) ['crate','potty','play','food','rest','bath','notes','hist','cycle','pottyd'].forEach(f => FOLD.add(f)); }   // behaviour tests see every section open; tests/cases/hierarchy.js checks the real closed default
   if(typeof obsReset === 'function') obsReset();
+  if(typeof CAMJ !== 'undefined') CAMJ.fbIn = true;   // LOGIC 31: cases deliver camera docs directly; startflash.js tests the start-up gate
   localStorage.clear(); try { localStorage.setItem(LS_KEY + '-salvaged', '1'); } catch(e){}
   use(blank(), blank()); me = who; pet = showPet; view = 'now'; sumFilter = null;
   if(typeof ASK_WHEN !== 'undefined') ASK_WHEN = false;   // cases tap buttons and expect the entry at once; when.js tests the prompt
