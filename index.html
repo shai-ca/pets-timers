@@ -6328,7 +6328,10 @@ function crateCamRowHTML(p, part){
   if(!card) return csl ? `<div class="crcam${part === 'img' ? ' crtop' : ''}">${csl}</div>` : '';
   const act = part === 'img' ? '' : camjDoorAskHTML(p), top = part === 'img' ? ' crtop' : '';   // the live question: in the top card (release 6b)
   if(part === 'act') return act ? `<div class="crcam">${act}</div>` : '';
-  if(!/<img/.test(card)){ return /cams-slot|camc" hidden/.test(card) ? `<div class="crcam${act || csl ? '' : ' slot'}${top}">${card}${csl}${act}</div>` : `<div class="crcam${top}">${card}${csl}${act}</div>`; }   // the approval shows even with no image yet
+  if(!/<img/.test(card)){
+    // no picture of hers (owner 02.12): still say where and when she was last seen, live (data-dloc, dogLocPatch) — never a frame of another place
+    const lt = part === 'img' && fb && fb.camDoc && !CAMS.denied ? dogLocText(p) : '', ll = lt ? `<div class="crcam-l camlast"><span data-dloc="${p}">${lt}</span> · אין תמונה שלה מהדקות האחרונות</div>` : '';
+    return /cams-slot|camc" hidden/.test(card) ? `<div class="crcam${act || csl || ll ? '' : ' slot'}${top}">${card}${ll}${csl}${act}</div>` : `<div class="crcam${top}">${card}${ll}${csl}${act}</div>`; }   // the approval shows even with no image yet
   const st = CAMS.status, cn = camCN(), now = Date.now(), priv = camPrivWins();
   const sn = !priv && camsShown(), snap = sn && sn.snap ? sn : null;   // a snapshot on the card: its own line, no occupancy words
   const shot = snap ? null : priv ? CAM.data && CAM.data.ls && CAM.data.ls.capture_ts : CAMS.doc && CAMS.doc.capture_ts;
@@ -6575,16 +6578,29 @@ function evidPic(p, now = Date.now()){   // LOGIC 21: the newest own pee / poop 
 }
 const camsSrc = d => d.url || 'data:image/jpeg;base64,' + d.b64;
 function camsShown(){
+  // OWNER 02.12 ("an arbitrary old image"): her picture is the NEWEST picture ATTRIBUTED to her, by capture time — her
+  // sighting (camera/latest, per camera, this device), her own gravel event picture, her observation picture
+  // (camera/obs_kishmish_latest). A plain crate frame (camera/snapshot) shows a PLACE, not her: it is hers only when her
+  // newest known place (her location record or any of those pictures) is the crate; when that place is somewhere else, the
+  // crate frame is not shown as hers at all (the location line says where she was last seen); with no known place it is
+  // shown captioned as the crate camera's, "לא ידוע אם היא בתמונה". Before: a 12:53 empty-crate frame read
+  // "תמונה עדכנית מהמצלמה" while she had been seen in the pen at 12:50.
   const plain = camPlain(CAMJ_P); if(plain) return plain;
-  const seen = obsLast(CAMJ_P), s = CAMS.snapDenied || (CAMS.snap && CAMS.snap.camera === 'cam3') ? null : CAMS.snap;   // a CAM 3 frame has no place outside her outing
-  let best = seen && s ? (s.capture_ts - obsT(seen) > CAMS_SNAP_OVER_MS ? s : seen) : seen;   // the newer plain frame is the picture; the sighting keeps its own line
-  const ev = evidPic(CAMJ_P), tOf = d => d.snap ? d.capture_ts : obsT(d);
-  if(ev && (!best ? !s || ev.capture_ts > s.capture_ts : ev.capture_ts > tOf(best))) best = ev;   // her own event's gravel picture, when it is the newest
-  const ok = obskPic();   // LOGIC 24: her own observation picture, when it is the newest
-  if(ok && (!best ? !s || ok.capture_ts > s.capture_ts : ok.capture_ts > tOf(best))) best = ok;
-  if(best) return best;
+  const now = Date.now(), seen = obsLast(CAMJ_P), s0 = CAMS.snapDenied || (CAMS.snap && CAMS.snap.camera === 'cam3') ? null : CAMS.snap;   // a CAM 3 frame has no place outside her outing
+  const ev = evidPic(CAMJ_P), ok = obskPic(), tOf = d => d.snap ? d.capture_ts : obsT(d);
+  const own = [seen, ev, ok].filter(Boolean), at = camHerPlace(CAMJ_P, now, seen, ev, ok);
+  const s = !s0 ? null : !at ? { ...s0, notHers: true } : at.loc === 'crate' && s0.capture_ts >= at.t - CAM_CTX_SLACK ? s0 : null;
+  const L = own.sort((a, b) => tOf(b) - tOf(a));
+  if(s && !L.length) return s;   // owner 02.12: a plain frame (possibly empty) NEVER replaces her own picture, however much newer — only stands in when there is none
+  if(L.length) return L[0];
   const doc = CAMS.doc && camsMeta(CAMS.doc).cam === 'cam3' && !camsMeta(CAMS.doc).dog ? null : CAMS.doc;   // an unnamed CAM 3 frame names nobody: not hers by default
-  return s || doc;
+  return !at && !s0 ? doc : null;
+}
+// her newest known PLACE: her location record (camera/loc_kishmish) or an attributed picture of hers, whichever is newer
+function camHerPlace(p, now, ...pics){
+  const c = [], r = locRec(p, now); if(r && r.loc) c.push({ loc: r.loc, t: r.t });
+  for(const d of pics) if(d){ const loc = d.obsk ? d.loc : d.ev ? 'gravel' : camsMeta(d).loc; if(loc) c.push({ loc, t: d.snap ? d.capture_ts : obsT(d) }); }
+  return c.sort((a, b) => b.t - a.t)[0] || null;
 }
 function camsAskedHTML(p){
   const s = CAMS.snap, r = CAMS.req, now = Date.now();
@@ -6594,14 +6610,15 @@ function camsAskedHTML(p){
 }
 // "תמונה עדכנית מהמצלמה · HH:MM · לפני N" (+ night vision); after 20 min calmly "התמונה לא עדכנית (לפני N)".
 const camsCrateFrame = (d, now = Date.now()) => !!d && d.snap && !d.ev && d.camera !== 'cam3' && camPlain(CAMJ_P, now) === d;   // shown as the crate's own picture
+const camsSnapPlace = d => d.camera === 'cam3' ? '' : ` · מצלמת הכלוב (CAM1)${d.notHers ? ' · לא ידוע אם היא בתמונה' : ''}`;   // a plain frame: which camera, and that it shows a place
 function camsSnapWhen(d, now){
   if(d.obsk) return obskWhen(d, now);   // LOGIC 24: her observation picture: last seen, place and camera, never "now"
   const ago = `<span data-words="${d.capture_ts}">${words(now - d.capture_ts)}</span>`, day = dayLabel(d.capture_ts) === 'היום' ? '' : ' · ' + dayLabel(d.capture_ts);
   const ir = d.ir ? ' <span class="cam-ir" title="IR">ראיית לילה</span>' : '';
   if(camsCrateFrame(d, now)) return `תמונה ממצלמת הכלוב · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago}${ir}`;   // its own source and time only
   if(d.ev) return `מהחצץ · ${d.tu ? tuText({ t: d.capture_ts, tu: d.tu }) : `<bdi dir="ltr">${clock(d.capture_ts)}</bdi>`}${day} · לפני ${ago} · ${EVID_PROV[d.evx.provenance] || ''}${d.newer ? ` · לאירוע של <bdi dir="ltr">${clock(d.newer)}</bdi> אין תמונה` : ''}`;   // a past event of hers: never "now", never a place now
-  return now - d.capture_ts > CAMS_SNAP_STALE_MS ? `<span class="cam-old">התמונה לא עדכנית (לפני ${ago})</span> · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day}${ir}`
-    : `תמונה עדכנית מהמצלמה · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago}${ir}`;
+  return now - d.capture_ts > CAMS_SNAP_STALE_MS ? `<span class="cam-old">התמונה לא עדכנית (לפני ${ago})</span> · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day}${ir}${camsSnapPlace(d)}`
+    : `תמונה עדכנית מהמצלמה · <bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day} · לפני ${ago}${ir}${camsSnapPlace(d)}`;
 }
 // "תמונה חדשה": writes camera/snapshot_request {requested_at, by} (fb.camReq). One per minute per device; never
 // outside live mode (a production write, like every other writer under applyMode); a quiet line for each outcome.

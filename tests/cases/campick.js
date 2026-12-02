@@ -69,7 +69,8 @@
   withSnap(raw({ camera:'cam3' }), [['food', 90]], []);
   ok('no outing: a CAM 3 plain frame is not the card picture at all', !(camsShown() || {}).snap);
   withSnap(raw({ camera:'cam1' }), [['food', 90]], []);
-  ok('the indoor plain picture works as before, under its old title', camsFor('kishmish') === CAMS.snap && camsCardHTML().includes('תמונה עדכנית מהמצלמה'));
+  // 02.12: with no known place of hers it is still shown, under its old title, now naming the crate camera and that she may not be in it
+  ok('the indoor plain picture works as before, under its old title', camsFor('kishmish').capture_ts === CAMS.snap.capture_ts && camsFor('kishmish').snap && camsCardHTML().includes('תמונה עדכנית מהמצלמה') && camsCardHTML().includes('לא ידוע אם היא בתמונה'));
   // Kochik
   const koch = (s, log, docs = []) => { scene([], []); reset('shai', 'kochik'); KEEP(); seed(log.map(([k, a, b]) => ({ p:'kochik', k, t: T - a*MIN, ...(b != null ? { end: T - b*MIN } : {}) }))); pet = 'kochik'; obsReset(); CAMS.doc = null; for(const d of docs){ obsTake(d); CAMS.doc = d; } fb.camReq = async () => {}; CAMS.snap = s && camsSnapValid(s); render(); };
   koch(null, [['gravel', 2]]);

@@ -46,7 +46,8 @@
       // 3. a newer plain CAM 1 frame wins over the older event picture
       ITEMS_ = [HIS, FORGED, HERS]; CAMS.snap = SNAP(now - 2*MIN); await load();
       d = camsShown();
-      ok('a fresh CAM 1 frame newer than her event is the picture', !!d && d.snap && !d.ev && d.capture_ts === now - 2*MIN && camsSnapTitle(d) === 'תמונה עדכנית מהמצלמה');
+      // owner 02.12: a plain crate frame shows a PLACE; her newest known place is the gravel (her event), so her event picture stays
+      ok('a fresh CAM 1 frame newer than her gravel event does not replace her own picture (02.12)', !!d && !!d.ev && !d.notHers);
       // 4. picture freshness vs observation freshness: two separate times
       const pic = { view:'full', w:640, h:360, b64: IMG, image: 'data:image/jpeg;base64,' + IMG, image_type:'image/jpeg', capture_ts: now - 60*MIN, published_at: now - 60*MIN, detection:{ status:'positive', capture_ts: now - 60*MIN }, note:'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; experimental' };
       CAM.st = 'off'; camBase = () => '';   // away from home (no private service): the shared card, as on her phone outside
@@ -55,8 +56,9 @@
       ok('…and no event picture is forced onto the card (the newest other picture stands)', evidPic('kishmish') === null && !(camsShown() || {}).ev);
       obsTake(pic); CAMS.doc = pic; render(); await wait(3);
       d = camsShown();
-      ok('with an older sighting the picture is still the fresh frame', !!d && d.snap && d.capture_ts === now - 2*MIN);
-            ok('the card carries both times, separately: picture ' + clock(now - 2*MIN) + ' and sighting ' + clock(now - 60*MIN), txt().includes(clock(now - 2*MIN)) && txt().includes(clock(now - 60*MIN)));
+      // owner 02.12 (replaces the earlier rule): a plain frame, however fresh, never replaces her own picture
+      ok('with an older sighting of hers, her sighting stays the picture (the fresh crate frame never replaces it)', !!d && !d.snap && d.capture_ts === now - 60*MIN);
+      ok('the card carries the sighting\'s own time ' + clock(now - 60*MIN) + ', not the frame\'s as hers', txt().includes(clock(now - 60*MIN)) && !txt().includes('תמונה עדכנית מהמצלמה'));
       // 5. her running outing: the plain gravel frame comes first, even over her event picture
       state.log.push({ ...K, id:'t-kg2', k:'gravel', t: Date.now() - 3*MIN }); CAMS.snap = SNAP(Date.now() - 60000, { camera:'cam3' }); render(); await wait(4);
       d = camsShown();

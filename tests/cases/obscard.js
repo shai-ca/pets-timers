@@ -67,7 +67,8 @@
     // from an empty frame)
     await give(DOC(NOTE('cam2', 'puppy_pen', 'cam2_yolo'), { capture_ts: now - 9*MIN }));
     CAMS.snap = { snap: true, b64: IMG, w: 800, h: 450, capture_ts: now - MIN, trigger: 'periodic', ir: false }; render(); await wait(2);
-    ok('with a snapshot 8 min newer, the snapshot is the picture; the sighting keeps its own place and time', !!$q('.cams-snap') && where() === 'בגדר הגורים' && txt().includes(clock(now - 9*MIN)) && dogLoc('kishmish').loc !== 'crate');
+    // owner 02.12: she was last seen in the pen, so a newer CRATE frame is not her picture; her pen sighting stays, with its place and time
+    ok('with a crate snapshot 8 min newer, her pen sighting stays the picture; it keeps its own place and time', !$q('.cams-snap') && where() === 'בגדר הגורים' && txt().includes(clock(now - 9*MIN)) && dogLoc('kishmish').loc !== 'crate');
     CAMS.snap = { ...CAMS.snap, capture_ts: now - 7*MIN }; render(); await wait(2);
     ok('…a snapshot only 2 min newer never replaces the sighting picture (29.11)', !$q('.cams-snap') && shown() === 1 && where() === 'בגדר הגורים' && txt().includes(clock(now - 9*MIN)) && !$q('.crcam-ov').textContent.includes('תמונה עדכנית מהמצלמה'));
     CAMS.snap = null;

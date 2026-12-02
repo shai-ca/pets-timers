@@ -46,7 +46,7 @@
     ok('CAM1 positively sees a dog in the crate after the pen sighting: uncertainty', dogLoc(P).status === 'conflict' && dogLoc(P).loc === null);
     obsReset(); await give('latest', DOC('cam2', 'puppy_pen', 25*MIN)); await give('snapshot', SNAP(1000));
     await give('status', { checked_at: Date.now(), service:'ok', crate_now:{ status:'negative', capture_ts: Date.now() - 1000 } });
-    ok('a stale sighting says unknown and when / where she was last seen; the fresh frame is the picture (01.12), never a place', dogLoc(P).status === 'stale' && dogLoc(P).loc === null && where().includes('מיקום לא ידוע') && where().includes('בגדר הגורים') && snapShown());
+    ok('a stale sighting says unknown and when / where she was last seen; a fresh crate frame is not shown as hers while her last known place is the pen (02.12)', dogLoc(P).status === 'stale' && dogLoc(P).loc === null && where().includes('מיקום לא ידוע') && where().includes('בגדר הגורים') && !snapShown());
     obsReset(); await give('latest', DOC('cam1', 'crate', 6*MIN));
     ok('a crate sighting the crate camera no longer supports: unknown, not "in the crate"', dogLoc(P).status === 'left' && dogLoc(P).loc === null && where().includes('כבר לא מזהה'));
     await give('latest', DOC('cam2', 'puppy_pen', 30*1000));
