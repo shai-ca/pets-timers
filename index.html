@@ -1374,7 +1374,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 34;
+const LOGIC_VERSION = 35;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -3379,9 +3379,21 @@ function sobsToast(o){   // explicit: what was saved, when, and where it is (on 
   const tw = document.getElementById('toastWhere'); if(!tw) return;
   tw.innerHTML = `<small class="sobs-ok">נשמר: ${SOBS_SAY[o.q]} ב־<bdi dir="ltr">${clock(o.t)}</bdi>${navigator.onLine === false ? ' · במכשיר, יישלח כשיש חיבור' : ''}</small>`;
 }
+// LOGIC 35 (owner 02.12, SLEEP's contract): both card answers also go to camera/feedback, so the detectors learn from daily
+// use: decisions["ask:<dog>:<at ms>"] = {d:'still_asleep'|'still_awake', at, by, dog, ev_ts, src, basis, since}. Live only;
+// nothing in the app reads them back (the journal's `sobs` entry for "עדיין ישנה" is unchanged).
+function askFeedback(p, d, src){
+  const at = Date.now(), S = V[p] || {}, sl = S.sleep || {}, by = String(me || '').slice(0, 40);
+  const basis = sl.start ? (sl.cam ? 'camera' : sl.assumed ? 'estimated' : 'marked') : 'none';
+  const since = sl.start || (d === 'still_awake' ? ((sleepAsk(p) || {}).since || null) : null);
+  const k = `ask:${p}:${at}`, m = { [k]: { d, at, by, dog: p, ev_ts: at, src, basis, since: typeof since === 'number' ? since : null } };
+  Object.assign(CAMJ.fbLocal, m);
+  if(MODE === 'live' && fb && fb.camMerge) fb.camMerge('feedback', { decisions: m }).catch(() => {});
+  return m[k];
+}
 function stillAnswer(p){   // "עדיין ישנה": one observation now; the card is not asked again for this sleep
   const now = Date.now(), why = (stillAsleep(p) || {}).why, ep = sleepEp(p), o = sobsOf(p, 'asleep', 'still', now, ep, now, why);
-  stillSnooze(p);
+  stillSnooze(p); askFeedback(p, 'still_asleep', 'still_asleep_card');
   commit(`${PETS[p].name} · ${SOBS_SAY.still} (נשמר)`, () => { state.log.push(o); });
   sobsToast(o);
 }
@@ -9430,7 +9442,7 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='brk') goBreak(pet);
   else if(a==='swap') askSwap(pet);
   else if(a==='fcwhy') forecastWhy(pet);
-  else if(a==='stillawake'){ stillAwake(pet); render(); }
+  else if(a==='stillawake'){ askFeedback(pet, 'still_awake', 'sleep_ask_card'); stillAwake(pet); render(); }
   else if(a==='nightcal'){ const r = nightRecheck(pet); if(r && !r.due) planDownload(nightICS(pet, r.at), 'night-check.ics'); }
   else if(a==='stillasleep') stillAnswer(pet);
   else if(a==='gateset') gateSet(pet, b.dataset.v);
