@@ -12,7 +12,7 @@
       { ...K, id:'t-kp', k:'pee', t: now - 38*MIN, w:'gravel' }, { ...O, id:'t-op', k:'poop', t: now - 30*MIN, w:'gravel' }];
     const IT = o => ({ evidence_id:'ev:kochik/verified/v3_t_op_kochik_poop', entry_id:'t-op', dog:'kochik', kind:'poop', tier:'verified', provenance:'owner_observed', camera:'cam3', primary:true, ...o });
     const HIS = IT(), FORGED = IT({ evidence_id:'ev:kishmish/verified/v3_t_forged_kishmish_poop', dog:'kishmish' }),   // claims HIS entry for her
-      HERS = IT({ evidence_id:'ev:kishmish/uncertain/v3_t_kp_kishmish_pee', entry_id:'t-kp', dog:'kishmish', kind:'pee', tier:'uncertain', provenance:'uncertain' });
+      HERS = IT({ evidence_id:'ev:kishmish/uncertain/v3_t_kp_kishmish_pee', entry_id:'t-kp', dog:'kishmish', kind:'pee', tier:'uncertain', provenance:'uncertain', identity_basis:'camera_access' });   // Logic 35: HER photo needs the camera's identity on the image itself
     const imgs = []; const rq = camReq, ri = camImage, rb = camBase;
     let ITEMS_ = [HIS, FORGED, HERS];
     camReq = async path => path === '/api/evidence' ? { ok: true, json: { schema:'evidence-index/1', items: ITEMS_ } } : { ok: false, status: 404 };
@@ -30,10 +30,18 @@
       // 1. her own gravel event picture, newer than the plain frame, is the picture
       let d = camsShown();
       ok('her own gravel event picture is selected (exact entry id + dog)', !!d && d.ev && d.entry === 't-kp' && d.evx.dog === 'kishmish' && d.evx.evidence_id === HERS.evidence_id);
+      // LOGIC 35 (owner 02.12, adjustment 5): a linked journal entry alone is NOT enough — the same item without the camera's identity is not her photo
+      ITEMS_ = [HIS, FORGED, { ...HERS, identity_basis: undefined }]; await load();
+      ok('an event picture with only a journal link (no camera identity) is not her photo', !(camsShown() || {}).ev && !evidPic('kishmish'));
+      ITEMS_ = [HIS, FORGED, HERS]; await load(); d = camsShown();
       ok('at home too her own event picture is the card (the private card gives way to it)', !camPrivWins() && card() && card().classList.contains('cams-snap'));
       ok('the card shows it, fetched by its evidence id', src().includes(encodeURIComponent(encodeURIComponent(HERS.evidence_id))) && imgs.includes('/img?id=' + encodeURIComponent(HERS.evidence_id)));
       const lab = camsSnapWhen(d, Date.now());
       ok('its label: from the gravel + its own time + kind/provenance (' + lab.replace(/<[^>]+>/g, '') + ')', /מהחצץ/.test(lab) && lab.includes(clock(now - 38*MIN)) && lab.includes('זוהה במצלמה · לא אושר'));
+      // LOGIC 35 (adjustment 7): the caption's time is the photo's own capture_ts, not the journal entry's time
+      ITEMS_ = [HIS, FORGED, { ...HERS, capture_ts: now - 41*MIN }]; await load(); { const d2 = camsShown(), l2 = d2 ? camsSnapWhen(d2, Date.now()) : '';
+        ok('the caption shows the photo\'s capture_ts (not the entry time)', !!d2 && l2.includes(clock(now - 41*MIN)) && !l2.includes(clock(now - 38*MIN))); }
+      ITEMS_ = [HIS, FORGED, HERS]; await load();
       ok('a past gravel picture never says now / in the crate', noNow(lab.replace(/<[^>]+>/g, '')) && noNow(camsSnapTitle(d)));
       // 2. Kochik's picture is never hers: neither his own item nor a "kishmish" claim of his entry
       ok('Kochik\'s image is never fetched or shown on her screen', !imgs.some(p => p.includes('kochik')) && !document.querySelector('#main img[src*="kochik"], #side img[src*="kochik"]') && !src().includes('forged'));

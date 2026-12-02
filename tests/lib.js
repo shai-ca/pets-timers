@@ -1035,5 +1035,27 @@ async function obs1549Suite(tag){
   // the stale crate_presence would have said "in the crate" without her pee
   scene({ log: LOG.filter(e => e.k !== 'pee').map(e => e.k === 'sleep' ? { ...e, end: T - 115*MIN } : e) }); await wait(2);
   ok(tag + 'control: without the pee the open crate interval is "now" (guard is what cuts it)', !!camCrateNow(p));
+  // LOGIC 35 (owner 02.12, final adjustments): concise location line (CAM3 details in a fold), the same history badge in both designs, phone order
+  scene({ gp: GP({ hi: T - 10000, open: true }) }); await wait(2);
+  { const h = dogLocText(p), out = h.replace(/<details[\s\S]*<\/details>/, ''), line = $q('.h-loc') || $q('.nt-l [data-dloc]');
+    ok(tag + 'location line: the main line has no CAM3 text, place + basis only: ' + txt(out), !txt(out).includes('CAM3') && txt(out).includes('לפי הרישום') && !!line);
+    ok(tag + '…the CAM3 clause is inside an expandable fold right under it, verbatim', /<details class="fold dlocf"[^>]*><summary>[^<]*<\/summary><div class="fold-b">[\s\S]*CAM3 רואה כלב בחצץ[\s\S]*לא זוהה איזו מהן/.test(h));
+    const dom = line && line.cloneNode(true); if(dom){ dom.querySelectorAll('details').forEach(d => d.remove()); }
+    ok(tag + '…and on the page too: the line itself (fold removed) says no CAM3', !!dom && !dom.textContent.includes('CAM3') && !!line.querySelector('details.dlocf')); }
+  scene(); await wait(2);
+  { const el = $q('.h-cam .crcam-img') || $q('#side > .crcam.crtop .crcam-img'), badge = el ? getComputedStyle(el, '::before').content : '';
+    ok(tag + 'history photo: the same badge in the calm and the full design (' + badge + ')', !!el && /תמונה ישנה · לא המצב עכשיו/.test(badge)); }
+  scene({ obsk: OBSK0({ capture_ts: T - 20000, published_at: T - 15000 }) }); await wait(2);
+  { const el = $q('.h-cam .crcam-img') || $q('#side > .crcam.crtop .crcam-img'), badge = el ? getComputedStyle(el, '::before').content : '';
+    ok(tag + 'a current photo: no history badge', !!el && !/תמונה ישנה/.test(badge)); }
+  scene(); await wait(2);
+  { const R = e => e.getBoundingClientRect(), phone = innerWidth < 760, calm = !!$q('#shell .h'), cam = $q('.h-cam') || $q('#side > .crcam.crtop');
+    if(calm){ const rows = ['food', 'pee', 'poop', 'sleep', 'crate'].map(k => $q('.h-row[data-row=' + k + ']')).filter(Boolean), now = $q('.h-now');
+      ok(tag + 'calm ' + (phone ? 'phone: the photo is below the session / timer rows' : 'wide: the photo keeps its place beside the rows'), !!cam && rows.length > 3 && (phone ? rows.every(r => R(cam).top >= R(r).bottom - 1) && R(cam).top >= R(now).bottom - 1 : R(cam).top < R(rows[rows.length - 1]).bottom)); }
+    else { const cyc = $q('#side .card.cyc'), ps = $q('#side > .crcam.crtop');
+      ok(tag + 'full ' + (phone ? 'phone: the photo block is after the session card and the routine wheel' : 'wide: the photo block keeps its place above the wheel'), !!ps && !!cyc && (phone ? R(ps).top >= R(cyc).bottom - 1 : R(ps).top <= R(cyc).top + 1)); } }
+  // adjustment 7: the photo's caption time is its own capture_ts
+  { const o = OBSK0({ capture_ts: T - 47*MIN, published_at: T - 10*MIN }); scene({ obsk: o }); await wait(2);
+    ok(tag + 'caption time = the photo\'s capture_ts (not published_at)', txt(camsSnapWhen(camsShown(), Date.now())).includes(clock(T - 47*MIN)) && !txt(camsSnapWhen(camsShown(), Date.now())).includes(clock(T - 10*MIN))); }
   done();
 }

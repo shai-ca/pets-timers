@@ -15,6 +15,7 @@
     seed([{ id:'k-c', p:'kishmish', k:'crate', t: A(16), c:'mesh' }, { id:'k-s', p:'kishmish', k:'sleep', t: A(12) }]);
     fb = { auth:{ currentUser:{ uid:'U1', getIdToken: async () => 'T' } }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camReq: async () => {} };
     pet = 'kishmish'; view = 'now'; render(); await wait(3);
+    { const c0 = document.querySelector('.camc'); if(c0){ c0.scrollIntoView(); render(); await wait(3); } }   // Logic 35: on a phone the photo block is below the routine rows, so it is watched once it is on screen
     subs.latest(PEN, false); subs.status(st || { checked_at: Date.now() - 20000, service:'ok', crate_now:{ status:'uncertain', capture_ts: Date.now() - 60000 } }, false);
     if(snap) subs.snapshot(snap, false);
     render(); await wait(3);

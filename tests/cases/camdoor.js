@@ -1,5 +1,6 @@
 // "סגרתי את הדלת" / "פתחתי את הדלת" (owner, next-review): door state, physical occupancy and sleep stay independent.
-// Synthetic replicas only.
+// Synthetic replicas only. LOGIC 35 (owner 02.12): the door is MODEL-ONLY — the manual door buttons are gone from the UI (asserted
+// below); doorClose / doorOpen and old `cset` data stay as readers / data-level behaviour (called directly here).
 (async function(){
   try {
     const K0 = { p:'kishmish' }, subs = {};
@@ -16,13 +17,14 @@
     await send([E('ce_v', 'crate_entry', T - 40*MIN)]);
     ok('door open + a live entry: a visit, no stay offered', !camjPlan(state.log, Date.now()).rv.live.length && !crates().length);
     camjSetAnswer('ce_v', 'open'); await wait(3);
-    { const b = $q('#sec-crate [data-door=close]');
-      ok('the crate card offers "סגרתי את הדלת"', !!b && b.textContent.includes('סגרתי את הדלת'));
-      const n0 = state.log.length; b.click(); await wait(3);
+    { ok('Logic 35: the crate card has NO "סגרתי את הדלת" button (door is model-only)', !$q('[data-door]') && !/סגרתי את הדלת/.test($q('#shell').textContent));
+      ok('Logic 35: the crate settings sheet has no door chips, only the cover', (csetSheet('kishmish'), !sh.querySelector('[data-f=door]') && !!sh.querySelector('[data-f=cover]'))); close();
+      ok('Logic 35: an old `cset` door entry still reads (door open at that time)', crateSetup('kishmish', Date.now()).door === 'open');
+      doorClose('kishmish', Date.now()); await wait(3);   // the data-level behaviour of an old / camera-driven closing is unchanged
       const c = crates()[0], cs = state.log.filter(e => e.k === 'cset' && e.door === 'closed');
-      ok('one commit: the door closed AND a session, both at that moment (not backdated to her entry)', crates().length === 1 && cs.length === 1 && Math.abs(c.t - cs[0].t) < 5 && Date.now() - c.t < 60000 && c.end == null && state.log.length === n0 + 2);
+      ok('one commit: the door closed AND a session, both at that moment (not backdated to her entry)', crates().length === 1 && cs.length === 1 && Math.abs(c.t - cs[0].t) < 5 && Date.now() - c.t < 60000 && c.end == null);
       ok('…the visit stays a visit, no sleep entry', camjDec('ce_v').d === 'visit' && !sleeps().length);
-      ok('…the card now offers "פתחתי את הדלת" next to "יצאה מהכלוב"', !!$q('#sec-crate [data-door=open]') && !!$q('#sec-crate [data-act=dur][data-k=crate]')); }
+      ok('…and still no door buttons next to "יצאה מהכלוב"', !$q('[data-door]') && !!$q('#sec-crate [data-act=dur][data-k=crate]')); }
     // 2. the camera reconciles without a second session; its exit ends this one
     await fresh(() => [{ ...K0, k:'pee', t: T - 2*HOUR, w:'gravel' }, { ...K0, k:'cset', t: T - 3*HOUR, door:'open' }]);
     await send([E('ce_x', 'crate_entry', T - 40*MIN)]);
@@ -43,7 +45,8 @@
     // 3. "פתחתי את הדלת": the session ends, NOTHING else
     await fresh(() => [{ ...K0, k:'pee', t: T - 3*HOUR, w:'gravel' }, { ...K0, k:'food', t: T - 2*HOUR }, { ...K0, k:'crate', t: T - 60*MIN }, { ...K0, k:'sleep', t: T - 50*MIN }]);
     { const pd0 = pottyDue('kishmish'), rt0 = retry('kishmish');
-      $q('#sec-crate [data-door=open]').click(); await wait(3);
+      ok('Logic 35: no "פתחתי את הדלת" button during a session', !$q('[data-door]'));
+      doorOpen('kishmish', Date.now()); await wait(3);
       const c = crates()[0];
       ok('door opened: the session ends at that moment', c.end != null && Date.now() - c.end < 60000 && state.log.some(e => e.k === 'cset' && e.door === 'open' && e.t === c.end));
       ok('…her sleep goes on (no leaveCrate, enforce does not cut it), not awake', sleeps()[0].end == null && !!V.kishmish.sleep.start && !awakeSince('kishmish'));

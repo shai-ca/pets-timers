@@ -20,7 +20,7 @@
     reset(); ASK_WHEN = true; base();
     counts.pee = taps('#main .card [data-act=pt][data-k=pee]');
     base(); counts.poop = taps('#main .card [data-act=pt][data-k=poop]');
-    base(); counts.none = taps('#main .card [data-act=pt][data-k=none]');
+    base(); counts.none = taps('.card.gravel [data-act=pt][data-k=none]');   // Logic 35: the idle gravel card (side column) holds "לא עשתה"
     base(); counts.food = taps('#main .card [data-act=pt][data-k=food]');
     base(); counts.water = taps('#main .card [data-act=pt][data-k=water]');
     base(); counts.crateIn = taps('[data-act=dur][data-k=crate]');
@@ -35,7 +35,8 @@
     counts.kFood = taps('#main .card [data-act=pt][data-k=food]');
     counts.kWater = taps('#main .card [data-act=pt][data-k=water]');
     // the counts measured on the code before v3 (main@8e6cae3, both designs) — none may grow
-    const BEFORE = {pee:3, poop:4, none:2, food:2, water:2, crateIn:2, crateOut:2, asleep:2, woke:2, gravelStart:2, gravelStop:2, kPee:3, kPoop:4, kFood:2, kWater:2};
+    // Logic 35 (owner 02.12): while an outing runs "סיום" logs at once at now (gravelStop 1 tap, was 2 with the "when?" sheet)
+    const BEFORE = {pee:3, poop:4, none:2, food:2, water:2, crateIn:2, crateOut:2, asleep:2, woke:2, gravelStart:2, gravelStop:1, kPee:3, kPoop:4, kFood:2, kWater:2};
     for(const k of Object.keys(BEFORE)) ok(`tap count unchanged: ${k} = ${BEFORE[k]}`, counts[k] === BEFORE[k]);
     // night: the same counts, and the drink is one tap + "when?" like the day
     pet = 'kishmish'; FAKE_HOUR = 2;
@@ -87,16 +88,18 @@
     seed([{...K0, k:'crate', t: now0 - 20*MIN}]);
     ok('crate setup: "לא ידוע" before the first entry', $q('.cx-set small').textContent === 'לא ידוע');
     $q('[data-act=cset]').click();
-    ok('…a sheet with door and cover, nothing selected yet', showing() && $n('[data-f=door]') === 2 && $n('[data-f=cover]') === 2 && !sh.querySelector('.sel'));
-    sh.querySelector('[data-f=door][data-v=closed]').click();
+    // LOGIC 35 (owner 02.12): the door is model-only — the sheet has the cover only; an old `cset` door entry in the data still reads and shows
+    ok('…a sheet with the cover only (no door chips), nothing selected yet', showing() && $n('[data-f=door]') === 0 && $n('[data-f=cover]') === 2 && !sh.querySelector('.sel'));
+    sh.querySelector('[data-f=cover][data-v=covered]').click();
     const cs = () => logOf('kishmish', 'cset');
-    ok('…choosing writes one cset with just that field', cs().length === 1 && cs()[0].door === 'closed' && cs()[0].cover === undefined && !showing());
-    ok('…and the card shows it', $q('.cx-set small').textContent === 'דלת סגורה · כיסוי: לא ידוע');
-    $q('[data-act=cset]').click(); ok('…the current choice is marked', sh.querySelector('[data-f=door][data-v=closed]').classList.contains('sel'));
-    sh.querySelector('[data-f=door][data-v=closed]').click(); ok('…choosing the same again writes nothing', cs().length === 1);
-    $q('[data-act=cset]').click(); sh.querySelector('#cancel').click(); ok('…closing writes nothing', cs().length === 1 && !showing());
+    ok('…choosing writes one cset with just that field', cs().length === 1 && cs()[0].cover === 'covered' && cs()[0].door === undefined && !showing());
+    commit('', () => state.log.push({ ...K0, k:'cset', t: Date.now() - 1000, door:'closed' }), { quiet: true }); render(); await wait(2);   // an old door entry (data written before 02.12)
+    ok('…and the card shows it (old door data stays readable)', $q('.cx-set small').textContent.includes('דלת סגורה') && $q('.cx-set small').textContent.includes('עם כיסוי'));
+    $q('[data-act=cset]').click(); ok('…the current choice is marked', sh.querySelector('[data-f=cover][data-v=covered]').classList.contains('sel'));
+    sh.querySelector('[data-f=cover][data-v=covered]').click(); ok('…choosing the same again writes nothing', cs().length === 2);
+    $q('[data-act=cset]').click(); sh.querySelector('#cancel').click(); ok('…closing writes nothing', cs().length === 2 && !showing());
     $q('[data-act=cset]').click(); sh.querySelector('[data-f=cover][data-v=uncovered]').click();
-    ok('…a real change is written', cs().length === 2 && cs()[1].cover === 'uncovered' && $q('.cx-set small').textContent === 'דלת סגורה · בלי כיסוי');
+    ok('…a real change is written', cs().length === 3 && cs()[2].cover === 'uncovered' && $q('.cx-set small').textContent === 'דלת סגורה · בלי כיסוי');
     ok('…and the data layer reads it', crateSetup('kishmish', Date.now()).door === 'closed' && crateSetup('kishmish', Date.now()).cover === 'uncovered');
 
     // --- advice line

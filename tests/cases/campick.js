@@ -31,7 +31,16 @@
   scene(incident, [img('cam3', 'gravel', 1, null, 'cam3_live'), crateImg()]);
   // LOGIC 35 (owner 02.12): an unnamed CAM 3 frame is never hers, even during her outing (was: "a fitting CAM 3 picture becomes the current one")
   ok('an unnamed CAM 3 picture during her outing is not hers', !obsList('kishmish').some(d => camsMeta(d).cam === 'cam3') && !(camsShown() && camsShown().note && camsMeta(camsShown()).cam === 'cam3'));
-  ok('...a newer named crate frame during the running outing: the journal and the camera disagree → unknown, never "in the crate"', (() => { obsTake(img('cam1', 'crate', 0, 'kishmish', 'cam1_live')); render(); const r = dogLoc('kishmish'); return r.status === 'conflict' && !r.loc && /לא מסכימה/.test(dogLocText('kishmish')); })());
+  // LOGIC 35 (owner 02.12, adjustment 6; was: journal + camera disagree -> 'conflict'): a NEWER, RELIABLE camera sighting overrides the logged place, the journal is history
+  ok('...a newer named crate frame (attributed source) during the running outing: the camera\'s place wins, the journal is history in the fold', (() => { obsTake(img('cam1', 'crate', 0, 'kishmish', 'cam1_live')); render(); const r = dogLoc('kishmish'), tx = dogLocText('kishmish');
+    return r.status === 'seen' && r.loc === 'crate' && r.basis !== 'journal' && !!r.jh && /<b>בכלוב<\/b>/.test(tx) && /<details[^>]*>.*ברישום/s.test(tx) && !/<\/summary>.*<\/details>.*ברישום/s.test(tx.replace(/<details.*<\/details>/s, '')); })());
+  // WEAK evidence never overrides the journal because it is newer: the identity model's probable, a journal echo, an unattributed frame
+  scene(incident, [crateImg()]);
+  ok('...a newer model_probable record does not override her running outing', (() => { LREC.rec = { loc:'crate', cam:'cam1', t: T, assumed:true, model:true, echo:false, src:'x', idc:.9, lc:.9 }; render(); const r = dogLoc('kishmish'); LREC.rec = null; return r.basis === 'journal' && r.loc === 'gravel'; })());
+  ok('...nor a newer journal_match echo', (() => { LREC.rec = { loc:'crate', cam:'cam1', t: T, assumed:true, model:false, echo:true, src:'x', idc:.9, lc:.9 }; render(); const r = dogLoc('kishmish'); LREC.rec = null; return r.basis === 'journal' && r.loc === 'gravel'; })());
+  ok('...nor a newer cam1_live_unattributed frame', (() => { obsTake(img('cam1', 'crate', 0, 'kishmish', 'cam1_live_unattributed')); render(); const r = dogLoc('kishmish'); return r.basis === 'journal' && r.loc === 'gravel'; })());
+  scene(incident, [crateImg(), img('cam3', 'gravel', 1, null, 'cam3_live')]);   // the later assertions need the original scene
+  obsTake(img('cam1', 'crate', 0, 'kishmish', 'cam1_live')); render();
   ok('...and the CAM3 frame stays unidentified', obsIdText(camsMeta(img('cam3', 'gravel', 1, null, 'cam3_live'))) === 'לא ידוע איזו כלבה זו');
   // an unidentified gravel picture with no outing logged places nobody
   scene([['food', 90]], [img('cam3', 'gravel', 1, null, 'cam3_live')]);
