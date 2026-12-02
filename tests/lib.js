@@ -959,7 +959,13 @@ async function gravel35Suite(){
       const d = SEEN('cam1', 'crate', 1, 'cam1_live'); obsTake(d); CAMS.doc = d; render(); await wait(3);
       const ph = document.querySelector(mode === 'calm' ? '.h-cam' : '.crcam'), gc = card() || document.querySelector('.h-row[data-row=gravel], .h-next [data-act=dur][data-k=gravel]');
       ok(D + (run ? 'running outing' : 'idle') + ': gravel controls above the photo block (' + (gc ? Math.round(gc.getBoundingClientRect().top) : '-') + ' < ' + (ph ? Math.round(ph.getBoundingClientRect().top) : '-') + ')', !!ph && !!gc && gc.getBoundingClientRect().top < ph.getBoundingClientRect().top);
+      { const nw = document.querySelector(mode === 'calm' ? '.h-now' : '.nowtop');
+        ok(D + (run ? 'running outing' : 'idle') + ': the session area is under "עכשיו" in both states (same slot)', !!nw && !!gc && gc.getBoundingClientRect().top > nw.getBoundingClientRect().top); }
     }
+    // 10 play names the step she has not done yet (no pee since leaving the crate: the potty step, not the crate)
+    scene(mode, [...base, { ...K0, k:'crate', t: T - 50*MIN, end: T - 20*MIN }, { ...K0, k:'playt', t: T - 5*MIN }]);
+    { const r = routine(P), txt = playNextText(P);
+      ok(D + 'play: "אחר כך" is the routine step not done yet (' + txt + ' · i=' + r.i + ')', r.i === 2 ? !txt.includes('אחר כך: ' + CYCLE[1].n) : txt.includes('אחר כך: ' + CYCLE[r.i].n)); }
   }
   ASK_WHEN = false;
 }

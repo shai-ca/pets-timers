@@ -1090,6 +1090,7 @@
   .h-a>.h-next.out{padding:8px}
   .h-a:not(:has(>.h-ask,>.h-next))>.h-now{border-radius:18px}
   .h-a:not(:has(>.h-next))>.h-ask{border-radius:0 0 18px 18px}
+  .h-a>.h-gv{order:3}   /* Logic 35: the idle gravel / play row sits where the running session card sits: right under "עכשיו", above the picture */
   .h-a>.h-cam{order:4}
   /* the grouped card already offers it: the sleep row does not repeat the same button */
   .h:has(.h-ask [data-act=wokeup],.h-ask [data-act=dur][data-k=sleep],.h-next [data-act=dur][data-k=sleep]) .h-row[data-row=sleep] .h-act>[data-act=dur][data-k=sleep]{display:none}
@@ -6261,7 +6262,8 @@ function nowState(p){
 // The one thing to do now (or nothing), with the button that does it. Same sources as the wheel and the advice line.
 // Logic 35: while she plays, the guidance says play is on and what the routine has after it (no clock here — the active card has it).
 function playNextText(p){
-  const r = routine(p), nx = r && !r.brk && !r.night && !r.free && r.next != null && CYCLE[r.next] && r.next !== r.i ? CYCLE[r.next].n : '';
+  // after play comes the step she has NOT done yet: the current one, unless the current step is play itself (then the next)
+  const r = routine(p), ok = r && !r.brk && !r.night && !r.free && r.i >= 0, j = !ok ? -1 : r.i === 2 ? r.next : r.i, nx = j != null && j >= 0 && CYCLE[j] ? CYCLE[j].n : '';
   return 'משחק עכשיו' + (nx ? ` · אחר כך: ${nx}` : '') + ' · ״סיום משחק״ בכרטיס למעלה';
 }
 function nowWhat(p){
@@ -7604,7 +7606,7 @@ function homeHTML(p, parts){
     qPlayOn(p) ? hmPlay(p) : '',
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${N.gravel ? N.html : gravel ? list([gravel]) : ''}${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
