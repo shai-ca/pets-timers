@@ -178,6 +178,7 @@
     // "סגרת את הדלת?" only for her CURRENT verified stay with the door unknown; the answer decides session vs visit
     { reset(); const T = Date.now(); seed([{ ...K0, k:'pee', t: T - 2*HOUR }]); serverSeen = true; pet = 'kishmish';
       fb = { auth:{ currentUser:{} }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camMerge: async () => {} };
+      DOOR_MODEL_ONLY = false;   // Logic 35: no door question by default (checked below); the answer handling stays for the evidence release
       DOORS = [{ from: T - 5*HOUR, to: T - 3*HOUR, value: 'open' }];   // an old mark that has stopped carrying forward
       await send([E('ce_p1', 'crate_entry', T - 4*HOUR, { pair_id: 'ce_p1x' }), E('ce_p1x', 'crate_exit', T - 4*HOUR + 5*MIN), E('ce_d1', 'crate_entry', T - 30*MIN)]);
       camjApply(); render(); await wait(2);
@@ -188,7 +189,9 @@
       ok('"כן": a session from her entry (her labels), the question gone', !!s && Math.abs(s.t - (T - 30*MIN)) < 1000 && s.end == null && !camjDoorAsk('kishmish'));
       reset(); seed([{ ...K0, k:'pee', t: T - 2*HOUR }]); serverSeen = true; pet = 'kishmish'; CAMJ.fbLocal = {}; await send(DOC.events); camjApply(); render(); await wait(2);
       $q('[data-camans=open]').click(); await wait(3);
-      ok('"לא": a visit — no session, never asked again', !state.log.some(e => e.k === 'crate') && !camjDoorAsk('kishmish')); CAMJ.fbLocal = {}; DOORS = []; }
+      ok('"לא": a visit — no session, never asked again', !state.log.some(e => e.k === 'crate') && !camjDoorAsk('kishmish')); CAMJ.fbLocal = {}; DOORS = [];
+      DOOR_MODEL_ONLY = true; reset(); seed([{ ...K0, k:'pee', t: T - 2*HOUR }]); serverSeen = true; pet = 'kishmish'; CAMJ.fbLocal = {}; await send(DOC.events); camjApply(); render();
+      ok('Logic 35 default (model-only door): the same situation asks nothing and writes nothing', camjDoorAsk('kishmish') === null && !state.log.some(e => e.k === 'crate')); CAMJ.fbLocal = {}; }
     // real case 26.11 18:30: an "asleep" mark at 16:38 with no wake mark, then the gravel at 17:13 in the journal
     { reset(); const T = Date.now(); seed([{ ...K0, k:'gravel', t: T - 75*MIN, end: T - 72*MIN }]); serverSeen = true; pet = 'kishmish';
       fb = { auth:{ currentUser:{} }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camMerge: async () => {} };

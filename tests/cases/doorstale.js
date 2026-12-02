@@ -31,32 +31,26 @@
     const T1 = EV('t1', 'crate_entry', now - 90*MIN), TX = EV('tx', 'crate_exit', now - 80*MIN), T2 = EV('t2', 'crate_entry', now - 20*MIN);
     CAMJ.ev = [EV('y1', 'crate_entry', now - 25.5*HOUR), EV('yx', 'crate_exit', now - 25.2*HOUR), T1, TX, T2];
     ok(D + 'production replica: yesterday\'s setting decides none of today\'s entries', door(T1) === 'unknown' && door(T2) === 'unknown');
-    // owner-label door question (camjDoorAsk): same stay / new stay / camera observed / unknown
+    // LOGIC 35 (owner 02.12): the door display is MODEL-ONLY (camera/events door_now) and there is no door question. Was
+    // (Logic 26): asked per stay, her answer shown as current in its stay and as last-known after it.
     const rs = camjStays, ro = camjOccNow; let stay = { e: { event_id: 'L1', ts: now - 40*MIN }, from: now - 40*MIN, to: null, verified: true };
     camjStays = () => [stay]; camjOccNow = () => true;
+    const DN = (st, ago, last) => ({ state: st, t: Date.now() - ago, conf: st === 'unknown' ? null : 0.95, ir: false, last: last || null });
     try {
-      fresh([]); CAMJ.ready = true;
-      ok(D + 'unknown door, she is in: asked ("הדלת?")', camjDoorAsk('kishmish') && camjDoorAsk('kishmish').event_id === 'L1');
-      ok(D + '…unknown is never closed', camjLiveDoor(EV('u', 'crate_entry', now - 40*MIN), Date.now()) === 'unknown' && crateSetup('kishmish', Date.now()).door === 'unknown' && doorRead('kishmish', 'crate_door').kind === 'unknown');
+      fresh([]); CAMJ.ready = true; CAM_DOORNOW = null;
+      ok(D + 'unknown door, she is in: never asked, state unknown (never closed)', camjDoorAsk('kishmish') === null && doorRead('kishmish', 'crate_door').kind === 'unknown' && camjLiveDoor(EV('u', 'crate_entry', now - 40*MIN), Date.now()) === 'unknown');
       fresh([{ ...K0, k: 'cset', t: now - 38*MIN, door: 'closed' }]); CAMJ.ready = true;
-      ok(D + 'answered in this stay: not asked again', camjDoorAsk('kishmish') === null);
-      ok(D + '…shown as her current confirmation, with its time', doorRead('kishmish', 'crate_door').kind === 'owner' && doorRead('kishmish', 'crate_door').t === now - 38*MIN);
+      ok(D + 'her answer in this stay: kept in the list, never the door display', doorRead('kishmish', 'crate_door').kind === 'unknown' && state.log.some(e => e.k === 'cset' && e.door === 'closed'));
       CAMJ.ev = [EV('lx', 'crate_exit', now - 30*MIN)]; stay = { e: { event_id: 'L2', ts: now - 10*MIN }, from: now - 10*MIN, to: null, verified: true };
-      ok(D + 'she left and went in again: asked again for the new stay', camjDoorAsk('kishmish') && camjDoorAsk('kishmish').event_id === 'L2');
-      const r = doorRead('kishmish', 'crate_door');
-      ok(D + '…the old answer stays as last-known (time + source kept), not a current confirmation', r.kind === 'last' && r.src === 'owner' && r.state === 'closed' && r.t === now - 38*MIN);
+      ok(D + 'she left and went in again: still no question', camjDoorAsk('kishmish') === null);
       fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: () => () => {}, camGet: async () => null };
       render(); const ds = ($q('.dstate') || {}).textContent || '';
-      // LOGIC 35 (owner 02.12): a previous stay's manual answer is not shown at all (was: "ידוע לאחרונה … בשהייה קודמת")
-      ok(D + '…not shown at all, never "דלת הכלוב: סגורה" now', !ds.includes('ידוע לאחרונה') && !ds.includes('בשהייה קודמת') && !ds.includes('דלת הכלוב: סגורה'));
-      DOORS.doc = { pub: Date.now(), crate_door: { state: 'closed', cam: 'cam1', t: Date.now() - MIN, conf: 0.95, visible: true }, pen_gate: null };
-      ok(D + 'the camera observes the door now: no question', camjDoorAsk('kishmish') === null && doorRead('kishmish', 'crate_door').kind === 'observed');
-      DOORS.doc = { pub: Date.now(), crate_door: { state: 'unknown', cam: 'cam1', t: null, conf: null, visible: false }, pen_gate: null };
-      const ru = doorRead('kishmish', 'crate_door');
-      ok(D + 'the camera says unknown: asked; an earlier answer only as last-known, never a current "closed"', !!camjDoorAsk('kishmish') && ru.kind === 'last' && ru.src === 'owner' && !(['observed', 'owner'].includes(ru.kind)));
-      fresh([]); CAMJ.ready = true; DOORS.doc = { pub: Date.now(), crate_door: { state: 'unknown', cam: 'cam1', t: null, conf: null, visible: false }, pen_gate: null };
-      ok(D + 'the camera says unknown and nothing was ever answered: asked, state unknown (never closed)', !!camjDoorAsk('kishmish') && doorRead('kishmish', 'crate_door').state === 'unknown' && crateSetup('kishmish', Date.now()).door === 'unknown');
-    } finally { camjStays = rs; camjOccNow = ro; CAMJ.ready = false; DOORS.doc = null; fb = null; }
+      ok(D + 'no manual door state anywhere (' + ds + ')', !ds.includes('דלת הכלוב'));
+      CAM_DOORNOW = DN('closed', MIN);
+      ok(D + 'the camera observes the door now: closed, at its own time', doorRead('kishmish', 'crate_door').kind === 'observed' && doorRead('kishmish', 'crate_door').state === 'closed' && camjDoorAsk('kishmish') === null);
+      CAM_DOORNOW = DN('unknown', 30000, { state: 'closed', t: Date.now() - 20*MIN });
+      ok(D + 'the camera says unknown, its last call is old: unknown, no question, her answer not used', doorRead('kishmish', 'crate_door').kind === 'unknown' && camjDoorAsk('kishmish') === null);
+    } finally { camjStays = rs; camjOccNow = ro; CAMJ.ready = false; CAM_DOORNOW = null; fb = null; }
     done();
   } catch(e){ crashed(e); }
 })();

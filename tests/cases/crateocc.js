@@ -73,9 +73,16 @@
     ok('…nothing written', JSON.stringify(state.log) === n0);
     // the door: known → state + time; unknown → the last confident reading with its own time; display only
     camSet([DOOR('CLOSED', now - 2*MIN, { state: 'CLOSED', observed_at: now - 2*MIN, confidence: .94 })], null); await wait(2);
-    { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('door known: "דלת סגורה · לפי המצלמה, HH:MM · ניסיוני" ' + t, /דלת סגורה/.test(t) && t.includes(clock(now - 2*MIN)) && /ניסיוני/.test(t)); }
+    { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('door known (Logic 35, model only, concise): "דלת סגורה · מצלמה HH:MM" with its own observation time ' + t, /דלת סגורה · מצלמה/.test(t) && t.includes(clock(now - 2*MIN))); }
     camSet([DOOR('UNKNOWN', now - MIN, { state: 'OPEN', observed_at: now - 30*MIN, confidence: .9 })], null); await wait(2);
-    { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('door unknown now: the last confident reading with its own time ' + t, /לא ידוע עכשיו/.test(t) && /נראתה פתוחה/.test(t) && t.includes(clock(now - 30*MIN))); }
+    { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('door unknown now, last confident reading 30 min old (Logic 35: stale = unknown, never an old reading) ' + t, t === 'דלת: לא ידוע'); }
+    camSet([DOOR('UNKNOWN', now - MIN, { state: 'OPEN', observed_at: now - 2*MIN, confidence: .9 })], null); await wait(2);
+    { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('a held call (weak frame): open, at the last confident frame\'s own time ' + t, t.startsWith('דלת פתוחה · מצלמה') && t.includes(clock(now - 2*MIN))); }
+    camSet([DOOR('OPEN', now - 7*MIN, { state: 'OPEN', observed_at: now - 7*MIN, confidence: .94 })], null); await wait(2);
+    ok('a stale prediction (over DOOR_FRESH): unknown', camDoorLine(p).replace(/<[^>]+>/g, '') === 'דלת: לא ידוע');
+    state.log.push({ p, k: 'cset', t: now - 10*MIN, door: 'closed', id: 'cs1' }); setState(state); camSet([], null); await wait(2);
+    ok('never her historical manual answer: unknown with a "closed" answer in the list, and no door question', camDoorLine(p).replace(/<[^>]+>/g, '') === 'דלת: לא ידוע' && doorRead(p, 'crate_door').kind === 'unknown' && camjDoorAsk(p) === null && state.log.some(e => e.id === 'cs1'));
+    state.log = state.log.filter(e => e.id !== 'cs1'); setState(state);
     ok('…the door reading never moves the door questions or sessions (camjDoorSpans unchanged)', JSON.stringify(camjDoorSpans(Date.now())) === JSON.stringify((camSet([], null), camjDoorSpans(Date.now()))));
     // SLEEP's retrospective window: a separate unconfirmed layer, only where the journal has no sleep; parts add up
     const d0 = sod(now).getTime(), SW = (built, eps) => ({ event_id: 'sr_night', kind: 'sleep_window', status: 'active', source: 'sleep_reconstruction', dog: 'kishmish', win: 'night', date: '', start_ms: d0 - 4*HOUR, end_ms: d0 + 8*HOUR, built_at: built, rule: 't', total_lo: 300, total_hi: 320, owner_min: 0, cam_lo: 100, cam_hi: 120, unknown_min: 10, awakenings: 3, coverage: .9, eps });

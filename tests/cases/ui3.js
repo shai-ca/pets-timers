@@ -86,7 +86,7 @@
 
     // --- crate setup
     seed([{...K0, k:'crate', t: now0 - 20*MIN}]);
-    ok('crate setup: "לא ידוע" before the first entry', $q('.cx-set small').textContent === 'לא ידוע');
+    ok('crate setup: "כיסוי: לא ידוע" before the first entry (Logic 35: the setup is the cover only)', $q('.cx-set small').textContent === 'כיסוי: לא ידוע');
     $q('[data-act=cset]').click();
     // LOGIC 35 (owner 02.12): the door is model-only — the sheet has the cover only; an old `cset` door entry in the data still reads and shows
     ok('…a sheet with the cover only (no door chips), nothing selected yet', showing() && $n('[data-f=door]') === 0 && $n('[data-f=cover]') === 2 && !sh.querySelector('.sel'));
@@ -94,12 +94,12 @@
     const cs = () => logOf('kishmish', 'cset');
     ok('…choosing writes one cset with just that field', cs().length === 1 && cs()[0].cover === 'covered' && cs()[0].door === undefined && !showing());
     commit('', () => state.log.push({ ...K0, k:'cset', t: Date.now() - 1000, door:'closed' }), { quiet: true }); render(); await wait(2);   // an old door entry (data written before 02.12)
-    ok('…and the card shows it (old door data stays readable)', $q('.cx-set small').textContent.includes('דלת סגורה') && $q('.cx-set small').textContent.includes('עם כיסוי'));
+    ok('…and the card shows the cover; the door is the camera\'s line only (Logic 35), the old door data stays in the list', $q('.cx-set small').textContent === 'עם כיסוי' && cs().some(e => e.door === 'closed'));
     $q('[data-act=cset]').click(); ok('…the current choice is marked', sh.querySelector('[data-f=cover][data-v=covered]').classList.contains('sel'));
     sh.querySelector('[data-f=cover][data-v=covered]').click(); ok('…choosing the same again writes nothing', cs().length === 2);
     $q('[data-act=cset]').click(); sh.querySelector('#cancel').click(); ok('…closing writes nothing', cs().length === 2 && !showing());
     $q('[data-act=cset]').click(); sh.querySelector('[data-f=cover][data-v=uncovered]').click();
-    ok('…a real change is written', cs().length === 3 && cs()[2].cover === 'uncovered' && $q('.cx-set small').textContent === 'דלת סגורה · בלי כיסוי');
+    ok('…a real change is written', cs().length === 3 && cs()[2].cover === 'uncovered' && $q('.cx-set small').textContent === 'בלי כיסוי');
     ok('…and the data layer reads it', crateSetup('kishmish', Date.now()).door === 'closed' && crateSetup('kishmish', Date.now()).cover === 'uncovered');
 
     // --- advice line

@@ -66,9 +66,12 @@
       camjSetAnswer('ce_2', 'open'); await wait(3); const A2 = clone(state);
       srv = patch(diff(A, A2), srv);
       ok('…one of them changes it to "דלת פתוחה": the session is gone for both', !srv.log.some(e => e.id === 'cam:ce_2')); }
-    // her labelled entry (the door question): the same answers through the reconcile
+    // her labelled entry (the door question): Logic 35 — no door question by default; the answer handling is kept for the
+    // later evidence release (door asked only with door evidence), tested with DOOR_MODEL_ONLY off
     await fresh(() => [{ ...K0, k:'pee', t: T - 2*HOUR }]);
     await send([E('ce_l', 'crate_entry', T - 30*MIN, { source: 'owner_label', confidence: null })]); camjApply(); await wait(3);
+    ok('Logic 35: her label, door unknown: no door question (model-only door)', camjDoorAsk('kishmish') === null && $n('[data-camans]') === 0);
+    DOOR_MODEL_ONLY = false; render(); await wait(3);
     ok('her label, door unknown: the four answers', $n('[data-camans]') === 4);
     $q('[data-camans=closed]').click(); await wait(3);
     ok('…"דלת סגורה": her session', crates().length === 1 && !!byId('cam:ce_l'));
@@ -77,6 +80,7 @@
     camjSetAnswer('ce_l', 'no'); await wait(3);
     ok('…"לא הייתה בכלוב": no stay from that label at all', !crates().length && !camjStays(Date.now()).some(s => s.e.event_id === 'ce_l'));
     // suggestions: confirmed ↔ the other answers reverses the entry
+    DOOR_MODEL_ONLY = true;
     await fresh(() => [{ ...K0, k:'pee', t: T - 3*HOUR }]);
     await sugs({ schema: 'cam-suggestions/1', enabled: true, suggestions: [{ id: 'sug_f', kind: 'eating_suggestion', ts: T - 30*MIN, lo: T - 31*MIN, hi: T - 29*MIN, ir: false, status: 'active' },
       { id: 'sug_z', kind: 'sleep_suggestion', ts: T - 100*MIN, lo: T - 101*MIN, hi: T - 100*MIN, end: T - 60*MIN, lo2: T - 60*MIN, hi2: T - 58*MIN, ir: false, status: 'active' }], published_at: Date.now() });

@@ -32,7 +32,7 @@
     { const r0 = rounds();
       await send([E('ce_u', 'crate_entry', T - 30*MIN, { source: 'live_model' })]);
       const q = $q('.pend-fold .camjt');
-      ok('door unknown: the card asks with the four answers', !!q && q.textContent.includes('הדלת לא ידועה') && q.querySelector('[data-camans=closed]').textContent === 'הייתה, דלת סגורה' && q.querySelector('[data-camans=open]').textContent === 'הייתה, דלת פתוחה' && !q.querySelector('[data-camj=start]'));
+      ok('door unknown: the card asks with the four answers (Logic 35: no door-state note in it)', !!q && !q.textContent.includes('הדלת לא ידועה') && q.querySelector('[data-camans=closed]').textContent === 'הייתה, דלת סגורה' && q.querySelector('[data-camans=open]').textContent === 'הייתה, דלת פתוחה' && !q.querySelector('[data-camj=start]'));
       q.querySelector('[data-camans=open]').click(); await wait(3);
       ok('"לא": a visit — no crate entry, no cycle, decisions to feedback, not asked again', !crates().length && rounds() === r0 && camjDec('ce_u').d === 'visit' && camjDec('door:ce_u').d === 'door_open' && !$q('.pend-fold .camjt')); }
     await fresh(() => [{ ...K0, k:'pee', t: T - 50*MIN, w:'gravel' }]);
