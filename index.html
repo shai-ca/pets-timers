@@ -7076,9 +7076,10 @@ function obskWhen(d, now = Date.now()){
   const ago = `<span data-words="${d.capture_ts}">${words(now - d.capture_ts)}</span>`, day = dayLabel(d.capture_ts) === 'היום' ? '' : ' · ' + dayLabel(d.capture_ts);
   const ir = d.ir ? ' <span class="cam-ir" title="IR">תמונת לילה</span>' : '', at = `<bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day}`;
   const src = `${OBS_LOC[d.loc]} · ${String(d.ocam).toUpperCase()}${d.basis === 'model_probable' ? ` · כנראה ${PETS[OBSK_P].name} · ${OBS_MODEL}` : d.basis === 'direct_validated' ? ` · ${PETS[OBSK_P].name} · זיהוי מאומת` : ''}`;
-  if(now - d.capture_ts > CAMS_SNAP_STALE_MS) return `<span class="cam-old">תצפית לא עדכנית (לפני ${ago})</span> · נצפתה ${src} · ${at} · לא ידוע איפה היא עכשיו${ir}`;
-  // LOGIC 35: older than where she is now known to be (her journal or a newer sighting elsewhere) → history, never now
+  // LOGIC 35: older than where she is now known to be (her journal or a newer sighting elsewhere) → history, never now; checked
+  // FIRST, so a stale photo never says "לא ידוע איפה היא עכשיו" while the location line knows (owner 02.12, one resolved state)
   const r = dogLoc(OBSK_P, now), past = jLeft(OBSK_P, d.loc, d.capture_ts, now) || (r.t > d.capture_ts + 60000 && (r.loc || r.last) && (r.loc || r.last) !== d.loc);
+  if(!past && now - d.capture_ts > CAMS_SNAP_STALE_MS) return `<span class="cam-old">תצפית לא עדכנית (לפני ${ago})</span> · נצפתה ${src} · ${at} · לא ידוע איפה היא עכשיו${ir}`;
   return past ? `<span class="cam-old">תמונה אחרונה שלה, מלפני ${r.basis === 'journal' ? 'הרישום האחרון' : 'התצפית האחרונה'}</span> · נצפתה ${src} · ${at} · לפני ${ago}${ir}`
     : `תמונה אחרונה שלה · נצפתה לאחרונה ${src} · ${at} · לפני ${ago}${ir}`;
 }
@@ -7677,8 +7678,8 @@ function homeHTML(p, parts){
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
     qPlayOn(p) ? hmPlay(p) : '',
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
-  const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); return g ? hmAgo(g) : 'עוד לא יצאו'; })(), [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${(() => { const lt = PETS[p].cycle && dogLoc(p).status !== 'none' ? dogLocText(p) : gravelSeen(p) ? gravelLocText(p, Date.now()) : ''; return lt ? `<p class="h-sub h-loc">${lt}</p>` : ''; })()}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;

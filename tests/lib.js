@@ -1012,6 +1012,10 @@ async function obs1549Suite(tag){
     ok(D2 + '(d) currentState not in the crate: ' + cs.state, cs.state !== 'in_crate');
     ok(D2 + '(e) no stale manual door line', !/ידוע לאחרונה: ?פתוחה/.test(b) && !txt(doorStateHTML(p)).includes('אישרת') && !b.includes('בשהייה קודמת'));
     ok(D2 + '(f) guidance does not take her to be in the crate: ' + nw(n), G.mode !== 'crate' && !/בכלוב/.test(nw(n)) && !/בכלוב/.test(txt(G.what || '')));
+    { const calm = V2 && CALM && !CALM_DETAIL, hl = txt(($q('.h-loc') || {}).innerHTML), ov = txt(camsShown() ? camsSnapWhen(camsShown(), Date.now()) : '');
+      if(calm) ok(D2 + '(g) calm: the location line is there, from the journal: ' + hl, hl.includes('לפי הרישום'));
+      ok(D2 + '(g) the photo caption does not say "not known where" while the journal places her: ' + ov, !ov.includes('לא ידוע איפה היא עכשיו'));
+      const gr = $q('.h-row[data-row=gravel]'); if(gr) ok(D2 + '(g) calm gravel row: not "עוד לא יצאו" after her gravel pee', !gr.textContent.includes('עוד לא יצאו')); }
     ok(D2 + 'nothing written', state.log.length === LOG.length);
   };
   scene(); await wait(2); await check(tag + 'gp closed: ');
