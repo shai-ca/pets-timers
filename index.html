@@ -1058,6 +1058,7 @@
   .h-attn .first .h-icb{background:var(--btn);color:var(--on-btn)}
   .h-sec{position:relative;z-index:1;display:flex;flex-wrap:nowrap;align-items:center;gap:0 4px;flex:none;margin:0}   /* Logic 35: inline in the row, end side */
   .h-main>.h-dx{padding-inline-start:56px;margin:0 0 2px}
+  .duex{flex:none;min-width:44px;min-height:44px;margin-block:-12px;margin-inline-start:auto;border:0;background:none;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:0;vertical-align:middle}
   @media (max-width:400px){ .h-sec .h-lnk,.h-sec .h-btn{padding:0 7px;font-size:12px} .h-top>.h-info{gap:8px;padding-inline-start:6px} }   /* narrow phones: compact, never wrapped onto a line of their own */
   .h-sec .h-lnk,.h-sec .h-btn{position:relative;min-height:44px;height:44px;padding:0 10px;font-size:13px;font-weight:500;border:0;border-radius:999px;background:none;color:var(--btn);min-width:0;width:auto}
   .h-sec .h-lnk::before,.h-sec .h-btn::before{content:'';position:absolute;inset:6px 0;border:1px solid var(--line);border-radius:999px;pointer-events:none}
@@ -4516,6 +4517,15 @@ function selfExit(p, t, log){
   if(L.some(e => e.k==='cset' && e.door==='open' && e.t === t)) return 'opened';   // "פתחתי את הדלת": the session ended, she did not come out
   return crateSetup(p, t, log).door === 'open' ? 'door' : null;
 }
+// LOGIC 35: "×" on the take-out recommendation — per phone, never an entry, never "לא עשתה", the routine unchanged.
+const DUE_X_KEY = LS_KEY + '-duex', DUEX = {};
+function dueHidden(p){ if(!(p in DUEX)){ try { const o = JSON.parse(localStorage.getItem(DUE_X_KEY) || '{}'); DUEX[p] = +o[p] || 0; } catch(e){ DUEX[p] = 0; } } return DUEX[p]; }
+function dueHide(p){
+  const d = pottyDue(p); if(!d) return;
+  DUEX[p] = d.t; try { const o = JSON.parse(localStorage.getItem(DUE_X_KEY) || '{}'); o[p] = d.t; localStorage.setItem(DUE_X_KEY, JSON.stringify(o)); } catch(e){}
+  render();
+}
+const dueXBtn = `<button class="duex" data-act="duex" aria-label="להסתיר את ההמלצה הזו" title="להסתיר">×</button>`;
 function pottyDue(p){
   const S = V[p], c = [];
   if(gravelHere(p)) return null;   // a dog is on the gravel by CAM 3 now: nothing to take her to
@@ -4524,7 +4534,14 @@ function pottyDue(p){
   // sleep that ended with it neither (a drink ending a marked sleep OUT of the crate keeps the reminder, as before).
   // v3: an exit with the crate door open is hers, not "taken out" (`selfExit`).
   const byMove = t => (state.log.some(e => e.p===p && (e.k==='water' || e.k==='carrier' || e.k==='pen') && e.t === t) && state.log.some(e => e.p===p && e.k==='crate' && e.end === t)) || !!selfExit(p, t);
-  if(S.sleep && S.sleep.lastEnd && !byMove(S.sleep.lastEnd)){ const ww = PETS[p].cycle ? wakeWin(p) : null; c.push([S.sleep.lastEnd, 'אחרי שינה', ww && ww.lo === S.sleep.lastEnd ? ww.hi : 0]); }
+  // LOGIC 35 (owner 02.12, her 20:36 screen: a 5-minute nap after a pee still said "after sleep" 54 min later): a waking is a
+  // reason only if the nap was a real one (POTTY_CUE.nap, the long-nap rule), or she needs a pee by the existing retry
+  // threshold (`needsPee`), or she ate a meal / drank between her last confirmed pee and the waking. Genuine urgency (the rhythm window, a meal) stays.
+  const now = Date.now(), lastPee = elimLo(p, 'pee'), napOk = sl => sl.lastEnd - (sl.lastStart || sl.lastEnd) >= POTTY_CUE.nap
+    || needsPee(state.log.filter(e => e.p === p && e.k === 'pee' && !isTU(e)), now, [], [])
+    || state.log.some(e => e.p === p && ((e.k === 'food' && mealKind(e) !== 'bite') || e.k === 'water') && e.t > lastPee && e.t <= sl.lastEnd);
+  // (a meal or drink AFTER the waking is its own reason — "after food" with its own time — and never revives an old waking)
+  if(S.sleep && S.sleep.lastEnd && !byMove(S.sleep.lastEnd) && (!PETS[p].cycle || napOk(S.sleep))){ const ww = PETS[p].cycle ? wakeWin(p) : null; c.push([S.sleep.lastEnd, 'אחרי שינה', ww && ww.lo === S.sleep.lastEnd ? ww.hi : 0]); }
   if(S.crate && S.crate.lastEnd && !byMove(S.crate.lastEnd)) c.push([S.crate.lastEnd, 'אחרי יציאה מהכלוב']);
   if(typeof S.food === 'number') c.push(mealAfterPee(p) ? [S.food, POOP_CHECK, 0, 'poop'] : [S.food, 'אחרי אוכל']);
   const fc = peeForecast(p);
@@ -4534,6 +4551,8 @@ function pottyDue(p){
   const done = Math.max(elimLo(p, 'pee'), elimLo(p, 'poop'), S.none || 0, S.out || 0);
   const live = x => done < x[0] && Date.now() - Math.max(x[0], x[2] || 0) <= DUE_MAX;
   if(!live(c[0])) return null;
+  // her × on the recommendation (this phone only, nothing written): that reason and anything older stay hidden; newer evidence shows again
+  if(c[0][0] <= dueHidden(p)) return null;
   // A meal right after a pee asks only for a poop check (owner 01.12) — unless another reason is itself due now.
   const x = c[0][3] === 'poop' ? c.slice(1).find(live) || c[0] : c[0];
   return {t:x[0], why:x[1], ...(x[2] ? {hi: x[2]} : {}), ...(x[3] === 'poop' ? {poop: true} : {})};
@@ -6330,7 +6349,7 @@ function nowWhat(p){
   if(rt && !asleep) return { t: 'ניסיון חוזר: לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   const pd = !asleep && pottyDue(p);
   const ifUp = crateHere(p) && !currentState(p).awake ? 'אם היא ערה: ' : '';   // LOGIC 35: in the crate by the camera, awake unknown — the same condition as the wheel's line
-  if(pd) return { t: ifUp + (pd.poop ? POOP_CHECK : 'לצאת לחצץ'), s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
+  if(pd) return { t: ifUp + (pd.poop ? POOP_CHECK : 'לצאת לחצץ'), s: '', b: B('dur', 'gravel', ITEMS.gravel.start), x: 1 };   // x: her × goes beside it (added unescaped by the renderer)
   const k = tap[0];
   if(!asleep && camjOccNow(p)) return { t: 'בכלוב לפי התיוג שלך', s: '', b: B('dur', 'sleep', ITEMS.sleep.start) };   // in the crate by her labels: the useful tap is "נרדמה"
   if(!asleep && k === 'crate' && !inCrate) return inPen(p) ? { t: 'אפשר להשאיר אותה בגדר', s: '', b: '' }
@@ -6365,7 +6384,7 @@ function nowCardHTML(p){
   return `<div class="card nowc">
     <div class="now-s"><span class="now-w">${st.w || PETS[p].name}</span>${st.t ? (st.clk ? `<b class="now-t"><bdi dir="ltr">${clock(st.t)}</bdi></b>` : `<b class="now-t" data-since="${st.t}">${dur(Date.now() - st.t)}</b>`) : ''}</div>
     ${nowCamHTML(p)}
-    ${w.t || w.b ? `<div class="now-a"><span><b>${esc(w.t)}</b>${w.s ? `<small>${esc(w.s)}</small>` : ''}</span>${w.b}</div>` : ''}
+    ${w.t || w.b ? `<div class="now-a"><span><b>${esc(w.t)}</b>${w.x ? dueXBtn : ''}${w.s ? `<small>${esc(w.s)}</small>` : ''}</span>${w.b}</div>` : ''}
     ${cf ? `<div class="now-cf">${cf}</div>` : ''}${act}
     ${nx ? `<div class="now-n">הבא: ${nx}</div>` : ''}
   </div>`;
@@ -6538,7 +6557,7 @@ function nowAssess(p, noAlerts){
   else if(G.mode === 'crate') todo = G.cs.awake ? (pottyDue(p) ? `להוציא אותה מהכלוב לחצץ (${pottyDue(p).why})` : 'היא ערה בכלוב · כשהיא יוצאת, ממשיכים בשגרה') : 'אם היא בכלוב ונרדמה, אפשר להשאיר אותה';   // LOGIC 35: the same one recommendation as the wheel's box   // the question itself is in this card — the pointer to it is said once, in the wheel's box
   else if(G.mode === 'stale') todo = 'לבדוק מה היא עושה. אם היא ערה: קודם לחצץ. אם היא ישנה, לא מעירים';
   else if(G.mode === 'unknown'){ const w = nowWhat(p); todo = `לבדוק מה היא עושה${w.t ? `. אם היא ערה ומחוץ לכלוב: ${esc(w.t)}` : ''}`; }
-  else { const w = nowWhat(p); if(w.t){ todo = esc(w.t); btn = w.b; } }
+  else { const w = nowWhat(p); if(w.t){ todo = esc(w.t) + (w.x ? dueXBtn : ''); btn = w.b; } }
   let idle = false;
   if(!todo){ const a = advice(p); idle = a.level === 'none'; todo = !idle ? esc(a.text) : 'אין צורך לעשות דבר כרגע'; }
   if(!red && !un.length && !unT.length && gravelHere(p) && (/לחצץ/.test(todo) || /data-k="gravel"/.test(btn))){ todo = HERE_TODO; btn = ''; idle = false; }
@@ -8137,7 +8156,7 @@ function cycleHTML(p){
     ${tired && G.mode !== 'crate' ? `<div class="zz">${ico('sleep','s')}<span>${awakeUnknown(p) ? `שינה אחרונה שנרשמה <bdi dir="ltr">${clock(aw)}</bdi> · ${p === CAMJ_P && camjPendingEntry() ? 'המצלמה: כנראה בכלוב' : `אם היא ערה, ${restWords(p)}`}` : `${af > aw ? 'נראתה ערה כבר' : 'ערה כבר'} ${p === CAMJ_P && af === aw && wakeWin(p) ? `${words(now - wakeWin(p).hi)}–${words(now - aw)}` : words(now - af)} · ${p === CAMJ_P && camjPendingEntry() ? 'המצלמה: כנראה בכלוב' : restWords(p)}`}</span></div>` : ''}
     ${ft && ft.phase !== 'run' && !inCrate && G.mode !== 'crate' ? `<div class="frm">${ico('paw','s')}<span>זמן החופש נגמר (${FREE.min} דקות מהפיפי) · חזרה לשגרה</span></div>` : ''}
     ${over ? `<div class="duemsg">${ico('crate','s')}<span>${awakeNow(p, S.crate.start) ? 'ערה בכלוב' : 'בכלוב'} יותר מ${words(CRATE_MAX)} · מ־<bdi dir="ltr">${clock(S.crate.start)}</bdi>${awakeNow(p, S.crate.start) ? '' : ' · לא תועד אם ישנה'}</span></div>` : ''}
-    ${due && !long3 && G.mode !== 'crate' ? `<div class="duemsg">${ico(due.poop ? 'poop' : 'pee','s')}<span>${unk ? 'אם היא ערה, ' : ''}${due.poop ? `פיפי כבר היה ב־<bdi dir="ltr">${clock(S.pee)}</bdi>, לפני האוכל · אכלה לפני <span data-words="${due.t}">${words(now-due.t)}</span>` : `זמן להוציא לצרכים · ${due.why}, לפני <span data-words="${due.t}">${words(now-due.t)}</span>`}</span></div>` : ''}
+    ${due && !long3 && G.mode !== 'crate' ? `<div class="duemsg">${ico(due.poop ? 'poop' : 'pee','s')}<span>${unk ? 'אם היא ערה, ' : ''}${due.poop ? `פיפי כבר היה ב־<bdi dir="ltr">${clock(S.pee)}</bdi>, לפני האוכל · אכלה לפני <span data-words="${due.t}">${words(now-due.t)}</span>` : `זמן להוציא לצרכים · ${due.why}, לפני <span data-words="${due.t}">${words(now-due.t)}</span>`}</span>${dueXBtn}</div>` : ''}
     ${asleep && sleepQuiet(p) ? `<div class="zz quiet">${ico('crate','s')}<span>${QUIET_TXT}${wb && wb.past ? ` · ${wb.why}` : ' · אם היא ישנה, לא מעירים בגלל אורך השינה'}</span><button class="lnk" data-act="notasleep">היא ערה</button></div>` : asleep ? `<div class="zz">${ico('sleep','s')}<span>ישנה ${S.sleep.assumed ? 'כנראה ' : ''}מ־<bdi dir="ltr">${clock(S.sleep.start)}</bdi> · ${wb && wb.past ? (wb.iv ? wb.why : wb.unc ? `לא תועד אם ${wb.unc} מאז מה שנרשם` : 'כדאי להעיר אותה') : wb ? `נותנים לה לישון עד <bdi dir="ltr">${clock(wb.t)}</bdi>` : 'נותנים לה לישון'}${(() => { const we = !(wb && wb.past) && wakeExpect(p, now); return we && we.likely ? ` · כנראה תתעורר בין <bdi dir="ltr">${clock(we.likely.from)}–${clock(we.likely.to)}</bdi>` : ''; })()}${S.sleep.assumed ? ' <small>(הנחה: נרדמת בכלוב תוך כמה דקות)</small>' : ''}</span><button class="lnk" data-act="notasleep">לא נרדמה</button></div>` : ''}
     <div class="cyc-n"><span class="nx"><b>מה עושים עכשיו?</b>${G.mode === 'crate' ? '' : wakeGravelWhat(p)}${say}${routineTap(p).length ? ` החלק המתאים למטה מסומן <span class="tagk">עכשיו בשגרה</span>.` : ''}</span>
       ${r && !r.brk && !inCrate ? `<button class="ghost" data-act="brk">${ico('none','s')}הפסקה בשגרה</button>` : ''}</div></div>`;
@@ -9630,6 +9649,7 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='notedone') commit(`${PETS[pet].name} · ההערה טופלה`, () => { const x = state.log.find(e => e.id === k); if(x) x.done = Date.now(); });
   else if(a==='more'){ openX.has(pet+k) ? openX.delete(pet+k) : openX.add(pet+k); render(); }
   else if(a==='brk') goBreak(pet);
+  else if(a==='duex') dueHide(pet);   // Logic 35: hide this take-out recommendation (this phone; nothing written)
   else if(a==='swap') askSwap(pet);
   else if(a==='fcwhy') forecastWhy(pet);
   else if(a==='stillawake'){ askFeedback(pet, 'still_awake', 'sleep_ask_card'); stillAwake(pet); render(); }

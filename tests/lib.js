@@ -480,12 +480,14 @@ async function sleepDoorSuite(tag){
   ok(D + 'B: no camera document, no confirmation: no door line, nothing claimed', !box().includes('סגורה'));
   const send = async d => { subs.door_state.on(d, false); await wait(2); render(); await pause(30); await wait(2); };
   await send(DOC(P(), G()));
-  ok(D + 'B: observed: state, camera, time and confidence for both', box().includes('דלת הכלוב: סגורה') && box().includes('CAM1') && box().includes('93%') && box().includes('שער הגדר: פתוח') && box().includes('CAM2') && box().includes(clock(Date.now() - MIN)));
+  // LOGIC 35: the crate door is MODEL-ONLY (camera/events door_now, `camDoorLine`); door_state's crate part is never shown
+  ok(D + 'B: observed gate: state and camera', box().includes('שער הגדר: פתוח') && box().includes('CAM2'));
+  ok(D + 'B: door_state\'s crate part is not a door reading (model-only door)', !box().includes('דלת הכלוב') && doorRead('kishmish', 'crate_door').kind === 'unknown');
   await send(DOC(P({ visible: false, observed_at: Date.now() - 12*MIN }), G({ visible: false, state: 'unknown', observed_at: null, confidence: null })));
-  ok(D + 'B: obscured: the last-known state with its age, never a current claim', box().includes('לא נראית כרגע') && box().includes('ידוע לאחרונה') && box().includes('סגורה') && !box().includes('דלת הכלוב: סגורה'));
+  ok(D + 'B: obscured crate part: still no crate door claimed from door_state', !box().includes('דלת הכלוב') && doorRead('kishmish', 'crate_door').kind === 'unknown');
   ok(D + 'B: unknown gate is said as unknown, never closed', box().includes('שער הגדר: לא ידוע') && !box().includes('שער הגדר: סגור'));
   await send(DOC(P({ confidence: 0.5 }), null));
-  ok(D + 'B: low confidence is not observed: said as not certain, with the last state', box().includes('לא ודאית כרגע') && !box().includes('דלת הכלוב: סגורה'));
+  ok(D + 'B: low-confidence crate part: nothing claimed', !box().includes('דלת הכלוב: סגורה') && doorRead('kishmish', 'crate_door').kind === 'unknown');
   const old = DOORS.doc; subs.door_state.on(DOC(P({ state: 'open' }), G(), { published_at: 1 }), false); await wait(2);
   ok(D + 'B: an older document never replaces a newer one', DOORS.doc === old);
   // gate: asked only when nothing is observed, once per pen stay
