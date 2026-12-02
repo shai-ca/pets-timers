@@ -78,6 +78,8 @@
     { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('door unknown now, last confident reading 30 min old (Logic 35: stale = unknown, never an old reading) ' + t, t === 'דלת: לא ידוע'); }
     camSet([DOOR('UNKNOWN', now - MIN, { state: 'OPEN', observed_at: now - 2*MIN, confidence: .9 })], null); await wait(2);
     { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('a held call (weak frame): open, at the last confident frame\'s own time ' + t, t.startsWith('דלת פתוחה · מצלמה') && t.includes(clock(now - 2*MIN))); }
+    camSet([{ ...DOOR('CLOSED', now - MIN, { state: 'CLOSED', observed_at: now - MIN, confidence: .94 }), ir: true }], null); await wait(2);
+    ok('a confident night (IR) reading is shown like any other (the door model accepts both lightings)', camDoorLine(p).replace(/<[^>]+>/g, '').startsWith('דלת סגורה · מצלמה'));
     camSet([DOOR('OPEN', now - 7*MIN, { state: 'OPEN', observed_at: now - 7*MIN, confidence: .94 })], null); await wait(2);
     ok('a stale prediction (over DOOR_FRESH): unknown', camDoorLine(p).replace(/<[^>]+>/g, '') === 'דלת: לא ידוע');
     state.log.push({ p, k: 'cset', t: now - 10*MIN, door: 'closed', id: 'cs1' }); setState(state); camSet([], null); await wait(2);

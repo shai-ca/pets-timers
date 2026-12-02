@@ -7054,8 +7054,9 @@ function doorRead(p, part, now = Date.now()){   // → {kind:'observed'|'owner'|
   // sleep and wake alarms never read this.
   if(part === 'crate_door'){
     const d = CAM_DOORNOW, ok = x => x && (x.state === 'open' || x.state === 'closed') && now - x.t <= DOOR_FRESH && x.t <= now + 60000;
-    if(d && !d.ir && ok(d) && (d.conf == null || d.conf >= DOOR_REL)) return { kind: 'observed', state: d.state, t: d.t, cam: 'cam1', conf: d.conf };
-    if(d && !d.ir && d.state === 'unknown' && ok(d.last)) return { kind: 'observed', state: d.last.state, t: d.last.t, cam: 'cam1', conf: null, held: true };
+    // IR included: the door model was evaluated on both lightings (CAMERA 02.12); it says UNKNOWN itself otherwise
+    if(d && ok(d) && (d.conf == null || d.conf >= DOOR_REL)) return { kind: 'observed', state: d.state, t: d.t, cam: 'cam1', conf: d.conf };
+    if(d && d.state === 'unknown' && ok(d.last)) return { kind: 'observed', state: d.last.state, t: d.last.t, cam: 'cam1', conf: null, held: true };
     return { kind: 'unknown', state: 'unknown' };
   }
   const c = DOORS.doc && !CAMS.denied ? DOORS.doc[part] : null, f = DOOR_PART[part].f;
