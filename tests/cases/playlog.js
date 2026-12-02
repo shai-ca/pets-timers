@@ -23,32 +23,34 @@
     const r = b && b.getBoundingClientRect();
     ok(p + ': a visible "משחק" button on the main screen (top ' + (r ? Math.round(r.top) : '-') + 'px at ' + innerWidth + 'px wide)', !!b && b.textContent.trim() === 'משחק' && r.width > 0 && r.height >= 30 && !b.closest('details:not([open])') && r.right <= innerWidth + 1);
     ok(p + ': the button is inside the FIRST screen (' + innerWidth + 'x' + innerHeight + '), no scrolling, no section to open: top ' + (r ? Math.round(r.top) : '-'), !!r && r.top >= 0 && r.bottom <= innerHeight && $n('[data-act=qplay]') === 1);
+    // PLAY TIMER (owner-approved 02.12): the tap now starts / stops a session (kind playt); legacy point entries are untouched
+    const ses = q => state.log.filter(e => e.p === q && e.k === 'playt');
     const t0 = Date.now(); b.click(); await wait(2);
-    const mine = plays(p), last = mine[mine.length - 1];
-    ok(p + ': one tap = exactly one play entry, this dog, now', mine.length === n0 + 1 && last.p === p && last.k === 'play' && Math.abs(last.t - t0) < 5000 && last.y === undefined && last.dm === undefined);
-    ok(p + ': nothing written for the other dog', JSON.stringify(plays(other)) === o0 && state.log.filter(e => e.p === other).length === state.log.filter(e => e.p === other).length);
+    const mine = ses(p), last = mine[mine.length - 1];
+    ok(p + ': one tap = one RUNNING play session, this dog, now (no point entry)', mine.length === 1 && last.p === p && last.end == null && Math.abs(last.t - t0) < 5000 && plays(p).length === n0);
+    ok(p + ': nothing written for the other dog', JSON.stringify(plays(other)) === o0 && ses(other).length === 0);
     ok(p + ': no crate / sleep / gravel timer moved, no outing', timers() === T0 && !state.log.some(e => e.k === 'gravel' && e.t > now - MIN));
     $q('#undo').click(); await wait(2);
-    ok(p + ': undo removes it', plays(p).length === n0);
-    b.isConnected ? b.click() : $q('[data-act=qplay]').click(); await wait(2);
-    const id = plays(p)[plays(p).length - 1].id;
+    ok(p + ': undo removes it', ses(p).length === 0 && plays(p).length === n0);
+    $q('[data-act=qplay]').click(); await wait(2); $q('[data-act=qplay]').click(); await wait(2);
+    const id = ses(p)[0].id;
     const tb = $q('#toPlay');
-    ok(p + ': the toast offers "סוג ומשך"', !!tb && tb.textContent === 'סוג ומשך');
+    ok(p + ': stopping saves start and end; the toast offers "סוג ומשך"', !!tb && tb.textContent === 'סוג ומשך' && ses(p)[0].end != null);
     tb.click(); await wait(2);
-    const y = sh.querySelector('[data-y=rope]'), dm = sh.querySelector('[data-dm="15"]');
-    ok(p + ': the sheet offers the PLAY types and minutes (both optional)', !!y && !!dm && sh.querySelectorAll('[data-y]').length === Object.keys(PLAY).length);
-    y.click(); dm.click(); sh.querySelector('#ok').click(); await wait(2);
+    const y = sh.querySelector('[data-y=rope]');
+    ok(p + ': the sheet offers the PLAY types (optional)', !!y && sh.querySelectorAll('[data-y]').length === Object.keys(PLAY).length);
+    y.click(); sh.querySelector('#ok').click(); await wait(2);
     const ed = state.log.find(e => e.id === id);
-    ok(p + ': saved: type rope, 15 minutes, same time and dog', !!ed && ed.y === 'rope' && ed.dm === 15 && ed.p === p && ed.k === 'play');
+    ok(p + ': saved: type rope, same dog, still a session', !!ed && ed.y === 'rope' && ed.p === p && ed.k === 'playt' && ed.end != null);
     ok(p + ': still no timer moved, the old entries byte-identical', timers() === T0 && oldSame());
   }
   // history + summary, per dog
   for(const p of ['kochik', 'kishmish']){
     pet = p; view = 'sum'; render(); await wait(3);
     const rows = [...document.querySelectorAll('.log .r')].map(x => x.textContent.replace(/\s+/g, ' '));
-    ok(p + ': the history shows the play with its type and minutes', rows.some(t => t.includes('משחק') && t.includes('חבל') && t.includes('15 דק׳')));
+    ok(p + ': the history shows the play with its type and minutes', rows.some(t => t.includes('משחק') && t.includes('חבל') && (p === 'kishmish' || t.includes('15 דק׳'))));
     const xs = $q('.xsum.play'), want = p === 'kishmish' ? 2 : 1;
-    ok(p + ': the summary counts plays + minutes: ' + (xs ? xs.textContent.replace(/\s+/g, ' ').trim() : '-'), !!xs && xs.textContent.includes(want === 1 ? 'פעם אחת' : want + ' פעמים') && xs.textContent.includes('15 דק׳'));
+    ok(p + ': the summary counts plays + minutes: ' + (xs ? xs.textContent.replace(/\s+/g, ' ').trim() : '-'), !!xs && xs.textContent.includes(want === 1 ? 'פעם אחת' : want + ' פעמים') && (p === 'kishmish' || xs.textContent.includes('15 דק׳')));
     ok(p + ': no other dog\'s play in this history', !rows.some(t => t.includes('משחק') && t.includes(PETS[p === 'kochik' ? 'kishmish' : 'kochik'].name)));
   }
   ok('the routine\'s typed play logging is untouched (logPlay still writes y)', typeof logPlay === 'function' && /k:'play', t:now, y/.test(logPlay.toString()));

@@ -1239,6 +1239,9 @@ const ITEMS = {
   // sleep or a step of the routine. start = hung, end = taken down; with the door open or closed, she in or out.
   // Nothing reads it but `toyAt` / `crateSetup().toy` (context for later analysis), the list, the export and the summary.
   toy:{dur:true,icon:'paw',lbl:'צעצוע תלוי',live:'צעצוע תלוי',start:'תליתי צעצוע',stop:'הורדתי את הצעצוע',log:'צעצוע תלוי',startQ:'מתי תלית את הצעצוע?'},
+  // PLAY SESSION (owner, 02.12; Kishmish only): the play icon starts / stops a timer. A running session is an entry without `end`.
+  // Old point entries stay `k:'play'` (never running); a session is the separate kind `playt`.
+  playt:{dur:true,icon:'ball',lbl:'משחק',live:'משחק',start:'התחלת משחק',stop:'סיום משחק',log:'משחק',startQ:'מתי התחיל המשחק?'},
   med_am:{icon:'pill',log:'תרופת בוקר'},
   med_pm:{icon:'pill',log:'תרופת ערב'}
 };
@@ -1584,7 +1587,7 @@ const POTTY_CUE = {nap:45*60000, napFor:30*60000, mealPoop:30*60000, mealTry:[10
 // stretch of a crate stay gives one sample — the time from the start of that stretch (going in, the end of a
 // cry, the last thing she was seen doing) to "נרדמה" — filed under the crate she was in. Entries written by
 // "התעוררה" on an estimated sleep are not samples (`a:1`; older ones sit exactly on the old two-minute mark).
-const AWAKE_PT = {food:1, nofood:1, water:1, play:1, swap:1};
+const AWAKE_PT = {food:1, nofood:1, water:1, play:1, playt:1, swap:1};
 // An uncertain camera time (`cam.unc`) — only on an entry whose time CAME from the camera (`cam:` / `cams:` ids). A manual
 // session linked to a wide camera window keeps its own time, so it is never uncertain (fix 26.11: a manual 13:20 stay
 // had been marked `unc` by the link and dropped out of the samples; read this way, entries already saved are right too).
@@ -1737,6 +1740,18 @@ function pushNone(p, t){
 // "Out of the crate means awake" is a fact about the list, not just something done at tap time: a sleep that
 // began inside a crate stay cannot run past that stay's end — whoever logged what, on which phone, in which
 // order. Applied whenever a list is loaded, merged or changed; it changes nothing when already true.
+// PLAY SESSION (owner, 02.12): one running session per dog (two phones started: the earliest stays, like `stopDur`), and a
+// CONFIRMED transition ends it: a crate entry in the list (logged, an answered camera entry, `doorClose`) or a sleep entry
+// she / someone logged or approved (not `a:1`, not an estimate — those are not entries at all). It ends at that entry's
+// time and keeps `endBy` ('crate' | 'sleep') + `endId`. Camera occupancy, estimated or unconfirmed sleep never reach here.
+function enforcePlay(log, p){
+  const open = log.filter(e => e.p === p && e.k === 'playt' && e.end == null).sort((a, b) => a.t - b.t || String(a.id).localeCompare(String(b.id)));
+  for(const x of open.slice(1)) log.splice(log.indexOf(x), 1);
+  const s = open[0]; if(!s) return;
+  let cause = null; const lim = Date.now() + 60000;
+  for(const c of log) if(c.p === p && c.t > s.t && c.t <= lim && !isTU(c) && (c.k === 'crate' || (c.k === 'sleep' && !c.a)) && (!cause || c.t < cause.t)) cause = c;
+  if(cause){ s.end = cause.t; s.endBy = cause.k; if(cause.id) s.endId = cause.id; }
+}
 function enforce(log){
   for(const p of Object.keys(PETS)){
     if(!PETS[p].cycle) continue;
@@ -1747,6 +1762,7 @@ function enforce(log){
       let end = 0; for(const c of stays) if(c.t <= sl.t && sl.t < c.end && c.end > end) end = c.end;   // the longest stay she fell asleep in
       if(end && (sl.end == null || sl.end > end)) sl.end = end;
     }
+    enforcePlay(log, p);
   }
   return log;
 }
@@ -1764,7 +1780,7 @@ const NIGHT_LEARN = {days:14, min:7, cover:.5};   // `learnedNight`: last 14 nig
 // that decides anything (sleep, meals, routine, retry, reminders, planning): a variable for later analysis only.
 const toyIn = (L, t) => L.some(e => e.k === 'toy' && e.t <= t && (e.end == null || e.end > t));
 const toyAt = (p, t, log) => toyIn((log || state.log).filter(e => e.p === p), t);
-const MEANINGFUL = {water:1, food:1, nofood:1, play:1, cry:1, gravel:1, crate:1, pee:1, poop:1, none:1, carrier:1, pen:1};
+const MEANINGFUL = {water:1, food:1, nofood:1, play:1, playt:1, cry:1, gravel:1, crate:1, pee:1, poop:1, none:1, carrier:1, pen:1};
 // crateSetup(p, t, log?) -> {kind, door, cover, toy}. toy: a toy hanging in the crate at t (`toyAt`; context only). kind: the crate she is in at t (`crateAt`), else the last one used
 // before t; door / cover: the latest `cset` at or before t that sets that field, else 'unknown'.
 function crateSetup(p, t, log){
@@ -3864,7 +3880,7 @@ function camExitAfter(since){   // an unrejected camera exit after `since` (as `
 // An arrival AFTER the latest sign wins. Without a new arrival the camera adds no claim here: a crate that simply stays
 // occupied after she was listed out can be the other dog (14 of 30 such gravel timers in 8 days), so the older rules stand
 // (they show the disagreement). Measured 30.11: when she did leave, the crate read empty within 62 s of the tap.
-const HERE_OUTSIDE = {pee:1, poop:1, none:1, play:1, gravel:1, carrier:1, pen:1};   // a meal or water does not say where she was
+const HERE_OUTSIDE = {pee:1, poop:1, none:1, play:1, playt:1, gravel:1, carrier:1, pen:1};   // a meal or water does not say where she was
 function listOutsideAt(p){
   let at = 0; const now = Date.now(), S = V[p] || {};
   for(const k of ['gravel', 'pen', 'carrier']) if(S[k] && S[k].start) at = Math.max(at, S[k].start);
@@ -4074,7 +4090,7 @@ function entriesIn(p, from, to){
 // round begins (the meal put in the crate with her, a cry as the door closes) belongs to the NEW round even if
 // it was tapped a few seconds before "נכנסה לכלוב". Pee, poop and "לא עשתה" happen before she goes in and stay
 // with the round that is ending.
-const WITH_NEW_ROUND = {food:1, nofood:1, play:1, water:1, cry:1, sleep:1, swap:1};
+const WITH_NEW_ROUND = {food:1, nofood:1, play:1, playt:1, water:1, cry:1, sleep:1, swap:1};
 function groupedHTML(p, from, to){
   const rs = roundStarts(p).filter(r => r.t >= from && r.t < to), parts = [], all = entriesIn(p, from, to), min = t => Math.floor(t / 60000);
   // …and the other way round: a pee / poop / "לא עשתה" stamped in the clock minute she goes in — at the crate's own
@@ -4905,7 +4921,7 @@ function camjSleeps(src){
   });
 }
 function camjSleepPlan(L, now, acts, rv){
-  const sl = L.filter(e => e.k === 'sleep').sort(byT), awakeK = e => (OUT_KINDS[e.k] || e.k === 'food' || e.k === 'water' || e.k === 'play' || e.k === 'gravel');
+  const sl = L.filter(e => e.k === 'sleep').sort(byT), awakeK = e => (OUT_KINDS[e.k] || e.k === 'food' || e.k === 'water' || e.k === 'play' || e.k === 'playt' || e.k === 'gravel');
   const iv = (a, b) => [a, b == null ? now : b], ov = (x, y) => Math.max(0, Math.min(x[1], y[1]) - Math.max(x[0], y[0])) > 0 || (y[0] >= x[0] && y[0] <= x[1]);
   const retracted = new Set(CAMJ.ev.filter(e => e.status === 'retracted').map(e => e.event_id));
   // a single mark may be a real short sleep (owner): imported as UNCERTAIN (never teaches timing), with an optional review
@@ -7487,7 +7503,7 @@ function homeHTML(p, parts){
     hmWater(p),
     A.keys.has('pee') ? '' : hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')),
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
-    qPlayOn(p) ? hmPoint(p, 'play', 'משחק', hmBtn('qplay', 'play', 'משחק')) : '',
+    qPlayOn(p) ? hmPlay(p) : '',
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>`, '', 'potty');
   return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${tfixCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.html}</div>${hmCol('h-b', list(rows) + list([gravel, hmCrate(p), hmCry(p)]))}${hmMore(p)}</div>`;
@@ -7915,19 +7931,38 @@ function logPlay(p, y, sure, t){
 // ({p, k:'play', t}, optional y = PLAY type and dm = minutes, set later in the entry's sheet). Never through impliesOut:
 // a play tap starts or stops no crate / sleep timer and is never an outing. The routine's typed play (logPlay) is unchanged.
 const PLAY_DM = [5, 10, 15, 20, 30, 45, 60];
-function quickPlay(p, sure){
-  if(!sure){ const d = recentDouble(p, e => e.k === 'play' && !e.y); if(d){ askAgain(d, ITEMS.play.log, () => quickPlay(p, true)); return; } }
-  const e = { p, k: 'play', t: Date.now() };
-  commit(`${PETS[p].name} · ${ITEMS.play.log}`, () => { state.log.push(e); });
-  const tw = document.getElementById('toastWhere'), id = e.id;
+// PLAY SESSION (owner, 02.12, Kishmish only): the same icon starts and stops a timer (`playt`, a `dur` kind: an entry without
+// `end` is running — one list, nothing else saved). Through `tapDur`, so a second start never opens another session, a stop
+// seconds after the start asks first, and the undo toast works as for every timer. Never through impliesOut: a session
+// starts or stops no crate / sleep timer and is never an outing. On stop the toast offers "סוג ומשך" (the entry's sheet).
+const playRunning = p => ((V[p] || {}).playt || {}).start || 0;
+const playLast = p => Math.max((V[p] || {}).play || 0, ((V[p] || {}).playt || {}).lastEnd || 0);
+function quickPlay(p){
+  const was = playRunning(p);
+  tapDur(p, 'playt');
+  if(!was || playRunning(p)) return;   // started, or a confirmation sheet is open
+  const e = state.log.filter(x => x.p === p && x.k === 'playt' && x.end != null).sort((a, b) => b.end - a.end)[0], id = e && e.id;
+  const tw = document.getElementById('toastWhere');
   if(tw && id){ tw.innerHTML = `<button class="btn" id="toPlay">סוג ומשך</button>`; tw.querySelector('#toPlay').onclick = () => { const i = state.log.findIndex(z => z.id === id); if(i >= 0) openEntrySheet(i); }; }
 }
 function quickPlayLast(p){
-  const last = state.log.filter(e => e.p === p && e.k === 'play' && !isTU(e)).sort((a, b) => a.t - b.t).pop();
-  return last ? `אחרון: ${dayLabel(last.t)} <bdi dir="ltr">${clock(last.t)}</bdi>${PLAY[last.y] ? ' · ' + PLAY[last.y] : ''}${Number.isInteger(last.dm) ? ' · ' + last.dm + ' דק׳' : ''}` : 'עוד לא נרשם';
+  const st = playRunning(p);
+  if(st) return `משחק עכשיו · <b data-since="${st}">${dur(Date.now() - st)}</b> · מ־<bdi dir="ltr">${clock(st)}</bdi>`;
+  const pt = state.log.filter(e => e.p === p && e.k === 'play' && !isTU(e)).sort((a, b) => a.t - b.t).pop();
+  const se = state.log.filter(e => e.p === p && e.k === 'playt' && e.end != null).sort((a, b) => a.end - b.end).pop();
+  if(se && (!pt || se.end >= pt.t)) return `אחרון: ${dayLabel(se.t)} <bdi dir="ltr">${clock(se.t)}–${clock(se.end)}</bdi> · ${words(se.end - se.t)}${PLAY[se.y] ? ' · ' + PLAY[se.y] : ''}`;
+  return pt ? `אחרון: ${dayLabel(pt.t)} <bdi dir="ltr">${clock(pt.t)}</bdi>${PLAY[pt.y] ? ' · ' + PLAY[pt.y] : ''}${Number.isInteger(pt.dm) ? ' · ' + pt.dm + ' דק׳' : ''}` : 'עוד לא נרשם';
+}
+const PLAY_LBL = p => playRunning(p) ? 'סיום משחק' : 'משחק';
+// The calm home's row: its icon is the button; running = a live clock, otherwise how long ago, and today's total.
+function hmPlay(p){
+  const st = playRunning(p), last = playLast(p), now = Date.now();
+  const val = st ? `<span data-since="${st}">${dur(now - st)}</span>` : last ? hmAgo(last) : 'עוד לא נרשם';
+  const det = [st ? `משחק מ־${hmTime(st)}` : ''];
+  return hmRow('play', 'משחק', val, det, hmBtn('qplay', 'play', PLAY_LBL(p)), '', 'play');
 }
 const QPLAY_PETS = ['kishmish'], qPlayOn = p => QPLAY_PETS.includes(p);   // owner 01.12: the one-tap Play button is Kishmish's only (Kochik is almost 17); entries, history and summary are unchanged for both
-const quickPlayRowHTML = p => !qPlayOn(p) ? '' : `<div class="nt-r nt-p"><i>משחק</i><span>${quickPlayLast(p)}</span><button class="btn" data-act="qplay" data-k="play">משחק</button></div>`;
+const quickPlayRowHTML = p => !qPlayOn(p) ? '' : `<div class="nt-r nt-p"><i>משחק</i><span>${quickPlayLast(p)}</span><button class="btn" data-act="qplay" data-k="play">${PLAY_LBL(p)}</button></div>`;
 function quickPlayHTML(p){
   if(!qPlayOn(p)) return '';
   const last = state.log.filter(e => e.p === p && e.k === 'play' && !isTU(e)).sort((a, b) => a.t - b.t).pop();
@@ -8346,7 +8381,7 @@ function sumShift(dir){
   sumAnchor = Math.min(d.getTime(), Date.now());
 }
 function stats(p, from, to){
-  const r = {food:0, pee:0, poop:0, gel:0, none:0, vomit:0, treat:0, sleep:{n:0,ms:0}, cry:{n:0,ms:0}, crate:{n:0,ms:0}, medoff:{n:0,ms:0}, gravel:{n:0,ms:0}, carrier:{n:0,ms:0}, pen:{n:0,ms:0}, away:{n:0,ms:0}, toy:{n:0,ms:0}, meds:0, w:{pee:{}, poop:{}}, q:{}, unsure:{}};
+  const r = {food:0, pee:0, poop:0, gel:0, none:0, vomit:0, treat:0, sleep:{n:0,ms:0}, cry:{n:0,ms:0}, crate:{n:0,ms:0}, medoff:{n:0,ms:0}, gravel:{n:0,ms:0}, carrier:{n:0,ms:0}, pen:{n:0,ms:0}, away:{n:0,ms:0}, toy:{n:0,ms:0}, playt:{n:0,ms:0}, meds:0, w:{pee:{}, poop:{}}, q:{}, unsure:{}};
   const add = (k, a, b) => { const ov = Math.min(b,to) - Math.max(a,from); if(ov > 0){ r[k].ms += ov; r[k].n++; } };
   for(const e of state.log){
     if(e.p !== p) continue;
@@ -8584,7 +8619,9 @@ function renderSummary(){
       ${multi && days > 1 && st[k].ms ? `<small>ממוצע ${words(st[k].ms/days)} ליום</small>` : ''}</button>`).join('') + `</div>`;
   if(!F) h += ['carrier', 'pen', 'toy'].filter(k => st[k].n).map(k => `<div class="card slim xsum ${k}"><span><b>${ITEMS[k].lbl}: ${words(st[k].ms)}</b><small>${st[k].n === 1 ? 'פעם אחת' : st[k].n + ' פעמים'}${multi && days > 1 ? ` · ממוצע ${words(st[k].ms / days)} ליום` : ''}</small></span>${ico(iconOf(k), 's')}</div>`).join('');   // v3: only when there was any
   if(!F){ const pl = state.log.filter(e => e.p === pet && e.k === 'play' && !isTU(e) && e.t >= from && e.t < to), pm = pl.reduce((a, e) => a + (Number.isInteger(e.dm) ? e.dm : 0), 0);   // logic 22
-    if(pl.length) h += `<div class="card slim xsum play"><span><b>משחק: ${pl.length === 1 ? 'פעם אחת' : pl.length + ' פעמים'}</b>${pm ? `<small>סך הכול ${pm} דק׳ (מהרישומים עם משך)</small>` : ''}</span></div>`; }
+    const ses = state.log.filter(e => e.p === pet && e.k === 'playt' && (e.end == null ? Date.now() : e.end) > from && e.t < to).sort((a, b) => a.t - b.t), cnt = pl.length + ses.length;   // play sessions (02.12)
+    const iv = sumMode === 'day' && ses.length ? ses.map(e => `<bdi dir="ltr">${clock(e.t)}–${e.end == null ? 'עכשיו' : clock(e.end)}</bdi>`).join(' · ') : '';
+    if(cnt) h += `<div class="card slim xsum play"><span><b>משחק: ${cnt === 1 ? 'פעם אחת' : cnt + ' פעמים'}</b>${pm ? `<small>סך הכול ${pm} דק׳ (מהרישומים עם משך)</small>` : ''}${ses.length ? `<small>מפגשים עם שעון: ${ses.length} · סך הכול ${words(st.playt.ms)}${multi && days > 1 ? ` · ממוצע ${words(st.playt.ms / days)} ליום` : ''}</small>` : ''}${iv ? `<small>${iv}</small>` : ''}</span></div>`; }
   if(!F) h += groomSumHTML(pet, from, to);
   if(P.meds && !F){
     const m = V[pet].meds[dayKey(from)] || {};
@@ -9625,6 +9662,7 @@ function openEntrySheet(i){
          (e.k === 'treat' ? `<label class="field" style="margin-top:12px">מה זה היה? <input type="text" id="nmIn" maxlength="40" value="${esc(e.n)}" placeholder="לא חובה" autocomplete="off"></label>` : '') +
          (hasType(e.p, e.k) ? `<div class="sub" style="margin:14px 0 8px">${KIND_Q[e.k]}</div><div class="chips">${Object.keys(kindsOf(e.p, e.k)).map(q => `<button data-q="${q}" class="${e.q===q?'sel':''}">${kindsOf(e.p, e.k)[q]}</button>`).join('')}</div>` : '')
        : (it.dur ? `<label class="field">התחלה ${timeField("aIn", clock(e.t))}</label><label class="field">סיום&nbsp; ${timeField("bIn", clock(e.end))}</label>` : '') +
+         (e.k === 'playt' ? `<div class="sub" style="margin:14px 0 8px">איזה משחק? (לא חובה)</div><div class="chips">${Object.keys(PLAY).map(y => `<button data-y="${y}" class="${e.y===y?'sel':''}">${PLAY[y]}</button>`).join('')}</div>` + (e.endBy ? `<div class="sub" style="margin:10px 0">המשחק נסגר אוטומטית ${e.endBy === 'crate' ? 'עם הכניסה לכלוב' : 'עם הרישום של שינה'}.</div>` : '') : '') +
          (isCrateE && camjNote(e, true) ? `<div class="sub" style="margin:10px 0">${camjNote(e, true).replace(/^ · /, '')}</div>` : '') +
          (isCrateE ? `<div class="sub" style="margin:12px 0 8px">איזה כלוב?</div><div class="chips">${Object.keys(CRATES).map(x => `<button data-c="${x}" class="${crateKind(e)===x?'sel':''}">${CRATES[x]}</button>`).join('')}</div>` : '') +
          (prevStay ? `<div class="sub" style="margin:10px 0">היא לא באמת יצאה בין שתי השהיות (אכלה בכלוב, או רק עברה כלוב)?</div><div class="chips"><button id="join">המשך של השהייה הקודמת</button></div>` : '') +
@@ -9638,8 +9676,8 @@ function openEntrySheet(i){
         const ta = on(a, e.t), tb = on(b, e.end);
         if(tb <= ta || tb > Date.now() + 60000){ sh.querySelector('#bIn').classList.add('bad'); return; }
         close();
-        if(ta === e.t && tb === e.end && ck === ck0) return;
-        commit(`${name} · ${it.log} עודכן`, () => { const x = find(); if(x){ x.t = ta; x.end = tb; if(ck !== ck0) x.c = ck; } });
+        if(ta === e.t && tb === e.end && ck === ck0 && py === e.y) return;
+        commit(`${name} · ${it.log} עודכן`, () => { const x = find(); if(x){ x.t = ta; x.end = tb; if(ck !== ck0) x.c = ck; if(x.k === 'playt'){ if(py) x.y = py; else delete x.y; if(tb !== e.end) delete x.endBy, delete x.endId; } } });
         return;
       }
       if(!pt){ close(); return; }
