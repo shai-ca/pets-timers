@@ -35,7 +35,7 @@ function strHash(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (h * 31 + 
     ok('…each field from its own latest cset', canon(crateSetup('kishmish', at(2, 10) + 25*MIN)) === canon({kind:'mesh', door:'open', cover:'covered', toy:false}) && canon(crateSetup('kishmish', at(2, 10) + 40*MIN)) === canon({kind:'mesh', door:'closed', cover:'covered', toy:false}));
     ok('…out of the crate: the last crate used', crateSetup('kishmish', at(2, 12)).kind === 'mesh');
     ok('a cset row reads "הגדרות כלוב: דלת פתוחה"', $q('.uni') ? true : true) ;
-    ok('cset label', csetLbl({k:'cset', door:'open', cover:'uncovered'}) === 'הגדרות כלוב: דלת פתוחה · בלי כיסוי');
+    ok('cset label (Logic 36: a manual crate-door value is never shown)', csetLbl({k:'cset', door:'open', cover:'uncovered'}) === 'הגדרות כלוב: בלי כיסוי' && !csetLbl({k:'cset', door:'closed'}).includes('דלת'));
     // ---- episodes
     const sl = (a, b, x) => ({ ...K0, k:'sleep', t: a, end: b, ...(x || {}) });
     seed([sl(at(3, 10), at(3, 11)), sl(at(3, 11) + 5*MIN, at(3, 12))]);
@@ -109,7 +109,7 @@ function strHash(s){ let h = 0; for(let i = 0; i < s.length; i++) h = (h * 31 + 
     ok('norm keeps cset / carrier / pen / away and drops an unknown kind; idempotent', nk.log.length === 4 && canon(norm(clone(nk))) === canon(nk));
     seed(kinds);
     const txt = $q('.uni').textContent;
-    ok('rows in the list: setup, carrier, pen, away', txt.includes('הגדרות כלוב: דלת פתוחה · בלי כיסוי') && txt.includes('טיול במנשא') && txt.includes('בגדר') && txt.includes('לא בחדר · רגועה'));
+    ok('rows in the list: setup, carrier, pen, away', txt.includes('הגדרות כלוב: בלי כיסוי') && !txt.includes('דלת פתוחה') && txt.includes('טיול במנשא') && txt.includes('בגדר') && txt.includes('לא בחדר · רגועה'));
     ok('…and in the text export', logText('kishmish', day(0), now + 1).includes('לא בחדר · רגועה') && logText('kishmish', day(0), now + 1).includes('הגדרות כלוב'));
     ok('…and the summary renders', (() => { view = 'sum'; render(); const ok1 = !!$q('.tile'); view = 'now'; render(); return ok1; })());
     seed([{ ...K0, k:'pee', t: now - 50*MIN, w:'gravel' }, { ...K0, k:'crate', t: now - 40*MIN }, { ...K0, k:'sleep', t: now - 30*MIN }]);
