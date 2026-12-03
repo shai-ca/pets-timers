@@ -3999,8 +3999,8 @@ function jLeft(p, loc, t, now = Date.now()){
 // LOGIC 32 (CAMERA 02.12): the crate door as the camera sees it — one quiet experimental line, display only (the door
 // questions, sessions, visits and sleep never read it). UNKNOWN now: the last confident reading with its own time.
 const DOOR_WORD = {open: 'פתוחה', closed: 'סגורה'}, DOOR_KEEP = 12*3600000;
-// owner 03.12 (binding): the door is said ONCE, in the crate row, in three words — "דלת פתוחה" / "דלת סגורה" / "מצב הדלת לא
-// ידוע" — from the model only; its camera, time and confidence are in the row's details (`camDoorDet`)
+// owner 03.12 (binding): the door is said ONCE, in the crate row — "דלת פתוחה" / "דלת סגורה" / "דלת: לא ידוע" —
+// from the model only; its camera, time and confidence are in the row's details (`camDoorDet`)
 function camDoorDet(p, now = Date.now()){
   const r = p === CAMJ_P ? doorRead(p, 'crate_door', now) : null; if(!r || r.kind !== 'observed') return '';
   return `${r.cam.toUpperCase()} · <bdi dir="ltr">${clock(r.t)}</bdi>${typeof r.conf === 'number' ? ` · ביטחון ${Math.round(r.conf * 100)}%` : ''}${r.held ? ' · הקריאה הוודאית האחרונה' : ''} · זיהוי מודל`;
@@ -8003,7 +8003,7 @@ function durRead(pet, k){
       big = `<div class="big txt">${words(d.lastEnd-d.lastStart)}</div>`;
       sub = `לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>`;
     } else { lbl = it.lbl; big = `<div class="big none">–</div>`; sub = 'עוד לא נרשם'; }
-  if(k === 'crate'){ const dl = camDoorLine(pet), dd = camDoorDet(pet); if(dl) sub = (sub ? sub + '<br>' : '') + dl + (dd ? `<span class="pfx"> · ${dd}</span>` : ''); }   // LOGIC 32: the camera's door, one quiet line
+  if(k === 'crate'){ const dl = camDoorLine(pet), dd = camDoorDet(pet); if(dl) sub = (sub ? sub + '<br>' : '') + dl + (dd ? (V2 ? `<span class="pfx"> · ${dd}</span>` : ` <details class="fold pfo"><summary>פרטים</summary>${dd}</details>`) : ''); }   // LOGIC 32: the camera's door, one quiet line; its camera / time / confidence only in details (old design too)
   return { lbl, big, sub, kind, gap };
 }
 function renderView(){
