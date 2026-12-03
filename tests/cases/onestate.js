@@ -20,12 +20,12 @@
       let cs = currentState(p);
       ok(tag + '1. pending entry + a later fresh negative: unknown, the camera against itself (no journal side)', cs.state === 'unknown' && cs.conflicts.length === 2 && cs.conflicts.every(c => c.src === 'camera') && !cs.occ);
       const lines = [top(), gda(), camjConflict(), actualText(cs)];
-      ok(tag + '1. every line says the same: "לא ברור", nobody says "רואה אותה בכלוב"', lines.every(x => !/רואה אותה בכלוב מ|נראית בכלוב/.test(x)) && top().includes('לא ברור') && gda().includes('לא ברור') && camjConflict().includes('לא ברור'));
+      ok(tag + '1. every line says the same: "לא ברור", nobody says "רואה אותה בכלוב"', lines.every(x => !/רואה אותה בכלוב מ|נראית בכלוב|כנראה בכלוב/.test(x)) && top().includes('לא ברור') && gda().includes('לא ברור') && camjConflict().includes('לא ברור'));
       camSet([E('e1', 'crate_entry', now - 5*MIN)], 'positive');
       cs = currentState(p);
-      ok(tag + '1. + a fresh positive: in the crate (camera, unconfirmed) on every line', cs.state === 'in_crate' && cs.fresh && top().includes('נראית בכלוב') && gda().includes('נראית בכלוב') && camjConflict().includes('המצלמה רואה אותה בכלוב'));
+      ok(tag + '1. + a fresh positive: in the crate (camera, unconfirmed) on every line', cs.state === 'in_crate' && cs.fresh && top().includes('כנראה בכלוב') && gda().includes('כנראה בכלוב') && camjConflict().includes('המצלמה רואה אותה בכלוב'));
       camSet(null, null); camSet([E('e1', 'crate_entry', now - 7*MIN)], 'uncertain');
-      ok(tag + '1. an entry 7 min ago + only an uncertain reading (IR = no evidence): "זיהתה כניסה … עכשיו לא ברור" everywhere', currentState(p).state === 'in_crate' && !currentState(p).fresh && top().includes('עכשיו לא ברור') && camjConflict().includes('עכשיו לא ברור'));
+      ok(tag + '1. an entry 7 min ago + only an uncertain reading (IR = no evidence): "זיהתה כניסה … עכשיו לא ברור" everywhere', currentState(p).state === 'in_crate' && !currentState(p).fresh && top().includes('אולי בכלוב · כניסה ב־') && camjConflict().includes('עכשיו לא ברור'));
       // the camera session's 18:55 case: a NEGATIVE published after the entry but captured BEFORE it cannot contradict it;
       // an older capture written later (two interleaved publishers) never replaces a newer one
       camSet(null, null); camSet([E('e2', 'crate_entry', now - 3*MIN)], 'negative', 3*MIN + 30000);

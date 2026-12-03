@@ -90,7 +90,7 @@
     ok('…changed to "שתתה, לא אכלה": the food entry removed, decision drinking, history kept', !byId('cam:sug:sug_f') && dec('sug:sug_f') === 'drinking' && camjDec('sug:sug_f').prev[0].d === 'confirmed');
     camjSetAnswer('sug:sug_f', 'ok'); await wait(3); camjSetAnswer('sug:sug_f', 'ok'); await wait(3);
     ok('…back to אישור: exactly one food entry', state.log.filter(e => e.id === 'cam:sug:sug_f').length === 1);
-    $q('.pend-fold [data-camss=ok]').click(); await wait(3);
+    camjReview(); await wait(3); $q('.cam-sheet [data-camss=ok]').click(); await wait(3); close();
     ok('sleep suggestion confirmed: a sleep entry', !!byId('cam:sug:sug_z'));
     camjSetAnswer('sug:sug_z', 'unsure'); await wait(3);
     ok('…changed to "לא בטוחה": the sleep entry removed, back to nothing (no estimate either)', !byId('cam:sug:sug_z') && dec('sug:sug_z') === 'unsure' && !V.kishmish.spans.some(x => x.cam === 'sug:sug_z'));

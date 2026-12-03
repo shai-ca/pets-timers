@@ -29,7 +29,7 @@
   for(const k of ['pee', 'poop', 'food']){
     const row = H().querySelector(`.h-row[data-row=${k}]`), alerted = alerts(P).some(a => a.k === k);
     ok(`${k}, unrecorded hours: ${alerted ? 'the alert says it, and no row repeats it' : 'the row is a last-recorded time with the doubt, no running clock'}`,
-      alerted ? !row : cardUnc[k] ? !!row.querySelector('.unkc') && !row.querySelector('.h-v [data-words], .h-v [data-since]') && plain(row).includes('לפי הרישום האחרון') : !!row);
+      alerted ? !row : cardUnc[k] ? !!row.querySelector('.unkc') && !row.querySelector('.h-v [data-words], .h-v [data-since]') && !!row.querySelector('details .unkc') && !plain(row).includes('לפי הרישום האחרון') : !!row);
   }
   ok('water since unrecorded hours is marked', plain(H().querySelector('.h-row[data-row=water]')).includes('לא תועד מאז'));
   // unknown time: a range
@@ -59,7 +59,7 @@
   base([...urgent, ['food', 270, null, { m:'meal' }], ['nofood', 10]]); parity('offered and refused');
   base([...normal.slice(0, 3), ['gravel', 6, 3], ['none', 3], ['food', 80, null, { m:'meal' }]]); parity('a retry');
   base([...normal, ['crate', 35, null, { c:'mesh' }], ['sleep', 28]]); parity('asleep in the crate');
-  ok('asleep: the wake-by is said once', (() => { const wb = wakeBy(P); return !wb || plain(H()).split(clock(wb.t)).length === 2; })());
+  ok('asleep: the wake-by is said at most once, and only in the sleep row\'s details (owner 03.12: asleep = "נותנים לה לישון")', (() => { const wb = wakeBy(P); return !wb || (plain(H()).split(clock(wb.t)).length <= 2 && !(H().querySelector('.h-next') || {textContent:''}).textContent.includes(clock(wb.t))); })());
   ok('asleep: "did not fall asleep" is one tap', vis(H().querySelector('[data-act=notasleep]')) && !!H().querySelector('.h-row[data-row=crate] [data-act=play][data-k=kong]'));
   // being in the crate is not sleep (owner, 30.11)
   { const hist = []; for(let d = 1; d <= 6; d++) hist.push(['crate', d*1440 + 60, d*1440 - 60, { c:'mesh' }], ['sleep', d*1440 + 52, d*1440 - 50]);

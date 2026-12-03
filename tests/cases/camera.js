@@ -54,7 +54,7 @@
     // off by default
     ok('off by default: no setting, no card', !camBase() && !card());
     await camPoll(); ok('off: no request at all', calls.length === 0);
-    ok('the quiet switch at the bottom, beside the design switch', !!$q('#dsw [data-cam=set]') && $q('#dsw [data-cam=set]').textContent.includes('מצלמה (ניסיוני) · במכשיר הזה'));
+    ok('the quiet switch at the bottom, beside the design switch', !!$q('#dsw [data-cam=set]') && $q('#dsw [data-cam=set]').textContent.includes('הגדרות מצלמה'));
     // switching on from the sheet
     $q('#dsw [data-cam=set]').click();
     ok('the switch sheet suggests the Mac address', bg.classList.contains('show') && sh.querySelector('#camIn').value === BASE);

@@ -357,7 +357,7 @@ async function obskSuite(tag, FX){
   const now = Date.now(), A = at(c1, now - 6*MIN), src1 = 'data:image/jpeg;base64,' + c1.image;
   await send(A);
   ok(D + 'her latest observation picture is on her card', imgs().includes(src1));
-  ok(D + '…"last seen" with its place, camera and its own capture time', txt().includes('נצפתה לאחרונה בכלוב · CAM1') && txt().includes(clock(now - 6*MIN)));
+  ok(D + '…her photo with its place and its own capture time (owner 03.12: no camera id)', txt().includes('תמונה אחרונה שלה · בכלוב') && txt().includes(clock(now - 6*MIN)));
   ok(D + '…shown in its own proportions', [...document.querySelectorAll('.cam-th')].some(e => /640\s*\/\s*508/.test(e.style.aspectRatio)));
   ok(D + 'separate stores: no location record, no event picture, from the picture', LREC.rec === null && !Object.keys(EVC.doc).length && OBSK.doc && OBSK.doc.cam === 'cam1');
   const p2 = byLabel('cam2_pen_moving'), src2 = 'data:image/jpeg;base64,' + p2.image;
@@ -380,7 +380,7 @@ async function obskSuite(tag, FX){
   const ir = byLabel('cam1_crate_ir_night'); await send(at(ir, now - 3*MIN));
   ok(D + 'IR: a night picture', imgs().includes('data:image/jpeg;base64,' + ir.image) && txt().includes('תמונת לילה'));
   const g3 = byLabel('cam3_direct_validated_FUTURE'); await send(at(g3, now - MIN));
-  ok(D + 'CAM 3 with a validated direct identity: on the gravel, CAM3', imgs().includes('data:image/jpeg;base64,' + g3.image) && txt().includes('נצפתה לאחרונה בחצץ · CAM3'));
+  ok(D + 'CAM 3 with a validated direct identity: on the gravel, CAM3', imgs().includes('data:image/jpeg;base64,' + g3.image) && txt().includes('תמונה אחרונה שלה · בחצץ'));
   ok(D + 'never "now": the caption says last seen', !/עכשיו (בכלוב|בחצץ|בגדר)/.test(txt()));
   // the enlarged view
   const el = $q('[data-cams="open"]'); if(el){ el.click(); await wait(2); }
@@ -407,7 +407,7 @@ async function obskSuite(tag, FX){
   ok(D + 'her screen: her observation picture with time + camera, never Kochik\'s event picture', imgs().includes(src1) && !imgs().includes(srcK) && txt().includes('CAM1') && txt().includes(clock(n3 - 4*MIN)));
   pet = 'kochik'; render(); await pause(40); await wait(3);
   ok(D + 'Kochik\'s screen: Kochik\'s own potty-event picture, never her observation picture', imgs().includes(srcK) && !imgs().includes(src1) && [...document.querySelectorAll('.evid')].every(e => e.dataset.evdog === 'kochik'));
-  ok(D + '…and no observation caption of hers', !txt().includes('נצפתה לאחרונה בכלוב · CAM1'));
+  ok(D + '…and no observation caption of hers', !txt().includes('תמונה אחרונה שלה'));
   pet = 'kishmish'; render(); await wait(3);
   obskStop(); OBSK.doc = null; OBSK.denied = false; evcStop(); EVC.doc = {}; fb = null;
 }
@@ -806,8 +806,8 @@ async function pendSuite(){
         await give('suggestions', sgDoc([SG('sug_e1', 'eating_suggestion', T - 20*MIN), SG('sug_s1', 'sleep_suggestion', T - 90*MIN, { end: T - 40*MIN, lo2: T - 41*MIN, hi2: T - 39*MIN }), PVI('kishmish', T - 50*MIN, T - 49*MIN)])); set();
         ok(D + 'one section, collapsed, with the right count', !!sec() && !sec().open && $n('details.pend-fold') === 1);
         const units = sec() ? sec().querySelectorAll('.camjt, .pvq, .tfix').length : 0, m = sec() && /ממתין לאימות · (\d+)/.exec(sec().querySelector('summary').textContent);
-        ok(D + 'count = the questions inside (crate, food, sleep, visit, time correction): ' + units, !!m && +m[1] === units && units >= 4);
-        ok(D + 'every kind is inside it', ['[data-camans]', '[data-camf]', '[data-camss]', '[data-pv]'].every(s => !!sec().querySelector(s)));
+        ok(D + 'count = the questions inside (crate, food, visit, time correction; no routine sleep question, owner 03.12): ' + units, !!m && +m[1] === units && units >= 3);
+        ok(D + 'every kind is inside it, the sleep suggestion is not asked on the screen', ['[data-camans]', '[data-camf]', '[data-pv]'].every(s => !!sec().querySelector(s)) && !document.querySelector('#side [data-camss], #main [data-camss], .h [data-camss]'));
         ok(D + 'no question control anywhere outside it', [...document.querySelectorAll(QSEL)].every(b => !!b.closest('.pend-fold')));
       }
       ok(D + 'the section is closed and its questions not rendered', !sec().open && !sec().querySelector('.pendb').checkVisibility());
@@ -1033,7 +1033,7 @@ async function obs1549Suite(tag){
   // she went back: a fresh obs picture in the crate AFTER the pee is current
   scene({ obsk: OBSK0({ capture_ts: T - 20000, published_at: T - 15000 }) }); await wait(2);
   { const sh = camsShown(), w = txt(camsSnapWhen(sh, Date.now())), dl = dogLoc(p);
-    ok(tag + 'fresh obs in the crate after the pee: her photo, current, and the location follows it ' + w + ' ' + JSON.stringify({ s: dl.status, l: dl.loc, b: dl.basis }), sh.obsk && w.includes('תמונה אחרונה שלה · נצפתה לאחרונה בכלוב') && !/מלפני|לא עדכנית/.test(w) && dl.status === 'seen' && dl.loc === 'crate' && dl.basis !== 'journal'); }
+    ok(tag + 'fresh obs in the crate after the pee: her photo, current, and the location follows it ' + w + ' ' + JSON.stringify({ s: dl.status, l: dl.loc, b: dl.basis }), sh.obsk && w.includes('תמונה אחרונה שלה · בכלוב') && !/מלפני|לא עדכנית/.test(w) && dl.status === 'seen' && dl.loc === 'crate' && dl.basis !== 'journal'); }
   // the stale crate_presence would have said "in the crate" without her pee
   scene({ log: LOG.filter(e => e.k !== 'pee').map(e => e.k === 'sleep' ? { ...e, end: T - 115*MIN } : e) }); await wait(2);
   ok(tag + 'control: without the pee the open crate interval is "now" (guard is what cuts it)', !!camCrateNow(p));

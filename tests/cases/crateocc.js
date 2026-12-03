@@ -31,7 +31,7 @@
     ok('…camCrateNow is not switched off by the running sleep', !!camCrateNow(p) && camCrateNow(p).since === ENTRY);
     if(!isNight()){
       const t = crateText();
-      ok('…the crate row says "probably in the crate" at the camera\'s detected entry, not confirmed: ' + t.replace(/\s+/g, ' ').slice(0, 160), /כנראה בכלוב/.test(t) && /כניסה שזוהתה/.test(t) && t.includes(clock(ENTRY)) && /לא אושר/.test(t));
+      ok('…the crate row says "probably in the crate" at the camera\'s detected entry, not confirmed: ' + t.replace(/\s+/g, ' ').slice(0, 160), /כנראה בכלוב/.test(t) && t.includes(clock(ENTRY)) && /לא אושר/.test(t));
       ok('…and no longer "exited 7 hours ago" as the answer (the list\'s last exit only as a note)', !/^\s*כלוב\s*יצאה/.test(t) && (!$q('.h-row[data-row=crate]') || !/יצאה לפני/.test(($q('.h-row[data-row=crate] .h-v') || {}).textContent || '')));
     }
     ok('…nothing written', JSON.stringify(state.log) === n0);

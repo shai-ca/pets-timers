@@ -27,6 +27,9 @@
     reset(); seed([{ ...K0, k:'gravel', t: at(10, 40), end: at(10, 45) }, { ...K0, k:'pee', t: at(10, 41), w:'gravel', g: 3 }]); render(); await wait(2);
     ok('time to pee only from the outing\'s clock (not the typed minutes)', row().includes('פיפי תוך דקה'));
     { const s = usual(); render(); ok('statistics and forecasts unchanged by the line', usual() === s); }
+    // owner 02.12 / 03.12: a confirmed gravel pee with no outing timer, newer than the last outing, IS the last gravel activity
+    reset(); seed([{ ...K0, k:'gravel', t: at(6, 0), end: at(6, 5) }, { ...K0, k:'pee', t: at(6, 2), w:'gravel' }, { ...K0, k:'pee', t: at(10, 50), w:'gravel' }]); render(); await wait(2);
+    ok('a gravel pee with no outing: "ניסיון אחרון: פיפי · 10:50", no invented duration, not the 06:00 outing', row().includes('ניסיון אחרון: פיפי · ' + clock(at(10, 50))) && !row().includes('תוך') && !row().includes(clock(at(6, 0))));
     done();
   } catch(e){ crashed(e); }
 })();

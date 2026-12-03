@@ -30,7 +30,7 @@
   ok('incident (no sleep field published): no camera-sleep line at all', !document.querySelector('.camsl'));
   { scene({ sleep: { state: 'unknown', basis: 'camera_unconfirmed', scored_at: Date.now() - 30000 } });
     const sl = document.querySelector('.camsl'), tx = sl ? sl.textContent.replace(/\s+/g, ' ').trim() : '';
-    ok('the sleep field present but unknown: the line appears, its subject named (' + tx + ')', tx.startsWith('שינה לפי המצלמה: לא ידוע'));
+    ok('the sleep field present but unknown: no sleep line (owner 03.12) (' + tx + ')', !document.querySelector('.camsl'));
     for(const [name, re] of BAD){ const hit = text().match(new RegExp('.{0,90}(?:' + re.source + ').{0,90}')); ok('with the sleep line, the rest of the screen: not ' + name + (hit ? ' >>' + hit[0] + '<<' : ''), !hit); }
     cs = scene(); }
   const all = text();
