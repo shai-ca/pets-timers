@@ -99,6 +99,23 @@ def select_cases(cases, smoke=False, area=None):
         return [c for c in cases if in_globs(c, a['areas'][area])]
     return list(cases)
 
+SNAP_RE = re.compile(r'^ptt-[0-9a-f]{16}(\.tmp\d+)?$')   # snapshot dirs only (never ptt-prof-*, the per-page profiles)
+SNAP_MAX_AGE = 6 * 3600; SNAP_KEEP = 3   # CAMERA 03.12: 266 leaked snapshots, ~149 GB — they were never removed
+def stale_snaps(tmpdir, keep, now=None, max_age=SNAP_MAX_AGE, keep_n=SNAP_KEEP):
+    """Snapshot dirs safe to delete: not `keep` (this run's), not among the newest keep_n, and not used for max_age.
+    A run touches its snapshot when it starts, so one another run is using is never older than max_age (a run is ~20 min)."""
+    now = time.time() if now is None else now; out = []
+    try: names = [n for n in os.listdir(tmpdir) if SNAP_RE.match(n) and n != keep]
+    except OSError: return []
+    ds = []
+    for n in names:
+        p = os.path.join(tmpdir, n)
+        try: ds.append((os.path.getmtime(p), p))
+        except OSError: pass
+    tmp = [(m, p) for m, p in ds if '.tmp' in os.path.basename(p)]   # half-built copies: never among the kept
+    full = sorted([x for x in ds if x not in tmp], reverse=True)
+    return [p for m, p in tmp if now - m > max_age] + [p for i, (m, p) in enumerate(full) if i >= keep_n and now - m > max_age]
+
 def snapshot_hash():
     h = hashlib.sha256()
     for rel in SRC:
@@ -139,6 +156,9 @@ def main():
         try: os.rename(tmp, snap)
         except OSError: shutil.rmtree(tmp, ignore_errors=True)   # another run made it first: identical content
     if snapshot_hash_dir(snap) != hsh: print('snapshot mismatch'); return 2
+    try: os.utime(snap)   # "in use": retention never removes a snapshot a run has just started on
+    except OSError: pass
+    for p in stale_snaps(tempfile.gettempdir(), os.path.basename(snap)): shutil.rmtree(p, ignore_errors=True)
     # build once per clock
     for clk in clocks:
         out = os.path.join(snap, 'tests', 'out-' + clk.replace(':', ''))
