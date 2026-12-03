@@ -20,7 +20,7 @@
       seed(base); camSet([E('a1', 'crate_entry', now - 50*MIN), E('a1x', 'crate_exit', now - 45*MIN), E('a2', 'crate_entry', now - 25*MIN), E('a2x', 'crate_exit', now - 20*MIN)]);
       let R = rv();
       ok(tag + 'near miss: two visits 20 min apart = two questions', R.eps.length === 2 && R.eps.every(q => q.n === 1) && R.eps[0].head.event_id === 'a2');
-      ok(tag + 'the question is in the folded pending section only (one set of answers on screen)', $n('.pend-fold [data-camans="closed"]') === 1 && !$q('#sec-crate [data-k=crate]').closest('.card').querySelector('[data-camans]'));
+      ok(tag + 'the question is in the folded pending section only (one set of answers on screen)', $n('.pend-fold [data-camans="in"]') === 1 && !$q('#sec-crate [data-k=crate]').closest('.card').querySelector('[data-camans]'));
       camjSetAnswer('a2', 'open');
       ok(tag + 'answering the newer one decides only it', dec('a2') && dec('a2').d === 'visit' && !dec('a1') && rv().eps.length === 1 && rv().eps[0].head.event_id === 'a1');
       // a SHORT real exit still separates (3 min) — the rule is the evidence, not the gap
@@ -32,7 +32,7 @@
       ok(tag + 'three entries with no exit between: one episode of 3', R.eps.length === 1 && R.eps[0].n === 3 && R.eps[0].head.event_id === 'c1' && R.eps[0].to === now - 10*MIN);
       ok(tag + 'the question names the episode: "הייתה בכלוב 40–10" + "3 זיהויים"', $q('.pend-fold').textContent.includes(`${clock(now - 40*MIN)}–${clock(now - 10*MIN)}`) && $q('.pend-fold').textContent.includes('3 זיהויים'));
       const n0 = state.log.length;
-      $q('.pend-fold [data-camans="closed"]').click(); await wait();
+      camjAnsBy($q('.pend-fold [data-camans="in"]'), 'closed'); await wait();
       const ses = state.log.filter(e => e.k === 'crate' && /^cam:/.test(e.id || ''));
       ok(tag + '"הייתה, דלת סגורה": a decision per event id, ONE session from the first entry to the episode\'s exit', ['c1', 'c2', 'c3'].every(i => dec(i) && dec(i).d === 'approved') && dec('c2').ep === 'c1' && !dec('c1').ep
         && ses.length === 1 && ses[0].id === 'cam:c1' && ses[0].t === now - 40*MIN && ses[0].end === now - 10*MIN && state.log.length === n0 + 1);
@@ -50,9 +50,9 @@
       ok(tag + 'the visible queue is capped at ' + CAMJ_QMAX + ': the three newest episodes', R.eps.length === 3 && R.eps.map(q => q.head.event_id).join() === 'q5,q4,q3');
       ok(tag + 'retired: 3 beyond the cap, 1 old, 1 explained (m2: m1 of the same stay was answered)', R.retired.filter(q => q.why === 'more').length === 3 && R.retired.some(q => q.why === 'old' && q.head.event_id === 'o1') && R.retired.some(q => q.why === 'explained' && q.head.event_id === 'm2'));
       ok(tag + 'retired items stay UNRESOLVED: no decision of any kind was written for them', ['q0', 'q1', 'q2', 'o1', 'm2'].every(i => !dec(i)) && Object.keys(CAMJ.fbLocal).join() === 'm1');
-      ok(tag + 'the top card: one question + "עוד 2 לאישור"', $n('.pend-fold [data-camans="closed"]') === 1 && $q('.pend-fold').textContent.includes('עוד 2 לאישור'));
+      ok(tag + 'the top card: one question + "עוד 2 לאישור"', $n('.pend-fold [data-camans="in"]') === 1 && $q('.pend-fold').textContent.includes('עוד 2 לאישור'));
       camjReview();
-      ok(tag + 'the review: 3 to answer, the retired ones folded under "לא נשאלו (בלי תשובה)", still answerable', $n('.cam-sheet .cjr [data-camans="closed"]') >= 8 && $q('.cam-sheet details[data-cjd="ret"] summary').textContent.includes('(5)') && $q('.cam-sheet details[data-cjd="ret"]').textContent.includes('לא נספר'));
+      ok(tag + 'the review: 3 to answer, the retired ones folded under "לא נשאלו (בלי תשובה)", still answerable', $n('.cam-sheet .cjr [data-camans="in"]') >= 8 && $q('.cam-sheet details[data-cjd="ret"] summary').textContent.includes('(5)') && $q('.cam-sheet details[data-cjd="ret"]').textContent.includes('לא נספר'));
       close();
       ok(tag + 'nothing in the journal from showing / retiring', !state.log.some(e => /^cam:/.test(e.id || '')));
       // the door: an old "door closed" setting no longer makes every later visit a session question — her later "door open" answer ends it

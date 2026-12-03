@@ -17,11 +17,11 @@
     await fresh(() => [{ ...K0, k:'pee', t: T - 2*HOUR, w:'gravel' }]);
     await send([E('ce_1', 'crate_entry', T - 30*MIN)]);
     { const q = $q('.pend-fold .camjt');
-      ok('card: exactly the four answers, in order', !!q && [...q.querySelectorAll('[data-camans]')].map(b => b.textContent).join('|') === 'הייתה, דלת סגורה|הייתה, דלת פתוחה|לא הייתה בכלוב|לא זוכרת' && !q.querySelector('[data-camj=start], [data-camj=reject]')); }
-    for(const [a, d, entry] of [['closed', 'approved', true], ['open', 'visit', false], ['no', 'rejected', false], ['unsure', 'unsure', false]]){
+      ok('card: exactly the three answers, in order, no door (owner 03.12)', !!q && [...q.querySelectorAll('[data-camans]')].map(b => b.textContent).join('|') === 'הייתה בכלוב|לא הייתה בכלוב|לא זוכרת' && !q.querySelector('[data-camj=start], [data-camj=reject]')); }
+    for(const [a, d, entry] of [['in', 'visit', false], ['closed', 'approved', true], ['open', 'visit', false], ['no', 'rejected', false], ['unsure', 'unsure', false]]){   // 'in' with the model's door unknown = occupancy only (owner 03.12); closed / open = the research UI's answers
       await fresh(() => [{ ...K0, k:'pee', t: T - 2*HOUR, w:'gravel' }]);
       await send([E('ce_a', 'crate_entry', T - 30*MIN)]);
-      $q(`[data-camans=${a}]`).click(); await wait(3);
+      if(a === 'closed' || a === 'open') camjAnsBy($q('[data-camans=in]'), a); else $q(`[data-camans=${a}]`).click(); await wait(3);
       ok(`"${CAMJ_ANS[a]}": decision ${d}, ${entry ? 'ONE session at the camera time' : 'no crate entry'}, the question gone`, dec('ce_a') === d && crates().length === (entry ? 1 : 0) && (!entry || crates()[0].id === 'cam:ce_a') && !$q('.pend-fold .camjt [data-camans]'));
       if(a === 'unsure') ok('"לא זוכרת" is not a negative label: not listed as wrong, not "rejected"', !camjPlan(state.log, Date.now()).rv.rejected.some(e => e.event_id === 'ce_a') && merged.some(([n, x]) => x.decisions.ce_a && x.decisions.ce_a.d === 'unsure'));
     }
@@ -46,15 +46,17 @@
       ok('every answer shows a toast with "שינוי תשובה" (no plain undo)', !!tb && tb.textContent === 'שינוי תשובה' && document.getElementById('undo').hidden);
       tb.click(); await wait(2);
       const chips = [...sh.querySelectorAll('[data-chg]')];
-      ok('…it reopens the same four choices, the current one marked', chips.map(b => b.textContent).join('|') === 'הייתה, דלת סגורה|הייתה, דלת פתוחה|לא הייתה בכלוב|לא זוכרת' && chips.find(b => b.classList.contains('sel')).dataset.chg === 'open');
-      sh.querySelector('[data-chg=closed]').click(); await wait(3);
-      ok('…choosing "דלת סגורה" there creates the session', crates().length === 1 && dec('ce_c') === 'approved'); }
+      ok('…it reopens the same three choices, the current one marked (a visit reads "הייתה בכלוב")', chips.map(b => b.textContent).join('|') === 'הייתה בכלוב|לא הייתה בכלוב|לא זוכרת' && chips.find(b => b.classList.contains('sel')).dataset.chg === 'in');
+      sh.querySelector('[data-chg=no]').click(); await wait(3);
+      ok('…choosing "לא הייתה בכלוב" there changes the answer', !crates().length && dec('ce_c') === 'rejected');
+      camjSetAnswer('ce_c', 'closed'); await wait(3);
+      ok('…and a closed-door answer (research UI) still creates the session', crates().length === 1 && dec('ce_c') === 'approved'); }
     // the review: every decided row under its fold, changeable
     camjReview(); await wait(2);
     { const f = sh.querySelector('details[data-cjd=ans]');
-      ok('review "התשובות שלך": the answer and "שינוי תשובה"', !!f && f.textContent.includes('הייתה, דלת סגורה') && !!f.querySelector('[data-camchg=ce_c]'));
-      f.querySelector('[data-camchg=ce_c]').click(); await wait(2); sh.querySelector('[data-chg=open]').click(); await wait(3);
-      ok('…changed from the review: session gone', !crates().length && dec('ce_c') === 'visit'); close(); }
+      ok('review "התשובות שלך": the answer and "שינוי תשובה"', !!f && f.textContent.includes('הייתה בכלוב') && !f.textContent.includes('דלת') && !!f.querySelector('[data-camchg=ce_c]'));
+      f.querySelector('[data-camchg=ce_c]').click(); await wait(2); sh.querySelector('[data-chg=no]').click(); await wait(3);
+      ok('…changed from the review: session gone', !crates().length && dec('ce_c') === 'rejected'); close(); }
     // two phones
     await fresh(() => [{ ...K0, k:'pee', t: T - 2*HOUR, w:'gravel' }]);
     await send([E('ce_2', 'crate_entry', T - 40*MIN)]);
@@ -72,8 +74,8 @@
     await send([E('ce_l', 'crate_entry', T - 30*MIN, { source: 'owner_label', confidence: null })]); camjApply(); await wait(3);
     ok('Logic 35: her label, door unknown: no door question (model-only door)', camjDoorAsk('kishmish') === null && $n('[data-camans]') === 0);
     DOOR_MODEL_ONLY = false; render(); await wait(3);
-    ok('her label, door unknown: the four answers', $n('[data-camans]') === 4);
-    $q('[data-camans=closed]').click(); await wait(3);
+    ok('her label, door unknown: the three answers, no door question (owner 03.12)', $n('[data-camans]') === 3);
+    camjAnsBy($q('[data-camans=in]'), 'closed'); await wait(3);
     ok('…"דלת סגורה": her session', crates().length === 1 && !!byId('cam:ce_l'));
     camjSetAnswer('ce_l', 'open'); await wait(3);
     ok('…changed to "דלת פתוחה": the session is removed (visit)', !crates().length);

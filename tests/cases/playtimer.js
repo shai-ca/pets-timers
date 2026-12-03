@@ -89,7 +89,7 @@
   ok('camera sleep suggestion, unanswered: an estimate only, the session still runs', V[P].spans.some(x => x.cam) && playRunning(P) > 0 && !state.log.find(e => e.id === 'ps').end);
   if(subs.events) subs.events({ schema: 'cam-events/1', events: [E('ce_1', 'crate_entry', T - 20*MIN)], coverage: [{ from: T - 30*HOUR, to: Date.now() }], door_spans: [], published_at: T, updated_at: T }, false); await wait(3); render(); await wait(2);
   ok('unanswered camera crate entry (occupancy): no crate entry, the session still runs', !state.log.some(e => e.k === 'crate') && playRunning(P) > 0);
-  { const b = $q('[data-camss=ok]'); if(b){ b.click(); await wait(3); } }
+  camjReview(); await wait(2); { const b = $q('.cam-sheet [data-camss=ok]'); if(b){ b.click(); await wait(3); } } close();   // owner 03.12: the sleep question is in the review sheet only
   { const s = state.log.find(e => e.id === 'ps'), c = state.log.find(e => e.id === 'cam:sug:sug_s1');
     ok('approving the camera sleep (a confirmed sleep entry) ends the session at its time ', !!c && s.end === c.t && s.endBy === 'sleep' && s.endId === c.id); }
 

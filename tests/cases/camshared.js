@@ -35,7 +35,7 @@
     subs.latest.onData(DOC(), false); subs.status.onData({ checked_at: now - 2*MIN, service:'ok' }, false); await wait(2);
     ok('the image, automatically: a data URL of the full frame, large, in its own 16:9 shape', !!card() && /^data:image\/jpeg;base64,/.test(card().querySelector('.cam-th img').src) && /800\s*\/\s*450/.test(card().querySelector('.cam-th').style.aspectRatio));
     ok('capture time, "לפני", experimental and unverified', txt().includes(clock(now - 6*MIN)) && txt().includes('לפני') && txt().includes('זוהה במצלמה') && txt().includes('נצפתה לאחרונה') && card().querySelector('.obs-w').textContent === 'בכלוב');
-    ok('freshness: the camera is looking', txt().includes('המצלמה פעילה'));
+    ok('freshness: a working camera is not announced (owner 03.12), no stale warning', !txt().includes('המצלמה פעילה') && !txt().includes('אין עדכון מהמצלמה'));
     const used = JSON.parse(localStorage.getItem('pets-timers-v1-camb'));
     ok('bytes from the server are counted per device per day', used && used.bytes >= Math.floor(IMG.length*3/4) && used.day === new Date().toDateString());
 

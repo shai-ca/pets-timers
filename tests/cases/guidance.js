@@ -65,7 +65,7 @@
       ok(tag + 'E. a camera-confirmed sleep in a visit: rest, basis camera-confirmed, no new round', cs.basis === 'camera-confirmed' && guidance(p).mode === 'rest' && gda().includes('ישנה מ־') && !gda().includes('כנראה') && roundStarts(p).length === 1 && routine(p).i === 2);
       // safety stays: asleep past wake-by (meal 3.5 h ago) → "כדאי להעיר" as before, guidance steps aside
       seed([{ ...K0, k:'food', t: now - 4*HOUR, m:'meal' }, { ...K0, k:'crate', t: now - 3*HOUR, end: now - 40*MIN }, { ...K0, k:'pee', t: now - 38*MIN, w:'gravel' }, { ...K0, k:'sleep', t: now - 20*MIN }]);
-      ok(tag + 'E. past wake-by: the safety rule speaks ("כדאי להעיר"), guidance does not', wakeBy(p).past && guidance(p).mode === 'plan' && what().includes('כדאי להעיר את קישמיש'));
+      ok(tag + 'E. past wake-by: the safety rule speaks once, in the food card ("כדאי להעיר אותה ולהציע לה אוכל"); the wheel points to it; guidance does not speak', wakeBy(p).past && guidance(p).mode === 'plan' && alerts(p).some(a => a.k === 'food' && a.hint.includes('להעיר אותה ולהציע לה אוכל')) && what().includes('לפי ההתראה למעלה') && !what().includes('נותנים לה לישון'));
       // F. the three red alerts: same presence and wording — when the time since each event is OBSERVED (release 6b: a
       // play entry every 40 min keeps her documented awake; without it the cards are calm, tested in coverage.js)
       seed([{ ...K0, k:'poop', t: now - 49*HOUR, w:'gravel' }, { ...K0, k:'crate', t: now - 49*HOUR + MIN, end: now - 7*HOUR - MIN }, { ...K0, k:'pee', t: now - 7*HOUR, w:'gravel' },

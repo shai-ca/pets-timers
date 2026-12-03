@@ -199,15 +199,12 @@
       ok('on a frame: the frame\'s time with a 30 s window, time_source frame, anchored to the image', fe.body.kind === 'crate_exit' && fe.body.event_ts === SAMPLES[2].capture_ts && fe.body.time_source === 'frame' && fe.body.event_window.from === SAMPLES[2].capture_ts - 30000 && fe.body.anchor_image_id === SAMPLES[2].image_id);
       ok('shadow: research events change nothing in the app\'s list', canon(state.log) === log0);
       close(); }
-    // ----- the door, from the service's door timeline -----
-    { close(); DOOR = null; await poll(); render(); ok('door: "לא סומן" when no door change is known', txt().includes('דלת: לא סומן'));
-      DOOR = { value: 'closed', source: 'period', from: now - 20*MIN, to: now + 10*MIN }; await poll(); render();
-      ok('door now: closed, the painted span, marked by hand (not a camera detection)', txt().includes('דלת סגורה') && txt().includes(clock(now - 20*MIN)) && txt().includes('סומן ידנית'));
+    // ----- the door: her hand-painted door timeline is never shown (owner 03.12, firm: the door is the model's only) -----
+    { close(); for(const D of [null, { value: 'closed', source: 'period', from: now - 20*MIN, to: now + 10*MIN }, { value: 'open', status: 'inferred', from: now - 40*MIN, to: now }]){
+        DOOR = D; await poll(); render();
+        ok('door marks by hand (' + (D ? D.value + (D.status ? ' ' + D.status : '') : 'none') + '): never on the card, no "סומן ידנית" / "לא סומן" / "משוער מהסימון"', !/סומן ידנית|לא סומן|משוער מהסימון הקודם|דלת סגורה|דלת פתוחה/.test(txt())); }
       DOOR = null; LS = { ...LS, last_seen: { ...LS.last_seen, door: { value: 'open', source: 'period', from: now - 60*MIN, to: now - 30*MIN } } }; await poll(); render();
-      DOOR = { value: 'open', status: 'inferred', from: now - 40*MIN, to: now }; await poll(); render();
-      ok('inferred door: shown weaker, "משוער מהסימון הקודם", never as marked', txt().includes('דלת פתוחה') && txt().includes('משוער מהסימון הקודם') && !!card().querySelector('.cam-t.cam-dim') && !txt().includes('סומן ידנית'));
-      DOOR = null; await poll(); render();
-      ok('no span covers now: the door when she was last seen', txt().includes('דלת פתוחה כשנראתה') && txt().includes(clock(now - 60*MIN))); }
+      ok('…nor the door when she was last seen', !txt().includes('כשנראתה')); }
     // ----- an image that cannot be shown says so on the card -----
     { const rf = window.fetch; window.fetch = (url, o) => String(url).includes('/img') ? Promise.resolve(new Response(new Blob(['not an image'], { type: 'image/jpeg' }))) : rf(url, o);
       LS.last_seen = { ...LS.last_seen, image_id: 'broken', img: '/img?id=broken' }; CAM.thumb = null; CAM.thumbId = null; await poll(); render();

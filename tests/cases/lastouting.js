@@ -30,6 +30,19 @@
     // owner 02.12 / 03.12: a confirmed gravel pee with no outing timer, newer than the last outing, IS the last gravel activity
     reset(); seed([{ ...K0, k:'gravel', t: at(6, 0), end: at(6, 5) }, { ...K0, k:'pee', t: at(6, 2), w:'gravel' }, { ...K0, k:'pee', t: at(10, 50), w:'gravel' }]); render(); await wait(2);
     ok('a gravel pee with no outing: "ניסיון אחרון: פיפי · 10:50", no invented duration, not the 06:00 outing', row().includes('ניסיון אחרון: פיפי · ' + clock(at(10, 50))) && !row().includes('תוך') && !row().includes(clock(at(6, 0))));
+    // owner 03.12 (context): a newer confirmed gravel pee supersedes an older UNSUCCESSFUL outing; it is gravel presence at its
+    // own minute in the day's places (no invented outing, nothing written); Kochik keeps her own gravel row
+    reset(); seed([{ ...K0, k:'gravel', t: at(9, 0), end: at(9, 4) }, { ...K0, k:'none', t: at(9, 4) }, { ...K0, k:'pee', t: at(10, 50), w:'gravel' }]); render(); await wait(2);
+    { const n = state.log.length, ax = dayAxes('kishmish', at(10, 0), at(11, 0));
+      ok('a newer gravel pee after a "לא עשתה" outing: the pee is the last activity', lastOuting('kishmish').out === 'פיפי' && row().includes('ניסיון אחרון: פיפי · ' + clock(at(10, 50))) && !lastOutingText('kishmish').includes('לא עשתה'));
+      ok('…gravel presence for its own minute in "איפה הייתה" (no outing invented)', Math.abs((ax.loc.tot.lgravel || 0) - MIN) <= 1000 && state.log.length === n); }
+    reset(); seed([{ p:'kochik', k:'pee', t: at(10, 50), w:'gravel' }]); render(); await wait(2);
+    ok('Kochik: no outing line borrowed or invented', lastOuting('kochik') === null);
+    // a completed camera visit that names her reliably, newer than the journal: presence only, no result, nothing written
+    reset(); seed([{ ...K0, k:'pee', t: at(9, 0), w:'gravel' }]); { const v = { id:'pv_cam3_x_kishmish', dog:'kishmish', ask:false, t_start: at(10, 20), t_end: at(10, 22) };
+      const pv0 = CAMJ.pv; CAMJ.pv = [v]; const pr = window.pvRows; window.pvRows = p => p === 'kishmish' ? [v] : [];
+      try { const o = lastOuting('kishmish'); ok('a reliable camera visit newer than her gravel pee: the latest activity, presence only (' + (o && o.text) + ')', !!o && o.cam && o.out === null && o.t === at(10, 20) && o.text.includes(clock(at(10, 20))) && state.log.length === 1); }
+      finally { window.pvRows = pr; CAMJ.pv = pv0; } }
     done();
   } catch(e){ crashed(e); }
 })();

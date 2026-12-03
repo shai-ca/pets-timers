@@ -10,6 +10,9 @@ const MIN = 60000, HOUR = 3600000;
 // What the tiles read: the derived view (`V`), or the stored pet object in versions before it existed.
 const tiles = p => (typeof V !== 'undefined' ? V[p] : state[p]);
 function use(s, b){ state = s; if(b !== undefined) base = b; if(typeof setState === 'function') setState(s); }
+// owner 03.12: the crate question has no door answers any more ("הייתה בכלוב" takes the model's door); a case that tests the
+// session / visit mechanics presses "הייתה בכלוב" on THAT question with the door it needs (the research UI's closed / open)
+window.camjAnsBy = (b, a) => { if(!b) throw new Error('no "הייתה בכלוב" button'); const inRv = !!b.closest('.cam-sheet'); camjSetAnswer(b.dataset.ev, a); if(inRv) camjReview(); };
 function reset(who = 'shai', showPet = 'kishmish'){
   PEN_PAD_FROM = 0;   // the pen pad counts as installed whatever the simulated hour; penroutine.js sets its own date
   if(typeof FOLD !== 'undefined'){ FOLD.clear(); if(!window.KEEP_FOLDS) ['crate','potty','play','food','rest','bath','notes','hist','cycle','pottyd'].forEach(f => FOLD.add(f)); }   // behaviour tests see every section open; tests/cases/hierarchy.js checks the real closed default
@@ -18,6 +21,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   localStorage.clear(); try { localStorage.setItem(LS_KEY + '-salvaged', '1'); } catch(e){}
   use(blank(), blank()); me = who; pet = showPet; view = 'now'; sumFilter = null;
   if(typeof ASK_WHEN !== 'undefined') ASK_WHEN = false;   // cases tap buttons and expect the entry at once; when.js tests the prompt
+  if(typeof SLEEP_AUTO_ON !== 'undefined') SLEEP_AUTO_ON = () => false;   // LOGIC 36: the night writer is live-only; sleepauto.js switches it on
   if(typeof QUICK_STOP !== 'undefined') QUICK_STOP = 0;   // cases tap start and stop at once; sleepbtn.js tests the check
   if(typeof FAKE_HOUR !== 'undefined'){ FAKE_HOUR = window.TEST_HOUR ?? 12; FAKE_PHONE = window.TEST_PHONE ?? false; nightFull = false; }   // a case's own "// @hour" / "// @phone" win over the defaults; never overridden silently   // night.js and routine.js test the night screen and the phone layout
   if(typeof FAKE_TODAY !== 'undefined') FAKE_TODAY = null;
@@ -199,7 +203,7 @@ async function camClipSuite(){
   ok('the crate entry card: the image as thumbnail with a play button (cam1, at the camera time)', !!card() && !!card().querySelector('.cjv img.camj-img') && !!card().querySelector(`.cjv [data-clip="cam1:${tE}"]`));
   ok('the food card: a play button on its image (cam2)', !!food() && !!food().querySelector(`.cjv [data-clip="cam2:${tF}"]`));
   ok('the drink (no image): a plain "סרטון מהמצלמה" button (cam2)', !!water() && !!water().querySelector(`[data-clip="cam2:${tW}"]`) && water().textContent.includes('סרטון מהמצלמה') && !water().querySelector('.cjv'));
-  ok('the sleep suggestion: no clip affordance (not a listed event type)', !!$q('.camjs') && !$q('.camjs [data-clip]'));
+  camjReview(); await wait(2); { const r = $q('.cam-sheet [data-camss]') && $q('.cam-sheet [data-camss]').closest('.cjr'); ok('the sleep suggestion (review sheet, owner 03.12): no clip affordance (not a listed event type)', !!r && !r.querySelector('[data-clip]')); } close();
   ok('event kinds: crate entry / exit -> cam1, food / water -> cam2, nothing else; older than 7 days -> none', clipFor(EVS[0]).cam === 'cam1' && clipFor(E('x', 'crate_exit', T - MIN)).cam === 'cam1' && clipFor(EVS[1]).cam === 'cam2' && clipFor(EVS[2]).cam === 'cam2'
     && !clipFor(EVS[3]) && !clipFor(E('x', 'sleep_wake', T)) && !clipFor(E('x', 'crate_exit', T - 8*24*HOUR)) && !/data-clip/.test(camjClipHTML(E('x', 'crate_entry', T - 8*24*HOUR))));
   { const ask = camjDoorAsk; camjDoorAsk = () => EVS[0]; const h = camjDoorAskHTML('kishmish'); camjDoorAsk = ask;
@@ -210,7 +214,7 @@ async function camClipSuite(){
   // 2. tap: loading, then the player with the ACTUAL footage times
   gate = [];
   card().querySelector('[data-clip]').click(); await wait(4);
-  ok('tap: "טוען סרטון…" over the thumbnail, the answers still there', !!card() && card().textContent.includes('טוען סרטון…') && card().querySelectorAll('[data-camans]').length === 4);
+  ok('tap: "טוען סרטון…" over the thumbnail, the three answers still there', !!card() && card().textContent.includes('טוען סרטון…') && card().querySelectorAll('[data-camans]').length === 3);
   ok('one request: /api/clip?cam=cam1&t=<camera time>&before=8&after=12', clipCalls().length === 1 && clipCalls()[0].q.get('cam') === 'cam1' && +clipCalls()[0].q.get('t') === tE && clipCalls()[0].q.get('before') === '8' && clipCalls()[0].q.get('after') === '12');
   ok('the Bearer token in the header, no token in any URL', clipCalls().every(c => c.headers.Authorization === 'Bearer ' + TOK) && calls.every(c => !c.url.includes(TOK) && !/token=/i.test(c.url)));
   const g0 = gate; gate = null; g0.forEach(f => f()); await pause(30); await wait(6);
@@ -224,7 +228,7 @@ async function camClipSuite(){
   { const R = e => e.getBoundingClientRect(), box = card().querySelector('.cjv-box'), btns = [...card().querySelectorAll('.rt-a button')];
     const over = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
     ok(`layout ${innerWidth}px: the player has real size`, R(box).width > 150 && R(v()).height > 60);
-    ok('…all four answers visible, none under the player', btns.length === 4 && btns.every(b => R(b).width > 20 && R(b).height > 20 && getComputedStyle(b).visibility !== 'hidden' && over(R(b), R(box)) === 0));
+    ok('…all three answers visible, none under the player', btns.length === 3 && btns.every(b => R(b).width > 20 && R(b).height > 20 && getComputedStyle(b).visibility !== 'hidden' && over(R(b), R(box)) === 0));
     ok('…the answers are inside the screen width, nothing overflows sideways', btns.every(b => R(b).left >= -1 && R(b).right <= innerWidth + 1) && document.documentElement.scrollWidth <= innerWidth + 1 && R(box).right <= innerWidth + 1);
     ok('…the player stays inside its card (no overflow past the question\'s edge)', R(box).left >= R(card()).left - 1 && R(box).right <= R(card()).right + 1 && R(v()).left >= R(card()).left - 1);
     const kids = [...$q('#sec-crate .card.item').children].filter(x => R(x).height > 0), bad = [];
@@ -269,7 +273,7 @@ async function camClipSuite(){
   camjReview(); await wait(3);
   ok('review rows: the pending entry (cam1) and the food / drink rows (cam2) have play buttons', !!sh.querySelector(`.cjrv [data-clip="cam1:${tE}"]`) && !!sh.querySelector(`.cjrv [data-clip="cam2:${tF}"]`) && !!sh.querySelector(`.cjrv [data-clip="cam2:${tW}"]`));
   sh.querySelector(`[data-clip="cam1:${tE}"]`).click(); await pause(30); await wait(6);
-  ok('…tap in the review: the player in that row, answers beside it, the card keeps its own thumbnail', !!sh.querySelector('.cjr video') && sh.querySelector('.cjr video').closest('.cjr').querySelectorAll('[data-camans]').length === 4 && document.querySelectorAll('video').length === 1);
+  ok('…tap in the review: the player in that row, answers beside it, the card keeps its own thumbnail', !!sh.querySelector('.cjr video') && sh.querySelector('.cjr video').closest('.cjr').querySelectorAll('[data-camans]').length === 3 && document.querySelectorAll('video').length === 1);
   const url3 = v().src; render(); await wait(3);
   ok('…a repaint of the main screen keeps it playing in the sheet', !!sh.querySelector('.cjr video') && v().src === url3);
   close(); await wait(3);
@@ -622,10 +626,12 @@ async function wake1713Suite(tag, R){
   await show(mk(45*60000)); const w2 = wakeBy('kishmish');
   ok(D + '17:58: past the cooldown, the meal reason: offer food (the red food card leads), never the gravel', !!w2 && w2.past && w2.k === 'food' && txt().includes('להציע לה אוכל') && !txt().includes('ולצאת לחצץ'));
   ok(D + '…the reason says the elapsed time (4:47), with the 3:30 ceiling in brackets, and the refusal', w2.why.includes('4 שעות ו־47') && w2.why.includes('הסף') && w2.why.includes('לא רצתה'));
+  ok(D + '…said once, by the food card (owner 03.12: one actionable safety alert) [' + (txt().match(/להציע לה אוכל/g) || []).length + ']', (txt().match(/להציע לה אוכל/g) || []).length === 1);
   ok(D + '…no gravel button in the top card', !topGravelBtn());
   // 3. without the refusal, 17:13: the ceiling (16:41) has passed → offer food, still no gravel
   await show(mk().filter(e => e.k !== 'nofood')); const w3 = wakeBy('kishmish');
   ok(D + 'no refusal: past the 3:30 ceiling → "wake her and offer food" with 4:02 elapsed, never the gravel', !!w3 && w3.past && w3.k === 'food' && w3.why.includes('4 שעות ו־2') && txt().includes('להציע לה אוכל') && !txt().includes('ולצאת לחצץ'));
+  ok(D + '…said once, by the food card, with the waking in it [' + (txt().match(/להציע לה אוכל/g) || []).length + ']', (txt().match(/להציע לה אוכל/g) || []).length === 1 && txt().includes('להעיר אותה ולהציע לה אוכל'));
   // 4. the pee rule is independent: pee 4:10 ago, a meal 1 h ago, asleep → wake her and go to the gravel
   const now = Date.now();
   await show([{ p: 'kishmish', k: 'pee', t: now - 250*MIN, w: 'gravel' }, ...[235, 220, 205, 190, 175, 160, 145, 130, 115, 100, 85, 70].map(m => ({ p: 'kishmish', k: 'play', t: now - m*MIN, y: 'rope' })), { p: 'kishmish', k: 'food', t: now - 62*MIN, m: 'meal' }, { p: 'kishmish', k: 'sleep', t: now - 60*MIN }]);

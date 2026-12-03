@@ -101,7 +101,7 @@
     $q('.pend-fold .camjt [data-camans=no]').click(); await wait(2);
     ok('"לא נכון": no entry, kept as a negative example (feedback)', nOpen() === 0 && camjDec('ce_L1').d === 'rejected' && camjPlan(state.log, Date.now()).rv.rejected.some(e => e.event_id === 'ce_L1') && merged.some(([n, d]) => n === 'feedback' && d.decisions.ce_L1));
     render(); await wait(2);
-    $q('.pend-fold .camjt [data-camans=closed]').click(); await wait(2);
+    camjAnsBy($q('.pend-fold .camjt [data-camans=in]'), 'closed'); await wait(2);
     ok('the next one: "הייתה, דלת סגורה" starts a session at the camera time, approved', !!byId('cam:ce_L0') && Math.abs(byId('cam:ce_L0').t - (now - 90*MIN)) < 60000);
     await send([...DOC.events, E('ce_LX', 'crate_exit', Date.now() - 5*MIN, { source:'live_model' })]); render(); await wait(2);
     ok('a live exit while a session is open: offered in the pending section', !!$q('.pend-fold .camjt') && $q('.pend-fold .camjt').textContent.includes('יצאה מהכלוב'));
@@ -170,7 +170,7 @@
       ok('pending camera entry, she is still out in the journal: the routine / advice point to the crate card; manual buttons visible', !!camjPendingEntry() && /המצלמה זיהתה כניסה לכלוב/.test(camjConflict()) && !!$q('.pend-fold .camjt') && !$q('details.cr-more') && !!$q('#sec-crate [data-act=dur][data-k=crate]'));
       commit('', () => state.log.push({ p:'kishmish', k:'gravel', t: T - 10*MIN, end: T - 5*MIN }), { quiet: true }); render(); await wait(2);
       ok('…then taken to the gravel: no longer "in the crate now"; offered as a past stay', !camjPendingEntry() && $q('.pend-fold .camjt').textContent.includes('הייתה בכלוב'));
-      $q('.pend-fold .camjt [data-camans=closed]').click(); await wait(3);   // "סגרת את הדלת?" כן
+      camjAnsBy($q('.pend-fold .camjt [data-camans=in]'), 'closed'); await wait(3);   // "סגרת את הדלת?" כן
       const s = state.log.find(e => e.id === 'cam:ce_k');
       ok('…approved: a finished stay, ending when she was taken out (never an open session while she is outside)', !!s && Math.abs(s.t - (T - 40*MIN)) < 1000 && s.end === T - 10*MIN);
       ok('no statistics on the crate card; the review is reachable from the camera sheet', !$q('#sec-crate .camj-rv') && !$q('#sec-crate').textContent.includes('שהיות ב־24'));
@@ -182,13 +182,13 @@
       DOORS = [{ from: T - 5*HOUR, to: T - 3*HOUR, value: 'open' }];   // an old mark that has stopped carrying forward
       await send([E('ce_p1', 'crate_entry', T - 4*HOUR, { pair_id: 'ce_p1x' }), E('ce_p1x', 'crate_exit', T - 4*HOUR + 5*MIN), E('ce_d1', 'crate_entry', T - 30*MIN)]);
       camjApply(); render(); await wait(2);
-      ok('door unknown at her current entry, no session: one question in the crate card; the past visit is not asked about', !!camjDoorAsk('kishmish') && camjDoorAsk('kishmish').event_id === 'ce_d1' && $n('[data-camans]') === 4 && !state.log.some(e => e.k === 'crate'));
+      ok('door unknown at her current entry, no session: one question in the crate card; the past visit is not asked about', !!camjDoorAsk('kishmish') && camjDoorAsk('kishmish').event_id === 'ce_d1' && $n('[data-camans]') === 3 && !state.log.some(e => e.k === 'crate'));
       ok('…until answered nothing starts: no session, no routine change', !state.log.some(e => e.k === 'crate') && !(V.kishmish.crate || {}).start);
-      $q('[data-camans=closed]').click(); await wait(3);
+      camjAnsBy($q('[data-camans=in]'), 'closed'); await wait(3);
       const s = state.log.find(e => e.k === 'crate');
       ok('"כן": a session from her entry (her labels), the question gone', !!s && Math.abs(s.t - (T - 30*MIN)) < 1000 && s.end == null && !camjDoorAsk('kishmish'));
       reset(); seed([{ ...K0, k:'pee', t: T - 2*HOUR }]); serverSeen = true; pet = 'kishmish'; CAMJ.fbLocal = {}; await send(DOC.events); camjApply(); render(); await wait(2);
-      $q('[data-camans=open]').click(); await wait(3);
+      camjAnsBy($q('[data-camans=in]'), 'open'); await wait(3);
       ok('"לא": a visit — no session, never asked again', !state.log.some(e => e.k === 'crate') && !camjDoorAsk('kishmish')); CAMJ.fbLocal = {}; DOORS = [];
       DOOR_MODEL_ONLY = true; reset(); seed([{ ...K0, k:'pee', t: T - 2*HOUR }]); serverSeen = true; pet = 'kishmish'; CAMJ.fbLocal = {}; await send(DOC.events); camjApply(); render();
       ok('Logic 35 default (model-only door): the same situation asks nothing and writes nothing', camjDoorAsk('kishmish') === null && !state.log.some(e => e.k === 'crate')); CAMJ.fbLocal = {}; }
@@ -203,8 +203,8 @@
     { reset(); const T = Date.now(); seed([{ ...K0, k:'pee', t: T - 90*MIN }]); serverSeen = true; pet = 'kishmish'; FAKE_HOUR = 12;
       fb = { auth:{ currentUser:{} }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camMerge: async () => {} };
       await send([E('ce_z', 'crate_entry', T - 5*MIN, { source: 'live_model' })]); render(); await wait(2);
-      const n = (($q('#side').innerText + $q('#main').innerText).match(/לענות לשאלה מהמצלמה/g) || []).length;
-      ok('a waiting camera entry: the instruction appears once on the screen (' + n + ')', n === 1); }
+      const n = (($q('#side').innerText + $q('#main').innerText).match(/לענות לשאלה מהמצלמה/g) || []).length, all = (($q('#side').textContent + $q('#main').textContent).match(/לענות לשאלה מהמצלמה/g) || []).length;
+      ok('a waiting camera entry: the instruction is said once (visible, or in the folded "מה עושים עכשיו?" under the one recommendation, owner 03.12) (' + n + '/' + all + ')', n <= 1 && all === 1); }
     // waking known only as a window: the screen shows a range, never a made-up moment
     { reset(); const T = Date.now(); seed([{ ...K0, k:'gravel', t: T - 60*MIN, end: T - 57*MIN }, { ...K0, k:'play', t: T - 15*MIN, y:'rope' }]); serverSeen = true; pet = 'kishmish';   // (release 5: a play 15 min ago shows her awake now; 27.11: and within 45 min of the gravel's end, so the chain from the waking is unbroken)
       fb = { auth:{ currentUser:{} }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camMerge: async () => {} };
@@ -220,10 +220,10 @@
       render(); await wait(2);
       ok('the pending section: one approval (the newest) + "עוד 2 זיהויים לאישור"', $n('.pend-fold .camjt') === 1 && $q('.pend-fold').textContent.includes('עוד 2 לאישור'));
       camjReview(); await wait(2);
-      ok('the review lists every pending entry with its own buttons', sh.querySelectorAll('[data-camans=closed]').length === 3);
-      [...sh.querySelectorAll('[data-camans=closed]')].find(b => b.dataset.ev === 'ce_a1').click(); await wait(3);
+      ok('the review lists every pending entry with its own buttons', sh.querySelectorAll('[data-camans=in]').length === 3);
+      camjAnsBy([...sh.querySelectorAll('[data-camans=in]')].find(b => b.dataset.ev === 'ce_a1'), 'closed'); await wait(3);
       const s = state.log.find(e => e.id === 'cam:ce_a1');
-      ok('a past entry approved later: a finished stay, ending at the exit the camera saw after it', !!s && s.end === T - 3*HOUR && $q('#sec-crate') && sh.querySelectorAll('[data-camans=closed]').length === 2);
+      ok('a past entry approved later: a finished stay, ending at the exit the camera saw after it', !!s && s.end === T - 3*HOUR && $q('#sec-crate') && sh.querySelectorAll('[data-camans=in]').length === 2);
       close(); CAMJ.fbLocal = {}; }
     ok('the live app reads camera/events, the preview its test copy', camjDoc() === 'events' && (MODE = 'preview', camjDoc()) === 'events_preview');
     MODE = 'live';

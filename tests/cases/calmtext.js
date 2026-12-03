@@ -8,7 +8,7 @@
 (async function(){ try {
   const P = 'kishmish', N = Date.now(), K = (p, k, a, b, x) => ({ p, k, t: N - a*MIN, ...(b != null ? { end: N - b*MIN } : {}), ...(x || {}) });
   const vis = el => el ? el.innerText.replace(/\s+/g, ' ').trim() : '', row = k => document.querySelector(`.h-row[data-row="${k}"]`);
-  ok('days, not hours: 183 h = "7 ימים", 50 h = "יומיים ו־2 שעות", 31 h unchanged', words(183*HOUR) === '7 ימים' && words(50*HOUR) === 'יומיים ו־שעתיים' && words(31*HOUR) === '31 שעות');
+  ok('days, not hours (owner 03.12): 183 h = "7 ימים", 50 h = "יומיים ו־שעתיים", 40:23 = "יום ו־16 שעות", 14:03 = "14 שעות", 1:57 keeps its minutes', words(183*HOUR) === '7 ימים' && words(50*HOUR) === 'יומיים ו־שעתיים' && words(40*HOUR + 23*MIN) === 'יום ו־16 שעות' && words(24*HOUR) === 'יום' && words(14*HOUR + 3*MIN) === '14 שעות' && words(HOUR + 57*MIN) === 'שעה ו־57 דק׳');
   reset('shai', P); FOLD.clear(); CALM_DETAIL = false;
   seed([K(P, 'poop', 180, null, { w:'gravel', q:'ok' }), K(P, 'pee', 4, null, { w:'gravel' }), K(P, 'food', 170), K(P, 'water', 26*60), K(P, 'cry', 183*60, 183*60 - 5)]);
   pet = P; view = 'now'; render(); await wait(3);
