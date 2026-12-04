@@ -10,6 +10,12 @@ here = os.path.dirname(os.path.abspath(__file__))
 src = open(os.path.join(here, '..', 'index.html'), encoding='utf-8').read()
 out = os.path.join(here, 'out'); os.makedirs(out, exist_ok=True)
 lib = open(os.path.join(here, 'lib.js'), encoding='utf-8').read()
+# 04.12: the app used HOUR, which only lib.js defines — every test passed while the real page threw on each render after
+# the camera closed an outing (found by the end-to-end run). The app may not use a constant that only the test library defines.
+_libc = set(re.findall(r'^(?:const|let|var|function)\s+([A-Z][A-Z0-9_]{2,})', lib, re.M)) | {n for l in re.findall(r'^(?:const|let|var)\s+(.+)$', lib, re.M) for n in re.findall(r'(?:^|,\s*)([A-Z][A-Z0-9_]{2,})\s*=', l)}
+_decl = set(re.findall(r'\b(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)', src)) | {n for l in re.findall(r'\b(?:const|let|var)\s+([^;]+)', src) for n in re.findall(r'(?:^|,\s*)([A-Za-z_$][\w$]*)\s*=', l)}
+_bad = [n for n in sorted(_libc) if n not in _decl and re.search(r'(?<![\w$.\'"])' + n + r'(?![\w$\'"])', src)]
+if _bad: sys.exit('index.html uses names that only tests/lib.js defines (undefined in the real app): ' + ' '.join(_bad))
 fake = open(os.path.join(here, 'fake-sdk.js'), encoding='utf-8').read()
 IMPORT = "const mods = await Promise.all(['app','auth','firestore'].map(m => import(`${FB_CDN}firebase-${m}.js`)));"
 assert IMPORT in src, 'the SDK import line changed; update tests/build.py'
