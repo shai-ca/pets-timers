@@ -3828,6 +3828,33 @@ function gravelSeen(p, now = Date.now()){
 }
 const gravelHere = p => { const g = gravelSeen(p); return !!(g && g.holds); };
 const HERE_TODO = 'כלב בחצץ עכשיו לפי CAM3 · אם זו היא, אין צורך להוציא אותה';
+// RECENTLY ON THE GRAVEL (owner 04.12 13:48: "she was on the gravel ~10 minutes ago and did nothing — no need to suggest
+// going out to the gravel"; CAM3 13:37:47–13:38:56 and 13:41:10–13:41:38, nothing logged). A CAM3 visit that ENDED within
+// PRES_RECENT (20 min) counts as an attempt for potty ADVICE only: a reason from before its end (waking, a crate exit, a
+// meal, the pee window, the outing step) asks for no gravel until PRES_RECENT has passed; a reason after it asks as usual.
+// Nothing is written (no pee / poop / "לא עשתה"), no clock / window / routine / retry moves, red alerts unchanged.
+// Not hers: the model names Kochik, her list or CAM1 / CAM2 has her in the crate through the visit, or Kochik's list
+// (her gravel outing / gravel pee / poop) falls on it and Kishmish's does not.
+function gravelRecent(p, now = Date.now()){
+  if(p !== 'kishmish' || gravelSeen(p, now)) return null;
+  const L = state.log, near = (d, x) => L.some(e => e.p === d && e.t <= x.to + 5*60000 && (e.end == null ? e.t : e.end) >= x.from - 5*60000
+    && (e.k === 'gravel' || ((e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e))));
+  const ev = typeof CAMJ !== 'undefined' && Array.isArray(CAMJ.ev) ? CAMJ.ev.filter(e => (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.status === 'active' && Number.isFinite(e.ts)).sort((a, b) => a.ts - b.ts) : [];
+  const camIn = x => { let last = null; for(const e of ev){ if(e.ts > x.to) break; last = e; } return !!(last && last.kind === 'crate_entry'); };
+  for(let i = CAM_PRES.length - 1; i >= 0; i--){
+    const x = CAM_PRES[i]; if(x.to > now + 60000) continue; if(now - x.to > PRES_RECENT) return null;
+    if(x.mdog && x.mdog !== p) continue;
+    if(L.some(e => e.p === p && e.k === 'crate' && e.t <= x.from && (e.end == null || e.end >= x.to))) continue;
+    if(camIn(x)) continue;
+    if(near(p === 'kishmish' ? 'kochik' : 'kishmish', x) && !near(p, x)) continue;
+    return x;
+  }
+  return null;
+}
+// the visit ended after every reason she had to go out (`t`): that reason is covered
+const gravelRecentAfter = (p, t) => { const x = gravelRecent(p); return x && x.to > (t || 0) ? x : null; };
+const recentTodo = x => `CAM3 ראה כלב בחצץ ב־${clock(x.from) === clock(x.to) ? clock(x.to) : `${clock(x.from)}–${clock(x.to)}`} · אם זו היא, אין צורך להוציא אותה שוב עכשיו`;
+const outReasonT = p => { const S = V[p], rt = retry(p); return Math.max(S.crate && S.crate.lastEnd || 0, S.sleep && S.sleep.lastEnd || 0, typeof S.food === 'number' ? S.food : 0, rt && rt.none && rt.none.t || 0); };
 // WHO IT PROBABLY IS, FROM THE LIST (owner, 30.11 18:44: her gravel timer and her pee at 18:42, CAM3 saw a dog at 18:43, the
 // app said "not identified"). CAM3 is the only camera both dogs reach. Her running gravel timer while Kochik has none = it is
 // probably her, said as the list's inference, never as recognised in the picture. Both timers, or none: unidentified.
@@ -4179,6 +4206,7 @@ function guidance(p){
       : `מאז ${at(cs.state === 'unknown' ? (cs.since || r.t) : (awakeSeen(p) || r.t))} לא נרשם כלום בשעה ידועה${tuSinceText(p, cs.state === 'unknown' ? (cs.since || r.t) : (awakeSeen(p) || r.t))}, אז לא ידוע אם ${nm} ערה, ישנה או בכלוב${GD_MISS[r.i] && !(r.i !== 2 && Math.max(elimLo(p, 'pee'), elimLo(p, 'poop')) >= r.t) ? `, ולא נרשם אם ${GD_MISS[r.i]}` : ''}. אם היא ערה ומחוץ לכלוב: `;
   }
   if((g.mode === 'stale' || g.mode === 'unknown') && gravelHere(p)){ g.what = `${HERE_TODO}.`; g.prefix = ''; }
+  else if(g.mode === 'stale' || g.mode === 'unknown'){ const rc = gravelRecentAfter(p, outReasonT(p)); if(rc && /לחצץ/.test(g.what || '')){ g.what = `${recentTodo(rc)}.`; g.prefix = ''; } }
   return g;
 }
 // Rounds are a view of the log, not separate data: a round begins each time she goes into the crate
@@ -4509,7 +4537,7 @@ function tryNow(p){
   if(!PETS[p].cycle || (S.sleep && S.sleep.start) || gravelHere(p)) return null;
   const nw = napWake(p); if(nw) return {t: nw.t, why: 'אחרי שהתעוררה', nap: nw.len, ...(nw.hi ? {hi: nw.hi} : {})};
   if(S.crate && S.crate.start) return null;
-  const done = Math.max(elimLo(p, 'pee'), elimLo(p, 'poop'), S.none || 0), c = [];
+  const rcv = gravelRecent(p), done = Math.max(elimLo(p, 'pee'), elimLo(p, 'poop'), S.none || 0, rcv ? rcv.to : 0), c = [];   // 04.12: a recent CAM3 visit covers what came before it
   // a sleep that ended at a drink is not "she woke up" for potty advice (v3: a drink alone gives no potty advice)
   if(S.sleep && S.sleep.lastEnd && !state.log.some(e => e.p===p && e.k==='water' && e.t === S.sleep.lastEnd)){ const ww = wakeWin(p); c.push([S.sleep.lastEnd, TRY.wake, 'אחרי שהתעוררה', false, ww && ww.lo === S.sleep.lastEnd ? ww.hi : 0]); }
   const fw = state.log.filter(e => e.p===p && (e.k==='water' || (e.k==='food' && mealKind(e) === 'meal')) && e.t <= now).sort((x,y) => y.t - x.t)[0];
@@ -4551,7 +4579,7 @@ function pottyDue(p){
   if(fc && fc.state !== 'soon' && !nightPotty(p)) c.push([fc.from, 'לפי הקצב הרגיל שלה']);   // the day's rhythm, not after a night potty
   c.sort((a,b) => b[0]-a[0]);
   if(!c.length) return null;
-  const done = Math.max(elimLo(p, 'pee'), elimLo(p, 'poop'), S.none || 0, S.out || 0);
+  const rcv = gravelRecent(p), done = Math.max(elimLo(p, 'pee'), elimLo(p, 'poop'), S.none || 0, S.out || 0, rcv ? rcv.to : 0);   // 04.12: a recent CAM3 visit covers the reasons before it
   const live = x => done < x[0] && Date.now() - Math.max(x[0], x[2] || 0) <= DUE_MAX;
   if(!live(c[0])) return null;
   // A meal right after a pee asks only for a poop check (owner 01.12) — unless another reason is itself due now.
@@ -6345,6 +6373,7 @@ function nowWhat(p){
   const S = V[p], asleep = !!(S.sleep && S.sleep.start), inCrate = !!(S.crate && S.crate.start), wb = asleep && wakeBy(p), rt = retry(p), tap = routineTap(p);
   const B = (act, k, label) => `<button class="go" data-act="${act}" data-k="${k}">${label}</button>`;
   if(gravelHere(p) && ((wb && wb.past) || (rt && !asleep) || (!asleep && (pottyDue(p) || tap[0] === 'pee' || tap[0] === 'none')))) return { t: HERE_TODO, s: '', b: '' };
+  { const rc = !asleep && !inCrate && gravelRecentAfter(p, outReasonT(p)); if(rc && (rt || tap[0] === 'pee' || tap[0] === 'none')) return { t: recentTodo(rc), s: '', b: '' }; }   // 04.12
   if(wb && wb.past) return { t: sleepQuiet(p) ? (wb.k === 'food' ? 'להציע לה אוכל (אם היא ישנה, להעיר)' : 'לצאת לחצץ (אם היא ישנה, להעיר)') : 'להעיר ' + wbDo(wb), s: wb.why, b: wbBtn(wb, B) };
   if(rt && !asleep) return { t: 'ניסיון חוזר: לחצץ', s: '', b: B('dur', 'gravel', ITEMS.gravel.start) };
   const pd = !asleep && pottyDue(p);
@@ -6557,6 +6586,7 @@ function nowAssess(p, noAlerts){
   let idle = false;
   if(!todo){ const a = advice(p); idle = a.level === 'none'; todo = !idle ? esc(a.text) : 'אין צורך לעשות דבר כרגע'; }
   if(!red && !un.length && !unT.length && gravelHere(p) && (/לחצץ/.test(todo) || /data-k="gravel"/.test(btn))){ todo = HERE_TODO; btn = ''; idle = false; }
+  else if(!red && !un.length && !unT.length && (/לחצץ/.test(todo) || /data-k="gravel"/.test(btn))){ const rc = gravelRecentAfter(p, outReasonT(p)); if(rc){ todo = esc(recentTodo(rc)); btn = ''; idle = false; } }   // 04.12
   const ask = p === CAMJ_P && typeof camjActHTML === 'function' ? camjActHTML() : '';
   return { cs, mode: G.mode, doing, todo, btn, ask, idle };
 }
@@ -8021,7 +8051,7 @@ function cycleHTML(p){
   // Not after a night potty (`nightPotty`): whether she is back in the crate or asleep is unknown unless logged.
   const nightR = !!(r && r.night);
   const tired = awake && !nightR && aw >= sod(now).getTime() && (unk ? now - aw >= AWAKE.max : af && now - af >= AWAKE.max);   // known: only an unbroken chain of awake signs (27.11)
-  const pl = lastElim(p, 'pee'), long3 = awake && !nightR && pl && now - pl.lo >= 3*3600000 && !retry(p) && !gravelHere(p);
+  const pl = lastElim(p, 'pee'), long3 = awake && !nightR && pl && now - pl.lo >= 3*3600000 && !retry(p) && !gravelHere(p) && !gravelRecent(p);
   const wb = asleep && wakeBy(p);
   const what = wb && wb.past ? `כדאי ${wb.iv ? 'לשקול להעיר' : 'להעיר'} את ${nm} ${wbDo(wb)} (${wb.why}).` : r && r.retry ? (asleep ? `נותנים לה לישון. כשהיא מתעוררת, ישר לחצץ.` : `ניסיון חוזר: עושים מה שכתוב בכרטיס שלמעלה, עד ש${nm} עושה פיפי.`)
     : nightR ? (asleep ? `לילה: ${nm} ישנה. אין מה לסמן עכשיו; כשהיא מתעוררת, ישר לחצץ.`
