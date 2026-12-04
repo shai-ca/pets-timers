@@ -1031,6 +1031,15 @@ async function gravel1204Suite(){
   ok('short visits the camera CONFIRMED (hers) count like any visit: no "לצאת לחצץ"', !pottyDue(p) && !goOut());
   srv4 = fresh([...R0, meal(now - 8*m)]); camSet(KV.map(x => ({ ...x, roi: 'full_frame', occupancy: 'unconfirmed' })), null, null, now - 30000); await wait(2);
   ok('full-frame / unconfirmed items hold back no advice', !!pottyDue(p));
+  // audit M-1: an IR / uncertain live crate ENTRY before her visit (camera context only) no longer makes the visit "not hers"
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet([E('ce_ir', 'crate_entry', now - 12*m, { ir: true, uncertain: true }), ...KV], null, null, now - 30000); await wait(2);
+  ok('M-1: an IR / uncertain crate entry before her reliable visit does not cancel it: no "לצאת לחצץ"', !pottyDue(p) && !!gravelRecent(p));
+  // audit M-4: "a dog on the gravel NOW" holds the advice back only for HER (reliable identity), and then the list's
+  // possibly stale crate / sleep does not switch it off; a generic dog never holds it back
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet([GP('n1', now - 2*m, now - 20000, true)], null, null, now - 10000); await wait(2);
+  ok('M-4: a generic dog on the gravel now: a sighting, but it holds nothing back', !!gravelSeen(p) && !gravelHere(p));
+  srv4 = fresh([{ ...R0[0] }, { ...K0, k: 'crate', t: now - 60*m, by: 'shai' }, meal(now - 80*m)]); camSet([{ ...GP('n2', now - 2*m, now - 20000, true), dog: 'kishmish', identity_basis: 'direct_validated' }], null, null, now - 10000); await wait(2);
+  ok('M-4: HER reliable identity on the gravel now holds the advice back even with a stale crate on the list', !!gravelSeen(p) && gravelHere(p));
 
   // 8. CAMERA's additive schema (04.12, owner-approved): occupancy / end / short / roi per item, camera_validity.cam3 per doc
   const D = (x, o) => ({ ...x, ...o });
