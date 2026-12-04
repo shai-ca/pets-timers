@@ -84,6 +84,16 @@
       await withEv({ cq_5: CQD(PVI.id, 'cq_5', { kind: 'gravel_visit', camera: 'cam3', capture_ts: te + 5*MIN }) });
       await sugs(DOCS([PVI])); await wait(3); render(); await wait(2);
       ok('…a frame from after the visit is never shown', !!$q('.pvq') && !$q('.pvq img.cq-img')); }
+    // CAMERA 04.12 night: CAM1 eating questions (bowls in the crate) — a near-bowl sample with no model call (confidence null),
+    // and an "abstained" one: asked like any candidate, tagged as the crate camera, never with a model score
+    for(const [lab, ev] of [['candidate_negative_sample', { camera: 'cam1', purpose: 'active_learning_question', autonomous_logging: false, model_status: 'candidate_negative_sample' }],
+      ['abstained', { camera: 'cam1', model_status: 'abstained', abstain_reason: 'no food box' }]]){
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
+      await sugs(DOCS([EP('c1' + lab.length, T - 12*MIN, 'eatc1:' + lab, { confidence: null, evidence: ev })]));
+      const c = $q('.camjf[data-feed=food]');
+      ok(`CAM1 ${lab}: asked once, tagged "בכלוב · CAM1", no score or model claim`, !!c && c.textContent.includes('בכלוב · CAM1') && !/\d+%|ביטחון|המודל חושב/.test(c.textContent) && noStats());
+      c.querySelector('[data-camf=no]').click(); await wait(2);
+      ok(`…"לא" = a negative label, nothing written`, camjDec('sug:c1' + lab.length) && camjDec('sug:c1' + lab.length).d === 'rejected' && !state.log.some(e => e.k === 'food')); }
     ok('the only camera write path is camera/feedback', merged.every(([n]) => n === 'feedback'));
     done();
   } catch(e){ crashed(e); }
