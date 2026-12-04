@@ -285,10 +285,21 @@ def wait_for_load():
     """Live cameras come first: start no page while the machine is overloaded. Bounded; results so far are kept."""
     # MAX_LOAD_PER_CORE default 2.5: owner-approved 01.12 (#6), matches tools/resource_guard.py run limit; the guard still pauses/stops on recording/prediction/memory
     limit = float(os.environ.get('MAX_LOAD_PER_CORE', '2.5')) * (os.cpu_count() or 1); t0 = time.time(); said = False
-    while os.getloadavg()[0] > limit:
-        if not said: print(f'  pause: load {os.getloadavg()[0]:.0f} > {limit:.0f}; waiting', flush=True); said = True
+    # a shared machine (CAMERA 04.12, Jon's Mac): STOP_FILE present, an absolute 1-min load cap (MAX_LOAD1) or free memory
+    # under MIN_FREE_PCT pauses before the next page; the page running finishes
+    stop_f, cap1, minfree = os.environ.get('STOP_FILE'), float(os.environ.get('MAX_LOAD1') or 'inf'), int(os.environ.get('MIN_FREE_PCT') or 0)
+    def why():
+        l1 = os.getloadavg()[0]
+        if l1 > limit or l1 >= cap1: return f'load {l1:.1f}'
+        if stop_f and os.path.exists(stop_f): return 'STOP file'
+        if minfree:
+            m = re.search(r'free percentage:\s*(\d+)%', subprocess.run(['memory_pressure', '-Q'], capture_output=True, text=True).stdout)
+            if m and int(m.group(1)) < minfree: return f'memory free {m.group(1)}%'
+        return None
+    while (w := why()):
+        if not said: print(f'  pause: {w}; waiting', flush=True); said = True
         if time.time() - t0 > float(os.environ.get('LOAD_WAIT', '900')):
-            print('load stayed high; stopping. Rerun later: pages that already passed are skipped.', flush=True); cleanup_all(); os._exit(5)
+            print(f'still paused ({w}); stopping. Rerun later: pages that already passed are skipped.', flush=True); cleanup_all(); os._exit(5)
         time.sleep(10)
 
 def page(j):
