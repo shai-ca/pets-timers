@@ -2802,7 +2802,7 @@ const GRAVEL_MAX = 60*60000, GRAVEL_OPTS = [2, 5, 10, 15, 20];
 // derive marks it (V[p].gravel.lapsed / lapsedIds) and gravelCloseAuto writes its end. No evidence → it runs as before (a
 // long outing is legitimate; endGravel tidies one past GRAVEL_MAX at the next tap). The photo rules (camsShown, the
 // 5-minute refresh) are not read: a picture shown is not a place or a transition.
-const GRAVEL_LINK = 5*60000;
+const GRAVEL_LINK = 5*60000, GRAVEL_ABSENT = 5*60000;   // sustained absence before CAM3's visit end closes the outing (CAM3 republishes every ~2 min)
 function gravelEnclosure(p, after, now){   // the earliest reliable observation of her in the crate / pen after `after`
   if(p !== CAMJ_P) return null; const hits = [], add = (t, why) => { if(typeof t === 'number' && t > after && t <= now + 60000) hits.push({ t, why }); };
   if(typeof CAMJ !== 'undefined' && Array.isArray(CAMJ.ev)) for(const e of CAMJ.ev) if(e && e.kind === 'crate_entry' && e.status === 'active' && e.source === 'live_model'
@@ -2811,7 +2811,7 @@ function gravelEnclosure(p, after, now){   // the earliest reliable observation 
   // carried-over state (it may have missed her leaving), not a return
   for(const m of CAM_MOVES) add(m.from, 'cam1');
   for(const x of CAM_PEN) add(x.from, 'cam2');
-  for(const x of CAM_CPRES) if(!x.unc) add(x.from, 'cam1');
+  for(const x of CAM_CPRES) if(!x.unc) add(x.from + 60000, 'cam1');   // its lo is floored to the minute (CAMERA 04.12): up to 59 s early
   // her own attributed picture outside the gravel = a sighting of HER at its capture time. NOT crate_now / loc_kishmish: the
   // fused state carries over (hysteresis), so a positive reading can outlast an exit the camera missed (camcrate, guidance D2)
   const ob = typeof OBSK !== 'undefined' && OBSK.doc; if(ob && ob.loc !== 'gravel' && ob.cam !== 'cam3') add(ob.capture_ts, ob.cam);
@@ -2820,9 +2820,10 @@ function gravelEnclosure(p, after, now){   // the earliest reliable observation 
 // The one quiet line for the latest outing when the camera ended it: "left the gravel between A and B (by the camera)".
 function gravelLapseText(p){
   const c = t => `<bdi dir="ltr">${clock(t)}</bdi>`, G = V && V[p] && V[p].gravel; if(!G) return '';
-  const L = G.lapsed; if(L && !(G.lastEnd >= L.t)) return `יציאה לחצץ מ־${c(L.t)} · יצאה מהחצץ בין ${c(L.lo)} ל־${c(L.hi)} (לפי המצלמה)`;   // until its end is written
+  const left = (a, b) => b > a ? `יצאה מהחצץ בין ${c(a)} ל־${c(b)} (לפי המצלמה)` : `יצאה מהחצץ ב־${c(a)} (לפי המצלמה)`;
+  const L = G.lapsed; if(L && !(G.lastEnd >= L.t)) return `יציאה לחצץ מ־${c(L.t)} · ${left(L.lo, L.hi)}`;   // until its end is written
   const x = state.log.filter(e => e.p === p && e.k === 'gravel' && e.end != null && Array.isArray(e.xu)).sort((a, b) => b.end - a.end)[0];
-  return x && x.end === G.lastEnd && Date.now() - x.end < 12*HOUR ? `יציאה לחצץ מ־${c(x.t)} · יצאה מהחצץ בין ${c(x.xu[0])} ל־${c(x.xu[1])} (לפי המצלמה)` : '';
+  return x && x.end === G.lastEnd && Date.now() - x.end < 12*HOUR ? `יציאה לחצץ מ־${c(x.t)} · ${left(x.xu[0], x.xu[1])}` : '';
 }
 // CLOSING IT (owner 04.12: "it should find out when she's no longer on the gravel and close the timer"): an outing the camera
 // has ended ('cam' above) gets its end written — ONE commit, the same values on every phone (patch keeps the earlier end):
@@ -2832,12 +2833,24 @@ function gravelLapseText(p){
 let gcBusy = false;
 function gravelCloseAuto(){
   if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || !V) return 0;
-  const todo = []; for(const p of Object.keys(PETS)){ const m = V[p] && V[p].gravel && V[p].gravel.lapsedIds; if(m) for(const [id, L] of m) if(L.why === 'cam' && L.hi) todo.push({ p, id, L }); }
+  const todo = []; for(const p of Object.keys(PETS)){ const m = V[p] && V[p].gravel && V[p].gravel.lapsedIds; if(m) for(const [id, L] of m) if((L.why === 'cam' || L.why === 'cam3') && L.hi) todo.push({ p, id, L }); }
   if(!todo.length) return 0;
   gcBusy = true;
   try { commit(`${PETS[CAMJ_P].name} · יצאה מהחצץ (לפי המצלמה)`, () => { for(const x of todo){ const e = state.log.find(y => y.id === x.id && y.k === 'gravel' && y.end == null); if(!e) continue;
-    e.end = Math.max(x.L.lo, e.t + 1000); e.xu = [x.L.lo, x.L.hi]; e.xs = x.L.src || 'camera'; } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+    e.end = Math.max(x.L.lo, e.t + 1000); e.xu = [x.L.lo, x.L.hi]; e.xs = x.L.src || 'camera'; if(x.L.vis) e.xv = x.L.vis; } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
   return todo.length;
+}
+// CAMERA 04.12: a CAM3 visit longer than 10 min is split, and the continuation merges into the SAME item (its hi grows). An
+// outing closed on that visit's end whose visit has since grown (or is open again) is REOPENED — the end is taken back and
+// the usual rules decide again. Only an end the camera wrote and nobody changed (end === xu[0], xv set).
+function gravelReopenAuto(){
+  if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || typeof CAM_PRES === 'undefined') return 0;
+  const back = state.log.filter(e => e.k === 'gravel' && e.end != null && e.xv && Array.isArray(e.xu) && e.end === Math.max(e.xu[0], e.t + 1000)
+    && CAM_PRES.some(g => g.id === e.xv && (g.open || g.to > e.xu[0] + 1000))).map(e => e.id);
+  if(!back.length) return 0;
+  gcBusy = true;
+  try { commit('', () => { for(const id of back){ const e = state.log.find(y => y.id === id); if(e){ delete e.end; delete e.xu; delete e.xs; delete e.xv; } } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+  return back.length;
 }
 function gravelLapse(p, e, log, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || e.t > now) return null;
@@ -2846,7 +2859,7 @@ function gravelLapse(p, e, log, now = Date.now()){
   // in the crate says nothing about the gravel)
   const res = log.filter(x => x.p === p && (x.k === 'none' || ((x.k === 'pee' || x.k === 'poop') && (!x.w || x.w === 'gravel'))) && !isTU(x) && x.t >= e.t && x.t - e.t <= GRAVEL_MAX && x.t <= now)
     .map(x => ({ from: x.t, to: x.t, res: 1 }));
-  const pres = p === CAMJ_P ? CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= now) : [];
+  const pres = p === CAMJ_P ? CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= now && g.mdog !== 'kochik') : [];   // a visit the model names as Kochik is not hers
   if(pres.some(g => g.open && now - g.to <= PRES_FRESH && g.from <= now)){   // a dog is on the gravel right now, chained to the outing: it goes on
     let lo0 = e.t; for(const g of [...pres].sort((a, b) => a.from - b.from)) if(g.from <= lo0 + GRAVEL_LINK){ if(g.open && now - g.to <= PRES_FRESH) return null; lo0 = Math.max(lo0, g.to); } }
   let lo = e.t, hit = null;
@@ -2855,6 +2868,21 @@ function gravelLapse(p, e, log, now = Date.now()){
     const nx = [...res, ...pres.filter(g => g.from <= lo + GRAVEL_LINK)].filter(g => g.to > lo && (!hit || (g.res ? g.from : g.from) < hit.t));
     if(!nx.length) break;
     lo = Math.max(lo, ...nx.map(g => Math.min(g.to, now)));
+  }
+  // CAM3's OWN VISIT END (owner 04.12: "when she leaves the gravel, CAM3 should detect the end of her visit and stop the
+  // timer — do not wait for another camera"): the visits chained to the outing (each beginning within GRAVEL_LINK of the
+  // last) end in one the recorder has CLOSED (its hi = the last sighting = her departure, not when it was processed; CAM3
+  // merges gaps under 60 s itself), and CAM3 has gone on watching an empty gravel for GRAVEL_ABSENT since: the events document
+  // was published that long after the last sighting with no newer linked visit. An open visit that stops being refreshed
+  // (recorder down, detection failure) never closes it — that is not absence. CAM1 / CAM2 evidence (below) confirms
+  // independently and at once.
+  const chain = []; { let end = e.t - GRAVEL_LINK; for(const g of [...pres].sort((a, b) => a.from - b.from)) if(g.from <= Math.max(end, e.t) + GRAVEL_LINK && g.to >= e.t - GRAVEL_LINK){ chain.push(g); end = Math.max(end, g.to); } }
+  const last = chain[chain.length - 1], evAt = (typeof CAMJ !== 'undefined' && CAMJ.evAt) || 0;
+  // CAMERA 04.12: after a recorder restart a visit can reappear CLOSED at its pre-crash last sighting while she is still out
+  // there; CAM3-only closing therefore also needs NO later CAM3 sighting at all (linked or not) — CAM1 / CAM2 decide then
+  if(last && !last.open && last.to >= e.t && evAt >= last.to + GRAVEL_ABSENT && now >= last.to + GRAVEL_ABSENT && !res.some(x => x.from > last.to) && !pres.some(g => g.from > last.to)){
+    const conf = gravelEnclosure(p, last.to, now);
+    return { why: 'cam3', lo: Math.max(last.to, e.t), hi: conf ? conf.t : Math.max(last.to, e.t), src: conf ? 'cam3+' + conf.why : 'cam3', vis: last.id };
   }
   if(hit){   // a gravel sighting linked to the outing AFTER that enclosure evidence (she, or the other dog, back there within
     // minutes): the exit is only known to lie before the first enclosure evidence after the LAST linked sighting
@@ -5032,7 +5060,7 @@ function camjValid(d){
   const sleepw = d && Array.isArray(d.events) ? d.events.filter(e => e && e.kind === 'sleep_window' && e.status !== 'retracted' && e.dog === 'kishmish' && (e.win === 'night' || e.win === 'day') && num(e.start_ms) && num(e.end_ms) && e.end_ms > e.start_ms && num(e.built_at) && num(e.total_lo) && num(e.total_hi))
     .map(e => ({win: e.win, date: String(e.date || ''), a: e.start_ms, b: e.end_ms, built: e.built_at, lo: e.total_lo, hi: e.total_hi, own: num(e.owner_min) ? e.owner_min : 0, clo: num(e.cam_lo) ? e.cam_lo : 0, chi: num(e.cam_hi) ? e.cam_hi : 0, unk: num(e.unknown_min) ? e.unknown_min : null, wakes: num(e.awakenings) ? e.awakenings : null, cov: num(e.coverage) ? e.coverage : null,
       eps: (Array.isArray(e.eps) ? e.eps : []).filter(x => Array.isArray(x) && num(x[0]) && num(x[2])).map(x => ({on0: x[0], on1: num(x[1]) ? x[1] : x[0], last: x[2], by: num(x[3]) ? x[3] : null, lo: num(x[4]) ? x[4] : 0, hi: num(x[5]) ? x[5] : 0, basis: String(x[6] || '')}))})) : [];
-  return { ev, cov, doors, moves, pres, pen, bowl, cpres, door, sleepw };
+  return { ev, cov, doors, moves, pres, pen, bowl, cpres, door, sleepw, pub: d && num(d.published_at) ? d.published_at : 0 };
 }
 const CAMJ_KIND = { crate_entry: 'כניסה לכלוב', crate_exit: 'יציאה מהכלוב', sleep_onset: 'נרדמה', sleep_wake: 'התעוררה', food_seen: 'אכלה', water_seen: 'שתתה' };
 let CAMJ_HIDE = null;   // §18: one event's answer hidden while asking whether it would be pending without it
@@ -5555,7 +5583,7 @@ function camjTakeS(){
 function camjAnsReady(){   // her answers are in (or cannot be read): take in what the camera already sent
   if(CAMJ.fbIn) return; CAMJ.fbIn = true;
   if(CAMJ.rawS !== undefined) camjTakeS();
-  if(CAMJ.rawE !== undefined){ const d = CAMJ.rawE, v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint(); }
+  if(CAMJ.rawE !== undefined){ const d = CAMJ.rawE, v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint(); }
 }
 function camjMerge(){ CAMJ.ev = CAMJ.ev0.concat(CAMJ.sev).filter(camjFlag); }   // the feature flags decide what exists at all
 function camjSub(){
@@ -5567,7 +5595,7 @@ function camjSub(){
   if(!CAMJ.unsub) CAMJ.unsub = fb.camDoc(camjDoc(), (d, cache) => {
     if(!cache) camsUse(JSON.stringify(d || {}).length);
     CAMJ.rawE = d; if(!camjAnsIn()) return;
-    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
+    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
   }, e => { CAMJ.retryAt = Date.now() + (e && e.code === 'permission-denied' ? 3600000 : 60000); if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } });
   // camera/status (~400 B, <= 1/min) is a STATE input (owner, 30.11 20:32: the card showed "in the crate" while the state,
   // routine and timers kept the list's "out"): its own listener whenever signed in and visible — not tied to the picture
@@ -5874,7 +5902,7 @@ function glHeadHTML(p){
 // ---------- end §18c ----------
 const camjWin = (lo, hi) => hi - lo >= 60000 ? ` (בין <bdi dir="ltr">${clock(lo)}</bdi> ל־<bdi dir="ltr">${clock(hi)}</bdi>)` : '';
 function camjNote(e, long){   // list rows and the entry's sheet
-  if(e.k === 'gravel' && Array.isArray(e.xu)) return ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)`;
+  if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)`;
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_live') return ' · טיימר אוטומטי מהמצלמה (כניסה ויציאה)';
   if(camjIsVisit(e) && OUT_KINDS[e.k]) return ` · מביקור שהמצלמה זיהתה${e.cam.ok === 'research_ui' ? ' (אושר במחקר)' : ''}${long ? camjWin(e.cam.ilo, e.cam.ihi) : ''}`;   // §18c, both dogs
   if((e.k !== 'crate' && !((e.k === 'sleep' || e.k === 'food' || e.k === 'water') && e.cam)) || e.p !== CAMJ_P) return '';
@@ -7763,7 +7791,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { proseFold(); clipMount(); glWatch(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelCloseAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { proseFold(); clipMount(); glWatch(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelReopenAuto(); gravelCloseAuto(); } catch(e){} } }
 // THE FULL SCREEN, LESS PROSE (owner 03.12: "an engineering dashboard rather than a personal pet-care app"; the full view
 // offers more functionality, not more prose). Presentation only, after every render of the new design's tracking view:
 // each tile keeps its title, value, first line, warnings, forecast bar and every button; its other lines move, unchanged,

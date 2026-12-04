@@ -1079,9 +1079,9 @@ async function gravel1204Suite(){
   const E = (id, kind, ts, o = {}) => ({ event_id: id, kind, ts, lo: ts - 30000, hi: ts + 30000, source: 'live_model', confidence: 0.94, status: 'active', model_version: 't', ...o });
   const GP = (id, lo, hi, open) => ({ event_id: id, kind: 'gravel_presence', lo, hi, open: !!open, view: 'unverified', ir: false, dog: null, identity_basis: null, source: 'live_model', status: 'active' });
   const CA = (id, lo, hi) => ({ event_id: id, kind: 'crate_activity', lo, hi, source: 'live_model', status: 'active' });
-  const camSet = (events, cn, loc) => {
-    const v = camjValid(events ? { schema: 'cam-events/1', events, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [] } : null);
-    CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!events; CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || [];
+  const camSet = (events, cn, loc, pub) => {
+    const v = camjValid(events ? { schema: 'cam-events/1', events, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], ...(pub ? { published_at: pub } : {}) } : null);
+    CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.doors = v.doors; CAMJ.ready = !!events; CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || [];
     CAMS.status = cn ? { checked_at: cn.t, crate_now: { status: cn.s, capture_ts: cn.t, confidence: 1 } } : null;
     LREC.rec = loc || null; setState(state); render(); };
   // the real 12:27 evidence (times only): CAM3 a dog 10:48:16–10:51:06, CAM1 crate movement from 11:02:19, a CAM1 crate entry 11:16:07, CAM2 exits / entries, an unidentified CAM3 sighting 11:53
@@ -1164,4 +1164,48 @@ async function gravel1204Suite(){
   { const stale = norm({ v: 2, log: [...HIS, OUT] }), his = clone(stale); his.log.find(e => e.k === 'gravel' && e.t === S0).end = now - 60000; srv2.doc = clone(patch(diff(stale, his), srv2.read())); }
   await ref.fresh(); await wait(2);
   ok('…Yonatan presses "סיום" on his phone later: one end survives on both (the earlier, the camera\'s), no duplicate', state.log.filter(e => e.k === 'gravel' && e.t === S0).length === 1 && G(S0).end === at(154000) && !run());
+
+  // 6. CAM3's OWN VISIT END, no other camera (owner 04.12): the outing closes at her last sighting once CAM3 has watched an
+  // empty gravel for 5 minutes — the processing / publication delay never moves the end
+  const S2 = now - 40*m, OUT2 = { ...K0, k: 'gravel', t: S2, by: 'yonatan' }, V0 = S2 - 16000, V1 = S2 + 154000;   // the 10:48:16–10:51:06 visit, shifted
+  let srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, now - 20000, true)], null, null, now - 10000); await wait(2);
+  ok('CAM3 sees her now (open visit, fresh): the timer runs', run() && srv3.writes === 0);
+  camSet([GP('v', V0, V1)], null, null, V1 + 3*m); await wait(2);
+  ok('…the visit closed but CAM3 has watched the empty gravel only 3 minutes (could be occlusion): still running, nothing written', run() && srv3.writes === 0);
+  camSet([GP('v', V0, V1), GP('v2', V1 + 4*m, V1 + 5*m)], null, null, V1 + 8*m); await wait(2);
+  ok('…she was seen again 4 minutes later (a linked visit): the outing goes on to the newer visit', run() || G(S2).end === V1 + 5*m);
+  srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1)], null, null, V1 + 5*m + 1000); await wait(3);
+  const c3 = G(S2);
+  ok('…5 minutes of sustained absence: closed at her LAST SIGHTING (not the 5-minute mark, not the publication time) ' + JSON.stringify(c3 && [c3.end - S2, c3.xu && c3.xu.map(x => x - S2), c3.xs]), !run() && c3.end === V1 && c3.xu[0] === V1 && c3.xu[1] === V1 && c3.xs === 'cam3');
+  ok('…one write, no pee / poop / "לא עשתה", no crate entry', srv3.writes === 1 && noResult(S2) && srv3.doc.log.find(e => e.t === S2 && e.k === 'gravel').end === V1);
+  if(rowOn()) ok('…the row: "יצאה מהחצץ ב־HH:MM (לפי המצלמה)"', /יצאה מהחצץ ב־/.test(txt()));
+  // an open visit that simply stops being refreshed (recorder / detection failure) is not absence
+  srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1, true)], null, null, V1 + 20*m); await wait(2);
+  ok('an OPEN visit no longer refreshed (detection / recorder failure): not a visit end, still running', run() && srv3.writes === 0);
+  // a pee logged after CAM3's last sighting: CAM3 missed her, she is still there
+  srv3 = fresh([...HIS, OUT2, { ...K0, k: 'pee', t: V1 + 2*m, w: 'gravel' }]); camSet([GP('v', V0, V1)], null, null, V1 + 10*m); await wait(2);
+  ok('a gravel pee logged after the last sighting: CAM3 missed her, not closed by absence', run() && srv3.writes === 0);
+  // a visit the identity model names as Kochik is not hers
+  srv3 = fresh([...HIS, OUT2]); camSet([{ ...GP('v', V0, V1), dog: 'kochik', identity_basis: 'model_probable' }], null, null, V1 + 10*m); await wait(2);
+  ok('a closed visit the model names as Kochik does not close her outing', run() && srv3.writes === 0);
+  // CAM1 confirms independently, at once: CAM3 visit closed 1 minute ago + CAM1 crate movement after it
+  srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1), CA('c', V1 + 40000, now - 60000)], null, null, V1 + 60000); await wait(3);
+  ok('CAM1 movement after the last CAM3 sighting confirms at once (no 5-minute wait): closed at the last sighting', !run() && G(S2).end === V1 && G(S2).xu[1] === V1 + 40000);
+  // two phones: the other phone gets the closed outing through sync (same end on both)
+  { const other = norm(clone(srv3.doc)).log.find(e => e.k === 'gravel' && e.t === S2); ok('…synced: the other phone has the same closed outing', other.end === V1 && JSON.stringify(other.xu) === JSON.stringify(G(S2).xu)); }
+  // CAMERA 04.12 — a recorder restart can republish an old visit CLOSED at its pre-crash last sighting while a NEWER CAM3
+  // sighting exists: CAM3 alone never closes then (CAM1 / CAM2 may)
+  srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1), GP('v9', V1 + 20*m, V1 + 21*m)], null, null, V1 + 30*m); await wait(2);
+  ok('recorder restart: a stale closed visit + a later CAM3 sighting: not closed by CAM3 alone, nothing written', run() && srv3.writes === 0);
+  // CAMERA 04.12 — a long visit is split and its continuation merged into the SAME item (hi grows): the camera's close is taken back
+  srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1)], null, null, V1 + 6*m); await wait(3);
+  ok('…(closed on visit v at its last sighting, xv recorded)', !run() && G(S2).end === V1 && G(S2).xv === 'v');
+  camSet([GP('v', V0, V1 + 7*m, true)], null, null, V1 + 7*m + 5000); await wait(3);
+  ok('the same visit grew after the close (split visit merged back, open again): the outing is running again, nothing else changed', run() && G(S2).xu == null && G(S2).xs == null && G(S2).xv == null && noResult(S2));
+  camSet([GP('v', V0, V1 + 8*m)], null, null, V1 + 14*m); await wait(3);
+  ok('…and closes again at the visit\'s new last sighting after 5 minutes of absence', !run() && G(S2).end === V1 + 8*m && G(S2).xs === 'cam3');
+  { const other = norm(clone(srv3.doc)).log.find(e => e.k === 'gravel' && e.t === S2); ok('…synced: one outing on the server with the new end', srv3.doc.log.filter(e => e.k === 'gravel' && e.t === S2).length === 1 && other.end === V1 + 8*m); }
+  // an end someone changed by hand is never reopened
+  srv3 = fresh([...HIS, { ...OUT2, end: V1 + 2*m, xu: [V1, V1], xs: 'cam3', xv: 'v' }]); camSet([GP('v', V0, V1 + 7*m, true)], null, null, V1 + 7*m + 5000); await wait(2);
+  ok('an end edited by hand (≠ the camera\'s) is never reopened', !run() && G(S2).end === V1 + 2*m && srv3.writes === 0);
 }
