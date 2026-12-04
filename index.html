@@ -1842,11 +1842,12 @@ function crateSetup(p, t, log){
   // the next session begins (someone closed her in). One "open" of 01.12 23:25 had made every later exit a self-exit.
   const S = (log || state.log).filter(e => e.p === p && e.k === 'crate');
   // Set up just before she goes in (≤ CSET_LEAD), it is that stay's setup and holds to its end.
-  const scope = c => { const s = S.find(x => x.t <= c.t && c.t < (x.end == null ? Infinity : x.end)); if(s) return s.end == null ? Infinity : s.end;
-    const nx = S.filter(x => x.t > c.t).sort((a, b) => a.t - b.t)[0]; if(!nx) return Infinity;
-    return nx.t - c.t <= CSET_LEAD ? (nx.end == null ? Infinity : nx.end) : nx.t; };
+  // (a stay's own setting still holds AT its end — the exit reads it; one that ends at the next session's start does not)
+  const inScope = (c, t) => { const s = S.find(x => x.t <= c.t && c.t < (x.end == null ? Infinity : x.end)); if(s) return s.end == null || t <= s.end;
+    const nx = S.filter(x => x.t > c.t).sort((a, b) => a.t - b.t)[0]; if(!nx) return true;
+    return nx.t - c.t <= CSET_LEAD ? nx.end == null || t <= nx.end : t < nx.t; };
   for(const e of L) if(e.k === 'cset'){
-    if(CSET_DOOR[e.door] && e.t >= dt && t < scope(e)){ door = e.door; dt = e.t; }
+    if(CSET_DOOR[e.door] && e.t >= dt && inScope(e, t)){ door = e.door; dt = e.t; }
     if(CSET_COVER[e.cover] && e.t >= ct){ cover = e.cover; ct = e.t; }
   }
   return {kind, door, cover, toy: toyIn(L, t)};

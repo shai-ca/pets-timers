@@ -88,7 +88,7 @@
     await doorSet([{ ...DOOR('CLOSED', now - MIN, { state: 'CLOSED', observed_at: now - MIN, confidence: .94 }), ir: true }]);
     ok('a confident night (IR) reading is shown like any other (the door model accepts both lightings)', row() === 'דלת סגורה');
     // ---- door incident 04.12 20:06: closed in reality, the app said open ----
-    { await doorSet([]); const L0 = state.log.slice(), occ0 = JSON.stringify(currentState(p)), sp0 = JSON.stringify(camjDoorSpans(Date.now()));
+    { await doorSet([]); const L0 = state.log.slice(), occ = () => { const c = currentState(p); return JSON.stringify([c.state, c.basis, c.occ, c.since]); }, occ0 = occ(), sp0 = JSON.stringify(camjDoorSpans(Date.now()));
       state.log.push({ id: 'inc-open', p, k: 'cset', t: now - 68*HOUR, door: 'open', by: 'shai' }); setState(state);
       const steady = (ago, o = {}) => doorSet([DOOR('CLOSED', now - ago, { state: 'CLOSED', observed_at: now - ago, confidence: .96 })], { pub: now - ago, ...o });
       await steady(9*MIN);
@@ -108,7 +108,7 @@
       ok('reconnection: a fresh publication with CAM1 alive is current again ' + row(), row() === 'דלת סגורה');
       await doorSet([{ ...DOOR('CLOSED', now - MIN, { state: 'CLOSED', observed_at: now - MIN, confidence: .96 }), changed_at: now - 50*MIN }], { pub: now - MIN });
       ok('observation, publication and last transition are three different times in the details ' + det(), det().includes('תצפית ' + clock(now - MIN)) && det().includes('פורסם ' + clock(now - MIN)) && det().includes('שינוי אחרון ' + clock(now - 50*MIN)));
-      ok('the door never moves occupancy or the door spans', JSON.stringify(currentState(p)) === occ0 && JSON.stringify(camjDoorSpans(Date.now())) === sp0);
+      ok('the door never moves occupancy or the door spans ' + occ() + ' vs ' + occ0, occ() === occ0 && JSON.stringify(camjDoorSpans(Date.now())) === sp0);
       state.log = L0; setState(state); }
     // her manual door answer holds only within ITS stay: an old "open" never makes a later exit a self-exit
     { const L0 = state.log.slice(), t0 = now - 20*HOUR;
