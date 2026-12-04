@@ -2834,12 +2834,14 @@ function gravelEnclosure(p, after, now){   // the earliest reliable observation 
   return hits.sort((a, b) => a.t - b.t)[0] || null;
 }
 // The one quiet line for the latest outing when the camera ended it: "left the gravel between A and B (by the camera)".
-function gravelLapseText(p){
+function gravelLapseText(p, short){
   const c = t => `<bdi dir="ltr">${clock(t)}</bdi>`, G = V && V[p] && V[p].gravel; if(!G) return '';
   const left = (a, b) => b > a ? `יצאה מהחצץ בין ${c(a)} ל־${c(b)} (לפי המצלמה)` : `יצאה מהחצץ ב־${c(a)} (לפי המצלמה)`;
   const L = G.lapsed; if(L && !(G.lastEnd >= L.t)) return `יציאה לחצץ מ־${c(L.t)} · ${left(L.lo, L.hi)}`;   // until its end is written
   const x = state.log.filter(e => e.p === p && e.k === 'gravel' && e.end != null && Array.isArray(e.xu)).sort((a, b) => b.end - a.end)[0];
-  return x && x.end === G.lastEnd && Date.now() - x.end < 12*3600000 ? `יציאה לחצץ מ־${c(x.t)} · ${left(x.xu[0], x.xu[1])}` : '';
+  // owner 05.12: a CLOSED outing reads as finished — when it began, "הסתיימה", and the approximate exit (a window, never a minute)
+  const fin = (a, b) => `הסתיימה · יצאה בערך ${b > a ? `${c(a)}–${c(b)}` : `ב־${c(a)}`}`;
+  return x && x.end === G.lastEnd && Date.now() - x.end < 12*3600000 ? (short ? fin(x.xu[0], x.xu[1]) : `יציאה לחצץ ${c(x.t)} · ${fin(x.xu[0], x.xu[1])} (לפי המצלמה)`) : '';
 }
 // CLOSING IT (owner 04.12: "it should find out when she's no longer on the gravel and close the timer"): an outing the camera
 // has ended ('cam' above) gets its end written — ONE commit, the same values on every phone (patch keeps the earlier end):
@@ -4096,7 +4098,7 @@ function routineTap(p){
   if(!r || r.done) return ['crate'];
   if(r.brk || r.retry || r.free) return [];
   if(crateHere(p) && !currentState(p).awake) return [];   // LOGIC 35: the camera has her in the crate (not logged): nothing to press now; "כשהיא יוצאת…" says what follows
-  if(r.night) return ['crate'];   // night: after the potty, back to the crate (no play / meal step)   // during a retry the card at the top says what to do; free time: nothing to press
+  if(r.night) return crateHere(p) ? [] : ['crate'];   // owner 05.12: probably already in (camera) — nothing to tag   // night: after the potty, back to the crate (no play / meal step)   // during a retry the card at the top says what to do; free time: nothing to press
   return r.i === 0 ? ['crate'] : r.i === 2 ? ['play','food'] : ['pee','poop','none'];
 }
 // Put the routine on hold (vet, a trip…): just an entry in the log. Whatever is logged next resumes it.
@@ -7617,6 +7619,10 @@ function dogLocParts(p, now = Date.now()){
   const g = gravelSeen(p, now), t = dogLocBase(p, now), r = dogLoc(p, now);
   const open = V && V[p] && V[p].crate && V[p].crate.start, lst = r.status === 'seen' && r.basis !== 'journal' && r.loc !== 'crate' && open && r.t > open ? 'ברשימה רשום כלוב' : '';
   const jn = r.jh && r.status !== 'none' ? `ברישום: ${r.jh.what === 'echo' ? '' : OBS_LOC[r.jh.loc] + ' '}<bdi dir="ltr">${clock(r.jh.t)}</bdi>, לפני התצפית` : '', note = [lst, jn].filter(Boolean).join(' · ');
+  // owner 05.12 (her 01:50 screen: "כנראה בכלוב" over "מיקום לא ידוע"): the last direct sighting is old, but it was the crate and
+  // the resolved state still has her there (no exit since) — say THAT: the sighting's time and "no exit seen since", never "unknown"
+  if(r.status === 'stale' && r.last === 'crate' && p === CAMJ_P && crateHere(p) && !(g && g.from > r.t))
+    return { main: `<b>בכלוב</b> · נצפתה לאחרונה ב־<bdi dir="ltr">${clock(r.t)}</bdi>, לא נראתה יוצאת מאז`, det: [g ? cam3Clause(p, now, g) : gravelWasText(p, now).replace(/^ · /, ''), note] };
   if(g){ const who = gravelWho(p, g);
     // the model names her and nothing newer of hers says otherwise: Logic 33's probable location stands
     if(who && who.model && !(r.basis === 'journal' && r.t > g.from)) return { main: `כנראה <b>בחצץ</b>`, det: [cam3Clause(p, now, g), note] };
@@ -7916,7 +7922,7 @@ function setSimple(on){
 }
 function simpleHTML(p){
   const S = V[p], gv = (S.gravel || {}).start, rt = retry(p), name = PETS[p].name;
-  const since = (t, lbl, l2, u) => u ? `<div class="smp-c"><small>${lbl} (זמן לא ידוע)</small><b><bdi dir="ltr"><span data-since="${u.tu[1]}">${dur(Date.now() - u.tu[1])}</span>–<span data-since="${u.tu[0]}">${dur(Date.now() - u.tu[0])}</span></bdi></b><small>${tuSpan(u)}</small></div>` : `<div class="smp-c">${t && !coveredSince(p, t) ? `<small>${l2}</small><b class="txt"><bdi dir="ltr">${clock(t)}</bdi></b><small>${dayLabel(t) === 'היום' ? '' : dayLabel(t) + ' · '}לא תועד מאז</small>`   /* release 6b: no running clock across unobserved time */
+  const since = (t, lbl, l2, u) => u ? `<div class="smp-c"><small>${lbl} (זמן לא ידוע)</small><b>${tuAgo(u)}</b><small>${tuSpan(u)}</small></div>` : `<div class="smp-c">${t && !coveredSince(p, t) ? `<small>${l2}</small><b class="txt"><bdi dir="ltr">${clock(t)}</bdi></b><small>${dayLabel(t) === 'היום' ? '' : dayLabel(t) + ' · '}לא תועד מאז</small>`   /* release 6b: no running clock across unobserved time */
     : `<small>${lbl}</small>${t ? `<b data-since="${t}">${dur(Date.now() - t)}</b><small>${dayLabel(t)} <bdi dir="ltr">${clock(t)}</bdi></small>` : `<b class="none">–</b><small>עוד לא נרשם</small>`}`}</div>`;
   const big = (k, txt, cls) => `<button class="go smp-b${cls ? ' ' + cls : ''}" data-act="spl" data-k="${k}">${txt}</button>`;
   const outing = gv
@@ -8040,11 +8046,12 @@ function hmRow(k, lbl, val, det, acts, extra = '', go = k){
 }
 // A point event (food, pee, poop, vomit, gel): the same certainty rules as its card (`pointRead`).
 const HM_DONE = {food:'אכלה'};
+const tuAgo = (u, now = Date.now()) => `לפני <span data-words="${u.tu[1]}">${words(now - u.tu[1])}</span> עד <span data-words="${u.tu[0]}">${words(now - u.tu[0])}</span>`;
 function hmPoint(p, k, name, btn){
   const t = V[p][k], cyc = !!PETS[p].cycle, { tun, unc } = pointRead(p, k, t), now = Date.now();
   if(t && HM_DONE[k]) name = HM_DONE[k];   // LOGIC 35: "אכלה · 18:52", not "אוכל" beside the "לא אכלה" button
   const lbl = tun ? `${name} · זמן לא ידוע` : name;   // owner 03.12: no "לפי הרישום האחרון" — an uncovered row shows its clock time, not a running clock
-  const val = tun ? `<bdi dir="ltr"><span data-since="${tun.tu[1]}">${dur(now - tun.tu[1])}</span>–<span data-since="${tun.tu[0]}">${dur(now - tun.tu[0])}</span></bdi>`
+  const val = tun ? tuAgo(tun, now)   // owner 05.12: a range of hours, no seconds (no false precision)
     : !t ? 'עוד לא נרשם' : unc ? `${hmDay(t)}ב־${hmTime(t)}` : ITEMS[k].slow ? `לפני ${wordsLong(now - t)}` : hmAgo(t);
   const det = [];
   if(t){
@@ -8158,7 +8165,7 @@ function hmRoutine(p, alKeys){
   const nx = box.querySelector('.cyc-n .nx'); let why = '';
   if(nx){ const c = nx.cloneNode(true); const b = c.querySelector(':scope > b'); if(b) b.remove(); why = c.innerHTML.replace(/\s*החלק המתאים למטה מסומן[\s\S]*?<\/span>\./, ''); }
   const G = guidance(p), r = routine(p);
-  const line = G.mode !== 'plan' ? G.planned : !r ? '' : r.brk ? 'בשגרה: הפסקה' : r.night ? 'לילה: חזרה לכלוב' : r.done ? 'בשגרה: הסבב הושלם' : r.free ? `בשגרה: ${FREE_LBL[r.free]}` : `בשגרה: ${CYCLE[r.i].n}${CYCLE[r.next] && r.next !== r.i ? ` · אחר כך ${CYCLE[r.next].n}` : ''}`;
+  const line = G.mode !== 'plan' ? G.planned : !r ? '' : r.brk ? 'בשגרה: הפסקה' : r.night ? (crateHere(p) ? 'לילה: כנראה כבר בכלוב' : 'לילה: חזרה לכלוב') : r.done ? 'בשגרה: הסבב הושלם' : r.free ? `בשגרה: ${FREE_LBL[r.free]}` : `בשגרה: ${CYCLE[r.i].n}${CYCLE[r.next] && r.next !== r.i ? ` · אחר כך ${CYCLE[r.next].n}` : ''}`;
   const brk = box.querySelector('[data-act=brk]');
   return { warns, why, line, brk: brk ? brk.outerHTML : '' };
 }
@@ -8218,8 +8225,8 @@ function homeHTML(p, parts){
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
     qPlayOn(p) ? hmPlay(p) : '',
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
-  const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${(() => { const lt = PETS[p].cycle && dogLoc(p).status !== 'none' || gravelSeen(p) ? dogLocText(p) : ''; return lt ? `<div class="h-sub h-loc">${lt}</div>` : ''; })()}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p, true) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${(() => { const lt = (PETS[p].cycle && dogLoc(p).status !== 'none' || gravelSeen(p)) && !(cs.state === 'in_crate' && /^<b>בכלוב<\/b>/.test(dogLocParts(p).main)) ? dogLocText(p) : '';   // calm (owner 05.12): the state already says she is in the crate return lt ? `<div class="h-sub h-loc">${lt}</div>` : ''; })()}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
@@ -8562,7 +8569,7 @@ function cycleHTML(p){
   const stepSince = t => !asleep && unknownSpans(p, t, now).some(u => u.b - u.a >= 60000) ? `מ־<bdi dir="ltr">${clock(t)}</bdi> · ${awakeUnknown(p) ? 'מאז לא תועד' : 'עם זמן לא מתועד'}` : since(t);
   const centre = (asleep ? ico('sleep','s zzi') : '') + (!r ? `<span>הגלגל מתקדם לבד<br>לפי מה שמסמנים למטה</span>`
     : r.brk ? `<b>הפסקה</b><span>${since(r.t)}</span>`
-    : r.night ? `<b>לילה · חזרה לכלוב</b><span>צרכים לפני <span data-words="${r.t}">${words(now-r.t)}</span></span>`
+    : r.night ? `<b>לילה · ${crateHere(p) ? 'כנראה כבר בכלוב' : 'חזרה לכלוב'}</b><span>צרכים לפני <span data-words="${r.t}">${words(now-r.t)}</span></span>`
     : r.free ? `<b>${FREE_LBL[r.free]}</b><span>${stepSince(r.t)}</span>`
     : r.done ? `<b>הסבב הושלם</b><span>${since(r.t)}</span>`
     : stale ? `<span>השלב האחרון שנרשם</span><b>${CYCLE[ci].n}</b><span><bdi dir="ltr">${clock(r.t)}</bdi> · מאז לא תועד</span>`
@@ -8581,6 +8588,7 @@ function cycleHTML(p){
   const what = foodSaid(p, wb) ? FOOD_SEE + '.' : wb && wb.past ? `כדאי ${wb.iv ? 'לשקול להעיר' : 'להעיר'} את ${nm} ${wbDo(wb)} (${wb.why}).` : r && r.retry ? (asleep ? `נותנים לה לישון. כשהיא מתעוררת, ישר לחצץ.` : `ניסיון חוזר: עושים מה שכתוב בכרטיס שלמעלה, עד ש${nm} עושה פיפי.`)
     : nightR ? (asleep ? `לילה: ${nm} ישנה. אין מה לסמן עכשיו; כשהיא מתעוררת, ישר לחצץ.`
       : S.gravel && S.gravel.start ? `לילה: בחצץ. כשמסיימים, לוחצים <b>״סיום״</b> ומחזירים את ${nm} לכלוב לישון, בלי משחק ובלי אוכל.`
+      : crateHere(p) ? `לילה: לפי המצלמה ${nm} כנראה כבר בכלוב. אין צורך לעשות דבר.`   // owner 05.12
       : penFirst(p) ? `לילה: אחרי ניסיון בלי פיפי אפשר להשאיר את ${nm} בגדר לנוח, בלי משחק ובלי אוכל.`
       : `לילה: אחרי הצרכים מחזירים את ${nm} לכלוב לישון, בלי משחק ובלי אוכל. <b>״נכנסה לכלוב״</b> בכרטיס הכלוב אם רוצים, לא חובה: בלי רישום האפליקציה לא יודעת אם היא כבר בכלוב, ולא מניחה שהיא ערה או ישנה.`)
     : !r ? `כש${nm} נכנסת לכלוב, לוחצים <b>״נכנסה לכלוב״</b> בכרטיס הכלוב למטה.`
