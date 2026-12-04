@@ -3976,6 +3976,12 @@ function presClock(p, now = Date.now()){
     if(now - x.from > GRAVEL_MAX) return null;
     if(!presOK(x) || (x.vdog && x.vdog !== p)) continue;
     if(x.open ? now - x.to > PRES_FRESH : !!presDeparted(p, x, now)) continue;   // not refreshed = unknown; departed = stopped
+    // 04.12 20:55 (owner: "why is the gravel timer still running though she is not on CAM3"): the camera's OWN closure of the
+    // visit ("departed") stops this shared clock at once — the 5-minute sustained-absence wait belongs to closing HER logged
+    // outing, not to a clock nobody started; and a visit already turned into her outing (any gravel entry of hers on it,
+    // running or ended) is hers, so the clock never shows beside / after it
+    if(!x.open && x.endk === 'departed') continue;
+    if(state.log.some(e => e.p === p && e.k === 'gravel' && e.t <= x.to + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;
     if(presInCrate(x) || presKochik(p, x)) return null;
     return { visit_id: 'gp:' + x.id, id: x.id, status: 'open', t_start: x.from, last_seen: x.to, dog: x.vdog || null, mdog: x.mdog, src: 'events' };
   }
@@ -5075,7 +5081,10 @@ function camCardHTML(p){
   }
   if(p !== 'kishmish') return '';
   const priv = camPrivWins();
-  if(!priv && camsShown() && fb && fb.camDoc && !CAMS.denied) return camsCardHTML();
+  // 04.12 20:55 (owner: "where did the last photo go?"): the direct-connection card has a picture only when its sighting is
+  // attributed to her; when it has none, her own latest photo (the shared card) is shown instead of a crate icon
+  const privPic = priv && CAM.thumb && CAM.data && CAM.data.ls && CAM.data.ls.photo_attributed === true && (CAM.st === 'ok' || CAM.st === 'stale');
+  if((!priv || !privPic) && camsShown() && fb && fb.camDoc && !CAMS.denied) return camsCardHTML();
   if(!camBase()) return camsCardHTML();   // nothing published yet: just the watched slot
   return camPrivHTML(p);
 }

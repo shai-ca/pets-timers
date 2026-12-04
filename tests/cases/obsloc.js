@@ -59,6 +59,15 @@
     ok('the direct crate-camera card never covers a fresh sighting outside the crate', camPrivWins() === false);
     obsReset(); await give('latest', DOC('cam1', 'crate', MIN)); CAM.st = 'ok';
     ok('…and still wins for a crate sighting', camPrivWins() === true);
+    // 04.12 20:55 (owner: "where did the last photo go?"): the direct card wins for a crate sighting but has no picture of her
+    // (no attributed thumb) → her own latest photo (obs_kishmish_latest) is shown instead of a crate icon
+    { const d0 = CAM.data, t0 = CAM.thumb;
+      OBSK.doc = { dog: 'kishmish', cam: 'cam1', loc: 'crate', ir: false, basis: 'camera_access', capture_ts: Date.now() - 4*MIN, w: 640, h: 480, sha: '0123456789abcdef', url: 'data:image/jpeg;base64,/9j/' };
+      CAM.data = { ls: { cam: 'cam1' } }; CAM.thumb = null;
+      ok('the direct card without a picture of her gives way to her own latest photo', camPrivWins() === true && camsShown() && camCardHTML(P) === camsCardHTML() && camCardHTML(P) !== camPrivHTML(P));
+      CAM.data = { ls: { cam: 'cam1', photo_attributed: true } }; CAM.thumb = 'blob:x';
+      ok('…while a direct sighting with her attributed picture keeps the direct card', camCardHTML(P) === camPrivHTML(P));
+      CAM.data = d0; CAM.thumb = t0; OBSK.doc = null; }
     localStorage.removeItem('pets-timers-v1-cam'); CAM.st = 'off';
     obsReset(); await give('latest', null); render(); await settle();
     ok('with no sighting at all the plain frame may be shown, with no location claim', snapShown() && where() === '' && dogLoc(P).status === 'none');

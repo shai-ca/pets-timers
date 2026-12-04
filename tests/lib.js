@@ -1305,6 +1305,15 @@ async function gravel1204Suite(){
   ok('a visit that ended (departure established) with nothing logged: no clock, nothing written', !glOpen(p) && srv5.writes === 0);
   srv5 = fresh(Q0); camSet([GP('u4', now - 6*m, now - 2*m)], null, null, now - 30000); await wait(2);
   ok('closed but only 2 minutes of absence so far: the clock still runs (departure not established yet)', glOpen(p) && glOpen(p).src === 'events' && srv5.writes === 0);
+  // 04.12 20:55 (owner: "why is the gravel timer still running though she is not on CAM3"): the camera's own "departed" stops the clock at once
+  srv5 = fresh(Q0); camSet([{ ...GP('u5', now - 3*m, now - 40000), end: 'departed', occupancy: 'confirmed' }], null, null, now - 20000); await wait(2);
+  ok('a visit the camera closed as "departed": the clock stops at once, nothing written', !glOpen(p) && !presClock(p) && srv5.writes === 0);
+  srv5 = fresh(Q0); camSet([{ ...GP('u6', now - 3*m, now - 40000), end: 'feed_gap' }], null, null, now - 20000); await wait(2);
+  ok('…closed for another reason (feed gap): the clock still waits for the absence', glOpen(p) && srv5.writes === 0);
+  srv5 = fresh([...Q0, { ...K0, k: 'gravel', t: A0 + 20000, end: A0 + 60000, by: 'shai' }]); camSet([GP('u7', A0, now - 3*m)], null, null, now - 30000); await wait(2);
+  ok('a visit her own (ended) outing already covers: no camera clock beside or after it', !presClock(p));
+  srv5 = fresh([...Q0, { ...K0, k: 'gravel', t: A0 + 20000, by: 'shai' }]); camSet([GP('u8', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
+  ok('…and an open visit her running outing covers: her outing, no second (camera) clock', !presClock(p));
   srv5 = fresh(Q0); GP_AUTO_FROM = A0 + 1000; camSet([{ ...GP('pre', A0, now - 10000, true), dog: 'kishmish', identity_basis: 'direct_validated' }], null, null, now - 5000); await wait(3);
   ok('a visit that began before the release (GP_AUTO_FROM) is never written afterwards, even for her reliably identified', !gp('pre') && srv5.writes === 0);
   GP_AUTO_FROM = -Infinity;
