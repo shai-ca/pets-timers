@@ -1173,8 +1173,8 @@ async function gravel1204Suite(){
   const S2 = now - 40*m, OUT2 = { ...K0, k: 'gravel', t: S2, by: 'yonatan' }, V0 = S2 - 16000, V1 = S2 + 154000;   // the 10:48:16–10:51:06 visit, shifted
   let srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, now - 20000, true)], null, null, now - 10000); await wait(2);
   ok('CAM3 sees her now (open visit, fresh): the timer runs', run() && srv3.writes === 0);
-  camSet([GP('v', V0, V1)], null, null, V1 + 3*m); await wait(2);
-  ok('…the visit closed but CAM3 has watched the empty gravel only 3 minutes (could be occlusion): still running, nothing written', run() && srv3.writes === 0);
+  camSet([GP('v', V0, V1)], null, null, V1 + 90000); await wait(2);
+  ok('…the visit closed as departed but CAM3 has watched the empty gravel only 90 seconds (under GRAVEL_DEPART): still running, nothing written', run() && srv3.writes === 0);
   camSet([GP('v', V0, V1), GP('v2', V1 + 4*m, V1 + 5*m)], null, null, V1 + 8*m); await wait(2);
   ok('…she was seen again 4 minutes later (a linked visit): the outing goes on to the newer visit', run() || G(S2).end === V1 + 5*m);
   srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1)], null, null, V1 + 5*m + 1000); await wait(3);
@@ -1290,6 +1290,25 @@ async function gravel1204Suite(){
   srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' }), CA('c', V1 + 40000, now - 60000)], null, null, V1 + 60000, { camera_validity: { cam3: { state: 'down', at: now - m } } }); await wait(3);
   ok('CAM3 down: CAM1 evidence still closes it at once', !run() && G(S2).end === V1);
 
+  // 8b. OWNER 04.12 22:0x — a RELIABLE departure closes after GRAVEL_DEPART; her results up to GRAVEL_RES_SLACK after it belong to the outing
+  { const W0 = now - 10*m, W1 = W0 + 35000, ST = W1 + 11000, PE = W1 + 13000;   // 21:42:28 dog, 21:43:03 last sighting, "יצאנו" 21:43:14, pee 21:43:16
+    const OUT = { ...K0, id: 'o21', k: 'gravel', t: ST, by: 'shai' }, PEE = { ...K0, id: 'p21', k: 'pee', t: PE, w: 'gravel', by: 'shai' };
+    let sv = fresh([...HIS, OUT, PEE]); camSet([GP('w', W0, W1)], null, null, W1 + 57000); await wait(2);
+    ok('21:43 replica: published departed 1 min after she left: still running (2 min not reached)', run() && sv.writes === 0);
+    sv = fresh([...HIS, OUT, PEE]); camSet([GP('w', W0, W1)], null, null, W1 + 2*m + 5000); await wait(3);
+    const o = state.log.find(e => e.id === 'o21');
+    ok('…2 min after the departure: closed by itself; the pee logged 13 s after the last sighting stays inside the outing', o && o.end === PE && o.xs === 'cam3' && sv.writes === 1 && gravelOf(state.log.find(e => e.id === 'p21')) === o);
+    sv = fresh([...HIS, OUT, { ...PEE, t: W1 + 90000 }]); camSet([GP('w', W0, W1)], null, null, W1 + 4*m); await wait(2);
+    ok('a result logged MORE than 60 s after the last sighting: she may still be there, no CAM3-only close', run() && sv.writes === 0);
+    for(const k of ['feed_gap', 'occluded', 'unknown']){ sv = fresh([...HIS, OUT, PEE]); camSet([{ ...GP('w', W0, W1), end: k }], null, null, W1 + 10*m); await wait(2);
+      ok(`a visit that ended "${k}" is never a departure: still running`, run() && sv.writes === 0); }
+    sv = fresh([...HIS, OUT, PEE]); camSet([GP('w', W0, W1), GP('w2', W1 + 70000, now - 10000, true)], null, null, now - 5000); await wait(2);
+    ok('detected there again before the close: the pending close is cancelled, still running', run() && sv.writes === 0);
+    const L0 = now - 75*m, OL = { ...K0, id: 'oL', k: 'gravel', t: L0 + 5000, by: 'shai' };
+    sv = fresh([...HIS, OL]); camSet([GP('L', L0, now - 10000, true)], null, null, now - 5000); await wait(2);
+    endGravel(p, now, true);
+    ok('seen on the gravel for 75 minutes: no duration limit, the outing keeps running', state.log.some(e => e.id === 'oL' && e.end == null) && sv.writes === 0); }
+
   // 9. AUTOMATIC GRAVEL TIMER FROM CAM3 PRESENCE (owner 04.12 ~17:15, after 16:53: a dog on the gravel, identity abstained, no timer)
   const Q0 = [{ ...K0, k: 'pee', t: now - 3*HOUR, w: 'gravel', by: 'shai' }], gp = id => state.log.find(e => e.id === 'gp:' + id), A0 = now - 2*m;
   const head = () => { const v = glOpen(p); return v ? glHeadHTML(p).replace(/<[^>]+>/g, '') : ''; };
@@ -1304,8 +1323,8 @@ async function gravel1204Suite(){
   ok('16:53 replica: her outing 16:53:05–16:54:12, closed by CAM3\'s visit end, one write, nothing else', gp('inc') && gp('inc').t === B0 && gp('inc').end === B1 && gp('inc').xs === 'cam3' && srv5.writes === 1 && !run() && !glOpen(p));
   srv5 = fresh(Q0); camSet([GP('u3', B0, B1)], null, null, B1 + 6*m); await wait(2);
   ok('a visit that ended (departure established) with nothing logged: no clock, nothing written', !glOpen(p) && srv5.writes === 0);
-  srv5 = fresh(Q0); camSet([GP('u4', now - 6*m, now - 2*m)], null, null, now - 30000); await wait(2);
-  ok('closed but only 2 minutes of absence so far: the clock still runs (departure not established yet)', glOpen(p) && glOpen(p).src === 'events' && srv5.writes === 0);
+  srv5 = fresh(Q0); camSet([{ ...GP('u4', now - 6*m, now - 2*m), end: null }], null, null, now - 30000); await wait(2);
+  ok('closed with NO stated end (a detection gap is not a departure, owner 04.12): the clock still runs', glOpen(p) && glOpen(p).src === 'events' && srv5.writes === 0);
   // 04.12 20:55 (owner: "why is the gravel timer still running though she is not on CAM3"): the camera's own "departed" stops the clock at once
   srv5 = fresh(Q0); camSet([{ ...GP('u5', now - 3*m, now - 40000), end: 'departed', occupancy: 'confirmed' }], null, null, now - 20000); await wait(2);
   ok('a visit the camera closed as "departed": the clock stops at once, nothing written', !glOpen(p) && !presClock(p) && srv5.writes === 0);
