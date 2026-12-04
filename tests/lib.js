@@ -1079,9 +1079,9 @@ async function gravel1204Suite(){
   const E = (id, kind, ts, o = {}) => ({ event_id: id, kind, ts, lo: ts - 30000, hi: ts + 30000, source: 'live_model', confidence: 0.94, status: 'active', model_version: 't', ...o });
   const GP = (id, lo, hi, open) => ({ event_id: id, kind: 'gravel_presence', lo, hi, open: !!open, view: 'unverified', ir: false, dog: null, identity_basis: null, source: 'live_model', status: 'active' });
   const CA = (id, lo, hi) => ({ event_id: id, kind: 'crate_activity', lo, hi, source: 'live_model', status: 'active' });
-  const camSet = (events, cn, loc, pub) => {
-    const v = camjValid(events ? { schema: 'cam-events/1', events, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], ...(pub ? { published_at: pub } : {}) } : null);
-    CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.doors = v.doors; CAMJ.ready = !!events; CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || [];
+  const camSet = (events, cn, loc, pub, extra) => {
+    const v = camjValid(events ? { schema: 'cam-events/1', events, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], ...(pub ? { published_at: pub } : {}), ...(extra || {}) } : null);
+    CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = !!events; CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || [];
     CAMS.status = cn ? { checked_at: cn.t, crate_now: { status: cn.s, capture_ts: cn.t, confidence: 1 } } : null;
     LREC.rec = loc || null; setState(state); render(); };
   // the real 12:27 evidence (times only): CAM3 a dog 10:48:16–10:51:06, CAM1 crate movement from 11:02:19, a CAM1 crate entry 11:16:07, CAM2 exits / entries, an unidentified CAM3 sighting 11:53
@@ -1186,8 +1186,11 @@ async function gravel1204Suite(){
   srv3 = fresh([...HIS, OUT2, { ...K0, k: 'pee', t: V1 + 2*m, w: 'gravel' }]); camSet([GP('v', V0, V1)], null, null, V1 + 10*m); await wait(2);
   ok('a gravel pee logged after the last sighting: CAM3 missed her, not closed by absence', run() && srv3.writes === 0);
   // a visit the identity model names as Kochik is not hers
-  srv3 = fresh([...HIS, OUT2]); camSet([{ ...GP('v', V0, V1), dog: 'kochik', identity_basis: 'model_probable' }], null, null, V1 + 10*m); await wait(2);
-  ok('a closed visit the model names as Kochik does not close her outing', run() && srv3.writes === 0);
+  // identity-agnostic (owner 04.12 15:35): a probable name never changes the closure — named or not, the same result
+  srv3 = fresh([...HIS, OUT2]); camSet([{ ...GP('v', V0, V1), dog: 'kochik', identity_basis: 'model_probable' }], null, null, V1 + 10*m); await wait(3);
+  ok('a visit the model names as Kochik is presence like any other: the same close as unnamed (identity alone decides nothing)', !run() && G(S2).end === V1 && G(S2).xs === 'cam3');
+  srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1), { ...GP('k', V1 + 2*m, V1 + 3*m), dog: 'kochik', identity_basis: 'model_probable' }], null, null, V1 + 20*m); await wait(3);
+  ok('a later Kochik-named visit is presence: it moves the end like an unnamed one, never earlier (identity never allows an earlier close)', srv3.writes <= 1 && (run() || G(S2).end === V1 + 3*m));
   // CAM1 confirms independently, at once: CAM3 visit closed 1 minute ago + CAM1 crate movement after it
   srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1), CA('c', V1 + 40000, now - 60000)], null, null, V1 + 60000); await wait(3);
   ok('CAM1 movement after the last CAM3 sighting confirms at once (no 5-minute wait): closed at the last sighting', !run() && G(S2).end === V1 && G(S2).xu[1] === V1 + 40000);
@@ -1230,4 +1233,31 @@ async function gravel1204Suite(){
   ok('Kochik\'s gravel pee on that visit: it was Kochik, the reminder stays', !!pottyDue(p));
   srv4 = fresh([{ ...R0[0] }, { ...K0, k: 'crate', t: now - 60*m, by: 'shai' }, meal(now - 80*m)]); camSet(RV, null, null, now - 30000); await wait(2);
   ok('her list has her in the crate through the visit: not her (nothing changes, nothing written)', srv4.writes === 0 && !gravelRecent(p));
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, short: true })), null, null, now - 30000); await wait(2);
+  ok('short (< 10 s) items are presence only: they hold back no advice', !!pottyDue(p));
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, roi: 'full_frame', occupancy: 'unconfirmed' })), null, null, now - 30000); await wait(2);
+  ok('full-frame / unconfirmed items hold back no advice', !!pottyDue(p));
+
+  // 8. CAMERA's additive schema (04.12, owner-approved): occupancy / end / short / roi per item, camera_validity.cam3 per doc
+  const D = (x, o) => ({ ...x, ...o });
+  srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed', roi: 'gravel' })], null, null, V1 + 5*m + 1000); await wait(3);
+  ok('a confirmed visit that ended "departed": closed at its last sighting after 5 minutes', !run() && G(S2).end === V1 && G(S2).xs === 'cam3');
+  for(const k of ['feed_gap', 'occluded', 'unknown']){ srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: k })], null, null, V1 + 10*m); await wait(2);
+    ok(`a visit that ended "${k}" is not a departure: still running, nothing written`, run() && srv3.writes === 0); }
+  srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { roi: 'full_frame', occupancy: 'unconfirmed', end: 'departed' })], null, null, V1 + 10*m); await wait(2);
+  ok('a full-frame (unconfirmed) visit never closes the outing', run() && srv3.writes === 0);
+  srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' }), D(GP('s', V1 + 2*m, V1 + 2*m + 6000), { short: true, occupancy: 'confirmed', end: 'departed' })], null, null, V1 + 10*m); await wait(2);
+  ok('a short item after the last sighting extends nothing but still blocks a CAM3-only close (something was there)', run() && srv3.writes === 0);
+  srv3 = fresh([...HIS, OUT2]); { const v = camjValid({ schema: 'cam-events/1', events: [D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' })], coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], camera_validity: { cam3: { state: 'stale', at: now - m } }, published_at: V1 + 10*m });
+    ok('camera_validity.cam3 is read', v.cam3 === 'stale'); }
+  camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' })], null, null, V1 + 10*m, { camera_validity: { cam3: { state: 'stale', at: now - m } } }); await wait(2);
+  ok('CAM3 stale: its silence is unknown, no CAM3-only close', run() && srv3.writes === 0);
+  camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' })], null, null, V1 + 10*m, { camera_validity: { cam3: { state: 'ok', at: now - m } } }); await wait(3);
+  ok('…CAM3 ok again: closed at the last sighting', !run() && G(S2).end === V1);
+  srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' }), { kind: 'cam3_status', status: 'active', event_id: 'cam3_status', open: false, view: null, ts: V1 + m, lo: V1 + m, hi: V1 + m, state: 'stale', at: null }], null, null, V1 + 10*m); await wait(2);
+  ok('the status as an events item (cam3_status, no rules change): stale → no CAM3-only close', CAMJ.cam3 === 'stale' && run() && srv3.writes === 0);
+  camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' }), { kind: 'cam3_status', status: 'active', event_id: 'cam3_status', open: false, view: null, ts: V1 + 9*m, lo: V1 + 9*m, hi: V1 + 9*m, state: 'ok', at: V1 + 9*m }], null, null, V1 + 10*m); await wait(3);
+  ok('…the item back to ok: closed at the last sighting', CAMJ.cam3 === 'ok' && !run() && G(S2).end === V1);
+  srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' }), CA('c', V1 + 40000, now - 60000)], null, null, V1 + 60000, { camera_validity: { cam3: { state: 'down', at: now - m } } }); await wait(3);
+  ok('CAM3 down: CAM1 evidence still closes it at once', !run() && G(S2).end === V1);
 }

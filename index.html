@@ -2859,13 +2859,17 @@ function gravelLapse(p, e, log, now = Date.now()){
   // in the crate says nothing about the gravel)
   const res = log.filter(x => x.p === p && (x.k === 'none' || ((x.k === 'pee' || x.k === 'poop') && (!x.w || x.w === 'gravel'))) && !isTU(x) && x.t >= e.t && x.t - e.t <= GRAVEL_MAX && x.t <= now)
     .map(x => ({ from: x.t, to: x.t, res: 1 }));
-  const pres = p === CAMJ_P ? CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= now && g.mdog !== 'kochik') : [];   // a visit the model names as Kochik is not hers
+  // IDENTITY-AGNOSTIC (owner 04.12 15:35, via CAMERA): a probable identity ALONE never closes or extends an outing — every visit,
+  // named or not, is presence (a Kochik-named visit after her last sighting blocks a CAM3-only close like any other)
+  const pres = p === CAMJ_P ? CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= now) : [];
   if(pres.some(g => g.open && now - g.to <= PRES_FRESH && g.from <= now)){   // a dog is on the gravel right now, chained to the outing: it goes on
     let lo0 = e.t; for(const g of [...pres].sort((a, b) => a.from - b.from)) if(g.from <= lo0 + GRAVEL_LINK){ if(g.open && now - g.to <= PRES_FRESH) return null; lo0 = Math.max(lo0, g.to); } }
+  // a short (< 10 s) or unconfirmed (full-frame) item is presence only: it never links to, extends or closes an outing
+  const presC = pres.filter(g => !g.short && g.occ !== 'unconfirmed');
   let lo = e.t, hit = null;
   for(let i = 0; i < 50; i++){
     hit = gravelEnclosure(p, lo, now);
-    const nx = [...res, ...pres.filter(g => g.from <= lo + GRAVEL_LINK)].filter(g => g.to > lo && (!hit || (g.res ? g.from : g.from) < hit.t));
+    const nx = [...res, ...presC.filter(g => g.from <= lo + GRAVEL_LINK)].filter(g => g.to > lo && (!hit || (g.res ? g.from : g.from) < hit.t));
     if(!nx.length) break;
     lo = Math.max(lo, ...nx.map(g => Math.min(g.to, now)));
   }
@@ -2876,11 +2880,14 @@ function gravelLapse(p, e, log, now = Date.now()){
   // was published that long after the last sighting with no newer linked visit. An open visit that stops being refreshed
   // (recorder down, detection failure) never closes it — that is not absence. CAM1 / CAM2 evidence (below) confirms
   // independently and at once.
-  const chain = []; { let end = e.t - GRAVEL_LINK; for(const g of [...pres].sort((a, b) => a.from - b.from)) if(g.from <= Math.max(end, e.t) + GRAVEL_LINK && g.to >= e.t - GRAVEL_LINK){ chain.push(g); end = Math.max(end, g.to); } }
+  const chain = []; { let end = e.t - GRAVEL_LINK; for(const g of [...presC].sort((a, b) => a.from - b.from)) if(g.from <= Math.max(end, e.t) + GRAVEL_LINK && g.to >= e.t - GRAVEL_LINK){ chain.push(g); end = Math.max(end, g.to); } }
   const last = chain[chain.length - 1], evAt = (typeof CAMJ !== 'undefined' && CAMJ.evAt) || 0;
   // CAMERA 04.12: after a recorder restart a visit can reappear CLOSED at its pre-crash last sighting while she is still out
   // there; CAM3-only closing therefore also needs NO later CAM3 sighting at all (linked or not) — CAM1 / CAM2 decide then
-  if(last && !last.open && last.to >= e.t && evAt >= last.to + GRAVEL_ABSENT && now >= last.to + GRAVEL_ABSENT && !res.some(x => x.from > last.to) && !pres.some(g => g.from > last.to)){
+  // CAMERA 04.12 schema: a visit that says how it ended closes only if it was a clean 'departed' (feed_gap / occluded / unknown are not
+  // a departure), and never while CAM3 is stale / down; any later item (short or unconfirmed too) still blocks it
+  const blind = typeof CAMJ !== 'undefined' && (CAMJ.cam3 === 'stale' || CAMJ.cam3 === 'down');
+  if(last && !last.open && (last.endk == null || last.endk === 'departed') && !blind && last.to >= e.t && evAt >= last.to + GRAVEL_ABSENT && now >= last.to + GRAVEL_ABSENT && !res.some(x => x.from > last.to) && !pres.some(g => g.from > last.to)){
     const conf = gravelEnclosure(p, last.to, now);
     return { why: 'cam3', lo: Math.max(last.to, e.t), hi: conf ? conf.t : Math.max(last.to, e.t), src: conf ? 'cam3+' + conf.why : 'cam3', vis: last.id };
   }
@@ -3888,6 +3895,7 @@ const PRES_FRESH = 5*60000, PRES_RECENT = 20*60000;
 function gravelSeen(p, now = Date.now()){
   if(p !== 'kishmish') return null;
   const x = CAM_PRES[CAM_PRES.length - 1]; if(!x || !x.open || now - x.to > PRES_FRESH || x.from > now + 60000) return null;
+  if(x.occ === 'unconfirmed' || (typeof CAMJ !== 'undefined' && (CAMJ.cam3 === 'stale' || CAMJ.cam3 === 'down'))) return null;   // full frame / blind: never "on the gravel now"
   if(x.mdog && x.mdog !== p && !(V && V[p] && V[p].gravel && V[p].gravel.start)) return null;   // 02.12: the model names the OTHER dog and her list has no outing
   const cn = typeof camNowReading === 'function' ? camNowReading() : null;
   if(cn && cn.occ === 'in' && cn.t >= x.from) return null;   // CAM 1 sees a dog in her crate now: the one on the gravel is not taken to be her
@@ -3913,7 +3921,7 @@ function gravelRecent(p, now = Date.now()){
   const camIn = x => { let last = null; for(const e of ev){ if(e.ts > x.to) break; last = e; } return !!(last && last.kind === 'crate_entry'); };
   for(let i = CAM_PRES.length - 1; i >= 0; i--){
     const x = CAM_PRES[i]; if(x.to > now + 60000) continue; if(now - x.to > PRES_RECENT) return null;
-    if(x.mdog && x.mdog !== p) continue;
+    if((x.mdog && x.mdog !== p) || x.short || x.occ === 'unconfirmed') continue;   // a short / full-frame item is no visit to rely on
     if(L.some(e => e.p === p && e.k === 'crate' && e.t <= x.from && (e.end == null || e.end >= x.to))) continue;
     if(camIn(x)) continue;
     if(near(p === 'kishmish' ? 'kochik' : 'kishmish', x) && !near(p, x)) continue;
@@ -5068,7 +5076,12 @@ function camjValid(d){
     .map(e => ({from: e.lo, to: e.hi})).sort((a, b) => a.from - b.from) : [];
   const pres = d && Array.isArray(d.events) ? d.events.filter(e => e && (e.test !== true || CAMJ_TEST_OK) && e.kind === 'gravel_presence' && e.status === 'active' && num(e.lo) && num(e.hi) && e.hi >= e.lo && e.hi - e.lo <= 3600000)
     .map(e => ({from: e.lo, to: e.hi, open: e.open === true, view: e.view === 'aligned' ? 'aligned' : 'unverified', id: String(e.event_id).slice(0, 100),
-      mdog: e.identity_basis === 'model_probable' && PV_DOGS.includes(e.dog) ? e.dog : null})).sort((a, b) => a.from - b.from) : [];   // 02.12: the frozen identity model's PROBABLE dog (null = abstained / mixed)
+      mdog: e.identity_basis === 'model_probable' && PV_DOGS.includes(e.dog) ? e.dog : null,
+      // CAMERA 04.12 (owner-approved, additive): roi 'gravel' | 'full_frame'; occupancy 'confirmed' | 'unconfirmed' (full_frame is
+      // never confirmed); short = under 10 s (presence only); end = how a CLOSED visit ended ('departed' is the only confirmed
+      // departure); gaps = feed gaps. Absent on older items (null = the old reading).
+      occ: e.roi === 'full_frame' || e.occupancy === 'unconfirmed' ? 'unconfirmed' : e.occupancy === 'confirmed' ? 'confirmed' : null,
+      short: e.short === true, endk: typeof e.end === 'string' ? e.end.slice(0, 20) : null, gaps: num(e.gaps) ? e.gaps : 0})).sort((a, b) => a.from - b.from) : [];   // 02.12: the frozen identity model's PROBABLE dog (null = abstained / mixed)
   // LOGIC 31 (CAMERA 02.12, owner-approved, DISPLAY ONLY): CAM2 pen stays and bowl sessions. Never a question, never an entry.
   const okE = e => e && (e.test !== true || CAMJ_TEST_OK) && e.status === 'active' && e.dog === 'kishmish' && e.basis === 'camera_access' && num(e.lo) && num(e.hi) && e.hi >= e.lo;
   const pen = d && Array.isArray(d.events) ? d.events.filter(e => okE(e) && e.kind === 'pen_presence' && e.hi - e.lo <= 12*3600000 && e.ir !== true)
@@ -5088,7 +5101,12 @@ function camjValid(d){
   const sleepw = d && Array.isArray(d.events) ? d.events.filter(e => e && e.kind === 'sleep_window' && e.status !== 'retracted' && e.dog === 'kishmish' && (e.win === 'night' || e.win === 'day') && num(e.start_ms) && num(e.end_ms) && e.end_ms > e.start_ms && num(e.built_at) && num(e.total_lo) && num(e.total_hi))
     .map(e => ({win: e.win, date: String(e.date || ''), a: e.start_ms, b: e.end_ms, built: e.built_at, lo: e.total_lo, hi: e.total_hi, own: num(e.owner_min) ? e.owner_min : 0, clo: num(e.cam_lo) ? e.cam_lo : 0, chi: num(e.cam_hi) ? e.cam_hi : 0, unk: num(e.unknown_min) ? e.unknown_min : null, wakes: num(e.awakenings) ? e.awakenings : null, cov: num(e.coverage) ? e.coverage : null,
       eps: (Array.isArray(e.eps) ? e.eps : []).filter(x => Array.isArray(x) && num(x[0]) && num(x[2])).map(x => ({on0: x[0], on1: num(x[1]) ? x[1] : x[0], last: x[2], by: num(x[3]) ? x[3] : null, lo: num(x[4]) ? x[4] : 0, hi: num(x[5]) ? x[5] : 0, basis: String(x[6] || '')}))})) : [];
-  return { ev, cov, doors, moves, pres, pen, bowl, cpres, door, sleepw, pub: d && num(d.published_at) ? d.published_at : 0 };
+  // CAM3 recorder state (camera_validity.cam3, CAMERA 04.12): 'stale' / 'down' = CAM3 is blind — its silence is unknown, never absence
+  // CAMERA 04.12 16:04 (no rules change): ONE events item {kind:'cam3_status', status:'active', state, ts = when that state began}; the
+  // doc-level camera_validity.cam3 is read too, should the rules ever allow it. Stale / down: the items may be outdated — unknown.
+  const si = d && Array.isArray(d.events) ? d.events.filter(e => e && e.kind === 'cam3_status' && e.status === 'active' && (e.test !== true || CAMJ_TEST_OK)).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0] : null;
+  const c3 = si || (d && d.camera_validity && typeof d.camera_validity === 'object' && d.camera_validity.cam3), cam3 = c3 && ['ok', 'stale', 'down'].includes(c3.state) ? c3.state : null;
+  return { ev, cov, doors, moves, pres, pen, bowl, cpres, door, sleepw, cam3, pub: d && num(d.published_at) ? d.published_at : 0 };
 }
 const CAMJ_KIND = { crate_entry: 'כניסה לכלוב', crate_exit: 'יציאה מהכלוב', sleep_onset: 'נרדמה', sleep_wake: 'התעוררה', food_seen: 'אכלה', water_seen: 'שתתה' };
 let CAMJ_HIDE = null;   // §18: one event's answer hidden while asking whether it would be pending without it
@@ -5611,7 +5629,7 @@ function camjTakeS(){
 function camjAnsReady(){   // her answers are in (or cannot be read): take in what the camera already sent
   if(CAMJ.fbIn) return; CAMJ.fbIn = true;
   if(CAMJ.rawS !== undefined) camjTakeS();
-  if(CAMJ.rawE !== undefined){ const d = CAMJ.rawE, v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint(); }
+  if(CAMJ.rawE !== undefined){ const d = CAMJ.rawE, v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint(); }
 }
 function camjMerge(){ CAMJ.ev = CAMJ.ev0.concat(CAMJ.sev).filter(camjFlag); }   // the feature flags decide what exists at all
 function camjSub(){
@@ -5623,7 +5641,7 @@ function camjSub(){
   if(!CAMJ.unsub) CAMJ.unsub = fb.camDoc(camjDoc(), (d, cache) => {
     if(!cache) camsUse(JSON.stringify(d || {}).length);
     CAMJ.rawE = d; if(!camjAnsIn()) return;
-    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
+    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
   }, e => { CAMJ.retryAt = Date.now() + (e && e.code === 'permission-denied' ? 3600000 : 60000); if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } });
   // camera/status (~400 B, <= 1/min) is a STATE input (owner, 30.11 20:32: the card showed "in the crate" while the state,
   // routine and timers kept the list's "out"): its own listener whenever signed in and visible — not tied to the picture
