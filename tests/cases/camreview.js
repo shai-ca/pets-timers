@@ -39,7 +39,7 @@
       ok('…gone from the pending list, listed (folded) under "הוסתרו"; still in the camera data', !r.querySelector('[data-camans=in][data-ev=ce_p1]') && r.querySelector('details[data-cjd=hid]').textContent.includes(clock(T - 40*MIN)) && !camjPlan(state.log, Date.now()).rv.rejected.some(e => e.event_id === 'ce_p1') && CAMJ.ev.some(e => e.event_id === 'ce_p1')); }
     // 3. "ביקור מרצון" from the review: a decision only
     { const n0 = roundStarts('kishmish').length, c0 = crates().length; camjAnsBy(sh.querySelector('[data-camans=in][data-ev=ce_p2]'), 'open'); await wait(3);
-      ok('review "ביקור מרצון": no crate entry, no cycle, decision "visit", listed as a visit', crates().length === c0 && roundStarts('kishmish').length === n0 && camjDec('ce_p2').d === 'visit' && sh.querySelector('details[data-cjd=ans]').textContent.includes('הייתה בכלוב') && !sh.querySelector('details[data-cjd=ans]').textContent.includes('דלת')); close(); }
+      ok('review "ביקור מרצון": no crate entry, no cycle, decision "visit", listed as a visit (owner 05.12: a visit reads as a visit, never "הייתה בכלוב")', crates().length === c0 && roundStarts('kishmish').length === n0 && camjDec('ce_p2').d === 'visit' && sh.querySelector('details[data-cjd=ans]').textContent.includes('ביקור קצר (מרצון)') && !sh.querySelector('details[data-cjd=ans]').textContent.includes('הייתה בכלוב') && !sh.querySelector('details[data-cjd=ans]').textContent.includes('דלת')); close(); }
     // …and from the card, with the door marked closed (the "שהייה" offer gets its visit twin)
     await fresh(() => [{ ...K0, k:'pee', t: T - HOUR, w:'gravel' }]);
     DOORS = [{ from: T - 40*MIN, to: T, value: 'closed' }];
