@@ -144,26 +144,25 @@ def do_import(c):
     for ch in prov['checks']: print('  ✓ ' + ch)
     print(f"imported: full pass for {s['hash']} (commit {commit[:12]}) from {c['host']}"); return 0
 
-# Owner 04.12: the other Mac's research (CAMERA's workers under the same venv) has priority. A FULL run waits while any
-# research python runs there (never interrupts it); a targeted run goes ahead with ONE worker so it stays light.
-RESEARCH_PS = "ps -Ao command | grep -E '/pets-research/venv/bin/python|(^|/)ffmpeg ' | grep -v -F 'tests/prun.py' | grep -v -E '^grep|grep -E' | head -3"   # CAMERA 04.12: bowl stages also run ffmpeg children
-
-def research_busy(c):
-    r = ssh(c, RESEARCH_PS, check=False); return [l.strip()[:140] for l in r.stdout.splitlines() if l.strip()]
+# Owner 04.12: research on the other Mac has priority. CAMERA 04.12 set the terms: start under a 1-min load of 5.5 with no
+# STOP file; 2 workers, nice 15; every page waits while STOP exists, load >= 8 or free memory < 40 % (prun.wait_for_load).
+def gate(c):
+    """CAMERA 04.12: start only with no STOP file there and a 1-min load under start_load (research may run alongside)"""
+    stop = c.get('stop_file'); start = float(c.get('start_load', 5.5))
+    r = ssh(c, f"test -e {shlex.quote(stop)} && echo STOP; sysctl -n vm.loadavg" if stop else "sysctl -n vm.loadavg", check=False).stdout
+    if 'STOP' in r: return 'STOP file present'
+    l1 = float(r.replace('{', ' ').split()[-3]) if r.strip() else 99.0
+    return None if l1 < start else f'load {l1:.1f} >= {start}'
 
 def do_run(c, targeted):
-    commit, tree = head(); busy = research_busy(c)
-    if busy and not targeted:
-        print('research running there; the full run waits (owner 04.12: research first):', flush=True)
-        for l in busy: print('  ' + l, flush=True)
-        t0 = time.time(); wait_s = int(c.get('research_wait_s', 6 * 3600))
-        while busy:
-            if time.time() - t0 > wait_s: die(f'research still running after {wait_s // 60} min: full run not started')
-            time.sleep(120); busy = research_busy(c)
-        print('research finished; starting the full run', flush=True)
-    if busy and targeted: c = {**c, 'workers': 1}; print('research running there: targeted run with 1 worker', flush=True)
+    commit, tree = head(); t0 = time.time(); w = gate(c); said = False
+    while w:
+        if not said: print(f'waiting to start on {c["host"]}: {w}', flush=True); said = True
+        if time.time() - t0 > int(c.get('research_wait_s', 6 * 3600)): die(f'not started: {w}')
+        time.sleep(60); w = gate(c)
+    if targeted: c = {**c, 'workers': 1}
     d = ship(c, commit, tree)
-    env = f"PATH={shlex.quote(c.get('path', '/usr/bin:/bin'))} CHROME={shlex.quote(c['chrome'])} WORKERS={int(c.get('workers', 3))}"
+    env = f"PATH={shlex.quote(c.get('path', '/usr/bin:/bin'))} CHROME={shlex.quote(c['chrome'])} WORKERS={int(c.get('workers', 2))}" + (f" STOP_FILE={shlex.quote(c['stop_file'])}" if c.get('stop_file') else '') + f" MAX_LOAD1={float(c.get('max_load', 8))} MIN_FREE_PCT={int(c.get('min_free_pct', 40))} LOAD_WAIT={int(c.get('pause_max_s', 3 * 3600))}"
     cmd = f"cd {shlex.quote(d)} && {env} perl -e 'alarm {int(c.get('timeout_s', 5400))}; exec @ARGV' nice -n {int(c.get('nice', 15))} {shlex.quote(c['python'])} tests/prun.py {' '.join(map(shlex.quote, targeted))}"
     print(f'== {commit[:12]} on {c["host"]}: ' + ('targeted ' + ' '.join(targeted) if targeted else 'full suite'), flush=True)
     r = subprocess.run(['ssh', '-o', 'BatchMode=yes', c['host'], cmd], timeout=int(c.get('timeout_s', 5400)) + 120)
