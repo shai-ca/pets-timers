@@ -5582,7 +5582,7 @@ function camjCov(t){
 // ---------- §18c: Cam 3 gravel visits (CAMERA-API draft §18c + "Revisions after the app-session review") ----------
 // The camera on the balcony gravel publishes (1) a COMPLETED visit as a `potty_visit` item in camera/suggestions(_preview)
 // — the camera does NOT know what happened, so the app asks ONE short question per dog ("מה היה?") — and (2) an OPEN
-// visit in camera/gravel_live(_preview), shown as a PROVISIONAL timer that is never written. Only her answer writes,
+// camera clock (04.12: from camera/events gravel_presence only; camera/gravel_live is no longer read), shown as a PROVISIONAL timer that is never written. Only her answer writes,
 // and it writes exactly the entries a tap would (a gravel outing for Kishmish, the results with w:'gravel'), so the
 // trainer's routine, the forecasts and the alerts read them like any logged entry. An unanswered visit is UNKNOWN: it is
 // never "no pee", never moves the routine, and only adds a conditional line ("המצלמה ראתה ביקור בחצץ ב־… · מה היה?").
@@ -5763,108 +5763,26 @@ function pvOwnerApply(){
     pvAnswer(x.id, o.dog, o.ans, { by: 'research_ui', rid: o.rid, rat: o.at, quiet: true, nojournal: !journal });
   }
 }
-// ----- §18c (1a): the LIVE gravel visit — a provisional timer, never written -----
-// camera/gravel_live (camera/gravel_live_preview outside live mode). Same lifecycle as the other camera docs: open only
-// while Kishmish's tracking screen is shown and the page is visible, closed after CAMS_IDLE_MS away, permission-denied →
-// silently nothing (the rules do not list it yet). An open visit shows "בחצץ לפי המצלמה, לא אושר" in the gravel card;
-// "יצאנו לחצץ" then starts the ordinary outing at the camera's t_start (`tapDur`): one outing, no second timer. When the
-// visit closes, the completed-visit question takes over.
-let GL_SHOW_UNSURE = false;   // IR / uncertain live visits stay hidden (owner rule) — change after the night measurement
-const GL = { unsub: null, visits: [], denied: false, retryAt: 0, idle: null, pub: 0, sig: '', stale: false }, GL_STALE = 2*60000, GL_SEEN_KEY = 'pets-timers-v1-gl', GL_SEEN_MAX = 100;
-const glDoc = () => MODE === 'live' ? 'gravel_live' : 'gravel_live_preview';
-// The camera's shape (live_timer_rules_REVIEW.md §3 + the owner's decisions, 27.11): {schema:'cam-gravel-live/1', camera:'cam3',
-// published_at, model_version?, coverage?:{recorder_ok, status_age_s, live_file_age_s, reason}, visits:[≤ 3]}. Published on change, with a bounded
-// heartbeat ONLY while a visit is active (no idle heartbeat): an old doc with no open visit is normal, an old doc WITH
-// one — or recorder_ok:false — is STALE = UNKNOWN: no timer, and never a "no visit" claim.
-const GL_KEYS = ['schema', 'camera', 'published_at', 'model_version', 'coverage', 'visits'], GL_VKEYS = ['visit_id', 'kind', 'status', 't_start', 'last_seen', 't_end', 'opened_at', 'closed_at', 'dog', 'identity_confidence', 'ir', 'uncertain', 'camera', 'model_version', 'test'];
-function glValid(d){
-  GL.stale = false;
-  if(!d || typeof d !== 'object' || !Object.keys(d).every(k => GL_KEYS.includes(k)) || d.schema !== 'cam-gravel-live/1' || d.camera !== 'cam3' || !pvNum(d.published_at)
-    || !Array.isArray(d.visits) || d.visits.length > 3 || (d.coverage != null && (typeof d.coverage !== 'object' || !Object.keys(d.coverage).every(k => ['recorder_ok', 'status_age_s', 'live_file_age_s', 'reason'].includes(k)) || typeof d.coverage.recorder_ok !== 'boolean'))) return [];   // ≤ 3 visits: what the rules can check field by field
-  const now = Date.now(), byId = new Map();
-  for(const v of d.visits){
-    if(!(v && typeof v === 'object' && Object.keys(v).every(k => GL_VKEYS.includes(k)) && (v.test !== true || CAMJ_TEST_OK) && v.kind === 'gravel_live' && (v.camera == null || v.camera === 'cam3')
-      && typeof v.visit_id === 'string' && /^[\w:.\-]{1,40}$/.test(v.visit_id) && (v.status === 'open' || v.status === 'closed')
-      && pvNum(v.t_start) && pvNum(v.last_seen) && v.last_seen >= v.t_start && v.t_start <= now + 60000
-      && (v.status === 'open' ? v.t_end == null : pvNum(v.t_end) && v.t_end >= v.t_start)
-      && (v.dog === null || v.dog === undefined || PV_DOGS.includes(v.dog)) && ['reliable', 'ask'].includes(v.identity_confidence)
-      && typeof v.ir === 'boolean' && typeof v.uncertain === 'boolean')) continue;
-    const x = { visit_id: v.visit_id, status: v.status, t_start: v.t_start, last_seen: v.last_seen, t_end: v.t_end == null ? null : v.t_end, dog: v.dog == null ? null : v.dog,
-      ask: v.identity_confidence === 'ask', ir: v.ir, uncertain: v.uncertain, opened_at: pvNum(v.opened_at) ? v.opened_at : null, pub: d.published_at };
-    const o = byId.get(x.visit_id); if(!o || x.last_seen > o.last_seen || (x.status === 'closed' && o.status === 'open')) byId.set(x.visit_id, x);   // a visit listed twice (a restart re-publishing it): one
-  }
-  const vs = [...byId.values()];
-  // stale / unavailable: the recorder says so, or a doc carrying an open visit has not been refreshed by its heartbeat
-  GL.stale = (d.coverage && d.coverage.recorder_ok === false) || (vs.some(v => v.status === 'open') && now - d.published_at > GL_STALE);
-  return vs;
-}
-// The open visit shown for dog p: open, seen within 2 min, under an hour, not IR / uncertain, and no manual outing of
-// that dog running (hers wins). A visit of unknown identity shows on Kishmish's card (she is the one with an outing timer) only AS UNKNOWN ("כלב בחצץ"): it is never taken to be hers — no backdated start, no link (owner, 01.12).
+// ----- §18c (1a): the camera clock on the gravel card — a provisional timer, never written -----
+// 04.12 (owner, audit D-03): camera/gravel_live is NO LONGER READ (no service writes it). camera/events `gravel_presence`
+// items (presClock) are the single input. An open presence shows "כלב בחצץ לפי המצלמה" in the gravel card; a reliable
+// Kishmish visit links "יצאנו לחצץ" to the camera's start (`tapDur`). When the visit closes, the completed-visit question
+// (camera/suggestions potty_visit) takes over.
+// The camera clock shown for dog p: none while a manual outing of that dog runs (hers wins).
 function glOpen(p, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || (V[p].gravel || {}).start) return null;
-  return glOpenLive(p, now) || presClock(p, now);   // 04.12: camera/events gravel presence is the second (today the only) source
+  return presClock(p, now);
 }
-function glOpenLive(p, now){
-  if(GL.stale || (GL.pub && now - GL.pub > GL_STALE && GL.visits.some(v => v.status === 'open'))) return null;   // stale = unknown: no timer
-  return GL.visits.filter(v => v.status === 'open' && (v.dog === p || v.dog === null) && now - v.last_seen <= (glMine(v, p) ? GL_GAP : GL_STALE) && now - v.t_start <= GRAVEL_MAX
-    && (GL_SHOW_UNSURE || (!v.ir && !v.uncertain))).sort((a, b) => b.t_start - a.t_start)[0] || null;
-}
-// Her timer from the camera (owner, 01.12): a visit the camera names as Kishmish RELIABLY (not 'ask', not IR / uncertain).
-// Open: her timer runs (a gap in sightings up to GL_GAP keeps it). Closed with a reliable exit: ONE gravel outing at the
-// camera's start / end, once per visit (id gl:<visit_id> + a camera/feedback marker, so a deleted one never comes back).
-// An open visit that just disappears, or an uncertain close, writes nothing: no exit is invented. A manual outing of hers
-// that overlaps wins (nothing written). Live mode only; never Kochik, never an unknown dog.
-const GL_GAP = 10*60000, GL_AUTO_MAX = 24*3600000;
-// automatic outings from CAM3 presence start with the release: a visit that BEGAN before it is never written afterwards
+// Automatic outings from CAM3 presence start with the release: a visit that BEGAN before it is never written afterwards
 // (the 04.12 replay of her real data: the first load would have back-filled 8–9 outings from the evening before wherever
 // her logged pee fell on a visit, moving past wait times and gravel rates). Set to the publish time; tests pin -Infinity.
+const GL_AUTO_MAX = 24*3600000;
 let GP_AUTO_FROM = Date.UTC(2026, 11, 4, 16, 0);   // 04.12.2026 18:00 in Israel — move to the publish time when deploying
-const glMine = (v, p) => !!v && v.dog === p && p === CAMJ_P && !v.ask && !v.ir && !v.uncertain;
-function glAutoDue(vs, now = Date.now(), log = state.log){
-  return vs.filter(v => glMine(v, CAMJ_P) && v.status === 'closed' && pvNum(v.t_end) && v.t_end > v.t_start && v.t_end - v.t_start <= GRAVEL_MAX
-    && now - v.t_end <= GL_AUTO_MAX && v.t_end <= now + 60000 && !camjDec('gl:' + v.visit_id) && !log.some(e => e.id === 'gl:' + v.visit_id)
-    && !log.some(e => e.p === CAMJ_P && e.k === 'gravel' && e.t <= v.t_end && (e.end == null ? now : e.end) >= v.t_start));
-}
-function glAuto(now = Date.now()){
-  if(!(MODE === 'live' || CAMJ_TEST_OK) || !me || GL.stale) return 0;
-  const due = glAutoDue(GL.visits, now); if(!due.length) return 0;
-  commit(`${PETS[CAMJ_P].name} · יציאה לחצץ (מהמצלמה)`, () => { for(const v of glAutoDue(due, now)) state.log.push({ id: 'gl:' + v.visit_id, p: CAMJ_P, k: 'gravel', t: v.t_start, end: v.t_end,
-    cam: { src: 'gravel_live', vis: v.visit_id, it: v.t_start, ilo: v.t_start, ihi: v.t_end, ok: 'camera' } }); }, { cam: true, quiet: true });
-  camjDecide(due.map(v => 'gl:' + v.visit_id), 'auto_timer', { dog: CAMJ_P });
-  return due.length;
-}
-// ENTRY → DISPLAY: when this phone first saw each visit (local only, capped; shown in the review's technical fold).
-function glSeenLog(){ try { const a = JSON.parse(localStorage.getItem(GL_SEEN_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
-function glNote(vs){
-  const a = glSeenLog(), have = new Set(a.map(r => r.id)), now = Date.now(); let add = false;
-  for(const v of vs) if(!have.has(v.visit_id)){ a.push({ id: v.visit_id, ts: v.t_start, op: v.opened_at, pub: v.pub, seen: now, ir: v.ir ? 1 : 0, unc: v.uncertain ? 1 : 0, shown: glOpen('kishmish', now) && glOpen('kishmish', now).visit_id === v.visit_id ? 1 : 0 }); add = true; }
-  if(add) try { localStorage.setItem(GL_SEEN_KEY, JSON.stringify(a.slice(-GL_SEEN_MAX))); } catch(e){}
-}
-function glStop(){ clearTimeout(GL.idle); GL.idle = null; if(GL.unsub){ GL.unsub(); GL.unsub = null; } }
-function glWatch(){   // after every render
-  const want = !document.hidden && view === 'now' && pet === CAMJ_P && !!fb && !!fb.camDoc && !!fb.auth && !!fb.auth.currentUser && !GL.denied && Date.now() >= GL.retryAt;
-  if(!want){ if(GL.unsub && !GL.idle) GL.idle = setTimeout(glStop, CAMS_IDLE_MS); return; }
-  clearTimeout(GL.idle); GL.idle = null;
-  if(GL.unsub) return;
-  GL.unsub = fb.camDoc(glDoc(), (d, cache) => {
-    if(!cache) camsUse(JSON.stringify(d || {}).length);
-    GL.visits = glValid(d); GL.pub = d && pvNum(d.published_at) ? d.published_at : 0; glNote(GL.visits); glAuto();
-    const o = glOpen(CAMJ_P), sig = o ? o.visit_id + ':' + o.t_start : '';   // read only: a repaint, nothing else
-    if(sig !== GL.sig){ GL.sig = sig; if(pet === CAMJ_P && view === 'now') render(); }
-  }, e => {   // refused: silently nothing; any other error: unknown until it reconnects (a minute later, on the next render)
-    if(e && e.code === 'permission-denied') GL.denied = true; else GL.retryAt = Date.now() + 60000;
-    if(GL.unsub){ GL.unsub(); GL.unsub = null; } GL.visits = []; GL.pub = 0;
-    if(GL.sig){ GL.sig = ''; if(pet === CAMJ_P && view === 'now') render(); } });
-}
-document.addEventListener('visibilitychange', () => { if(document.hidden) glStop(); });
-// The head of the gravel card while an open visit is shown (never a journal entry, never a "בחצץ כבר" of hers).
+// The head of the gravel card while a camera clock is shown (never a journal entry, never a "בחצץ כבר" of hers).
 function glHeadHTML(p){
   const v = glOpen(p); if(!v) return '';
-  if(v.src === 'events'){ const m = v.mdog ? ` · ${OBS_MODEL}: כנראה ${PETS[v.mdog].name}` : '';
-    return `<b class="gl">כלב בחצץ לפי המצלמה · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · לא ידוע איזו כלבה${m} · נרשם ל${PETS[p].name} רק כשמסמנים פיפי / קקי / לא עשתה</small>`; }
-  if(v.dog !== p) return `<b class="gl">כלב בחצץ לפי המצלמה, לא אושר · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · לא ידוע איזו כלבה · ״יצאנו לחצץ״ מתחיל יציאה רק מעכשיו</small>`;   // unidentified: never hers by the open screen
-  if(glMine(v, p)) return `<b class="gl">בחצץ לפי המצלמה · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · נרשם ביומן כשהמצלמה רואה אותה יוצאת</small>`;
-  return `<b class="gl">בחצץ לפי המצלמה, לא אושר · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · ״יצאנו לחצץ״ מתחיל את היציאה מהשעה הזו</small>`;
+  const m = v.mdog ? ` · ${OBS_MODEL}: כנראה ${PETS[v.mdog].name}` : '';
+  return `<b class="gl">כלב בחצץ לפי המצלמה · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · לא ידוע איזו כלבה${m} · נרשם ל${PETS[p].name} רק כשמסמנים פיפי / קקי / לא עשתה</small>`;
 }
 // ---------- end §18c ----------
 const camjWin = (lo, hi) => hi - lo >= 60000 ? ` (בין <bdi dir="ltr">${clock(lo)}</bdi> ל־<bdi dir="ltr">${clock(hi)}</bdi>)` : '';
@@ -6061,8 +5979,7 @@ function camjReview(){
   const pvA = CAMJ.pv.flatMap(x => (x.dog ? [x.dog] : PV_DOGS).map(d => ({ x, d, dec: pvDec(x, d) })).filter(r => r.dec)).sort((a, b) => b.x.t_start - a.x.t_start)
     .map(({ x, d, dec }) => { const dg = dec.dog || d; return row(`${PETS[dg].name} · ביקור בחצץ ${pvWhen(x)}<small>${PV_ANS[dec.d === 'dismissed' ? 'dismiss' : dec.d] || dec.d}${dec.by === 'research_ui' ? ' · מהמחקר' : ''}${dec.prev ? ' · שונה' : ''}${PV_RES[dec.d] && !state.log.some(pvOwn(x, dg)) ? ' · כבר היה ביומן, לא נוסף' : ''}</small>`, `<span class="rt-a"><button class="lnk" data-pvchg="${esc(x.id)}|${dg}">שינוי תשובה</button></span>`); });
   const sec2 = t => t ? `<bdi dir="ltr">${clipClock(t)}</bdi>` : '—', lag = (a, b) => a && b ? ` (+${Math.round((b - a) / 1000)} ש׳)` : '';
-  const pvT = [...glSeenLog().slice().reverse().map(r => row(`חי · ${esc(r.id)}<small>כניסה ${sec2(r.ts)} · פורסם ${sec2(r.pub)}${lag(r.ts, r.pub)} · הופיע כאן ${sec2(r.seen)}${lag(r.ts, r.seen)}${r.ir ? ' · IR' : ''}${r.unc ? ' · לא ודאי' : ''}${r.shown ? '' : ' · לא הוצג'}</small>`)),
-    ...CAMJ.pv.slice().sort((a, b) => b.t_start - a.t_start).map(x => { const dec = (x.dog ? [x.dog] : PV_DOGS).map(d => pvDec(x, d)).filter(Boolean)[0];
+  const pvT = [...CAMJ.pv.slice().sort((a, b) => b.t_start - a.t_start).map(x => { const dec = (x.dog ? [x.dog] : PV_DOGS).map(d => pvDec(x, d)).filter(Boolean)[0];
       return row(`ביקור · ${esc(x.id)}<small>יציאה ${sec2(x.t_end)} · פורסם ${sec2(x.published_at)}${lag(x.t_end, x.published_at)}${dec ? ` · נענה ${sec2(dec.at)}${lag(x.t_end, dec.at)}` : ''} · ${x.lighting}</small>`); })];
   const act = sec('זיהויים לאישור', (rv.eps || []).map(epRow)) + sec('אוכל לאישור', feedRows) + sec('שינה לאישור', sugSleepRows) + sec('ביקורים בחצץ', pvQ) + sec('לבירור', resolveRows);
   // research / history: folded. Imported and matched rows say what they are (a SLEEP is never shown as a crate stay);
@@ -7599,7 +7516,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelPresAuto(); gravelReopenAuto(); gravelCloseAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelPresAuto(); gravelReopenAuto(); gravelCloseAuto(); } catch(e){} } }
 // ================= THE CALM HOME (30.11): the simplified home layer of design v2 =================
 // Presentation only. It reads the same derived view and reuses the same renderers for every alert, question and warning,
 // and every button carries the same `data-act` as the full screen, so logging, undo and camera answers are one code path.
