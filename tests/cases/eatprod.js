@@ -1,0 +1,52 @@
+// Eating model in production, candidate-confirmation mode (owner 04.12). Synthetic data only.
+(async function(){
+  try {
+    const K0 = { p:'kishmish' }, subs = {}, merged = [];
+    let T = Date.now();
+    const SUG = (id, kind, ts, o = {}) => ({ id, kind, ts, lo: ts - 60000, hi: ts + 60000, confidence: .9, image_id: 's:20990101/000000.jpg', image_ts: ts, ir: false,
+      status: 'active', validated: false, model_version: 'sug-v0.1-unvalidated', created_at: T, evidence: { frames: 10, camera: 'cam1' }, ...o });
+    const DOCS = (list, o = {}) => ({ schema: 'cam-suggestions/1', enabled: true, disabled: false, lighting: { cam1: 'day', cam2: 'day' }, suggestions: list, note: 'synthetic', published_at: Date.now(), model_version: 'sug-v0.1-unvalidated', ...o });
+    const E = (id, kind, ts, o = {}) => ({ event_id: id, kind, ts, lo: ts - 30000, hi: ts + 30000, source: 'owner_label', confidence: null, status: 'active', created_at: T, model_version: 't', ...o });
+    const sugs = async d => { if(subs.suggestions) subs.suggestions(d, false); await wait(3); render(); await wait(2); };
+    const evs = async (list, o = {}) => { if(subs.events) subs.events({ schema: 'cam-events/1', events: list, coverage: [{ from: T - 30*HOUR, to: Date.now() }], door_spans: [], published_at: T, updated_at: T, ...o }, false); await wait(3); render(); await wait(2); };
+    const fresh = async list => { reset(); localStorage.removeItem('pets-timers-v1-cam');
+      fb = { auth:{ currentUser:{} }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async (n, d) => { merged.push([n, d]); } };
+      CAMJ.fbLocal = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.ready = CAMJ.sready = false; T = Date.now(); seed(typeof list === 'function' ? list() : list); serverSeen = true; pet = 'kishmish'; render(); await wait(2); };
+    const byId = id => state.log.find(e => e.id === id), L0 = () => JSON.stringify(state.log);
+    const noStats = () => !/%|דיוק|validated|מאומת חלקית|false positive/i.test(($q('#sec-food') || {}).textContent + ($q('#sec-rest') || {}).textContent);
+
+    // EATING IN PRODUCTION (owner 04.12): candidates of one behavioural episode (episode_id) are asked ONCE; one answer
+    // covers its members; Yes writes ONE food entry; No = rejected (negative), Unsure = unsure (unlabelled); a manual meal
+    // in the window answers it; a later member of an answered episode is never asked
+    const EP = (id, ts, ep, o = {}) => SUG(id, 'eating_suggestion', ts, { episode_id: ep, model_version: 'eat-frozen-test', ...o });
+    await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
+    await sugs(DOCS([EP('e1', T - 30*MIN, 'epA'), EP('e2', T - 26*MIN, 'epA'), EP('e3', T - 22*MIN, 'epA')]));
+    ok('three candidates of one episode: ONE question (the newest member)', $n('.camjf[data-feed=food]') === 1 && $q('.camjf').textContent.includes(clock(T - 22*MIN)) && !/עוד \d+ זיהויים/.test($q('.camjf').parentNode.textContent));
+    $q('.camjf [data-camf=ok]').click(); await wait(3);
+    ok('"כן, אכלה": ONE food entry for the episode', state.log.filter(e => e.k === 'food' && /^cam:/.test(e.id)).length === 1 && !!byId('cam:sug:e3'));
+    ok('…every member carries the decision, linked to the answered one (one label per episode for the intake)', ['sug:e1', 'sug:e2'].every(i => camjDec(i) && camjDec(i).d === 'confirmed' && camjDec(i).ep === 'sug:e3') && camjDec('sug:e3').d === 'confirmed');
+    ok('…no further question', !$q('.camjf'));
+    await sugs(DOCS([EP('e1', T - 30*MIN, 'epA'), EP('e2', T - 26*MIN, 'epA'), EP('e3', T - 22*MIN, 'epA'), EP('e4', T - 18*MIN, 'epA')]));
+    ok('a later member of the answered episode is never asked, and nothing more is written', !$q('.camjf') && state.log.filter(e => e.k === 'food').length === 1);
+    camjSetAnswer('sug:e3', 'no'); await wait(3);
+    ok('changing the answer to No removes the entry and moves the members with it', !byId('cam:sug:e3') && ['sug:e1', 'sug:e2', 'sug:e3'].every(i => camjDec(i).d === 'rejected'));
+    for(const [ans, d] of [['no', 'rejected'], ['unsure', 'unsure']]){
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]); const before = L0();
+      await sugs(DOCS([EP('f1', T - 40*MIN, 'epB'), EP('f2', T - 35*MIN, 'epB')]));
+      $q('.camjf [data-camf=' + ans + ']').click(); await wait(3);
+      ok(`"${ans}" on an episode: nothing written, both members "${d}" (No = negative supervision, Unsure = unlabelled), no repeat`, L0() === before && !$q('.camjf') && camjDec('sug:f1').d === d && camjDec('sug:f2').d === d && merged.some(([n, x]) => n === 'feedback' && x.decisions['sug:f1'] && x.decisions['sug:f1'].d === d));
+    }
+    await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 28*MIN }]);
+    await sugs(DOCS([EP('g1', T - 30*MIN, 'epC')]));
+    ok('a manual meal she logged in the window is the same meal: not asked, nothing written', !$q('.camjf') && state.log.filter(e => e.k === 'food').length === 1);
+    await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
+    await sugs(DOCS([EP('h1', T - 50*MIN, 'epD'), EP('h2', T - 20*MIN, 'epE')]));
+    ok('two different episodes: two questions (newest shown, one more waiting)', $n('.camjf[data-feed=food]') === 1 && /עוד 1 זיהויים/.test(($q('.camjf') || {}).parentNode.textContent));
+    await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
+    await sugs(DOCS([SUG('n1', 'eating_suggestion', T - 15*MIN)]));
+    $q('.camjf [data-camf=ok]').click(); await wait(3);
+    ok('a candidate without an episode id works as before (one question, one entry)', !!byId('cam:sug:n1') && !$q('.camjf'));
+    ok('the only camera write path is camera/feedback', merged.every(([n]) => n === 'feedback'));
+    done();
+  } catch(e){ crashed(e); }
+})();

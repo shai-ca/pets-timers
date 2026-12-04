@@ -1,7 +1,7 @@
 // Assisted-logging beta (CAMERA-API §13; owner decisions 26.11 evening). Fake `fb.camDoc` serves camera/suggestions and
 // camera/events; every suggestion here is a synthetic replica of the published shape (no real data).
-// Checks: a missing / empty / disabled doc shows nothing; eating -> the food card with אישור / לא נכון / שתתה, לא אכלה /
-// לא בטוחה (only אישור writes: a normal food entry `cam:sug:<id>`); sleep -> estimated only, its own three choices in the
+// Checks: a missing / empty / disabled doc shows nothing; eating -> the food card with כן, אכלה / לא / לא בטוחה (owner 04.12;
+// formerly also שתתה, לא אכלה) (only אישור writes: a normal food entry `cam:sug:<id>`); sleep -> estimated only, its own three choices in the
 // sleep card, אישור writes a confirmed sleep entry; ir / retracted skipped; dedup vs manual; decisions to feedback as
 // `sug:<id>`; no rate / accuracy / "validated" on screen. Decisions: her food labels import directly; her marked waking
 // ends a camera estimate; an unconfirmed camera estimate never holds the food banner. Fix: a linked manual crate
@@ -39,7 +39,7 @@
     { const before = L0();
       await sugs(DOCS([SUG('sug_e1', 'eating_suggestion', T - 20*MIN), SUG('sug_ir', 'eating_suggestion', T - 15*MIN, { ir: true }), SUG('sug_rt', 'eating_suggestion', T - 10*MIN, { status: 'retracted' })]));
       const c = $q('.pend-fold .camjf[data-feed=food]');
-      ok('an eating suggestion: in the food card, neutral wording, four answers', !!c && c.textContent.includes('הצעה מהמצלמה') && ['ok', 'no', 'drink', 'unsure'].every(a => !!c.querySelector(`[data-camf=${a}]`)) && c.textContent.includes('שתתה, לא אכלה') && c.textContent.includes('לא בטוחה'));
+      ok('an eating suggestion: in the food card, neutral wording, Yes / No / Unsure (owner 04.12, eating in production)', !!c && c.textContent.includes('הצעה מהמצלמה') && ['ok', 'no', 'unsure'].every(a => !!c.querySelector(`[data-camf=${a}]`)) && !c.querySelector('[data-camf=drink]') && c.textContent.includes('כן, אכלה') && c.textContent.includes('לא בטוחה'));
       ok('…ir:true and retracted ones are skipped; nothing written', $n('.camjf') === 1 && c.textContent.includes(clock(T - 20*MIN)) && L0() === before);
       ok('no rate, accuracy or "validated" on screen', noStats()); }
     $q('.camjf [data-camf=ok]').click(); await wait(3);
@@ -47,7 +47,7 @@
       ok('"אישור": a normal food entry cam:sug:<id> at the suggestion time — the meal timer moves as for a manual meal', !!f && f.k === 'food' && f.t === T - 20*MIN && V.kishmish.food === T - 20*MIN && mealKind(f) === 'meal' && f.cam.ok === 'shai');
       ok('…decision "confirmed" to camera/feedback under sug:<id>', camjDec('sug:sug_e1').d === 'confirmed' && merged.some(([n, d]) => n === 'feedback' && d.decisions['sug:sug_e1'] && d.decisions['sug:sug_e1'].d === 'confirmed'));
       ok('…its row says it came from a camera suggestion', camjNote(f).includes('הצעה מהמצלמה')); }
-    for(const [ans, d] of [['no', 'rejected'], ['drink', 'drinking'], ['unsure', 'unsure']]){
+    for(const [ans, d] of [['no', 'rejected'], ['unsure', 'unsure']]){
       await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
       const before = L0(); await sugs(DOCS([SUG('sug_a', 'eating_suggestion', T - 25*MIN)]));
       $q('.camjf [data-camf=' + ans + ']').click(); await wait(3);

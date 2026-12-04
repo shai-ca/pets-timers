@@ -5381,10 +5381,14 @@ function camjSleepPlan(L, now, acts, rv){
 function camjFeedPlan(L, now, rv, acts){
   const sup = new Set(CAMJ.ev.map(e => e.supersedes).filter(Boolean));
   rv.feed = { food: [], water: [] }; rv.fmatched = []; rv.fdone = [];
+  // EATING IN PRODUCTION (owner 04.12): candidates of ONE behavioural episode (`ep`, CAMERA's episode_id) are asked once —
+  // an episode already answered (a member decided or written) asks nothing more; while open, only its newest member is shown
+  const epAns = new Set(CAMJ.ev.filter(e => e.ep && (camjDec(e.event_id) || L.some(x => x.id === 'cam:' + e.event_id))).map(e => e.ep));
   for(const e of CAMJ.ev){
     const k = CAMJ_FEED[e.kind]; if(!k || e.status !== 'active' || sup.has(e.event_id)) continue;
     const made = L.find(x => x.id === 'cam:' + e.event_id); if(made){ rv.fdone.push({ ev: e, e: made }); continue; }
     const d = camjDec(e.event_id); if(d){ if(d.d === 'rejected') rv.rejected.push(e); else if(d.d === 'dismissed' && rv.dismissed) rv.dismissed.push(e); continue; }   // answered, or deleted after import
+    if(e.ep && epAns.has(e.ep)){ (rv.fsame = rv.fsame || []).push(e); continue; }   // its episode was answered through another member
     const label = e.source === 'owner_label' && !e.sug && !CAMJ_OWNER.feedLabelTap;   // owner decision 1: her labels, never re-approved
     const rvw = e.source === 'owner_review';   // §18b: her own footage review — applied from her decision, never asked as a question
     if(!label && ((rvw ? !camjRvwLive(e, now) : now - e.ts > CAMJ_TTL) || camjCtx(e))) continue;   // too old to ask about / context only (rv.context)
@@ -5395,6 +5399,13 @@ function camjFeedPlan(L, now, rv, acts){
     rv.feed[k].push(e);
   }
   rv.feed.food.sort((a, b) => b.ts - a.ts); rv.feed.water.sort((a, b) => b.ts - a.ts);
+  for(const k of ['food', 'water']){ const seen = new Set(); rv.feed[k] = rv.feed[k].filter(e => !e.ep || (seen.has(e.ep) ? ((rv.fsame = rv.fsame || []).push(e), false) : (seen.add(e.ep), true))); }
+}
+// the other members of a food / water candidate's episode that one answer covers (unanswered, or answered through it)
+function camjFeedEp(x){
+  if(!x || !x.sug || !x.ep || !CAMJ_FEED[x.kind]) return [];
+  return CAMJ.ev.filter(e => e.ep === x.ep && e.kind === x.kind && e.event_id !== x.event_id && !state.log.some(z => z.id === 'cam:' + e.event_id)
+    && (!camjDec(e.event_id) || camjDec(e.event_id).ep === x.event_id)).map(e => e.event_id);
 }
 // §12b PROBABLE SLEEP (live model): ESTIMATED sleep, never written, never marked. Daylight and not uncertain only; a
 // rejected onset ("לא נרדמה") is out. An open onset runs only while the camera's coverage reaches within CAMJ_RUN of now.
@@ -5718,7 +5729,7 @@ function camjSugValid(d){
     // somewhere INSIDE [start, end] (kept on the entry, shown as such)
     if(rvw && g.kind === 'sleep_suggestion' && !(num(g.end) && g.end > g.ts && g.end - g.ts <= 12*3600000 && (!num(g.lo) || g.lo <= g.ts) && (!num(g.hi) || g.hi >= g.ts))) continue;
     if(!rvw && g.kind === 'drinking_suggestion') continue;   // automatic drinking suggestions stay off (drinkSuggest); only her reviewed + answered ones pass
-    const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
+    const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, ep: typeof g.episode_id === 'string' && /^[\w:.\-]{1,90}$/.test(g.episode_id) ? 'sug:' + g.episode_id : null, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
       image_id: g.image_id, image_ts: g.image_ts, ir: false, uncertain: g.uncertain === true, lo: g.lo, hi: g.hi, ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}), ...(rvw ? { rvw: true, ...(g.interval_basis === 'outer_bound' ? { ob: 1 } : {}) } : {}) };
     if(g.kind === 'eating_suggestion') out.push({ ...base, event_id: id, kind: 'food_seen', ts: g.ts });
     else if(g.kind === 'drinking_suggestion') out.push({ ...base, event_id: id, kind: 'water_seen', ts: g.ts });   // §18b: reviewed only (above)
@@ -6086,7 +6097,7 @@ function camjSetAnswer(id, ans, meta){   // meta (§18): {by:'research_ui', rid,
   const crate = x.kind === 'crate_entry';
   // release 6b: a live crate entry is answered for its whole episode (`camjEpisodes`) — one decision per event id, one
   // journal session from the episode's first entry to its last exit
-  const epm = crate && x.source === 'live_model' ? camjEpMembers(id, Date.now()) : null, ids = epm ? epm.ids : [id];
+  const epm = crate && x.source === 'live_model' ? camjEpMembers(id, Date.now()) : null, ids = epm ? epm.ids : [id, ...camjFeedEp(x)];
   if(epm && epm.head){ x = epm.head; id = x.event_id; }
   const nm = PETS[CAMJ_P].name, eid = 'cam:' + id;
   const mt = ids.length > 1 ? { ...(meta || {}), ep: id } : meta;
@@ -6489,8 +6500,9 @@ function camjFeedHTML(p, k){
   if(p !== CAMJ_P || !camjOn()) return '';
   const list = camjPlan(state.log, Date.now()).rv.feed[k]; if(!list || !list.length) return '';
   const x = list[0], more = list.length - 1, w = k === 'food' ? 'אכלה' : 'שתתה';
+  const eat = x.sug && k === 'food';   // owner 04.12: an eating candidate is answered Yes / No / Unsure
   return `<div class="camjt camjf" data-feed="${k}"><span><b>${w} ב־<bdi dir="ltr">${clock(x.ts)}</bdi>?</b><small>${x.sug ? 'הצעה מהמצלמה' : 'זיהוי מצלמה'}${camjWin(x.lo, x.hi)} · לא נרשם עד שמאשרים</small>${camjClipHTML(x)}</span>
-    <span class="rt-a"><button class="go" data-camf="ok" data-ev="${esc(x.event_id)}">אישור</button><button class="btn" data-camf="no" data-ev="${esc(x.event_id)}">לא נכון</button>${x.sug && k === 'food' ? `<button class="btn" data-camf="drink" data-ev="${esc(x.event_id)}">שתתה, לא אכלה</button>` : ''}<button class="lnk" data-camf="unsure" data-ev="${esc(x.event_id)}">לא בטוחה</button></span></div>${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} זיהויים לאישור</button>` : ''}`;
+    <span class="rt-a">${eat ? `<button class="go" data-camf="ok" data-ev="${esc(x.event_id)}">כן, אכלה</button><button class="btn" data-camf="no" data-ev="${esc(x.event_id)}">לא</button><button class="btn" data-camf="unsure" data-ev="${esc(x.event_id)}">לא בטוחה</button></span></div>${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} זיהויים לאישור</button>` : ''}` : `<button class="go" data-camf="ok" data-ev="${esc(x.event_id)}">אישור</button><button class="btn" data-camf="no" data-ev="${esc(x.event_id)}">לא נכון</button>${x.sug && k === 'food' ? `<button class="btn" data-camf="drink" data-ev="${esc(x.event_id)}">שתתה, לא אכלה</button>` : ''}<button class="lnk" data-camf="unsure" data-ev="${esc(x.event_id)}">לא בטוחה</button></span></div>${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} זיהויים לאישור</button>` : ''}`}`;
 }
 function camjFeedRowHTML(p, k){ const h = camjFeedHTML(p, k); return h ? `<div class="crcam camfw">${h}</div>` : ''; }   // a full-width row of the food card, like the crate's
 function camjFeedDo(id, ans){   // ans: 'ok' | 'no' | 'unsure' ("לא בטוחה": nothing written, just hidden)
