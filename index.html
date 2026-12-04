@@ -5631,12 +5631,15 @@ function camjDo(a, who){   // inside a commit's mutate
     const n = find(a.id); if(n) n.cam = { ...(n.cam || {}), out: x.event_id, ot: x.ts, olo: x.lo, ohi: x.hi, osrc: x.source, ...ok };
   } else if(a.do === 'start'){   // a caregiver approved a live entry: the session starts at the camera's time
     const x = a.ev, id = 'cam:' + x.event_id; if(find(id)) return;
-    if(camjLiveDoor(x, Date.now()) === 'open') return;   // an open-door visit is never a session (production 26.11)
+    if(!a.own && camjLiveDoor(x, Date.now()) === 'open') return;   // an open-door visit is never a session (production 26.11); her "הייתה בכלוב" decides (05.12)
     endGravel(CAMJ_P, x.ts);
     const o = camjOutAfter(x.ts), xo = !a.retro ? null : CAMJ.ev.filter(z => z.status === 'active' && z.kind === 'crate_exit' && z.ts > x.ts && !(camjDec(z.event_id) && camjDec(z.event_id).d === 'rejected')).sort(byTs)[0];
     const endAt = a.until != null ? a.until : [o && o.t, xo && xo.ts].filter(v => v != null).sort((a, b) => a - b)[0];   // an episode: its last exit
     const e = newStay(CAMJ_P, 'crate', x.ts, endAt != null && endAt < Date.now() - 60000 ? Math.max(endAt, x.ts + 1) : undefined);   // she was taken out since: the stay ends there
-    e.id = id; e.cam = { cid: id, in: x.event_id, it: x.ts, ilo: x.lo, ihi: x.hi, src: 'live_model', ...ok }; state.log.push(e);
+    // owner 05.12: the end came from her list (no camera exit at or before it) — the exit itself was not seen: "at the latest";
+    // `unc` keeps the stay out of the timing learners, as an uncertain camera time always is
+    const oj = a.until == null && e.end != null && !!o && (!xo || o.t < xo.ts);
+    e.id = id; e.cam = { cid: id, in: x.event_id, it: x.ts, ilo: x.lo, ihi: x.hi, src: 'live_model', ...ok, ...(oj ? { oj: 1, unc: 1 } : {}) }; state.log.push(e);
   } else if(a.do === 'feed'){   // §12c: a caregiver approved a food / water detection — a normal entry at the camera's time
     const x = a.ev, k = CAMJ_FEED[x.kind], id = 'cam:' + x.event_id; if(!k || find(id)) return;
     // exactly what logging it by hand at that time does (water: awake and out) — except her reviewed footage of the PAST
@@ -6019,6 +6022,7 @@ function camjNote(e, long){   // list rows and the entry's sheet
   if(e.k === 'sleep' && c.src === 'owner_review') return ` · מסקירה ידנית של צילום${c.ob ? ' · גבול חיצוני: השינה בתוך הטווח הזה' : ''}`;   // her reviewed interval (owner, 27.11): provenance + outer-bound uncertainty
   if(c.cid || c.in){
     const src = c.ok === 'research_ui' ? 'מצלמה (אושר במחקר)' : /^cams?:/.test(e.id || '') ? (c.conf ? 'הצעה מהמצלמה (אושרה)' : c.src === 'live_model' ? 'מצלמה (אושר)' : e.k === 'sleep' ? 'מהתיוג שלך' : 'מצלמה') : c.was ? 'תוקן לפי המצלמה' : 'אושר במצלמה';
+    if(e.k === 'crate' && c.oj && e.end != null) return ` · ${src} · היציאה לא נצפתה, לכל המאוחר <bdi dir="ltr">${clock(e.end)}</bdi>${long ? ' (לפי הרישום) · לא נכנס לחישובי זמנים' : ''}`;   // owner 05.12: unknown duration
     if(!long) return ` · ${src}${c.single ? ' · נראתה ישנה (סימון אחד)' : camUnc(e) ? ' · שעה לא ודאית' : ''}`;
     return ` · ${src}${camjWin(c.ilo, c.ihi)}${camUnc(e) ? ' · שעה לא ודאית: לא נכנס לחישובי זמנים' : ''}${c.was ? ` · נרשם ידנית <bdi dir="ltr">${clock(c.was.t)}${c.was.end ? '–' + clock(c.was.end) : ''}</bdi>` : ''}`;
   }
@@ -6092,11 +6096,11 @@ const camjAnsBtns = (id, extra) => `<span class="rt-a">${Object.keys(CAMJ_ANS).m
 // The answers of the other kinds (food / sleep suggestions) — the same words as their own cards
 const camjFoodAns = x => ({ ok: 'אישור', no: 'לא נכון', ...(x.sug ? { drink: 'שתתה, לא אכלה' } : {}), unsure: 'לא בטוחה' });
 const camjSleepAns = { ok: 'אישור', no: 'לא נכון', unsure: 'לא בטוחה' };
-const camjAnsWord = (x, d) => { const a = CAMJ_D2A[d]; return a === 'dismiss' ? 'הוסתר' : x.kind === 'crate_entry' ? CAMJ_ANS[a] : (x.kind === 'sleep_onset' ? camjSleepAns : camjFoodAns(x))[a] || d; };
+const camjAnsWord = (x, d) => { const a = CAMJ_D2A[d]; if(x.kind === 'crate_entry' && d === 'visit') return 'ביקור קצר (מרצון)'; return a === 'dismiss' ? 'הוסתר' : x.kind === 'crate_entry' ? CAMJ_ANS[a] : (x.kind === 'sleep_onset' ? camjSleepAns : camjFoodAns(x))[a] || d; };
 // The journal side of an answer: a crate session (live entries; her labelled ones follow via the reconcile), a food /
 // water entry, a confirmed sleep — `cam:<event id>`, created through the same code (and dedup) as a first answer.
-function camjMake(x, who = me, until){
-  if(x.kind === 'crate_entry') return camjDo({ do: 'start', ev: x, retro: true, ...(until != null ? { until } : {}) }, who);
+function camjMake(x, who = me, until, own){
+  if(x.kind === 'crate_entry') return camjDo({ do: 'start', ev: x, retro: true, ...(until != null ? { until } : {}), ...(own ? { own: true } : {}) }, who);
   if(CAMJ_FEED[x.kind]) return camjDo({ do: 'feed', ev: x }, who);
   const c = [...camjSleeps('live_model'), ...camjSleeps('owner_review')].find(z => z.on.event_id === x.event_id), eid = 'cam:' + x.event_id; if(!c || state.log.some(e => e.id === eid)) return;
   state.log.push({ id: eid, p: CAMJ_P, k: 'sleep', t: c.t, ...(c.end != null ? { end: Math.max(c.end, c.t + 1) } : {}),
@@ -6115,17 +6119,23 @@ function camjSetAnswer(id, ans, meta){   // meta (§18): {by:'research_ui', rid,
   const nm = PETS[CAMJ_P].name, eid = 'cam:' + id;
   const mt = ids.length > 1 ? { ...(meta || {}), ep: id } : meta;
   let d;
-  if(crate && ans === 'in'){ const r = doorRead(CAMJ_P, 'crate_door'); ans = camjOccNow(CAMJ_P) && !camjOutAfter(x.ts) && r && r.kind === 'observed' && r.state === 'closed' ? 'closedM' : 'openM'; }
-  if(crate){ d = { closed: 'approved', open: 'visit', closedM: 'approved', openM: 'visit', no: 'rejected', unsure: 'unsure', dismiss: 'dismissed' }[ans]; if(!d) return;
+  // owner 05.12 (21:45 incident): "הייתה בכלוב" CONFIRMS OCCUPANCY and is never a visit by itself. Before, it became a stay only when
+  // camjOccNow (which sees research-UI labels only) held, so every in-app "הייתה" on a live entry was filed as a visit. Now it is a
+  // crate stay at the camera's own entry time: ended at the camera's exit (confirmed occupancy), still running when nothing shows
+  // her out (ongoing stay), or — no camera exit but her list has her out later — ended there and marked "exit not seen, at the
+  // latest" (unknown duration; `camjDo` sets cam.oj). A short VISIT is only what she said herself: "ביקור מרצון", or her own
+  // explicit "door open" answer for this entry (research UI). No entry or exit time is invented; the door model is not consulted.
+  if(crate && ans === 'in') ans = camjDec('door:' + x.event_id) && camjDec('door:' + x.event_id).d === 'door_open' ? 'open' : 'inM';
+  if(crate){ d = { closed: 'approved', open: 'visit', closedM: 'approved', openM: 'visit', inM: 'approved', no: 'rejected', unsure: 'unsure', dismiss: 'dismissed' }[ans]; if(!d) return;
     if(ans === 'closed' || ans === 'open') camjDecide(ids.map(i => 'door:' + i), ans === 'closed' ? 'door_closed' : 'door_open', mt); }
   else if(CAMJ_FEED[x.kind] || (x.kind === 'sleep_onset' && x.sug)){ d = { ok: x.sug ? 'confirmed' : 'approved', no: 'rejected', unsure: 'unsure', drink: 'drinking', dismiss: 'dismissed' }[ans]; if(!d) return; }
   else return;
   camjDecide(ids, d, mt);
   if(meta && meta.nojournal){ setState(state); camjLast = ''; render(); return; }   // §18 guard: not pending in the app — the decision only
-  const want = crate ? ans === 'closed' || ans === 'closedM' : ans === 'ok', has = state.log.some(e => e.id === eid);
+  const want = crate ? ans === 'closed' || ans === 'closedM' || ans === 'inM' : ans === 'ok', has = state.log.some(e => e.id === eid);
   const what = crate ? 'בכלוב' : CAMJ_FEED[x.kind] ? ITEMS[CAMJ_FEED[x.kind]].log : 'שינה', msg = `${nm} · ${what} <bdi dir="ltr">${clock(x.ts)}</bdi>: ${camjAnsWord(x, d)}`;
   if(crate && x.source === 'owner_label'){ setState(state); camjLast = ''; camjApply(); render(); }   // her labels: the reconcile adds / removes the session
-  else if(want && !has) commit('', () => camjMake(x, who, epm && ids.length > 1 ? epm.to : undefined), { cam: true, quiet: true });
+  else if(want && !has) commit('', () => camjMake(x, who, epm && ids.length > 1 ? epm.to : undefined, ans === 'inM'), { cam: true, quiet: true });
   else if(!want && has) commit('', () => { state.log = state.log.filter(e => e.id !== eid); }, { cam: true, quiet: true });
   else { setState(state); camjLast = ''; render(); }
   if(meta && meta.quiet) return;   // §18: applied from her research answer — no toast on every phone
