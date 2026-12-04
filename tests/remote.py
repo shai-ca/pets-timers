@@ -2,6 +2,7 @@
 """Run the regression suite on another Mac and reuse its full pass here (owner-approved 04.12).
 
   tests/remote.py run    [--targeted case ...]   ship HEAD, run there, import a full pass
+                                                (a full run waits while research runs there; targeted = 1 worker then)
   tests/remote.py import                         verify the remote pass for HEAD and record it here
   tests/remote.py status                         what is on record for HEAD, here and there
 
@@ -143,8 +144,25 @@ def do_import(c):
     for ch in prov['checks']: print('  ✓ ' + ch)
     print(f"imported: full pass for {s['hash']} (commit {commit[:12]}) from {c['host']}"); return 0
 
+# Owner 04.12: the other Mac's research (CAMERA's workers under the same venv) has priority. A FULL run waits while any
+# research python runs there (never interrupts it); a targeted run goes ahead with ONE worker so it stays light.
+RESEARCH_PS = "ps -Ao command | grep -F '/pets-research/venv/bin/python' | grep -v -F 'tests/prun.py' | grep -v -F 'grep' | head -3"
+
+def research_busy(c):
+    r = ssh(c, RESEARCH_PS, check=False); return [l.strip()[:140] for l in r.stdout.splitlines() if l.strip()]
+
 def do_run(c, targeted):
-    commit, tree = head(); d = ship(c, commit, tree)
+    commit, tree = head(); busy = research_busy(c)
+    if busy and not targeted:
+        print('research running there; the full run waits (owner 04.12: research first):', flush=True)
+        for l in busy: print('  ' + l, flush=True)
+        t0 = time.time(); wait_s = int(c.get('research_wait_s', 6 * 3600))
+        while busy:
+            if time.time() - t0 > wait_s: die(f'research still running after {wait_s // 60} min: full run not started')
+            time.sleep(120); busy = research_busy(c)
+        print('research finished; starting the full run', flush=True)
+    if busy and targeted: c = {**c, 'workers': 1}; print('research running there: targeted run with 1 worker', flush=True)
+    d = ship(c, commit, tree)
     env = f"PATH={shlex.quote(c.get('path', '/usr/bin:/bin'))} CHROME={shlex.quote(c['chrome'])} WORKERS={int(c.get('workers', 3))}"
     cmd = f"cd {shlex.quote(d)} && {env} perl -e 'alarm {int(c.get('timeout_s', 5400))}; exec @ARGV' nice -n {int(c.get('nice', 15))} {shlex.quote(c['python'])} tests/prun.py {' '.join(map(shlex.quote, targeted))}"
     print(f'== {commit[:12]} on {c["host"]}: ' + ('targeted ' + ' '.join(targeted) if targeted else 'full suite'), flush=True)
