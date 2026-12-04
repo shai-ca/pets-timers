@@ -1208,4 +1208,26 @@ async function gravel1204Suite(){
   // an end someone changed by hand is never reopened
   srv3 = fresh([...HIS, { ...OUT2, end: V1 + 2*m, xu: [V1, V1], xs: 'cam3', xv: 'v' }]); camSet([GP('v', V0, V1 + 7*m, true)], null, null, V1 + 7*m + 5000); await wait(2);
   ok('an end edited by hand (≠ the camera\'s) is never reopened', !run() && G(S2).end === V1 + 2*m && srv3.writes === 0);
+
+  // 7. RECENTLY ON THE GRAVEL (owner 04.12 13:48: "she was on the gravel ~10 minutes ago and did nothing — no need to suggest
+  // going out"): crate exit 13:28 (camera), CAM3 13:37:47–13:38:56 and 13:41:10–13:41:38, a meal 13:40:32, nothing logged
+  const R0 = [{ ...K0, k: 'pee', t: now - 70*m, w: 'gravel', by: 'shai' }, { ...K0, k: 'crate', t: now - 60*m, end: now - 20*m, by: 'shai' }];
+  const meal = t => ({ ...K0, k: 'food', t, m: 'meal', by: 'shai' }), RV = [GP('r1', now - 10*m - 47000, now - 9*m - 38000), GP('r2', now - 7*m - 26000, now - 6*m - 58000)];
+  const goOut = () => { const a = nowAssess(p); return /לחצץ/.test(a.todo || '') || /data-k="gravel"/.test(a.btn || '') || /לחצץ/.test(nowWhat(p).t || ''); };
+  let srv4 = fresh([...R0, meal(now - 8*m)]); camSet([], null, null, now - 30000); await wait(2);
+  const due0 = pottyDue(p);
+  ok('(without the camera the meal / crate exit asks for the gravel: ' + JSON.stringify(due0 && due0.why) + ')', !!due0);
+  camSet(RV, null, null, now - 30000); await wait(2);
+  { const a = nowAssess(p); ok('her 13:48: CAM3 saw a dog on the gravel after the meal → no take-out reminder, no "לחצץ" anywhere in the advice ("' + a.todo + '")', !pottyDue(p) && !goOut() && !tryNow(p) && /CAM3 ראה כלב בחצץ/.test(a.todo)); }
+  ok('…nothing written: no pee / poop / "לא עשתה", no outing', srv4.writes === 0 && state.log.length === 3);
+  srv4 = fresh([...R0, meal(now - 4*m)]); camSet(RV, null, null, now - 30000); await wait(2);
+  ok('a meal AFTER the visit still asks for the gravel (a new reason)', !!pottyDue(p) && pottyDue(p).why === 'אחרי אוכל');
+  srv4 = fresh([{ ...R0[0], t: now - 90*m }, { ...R0[1], t: now - 80*m, end: now - 45*m }, meal(now - 40*m)]); camSet([GP('r3', now - 39*m, now - 22*m)], null, null, now - 30000); await wait(2);
+  ok('the visit ended more than 20 minutes ago: the reminder is back', !!pottyDue(p));
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, dog: 'kochik', identity_basis: 'model_probable' })), null, null, now - 30000); await wait(2);
+  ok('a visit the model names as Kochik covers nothing for her', !!pottyDue(p));
+  srv4 = fresh([...R0, meal(now - 8*m), { ...K0, p: 'kochik', k: 'pee', t: now - 7*m, w: 'gravel', by: 'shai' }]); camSet(RV, null, null, now - 30000); await wait(2);
+  ok('Kochik\'s gravel pee on that visit: it was Kochik, the reminder stays', !!pottyDue(p));
+  srv4 = fresh([{ ...R0[0] }, { ...K0, k: 'crate', t: now - 60*m, by: 'shai' }, meal(now - 80*m)]); camSet(RV, null, null, now - 30000); await wait(2);
+  ok('her list has her in the crate through the visit: not her (nothing changes, nothing written)', srv4.writes === 0 && !gravelRecent(p));
 }
