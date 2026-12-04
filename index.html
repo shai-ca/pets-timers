@@ -6801,6 +6801,10 @@ function sleepAutoRun(now = Date.now()){
     if(model && s.state === 'awake' && s.since > auto.t) return sleepAutoSet(auto.id, { end: Math.min(s.since, now) });
     if(night && s.state === 'asleep'){
       const ch = {};
+      // a NEW sleep: the model's since is more than SLEEP_AUTO.move after ours — she woke between, unseen (no phone had the
+      // app open while it said awake). SLEEP's rule: ours closes at its last asleep reading (never after the new start),
+      // then the new one opens (audit H-3, 04.12: the waking was lost and the hour's close never fired)
+      if(s.since - auto.t > SLEEP_AUTO.move){ sleepAutoSet(auto.id, { end: Math.min(last, s.since) }); return sleepAutoRun(now); }
       if(s.since !== auto.t && Math.abs(s.since - auto.t) <= SLEEP_AUTO.move && !sleepAutoHers(p, Math.min(s.since, auto.t), now, auto.id)) ch.t = s.since;
       if(sl.scored_at - last >= SLEEP_AUTO.refresh) ch.last = sl.scored_at;
       if(Object.keys(ch).length) sleepAutoSet(auto.id, ch);

@@ -55,10 +55,18 @@
     scene([], ST(S())); run(); const id = auto()[0].id;
     CAMS.status = ST(S({ since_ms: T0 - 27*MIN })); run();
     ok('since moved by 3 min: the same entry moves (same id)', auto().length === 1 && auto()[0].id === id && auto()[0].t === T0 - 27*MIN && auto()[0].prov.since_ms === T0 - 27*MIN);
-    CAMS.status = ST(S({ since_ms: T0 - 5*MIN })); run();
-    ok('a jump of over 10 min: not moved', auto()[0].t === T0 - 27*MIN);
     CAMS.status = ST(S({ since_ms: T0 - 27*MIN, scored_at: Date.now() + 11*MIN })); sleepAutoRun(Date.now() + 11*MIN); render();
     ok('prov.last refreshed after 10 min', auto()[0].prov.last > T0 + 10*MIN);
+    CAMS.status = ST(S({ since_ms: T0 - 50*MIN })); run();
+    ok('an EARLIER since by over 10 min: not moved, nothing new', auto().length === 1 && auto()[0].t === T0 - 27*MIN && auto()[0].end == null);
+    // 4b. a NEW sleep (audit H-3): the model's since jumps more than 10 min LATER — she woke in between and no phone saw
+    // the awake reading. The open entry closes at its last asleep reading (never after the new start); the new one opens.
+    scene([], ST(S())); run(); const old = auto()[0], oldLast = old.prov.last;
+    CAMS.status = ST(S({ since_ms: T0 - 5*MIN })); run();
+    { const a = auto().sort((x, y) => x.t - y.t);
+      ok('a jump of over 10 min later: the old entry is not moved and is closed at its last asleep reading', a.length === 2 && a[0].id === old.id && a[0].t === old.t && a[0].end === Math.min(oldLast, T0 - 5*MIN));
+      ok('…and the new sleep opens from the new since (one running entry)', a[1].id === 'auto_sleep_' + (T0 - 5*MIN) && a[1].end == null && state.log.filter(e => e.p === P && e.k === 'sleep' && e.end == null).length === 1); }
+    { const n = auto().length; run(); ok('…stable: running again changes nothing', auto().length === n); }
 
     // 5. awake closes it at the awake since
     scene([], ST(S())); run();
