@@ -88,7 +88,8 @@
       ok('identity flickers to unknown for a moment: shown only as "כלב בחצץ, לא ידוע", nothing written', !!$q('.gravel.glive') && $q('.gravel.glive').textContent.includes('לא ידוע איזו כלבה') && JSON.stringify(state.log) === L0);
       GLD = GDOC([GV()]); await send(); ok('…back to her: the clock again, hers', !!$q('.gravel.glive') && glOpen('kishmish').dog === 'kishmish');
       GP_AUTO_FROM = -Infinity; render(); await wait(2);
-      ok('…with automatic outings on, her reliable open visit is her running outing (gp:g1), the camera clock steps aside', !$q('.gravel.glive') && !!state.log.find(e => e.id === 'gp:g1' && e.end == null));
+      ok('…with automatic outings on, her reliable open visit is her running outing (gp:g1), the camera clock steps aside', !$q('.gravel.glive') && !!state.log.find(e => e.id === 'gp:g1' && e.end == null)); }
+    { await fresh(); const L0 = JSON.stringify(state.log);
       GLD = GDOC([GV({ status: 'closed', t_end: T - MIN, last_seen: T - MIN })]); await send();
       const g = gl();
       ok('a reliable exit: ONE gravel outing with the camera\'s start and end', g.length === 1 && g[0].p === 'kishmish' && g[0].t === T - 4*MIN - SH && g[0].end === T - MIN - SH && g[0].id === 'gp:g1' && g[0].cam.src === 'gravel_presence' && g[0].cam.vis === 'g1');

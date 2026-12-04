@@ -67,7 +67,7 @@
   { const g = $q('.gravel.glive'); ok('an unidentified live visit: "כלב בחצץ … לא ידוע איזו כלבה" on her card', !!g && g.textContent.includes('כלב בחצץ') && g.textContent.includes('לא ידוע איזו כלבה')); }
   tapDur('kishmish', 'gravel'); await wait(2);
   { const g = state.log.filter(e => e.p === 'kishmish' && e.k === 'gravel' && e.end == null); ok('"יצאנו לחצץ" then starts her outing NOW, not at the camera\'s start, and is not linked to it', g.length === 1 && g[0].t >= n0 - 1000 && !g[0].cam); }
-  load([KG, KP], 'kishmish'); CAM_PRES = PR('kishmish'); render(); await wait(2);
+  load([KG, KP], 'kishmish'); GP_AUTO_FROM = Infinity; CAM_PRES = PR('kishmish'); render(); await wait(2);
   tapDur('kishmish', 'gravel'); await wait(2);
   { const g = state.log.filter(e => e.p === 'kishmish' && e.k === 'gravel' && e.end == null); ok('a camera clock the camera names as hers (reliable) still links (one outing from its start)', g.length === 1 && g[0].t === n0 - 3*MIN && g[0].cam && g[0].cam.vis === 'gp:v3_t_live'); }
   CAM_PRES = []; GP_AUTO_FROM = -Infinity;

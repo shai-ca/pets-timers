@@ -30,7 +30,10 @@
     for(const x of docs){ await feed(x); render(); await wait(2); }
     for(const x of docs) await feed(x);
     const g = state.log.filter(e => e.k === 'gravel');
-    ok(`Kishmish: exactly one outing per reliable real visit (${E.kishmish.length})`, g.length === E.kishmish.length && E.kishmish.every(k => g.filter(e => e.cam && e.cam.vis === k.visit_id && e.t === k.t + delta && e.end === k.end + delta).length === 1));
+    // 04.12: through gravel_presence a visit that begins within 60 s of the end of her outing (the 087 visit, 28 s after 086) is
+    // part of that outing (the old per-visit gravel_live feed wrote it as a second outing)
+    const EXP = E.kishmish.filter((k, i, a) => !a.slice(0, i).some(o => k.t - o.end < 60000 && k.t >= o.t));
+    ok(`Kishmish: exactly one outing per reliable real outing (${EXP.length} of ${E.kishmish.length} visits; visits under 60 s apart are one)`, g.length === EXP.length && EXP.every(k => g.filter(e => e.cam && e.cam.vis === k.visit_id && e.t === k.t + delta && e.end === k.end + delta).length === 1));
     subs[camjSugDoc()]({ ...sug, published_at: Date.now() }, false); await wait(3); subs[camjSugDoc()]({ ...sug, published_at: Date.now() }, false); await wait(3);
     pet = 'kochik'; render(); await wait(2);
     ok(`Kochik: exactly one question per reliable real visit (${kIds.length})`, pvRows('kochik').length === kIds.length && kIds.every(id => pvRows('kochik').filter(x => x.id === id).length === 1) && (kIds.length ? document.querySelectorAll('.pvq').length === 1 : !$q('.pvq')));
