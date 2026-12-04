@@ -5729,7 +5729,7 @@ function camjSugValid(d){
     // somewhere INSIDE [start, end] (kept on the entry, shown as such)
     if(rvw && g.kind === 'sleep_suggestion' && !(num(g.end) && g.end > g.ts && g.end - g.ts <= 12*3600000 && (!num(g.lo) || g.lo <= g.ts) && (!num(g.hi) || g.hi >= g.ts))) continue;
     if(!rvw && g.kind === 'drinking_suggestion') continue;   // automatic drinking suggestions stay off (drinkSuggest); only her reviewed + answered ones pass
-    const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, ep: typeof g.episode_id === 'string' && /^[\w:.\-]{1,90}$/.test(g.episode_id) ? 'sug:' + g.episode_id : null, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
+    const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, evd: cqLink(g.evidence), ep: typeof g.episode_id === 'string' && /^[\w:.\-]{1,90}$/.test(g.episode_id) ? 'sug:' + g.episode_id : null, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
       image_id: g.image_id, image_ts: g.image_ts, ir: false, uncertain: g.uncertain === true, lo: g.lo, hi: g.hi, ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}), ...(rvw ? { rvw: true, ...(g.interval_basis === 'outer_bound' ? { ob: 1 } : {}) } : {}) };
     if(g.kind === 'eating_suggestion') out.push({ ...base, event_id: id, kind: 'food_seen', ts: g.ts });
     else if(g.kind === 'drinking_suggestion') out.push({ ...base, event_id: id, kind: 'water_seen', ts: g.ts });   // §18b: reviewed only (above)
@@ -6284,6 +6284,39 @@ function camjAsk(lv, manual){
 // An event's supporting image (§12a): only a frame captured inside the event's window; loaded only on a device with the
 // owner's private service (token in the header, blob URL), never stored. Other devices get one quiet line.
 CAMJ.imgs = {};
+// ----- CANDIDATE EVIDENCE ON PHONES (owner 04.12: "mobile visual evidence is core") -----
+// One small frame of the EXACT candidate, delivered like camera/snapshot (Firestore Bytes JPEG ≤ 60 KB, written by the
+// camera's uid only, `get` by caregivers only, no listing, no public URL, nothing of the Mac exposed): fixed slots
+// camera/cq_0 … cq_7 (schema cam-candidate-evidence/1). A candidate names its slot + sha (`evidence`); the app GETs that
+// one document only when the question is drawn, once per sha, inside the per-phone byte budget, and shows it ONLY when it
+// is that candidate's own frame (candidate_id, sha, capture time inside the candidate window, not expired) — otherwise
+// "no picture", never another frame. Reusable for any candidate kind (eating, drinking, pee, poop, gravel visit, sleep).
+const CQ = { got: {}, denied: false }, CQ_MAX_B = 61440, CQ_SLOT = /^cq_[0-7]$/;
+const CQ_KEYS = ['schema','slot','kind','dog','candidate_id','episode_id','camera','capture_ts','published_at','expires_at','image','image_type','bytes','w','h','sha256_16'];
+const CQ_KINDS = { eating: 1, drinking: 1, pee: 1, poop: 1, elimination: 1, gravel_visit: 1, sleep: 1 };
+function cqLink(v){ return v && typeof v === 'object' && typeof v.slot === 'string' && CQ_SLOT.test(v.slot) && typeof v.sha256_16 === 'string' && /^[0-9a-f]{16}$/.test(v.sha256_16) ? { slot: v.slot, sha: v.sha256_16 } : null; }
+function cqValid(d, x, now = Date.now()){
+  if(!d || !x || !x.evd) return null;
+  const k = Object.keys(d); if(k.length !== CQ_KEYS.length || !CQ_KEYS.every(f => k.includes(f))) return null;
+  if(d.schema !== 'cam-candidate-evidence/1' || d.slot !== x.evd.slot || !CQ_KINDS[d.kind] || d.image_type !== 'image/jpeg' || !['cam1', 'cam2', 'cam3'].includes(d.camera)) return null;
+  if('sug:' + d.candidate_id !== x.event_id || d.sha256_16 !== x.evd.sha) return null;   // that candidate's own frame, that exact version
+  if(![d.capture_ts, d.published_at, d.expires_at, d.w, d.h, d.bytes].every(Number.isInteger) || d.expires_at <= now || d.w <= 0 || d.h <= 0 || d.w > 1280 || d.h > 1280) return null;
+  if(d.capture_ts < (x.lo != null ? x.lo : x.ts) - 60000 || d.capture_ts > (x.hi != null ? x.hi : x.ts) + 60000) return null;   // inside the candidate's own window
+  let b64 = null, n = 0; try { b64 = d.image && d.image.toBase64 ? d.image.toBase64() : null; n = d.image && d.image.toUint8Array ? d.image.toUint8Array().length : 0; } catch(e){ return null; }
+  if(!b64 || !n || n > CQ_MAX_B || d.bytes !== n || !/^\/9j\//.test(b64)) return null;
+  return { url: 'data:image/jpeg;base64,' + b64, t: d.capture_ts, cam: d.camera };
+}
+function cqHTML(x){
+  if(!x || !x.evd) return '';
+  const key = x.event_id + '|' + x.evd.sha, c = CQ.got[key];
+  if(c && c.url) return `<img class="camj-img cq-img" src="${c.url}" alt="התמונה מהזיהוי" data-ts="${c.t}"><small class="cam-dim">תמונה מהזיהוי · ${c.cam.toUpperCase()} · <bdi dir="ltr">${clock(c.t)}</bdi></small>`;
+  if(c && c.none && !(c.retry && Date.now() > c.retry)) return c.retry ? '' : `<small class="cam-dim camj-noimg">אין תמונה מהזיהוי הזה</small>`;
+  if((c && !c.retry) || CQ.denied || !fb || !fb.camGet || !fb.auth || !fb.auth.currentUser || (typeof camsUsed === 'function' && camsUsed() >= CAMS_HARD_BYTES)) return '';
+  CQ.got[key] = { loading: true };
+  fb.camGet(x.evd.slot).then(d => { const v = cqValid(d, x); if(v && typeof camsUse === 'function') camsUse(camsSize(d), x.evd.slot, d); CQ.got[key] = v || { none: true }; camjLast = ''; render(); },
+    err => { if(err && err.code === 'permission-denied') CQ.denied = true; CQ.got[key] = CQ.denied ? { none: true, denied: true } : { none: true, retry: Date.now() + 60000 }; });   // offline: try again in a minute, silently
+  return '';
+}
 function camjImgHTML(e, end){
   const r = camjEvImg(e, end);
   if(!r.ok) return r.why === 'none' ? '' : `<small class="cam-dim camj-noimg">${r.why === 'older' ? 'התמונה מוקדמת מהזיהוי · לא מוצגת' : 'אין תמונה מזמן הזיהוי'}</small>`;
@@ -6501,7 +6534,7 @@ function camjFeedHTML(p, k){
   const list = camjPlan(state.log, Date.now()).rv.feed[k]; if(!list || !list.length) return '';
   const x = list[0], more = list.length - 1, w = k === 'food' ? 'אכלה' : 'שתתה';
   const eat = x.sug && k === 'food';   // owner 04.12: an eating candidate is answered Yes / No / Unsure
-  return `<div class="camjt camjf" data-feed="${k}"><span><b>${w} ב־<bdi dir="ltr">${clock(x.ts)}</bdi>?</b><small>${x.sug ? 'הצעה מהמצלמה' : 'זיהוי מצלמה'}${camjWin(x.lo, x.hi)} · לא נרשם עד שמאשרים</small>${camjClipHTML(x)}</span>
+  return `<div class="camjt camjf" data-feed="${k}"><span><b>${w} ב־<bdi dir="ltr">${clock(x.ts)}</bdi>?</b><small>${x.sug ? 'הצעה מהמצלמה' : 'זיהוי מצלמה'}${camjWin(x.lo, x.hi)} · לא נרשם עד שמאשרים</small>${cqHTML(x)}${camjClipHTML(x)}</span>
     <span class="rt-a">${eat ? `<button class="go" data-camf="ok" data-ev="${esc(x.event_id)}">כן, אכלה</button><button class="btn" data-camf="no" data-ev="${esc(x.event_id)}">לא</button><button class="btn" data-camf="unsure" data-ev="${esc(x.event_id)}">לא בטוחה</button></span></div>${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} זיהויים לאישור</button>` : ''}` : `<button class="go" data-camf="ok" data-ev="${esc(x.event_id)}">אישור</button><button class="btn" data-camf="no" data-ev="${esc(x.event_id)}">לא נכון</button>${x.sug && k === 'food' ? `<button class="btn" data-camf="drink" data-ev="${esc(x.event_id)}">שתתה, לא אכלה</button>` : ''}<button class="lnk" data-camf="unsure" data-ev="${esc(x.event_id)}">לא בטוחה</button></span></div>${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} זיהויים לאישור</button>` : ''}`}`;
 }
 function camjFeedRowHTML(p, k){ const h = camjFeedHTML(p, k); return h ? `<div class="crcam camfw">${h}</div>` : ''; }   // a full-width row of the food card, like the crate's
