@@ -27,7 +27,7 @@
     reset(); seed([{ ...K0, k:'pee', t: now - 30*MIN, w:'gravel' }, { ...K0, k:'cset', t: now - 40*MIN, door:'open' }]);
     ok('out of the crate, door open: offered', !K().crate.start && crateSetup('kishmish', now).door === 'open' && !!btn());
     btn().click(); ok('…and hung', !!K().toy.start); btn().click();
-    seed([{ ...K0, k:'cset', t: now - 40*MIN, door:'closed' }, { ...K0, k:'crate', t: now - 20*MIN }]);
+    seed([{ ...K0, k:'cset', t: now - 30*MIN, door:'closed' }, { ...K0, k:'crate', t: now - 20*MIN }]);
     btn().click(); ok('in the crate, door closed: hung as well', !!K().toy.start && crateSetup('kishmish', Date.now()).door === 'closed');
     // the usual "מתי?"
     reset(); seed([{ ...K0, k:'crate', t: now - 20*MIN }]); ASK_WHEN = true; btn().click();
