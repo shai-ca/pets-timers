@@ -25,6 +25,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof stillUntil !== 'undefined') stillUntil = 0;
   if(typeof RETRY2_FROM !== 'undefined') RETRY2_FROM = -Infinity;   // the two-hour rule everywhere; retry.js also checks entries from before it
   if(typeof RETRY3_FROM !== 'undefined') RETRY3_FROM = Infinity;   // …not yet her own rhythm (25.11); rhythm.js moves it
+  if(typeof GP_AUTO_FROM !== 'undefined') GP_AUTO_FROM = -Infinity;   // automatic gravel outings for any visit; gravel1204's §9 moves it
   if(typeof CRATE_TREAT_FROM !== 'undefined') CRATE_TREAT_FROM = Infinity;   // no treat delay in the crate (25.11); sleepcrate.js moves it
   if(typeof SLEEP2_FROM !== 'undefined') SLEEP2_FROM = Infinity;   // cases are written against the closed-box rules; crate2.js and sleep2.js move the cut-off
   if(typeof SIMPLE !== 'undefined') SIMPLE = false;   // the full screen; simple.js switches "מסך יונתן" on
@@ -1072,6 +1073,9 @@ async function gravel1204Suite(){
   ok('a visit that ended (departure established) with nothing logged: no clock, nothing written', !glOpen(p) && srv5.writes === 0);
   srv5 = fresh(Q0); camSet([GP('u4', now - 6*m, now - 2*m)], null, null, now - 30000); await wait(2);
   ok('closed but only 2 minutes of absence so far: the clock still runs (departure not established yet)', glOpen(p) && glOpen(p).src === 'events' && srv5.writes === 0);
+  GP_AUTO_FROM = A0 + 1000; srv5 = fresh(Q0); camSet([{ ...GP('pre', A0, now - 10000, true), dog: 'kishmish', identity_basis: 'direct_validated' }], null, null, now - 5000); await wait(3);
+  ok('a visit that began before the release (GP_AUTO_FROM) is never written afterwards, even for her reliably identified', !gp('pre') && srv5.writes === 0);
+  GP_AUTO_FROM = -Infinity;
   srv5 = fresh(Q0); camSet([{ ...GP('r1', A0, now - 10000, true), dog: 'kishmish', identity_basis: 'direct_validated' }], null, null, now - 5000); await wait(3);
   ok('Kishmish RELIABLY identified: her outing is written at once from the first sighting', gp('r1') && gp('r1').t === A0 && gp('r1').end == null && run() && srv5.writes === 1);
   srv5 = fresh(Q0); camSet([{ ...GP('k1', A0, now - 10000, true), dog: 'kochik', identity_basis: 'direct_validated' }], null, null, now - 5000); await wait(2);

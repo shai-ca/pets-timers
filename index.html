@@ -3905,7 +3905,7 @@ function gravelPresAuto(){
   if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || !V || typeof CAM_PRES === 'undefined' || presBlind()) return 0;
   const p = CAMJ_P, now = Date.now(), L = state.log, todo = [];
   for(const x of CAM_PRES){
-    if(now - x.from > GL_AUTO_MAX || x.from > now + 60000 || !presOK(x) || (x.vdog && x.vdog !== p)) continue;
+    if(x.from < GP_AUTO_FROM || now - x.from > GL_AUTO_MAX || x.from > now + 60000 || !presOK(x) || (x.vdog && x.vdog !== p)) continue;
     const id = 'gp:' + x.id; if(L.some(e => e.id === id) || camjDec(id)) continue;
     if(L.some(e => e.p === p && e.k === 'gravel' && e.t <= (x.open ? now : x.to) + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;   // her own outing covers it
     if(x.vdog !== p && (presInCrate(x) || presKochik(p, x))) continue;   // camera / Kochik's list say it was not her (her list's crate state alone never)
@@ -5815,6 +5815,10 @@ function glOpenLive(p, now){
 // An open visit that just disappears, or an uncertain close, writes nothing: no exit is invented. A manual outing of hers
 // that overlaps wins (nothing written). Live mode only; never Kochik, never an unknown dog.
 const GL_GAP = 10*60000, GL_AUTO_MAX = 24*3600000;
+// automatic outings from CAM3 presence start with the release: a visit that BEGAN before it is never written afterwards
+// (the 04.12 replay of her real data: the first load would have back-filled 8–9 outings from the evening before wherever
+// her logged pee fell on a visit, moving past wait times and gravel rates). Set to the publish time; tests pin -Infinity.
+let GP_AUTO_FROM = Date.UTC(2026, 11, 4, 16, 0);   // 04.12.2026 18:00 in Israel — move to the publish time when deploying
 const glMine = (v, p) => !!v && v.dog === p && p === CAMJ_P && !v.ask && !v.ir && !v.uncertain;
 function glAutoDue(vs, now = Date.now(), log = state.log){
   return vs.filter(v => glMine(v, CAMJ_P) && v.status === 'closed' && pvNum(v.t_end) && v.t_end > v.t_start && v.t_end - v.t_start <= GRAVEL_MAX
