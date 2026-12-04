@@ -20,8 +20,7 @@
     // 7:40 ago at an unknown time, the last known poop yesterday
     const OUT = { ...K0, k: 'gravel', t: T(22), end: T(21), xu: [T(21), T(17)], xs: 'cam3' };
     const LOG = [{ ...K0, k: 'crate', t: T(260), end: T(240) }, { ...K0, k: 'poop', t: T(20*60), w: 'gravel' }, { ...K0, k: 'poop', t: T(460), tu: [T(640), T(460)] }, OUT, { ...K0, k: 'pee', t: T(21.2), w: 'gravel' }];
-    FAKE_HOUR = 1; nightFull = true;
-    reset('shai', p); seed(LOG); pet = p; view = 'now'; camSet(IR); await wait(3);
+    reset('shai', p); FAKE_HOUR = 1; nightFull = true; seed(LOG); pet = p; view = 'now'; camSet(IR); await wait(3);
     const n0 = JSON.stringify(state.log), txt = () => (document.getElementById('shell') || document.body).innerText.replace(/\s+/g, ' ');
     const now0 = $q('.h-now'), nowT = now0 ? now0.innerText.replace(/\s+/g, ' ') : '';
     ok('state: probably in the crate (camera window) ' + JSON.stringify(currentState(p).state), currentState(p).state === 'in_crate' && !!crateHere(p));
