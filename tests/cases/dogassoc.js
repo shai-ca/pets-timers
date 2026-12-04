@@ -60,17 +60,17 @@
   }
   view = 'now';
 
-  // ---- the live visit (camera/gravel_live) with no dog: never Kishmish's by her screen ----
+  // ---- the camera clock (camera/events gravel_presence; gravel_live is no longer read) with no dog: never Kishmish's by her screen ----
   load([KG, KP], 'kishmish'); await wait(2);
-  const n0 = Date.now(); GL.stale = false; GL.pub = n0; GL.visits = [{ visit_id: 'v3_t_live', status: 'open', t_start: n0 - 3*MIN, last_seen: n0 - 5000, t_end: null, dog: null, ask: true, ir: false, uncertain: false, opened_at: null, pub: n0 }];
+  const n0 = Date.now(); GP_AUTO_FROM = Infinity; const PR = (vdog) => [{ from: n0 - 3*MIN, to: Date.now() - 5000, open: true, view: 'unverified', id: 'v3_t_live', mdog: null, occ: null, short: false, endk: null, gaps: 0, vdog }]; CAM_PRES = PR(null);
   render(); await wait(2);
   { const g = $q('.gravel.glive'); ok('an unidentified live visit: "כלב בחצץ … לא ידוע איזו כלבה" on her card', !!g && g.textContent.includes('כלב בחצץ') && g.textContent.includes('לא ידוע איזו כלבה')); }
   tapDur('kishmish', 'gravel'); await wait(2);
   { const g = state.log.filter(e => e.p === 'kishmish' && e.k === 'gravel' && e.end == null); ok('"יצאנו לחצץ" then starts her outing NOW, not at the camera\'s start, and is not linked to it', g.length === 1 && g[0].t >= n0 - 1000 && !g[0].cam); }
-  load([KG, KP], 'kishmish'); GL.visits = [{ ...GL.visits[0], dog: 'kishmish', ask: false }]; GL.pub = Date.now(); render(); await wait(2);
+  load([KG, KP], 'kishmish'); CAM_PRES = PR('kishmish'); render(); await wait(2);
   tapDur('kishmish', 'gravel'); await wait(2);
-  { const g = state.log.filter(e => e.p === 'kishmish' && e.k === 'gravel' && e.end == null); ok('a live visit the camera names as hers still links (one outing from its start)', g.length === 1 && g[0].t === n0 - 3*MIN && g[0].cam && g[0].cam.vis === 'v3_t_live'); }
-  GL.visits = []; GL.pub = 0;
+  { const g = state.log.filter(e => e.p === 'kishmish' && e.k === 'gravel' && e.end == null); ok('a camera clock the camera names as hers (reliable) still links (one outing from its start)', g.length === 1 && g[0].t === n0 - 3*MIN && g[0].cam && g[0].cam.vis === 'gp:v3_t_live'); }
+  CAM_PRES = []; GP_AUTO_FROM = -Infinity;
 
   // ---- an unnamed CAM 3 picture from his visit: his screen, not hers ----
   load([KG, KP, OP, OE], 'kishmish'); obsReset();

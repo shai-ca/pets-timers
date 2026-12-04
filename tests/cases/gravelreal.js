@@ -19,11 +19,16 @@
     reset('shai'); close();
     fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
     CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null;
-    glStop(); GL.visits = []; GL.denied = false; GL.retryAt = 0; GL.sig = ''; GL.pub = 0; GL.stale = false;
+    CAM_PRES = [];
     seed([]); serverSeen = true; pet = 'kishmish'; view = 'now'; CAMJ_TEST_OK = true; render(); await wait(2);
     ok(`real-visit fixture: ${docs.length} gravel doc(s) (Kishmish if promoted), ${kIds.length} Kochik item(s), ${E.unknown.length} visit(s) UNKNOWN`, true);
-    for(const x of docs){ subs[glDoc()]({ ...x.doc, published_at: Date.now() }, false); await wait(3); render(); await wait(2); }
-    for(const x of docs){ subs[glDoc()]({ ...x.doc, published_at: Date.now() }, false); await wait(3); }
+    // 04.12: the app no longer reads camera/gravel_live; the same real visits are re-published as camera/events gravel_presence items
+    const toEv = v => ({ event_id: v.visit_id, kind: 'gravel_presence', lo: v.t_start, hi: v.status === 'closed' ? v.t_end : v.last_seen, open: v.status === 'open', view: 'unverified', ir: v.ir, dog: v.dog || null,
+      identity_basis: v.dog && v.identity_confidence === 'reliable' ? 'direct_validated' : null, source: 'live_model', status: 'active', ...(v.status === 'closed' ? { occupancy: 'confirmed', end: v.uncertain ? 'disappeared' : 'departed' } : {}) });
+    const feed = async w => { subs[camjDoc()]({ schema: 'cam-events/1', events: (w.doc.visits || []).map(toEv), coverage: [{ from: Date.now() - 30*HOUR, to: Date.now() }], door_spans: [], published_at: Date.now() }, false); await wait(3); };
+    ok('camera/gravel_live is never subscribed', !subs.gravel_live && !subs.gravel_live_preview && !!subs[camjDoc()]);
+    for(const x of docs){ await feed(x); render(); await wait(2); }
+    for(const x of docs) await feed(x);
     const g = state.log.filter(e => e.k === 'gravel');
     ok(`Kishmish: exactly one outing per reliable real visit (${E.kishmish.length})`, g.length === E.kishmish.length && E.kishmish.every(k => g.filter(e => e.cam && e.cam.vis === k.visit_id && e.t === k.t + delta && e.end === k.end + delta).length === 1));
     subs[camjSugDoc()]({ ...sug, published_at: Date.now() }, false); await wait(3); subs[camjSugDoc()]({ ...sug, published_at: Date.now() }, false); await wait(3);
@@ -32,7 +37,7 @@
     ok('Kishmish: never a question', !pvRows('kishmish').length);
     ok('UNKNOWN real visits: no outing, no question, no entry', E.unknown.every(vid => !state.log.some(e => e.cam && e.cam.vis === vid) && !CAMJ.pv.some(x => x.visit_id === vid)));
     ok('nothing else written', state.log.every(e => e.k === 'gravel' && e.p === 'kishmish'));
-    fb = null; glStop(); CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ_TEST_OK = TOK0; setState(state); render();
+    fb = null; CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ_TEST_OK = TOK0; setState(state); render();
     done();
   } catch(e){ CAMJ_TEST_OK = TOK0; crashed(e); }
 })();

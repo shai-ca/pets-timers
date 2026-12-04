@@ -293,12 +293,13 @@ async function pvLayoutSuite(W){
   const T = Date.now(), K0 = { p: 'kishmish' }, t0 = T - 25*MIN, t1 = t0 + 95000;
   seed([{ ...K0, k: 'pee', t: T - 3*HOUR, w: 'gravel' }, { ...K0, k: 'food', t: T - 90*MIN, m: 'meal' }, { p: 'kochik', k: 'pee', t: T - 3*HOUR, w: 'out' }]); serverSeen = true;
   fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on) => { subs[n] = on; return () => {}; }, camGet: async () => null, camMerge: async () => {} };
-  CAMJ.fbLocal = {}; CAMJ.pv = []; glStop(); GL.visits = []; GL.denied = false;
+  CAMJ.fbLocal = {}; CAMJ.pv = [];
   pet = 'kishmish'; view = 'now'; render(); await wait(3);
   const it = (dog, ts, te) => ({ id: `pv_cam3_${ts}_${dog || 'unknown'}`, kind: 'potty_visit', status: 'active', source: 'camera_visit', camera: 'cam3', visit_id: 'v3_' + ts, dog, identity_confidence: dog ? 'reliable' : 'ask',
     ts, lo: ts, hi: te, t_start: ts, t_end: te, duration_s: (te - ts) / 1000, clip: { cam: 'cam3', t: ts, before: 15, after: 105 }, ir: false, uncertain: false, lighting: 'day' });
   if(subs[camjSugDoc()]) subs[camjSugDoc()]({ suggestions: [it('kishmish', t0, t1), it(null, t0 - HOUR, t0 - HOUR + 60000)], published_at: T, enabled: true }, false);
-  if(subs[glDoc()]) subs[glDoc()]({ schema: 'cam-gravel-live/1', camera: 'cam3', published_at: T, coverage: { recorder_ok: true, status_age_s: 1 }, visits: [{ visit_id: 'v3_live', kind: 'gravel_live', status: 'open', t_start: T - 70000, last_seen: T - 3000, t_end: null, dog: 'kishmish', identity_confidence: 'reliable', ir: false, uncertain: false }] }, false);
+  { const now = Date.now(), v = camjValid({ schema: 'cam-events/1', events: [{ event_id: 'v3_live', kind: 'gravel_presence', lo: T - 70000, hi: T - 3000, open: true, view: 'unverified', ir: false, dog: null, identity_basis: null, source: 'live_model', status: 'active' }], coverage: [{ from: now - 30*HOUR, to: now }], door_spans: [], published_at: now - 2000 });   // 04.12: the camera clock now comes from camera/events gravel_presence (gravel_live is not read)
+    CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_PRES = v.pres || []; setState(state); }
   await wait(3); render(); await pause(60); await wait(3);
   const R = e => e.getBoundingClientRect(), inside = (a, b) => R(a).left >= R(b).left - 1 && R(a).right <= R(b).right + 1;
   const D = (V2 ? 'v2 ' : 'v1 ') + W + ': ';
