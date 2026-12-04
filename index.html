@@ -3830,9 +3830,11 @@ function gravelSeen(p, now = Date.now()){
   const cn = typeof camNowReading === 'function' ? camNowReading() : null;
   if(cn && cn.occ === 'in' && cn.t >= x.from) return null;   // CAM 1 sees a dog in her crate now: the one on the gravel is not taken to be her
   const S = V && V[p], cr = S && S.crate && S.crate.start, sl = S && S.sleep;
-  if(cr && cr > x.from) return null;   // she was logged into the crate after this dog appeared
-  // the list says crate, or she logged a sleep: shown as a sighting, but it holds nothing back
-  return {...x, holds: !cr && !(sl && sl.start && !sl.assumed)};
+  if(cr && cr > x.from && x.vdog !== p) return null;   // she was logged into the crate after this dog appeared (her reliable identity wins)
+  // owner 04.12 evening + audit M-4: only a visit ATTRIBUTABLE to her holds advice back — the camera's reliable identity
+  // (then a possibly stale crate / sleep entry of the list does not switch it off, like presClock / gravelPresAuto), never a
+  // generic dog (it may be Kochik). Shown as a sighting either way.
+  return {...x, holds: x.vdog === p};
 }
 const gravelHere = p => { const g = gravelSeen(p); return !!(g && g.holds); };
 const HERE_TODO = 'כלב בחצץ עכשיו לפי CAM3 · אם זו היא, אין צורך להוציא אותה';
@@ -3847,13 +3849,11 @@ function gravelRecent(p, now = Date.now()){
   if(p !== 'kishmish' || gravelSeen(p, now)) return null;
   const L = state.log, near = (d, x) => L.some(e => e.p === d && e.t <= x.to + 5*60000 && (e.end == null ? e.t : e.end) >= x.from - 5*60000
     && (e.k === 'gravel' || ((e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e))));
-  const ev = typeof CAMJ !== 'undefined' && Array.isArray(CAMJ.ev) ? CAMJ.ev.filter(e => (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.status === 'active' && Number.isFinite(e.ts)).sort((a, b) => a.ts - b.ts) : [];
-  const camIn = x => { let last = null; for(const e of ev){ if(e.ts > x.to) break; last = e; } return !!(last && last.kind === 'crate_entry'); };
   for(let i = CAM_PRES.length - 1; i >= 0; i--){
     const x = CAM_PRES[i]; if(x.to > now + 60000) continue; if(now - x.to > PRES_RECENT) return null;
     if((x.mdog && x.mdog !== p) || !presOK(x)) continue;   // an unconfirmed / full-frame item (or a short one not confirmed) is no visit to rely on
-    if(L.some(e => e.p === p && e.k === 'crate' && e.t <= x.from && (e.end == null || e.end >= x.to))) continue;
-    if(camIn(x)) continue;
+    if(x.vdog !== p && L.some(e => e.p === p && e.k === 'crate' && e.t <= x.from && (e.end == null || e.end >= x.to))) continue;   // her reliable identity wins over the list
+    if(presInCrate(x)) continue;   // audit M-1: the same camera rule as the clock (CAM1 now / certain crate presence), not the raw entry history
     if(near(p === 'kishmish' ? 'kochik' : 'kishmish', x) && !near(p, x)) continue;
     // owner 04.12 evening: a generic dog on the gravel may be Kochik, and Kochik's visit does not cover Kishmish's need — only a
     // visit ATTRIBUTABLE to her holds the advice back: the camera's reliable identity (vdog, PV_RELIABLE; never model_probable)

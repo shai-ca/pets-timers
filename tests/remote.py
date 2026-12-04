@@ -146,7 +146,7 @@ def do_import(c):
 
 # Owner 04.12: the other Mac's research (CAMERA's workers under the same venv) has priority. A FULL run waits while any
 # research python runs there (never interrupts it); a targeted run goes ahead with ONE worker so it stays light.
-RESEARCH_PS = "ps -Ao command | grep -F '/pets-research/venv/bin/python' | grep -v -F 'tests/prun.py' | grep -v -F 'grep' | head -3"
+RESEARCH_PS = "ps -Ao command | grep -E '/pets-research/venv/bin/python|(^|/)ffmpeg ' | grep -v -F 'tests/prun.py' | grep -v -E '^grep|grep -E' | head -3"   # CAMERA 04.12: bowl stages also run ffmpeg children
 
 def research_busy(c):
     r = ssh(c, RESEARCH_PS, check=False); return [l.strip()[:140] for l in r.stdout.splitlines() if l.strip()]
