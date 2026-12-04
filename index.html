@@ -3166,7 +3166,7 @@ function scoresHTML(p){
 function openScores(p){
   const s = scores(p); if(!s) return;
   const S = V[p], now = Date.now(), nf = `${pad(s.nightFrom)}:00`, nt = `${pad(s.nightTo)}:00`;
-  const unk = !s.asleep && awakeUnknown(p), doing = s.asleep ? 'ישנה עכשיו' : unk ? 'לא נרשמה שינה' : sleepQuiet(p) ? 'בכלוב · לא ידוע אם ישנה' : S.crate && S.crate.start ? 'ערה בכלוב' : S.pen && S.pen.start ? 'בגדר' : S.carrier && S.carrier.start ? 'במנשא' : 'ערה, מחוץ לכלוב';
+  const unk = !s.asleep && awakeUnknown(p), doing = s.asleep ? 'ישנה עכשיו' : unk ? 'לא נרשמה שינה' : sleepQuiet(p) ? 'בכלוב · לא ידוע אם ישנה' : S.crate && S.crate.start ? 'ערה בכלוב' : crateHere(p) ? 'כנראה בכלוב · לא ידוע אם ישנה' : S.pen && S.pen.start ? 'בגדר' : S.carrier && S.carrier.start ? 'במנשא' : 'ערה, מחוץ לכלוב';
   sh.innerHTML = `<h3>${PETS[p].name} · איך מחושבים המדדים</h3>
     <div class="help">
       <p><b>שינה מוערכת ${hmm(s.total)}</b> ב־24 השעות האחרונות: <b>נצפה ${hmm(s.marked)}</b> (סומן ביד) · <b>משוער ${hmm(s.est)}</b> (הערכה של האפליקציה בכלוב — פחות בטוחה).<br>
@@ -4264,8 +4264,19 @@ function camCrateNow(p){
   const st = CAMS.status, cn = st && st.crate_now, out = listOutsideAt(p);
   const cnFresh = !!cn && camjCamOk() && typeof cn.capture_ts === 'number' && cn.capture_ts <= now && now - cn.capture_ts <= 5*60000;
   if(cnFresh && (cn.status === 'positive' || cn.status === 'uncertain')){
-    const last = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && !camjCtx(e) && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs).pop();
-    if(last && last.kind === 'crate_entry' && !(camjDec(last.event_id) && camjDec(last.event_id).d === 'rejected') && last.ts > out) return { since: last.ts, fresh: cn.status === 'positive' };
+    const unrej = e => !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected');
+    const tr = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs);
+    const last = tr.filter(e => !camjCtx(e)).pop();
+    if(last && last.kind === 'crate_entry' && unrej(last) && last.ts > out) return { since: last.ts, fresh: cn.status === 'positive' };
+    // INCIDENT 05.12 01:35 (she was in the closed crate; the screen said "awake, out of the crate · exited 3:52 ago"): at night CAM1's
+    // entry is IR / uncertain, so it is context only, and the newest ADMITTED transition was a CAM2 exit — while CAMERA's own
+    // location record (camera access) had her in the crate. A night entry that is the NEWEST transition of all, unrejected, after
+    // the list's last "outside", and confirmed by that reliable record (CAM1, crate, observed at the entry) is occupancy:
+    // display only (never offered, never written), its time a WINDOW (lo–ts), never an exact entry time
+    const ir = tr[tr.length - 1], lr = typeof locRec === 'function' ? locRec(p, now) : null;
+    if(ir && ir.kind === 'crate_entry' && camjCtx(ir) && !camjModelFlag(ir) && unrej(ir) && ir.ts > out && (!last || ir.ts > last.ts)
+      && lr && !lr.assumed && !lr.echo && lr.loc === 'crate' && lr.cam === 'cam1' && lr.t >= ir.ts - 60000)
+      return { since: typeof ir.lo === 'number' && ir.lo <= ir.ts && ir.lo > out ? ir.lo : ir.ts, hi: ir.ts, fresh: false, win: true };
   }
   // LOGIC 32: CAMERA's open crate interval (minute grid, certain, fresh) when no live entry qualifies — never against a fresh empty reading
   if(cnFresh && cn.status === 'negative') return null;
@@ -4332,7 +4343,7 @@ function currentState(p){
     : c2 && !(rd && rd.occ === 'out' && rd.t > c2) ? {t: c2, basis:'camera-unconfirmed', src:'live', fresh: !!(rd && rd.occ === 'in')}
     : rd && rd.occ === 'in' ? {t: 0, basis:'camera-unconfirmed', src:'now', fresh: true} : null;
   const here = camCrateNow(p);   // newer camera evidence than the list's: she is PROBABLY in the crate (not recorded)
-  if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, awake: awakeNow(p, here.since) || wokeIn(p, here.since) || null, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
+  if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(here.win ? {hi: here.hi} : {}), awake: awakeNow(p, here.since) || wokeIn(p, here.since) || null, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
   if(run && camIn) return mk('unknown', 'logged', Math.max(run.t, camIn.t), {occ: camIn.fresh ? 'in' : null, conflicts: [{src:'journal', state:'out', what: run.k, t: run.t}, {src:'camera', state:'in_crate', t: camIn.t, conf: camIn.basis === 'camera-confirmed'}]});
   if(camIn) return mk('in_crate', camIn.basis, camIn.t, {occ:'in', src: camIn.src, fresh: camIn.fresh, awake: awakeNow(p, camIn.t) || wokeIn(p, camIn.t) || null, ...(camIn.n > 1 ? {n: camIn.n} : {})});
   if(peNeg && !run) return mk('unknown', 'camera-unconfirmed', peT, {occ: null, conflicts: [{src:'camera', state:'in_crate', t: peT, what:'entry'}, {src:'camera', state:'out', t: rd.t, what:'now'}]});
@@ -4378,6 +4389,7 @@ function actualText(cs){
     if(cs.src === 'label') return `בכלוב מ־${at(cs.since)} · לפי התיוג שלך במצלמה · לא ידוע אם ישנה`;
     if(cs.src === 'now') return 'כנראה בכלוב עכשיו';
     const nn = cs.n > 1 ? ` (${cs.n} זיהויים)` : '';
+    if(cs.src === 'live' && cs.hi) return `כנראה בכלוב · נכנסה בין ${at(cs.since)} ל־${at(cs.hi)} (ראיית לילה)`;   // incident 05.12: a window, never an exact time
     if(cs.src === 'live') return cs.fresh ? `כנראה בכלוב מ־${at(cs.since)}` : `אולי בכלוב · כניסה ב־${at(cs.since)}`;   // owner 03.12: no provenance disclaimers on the main screen
     return cs.quiet ? `בכלוב מ־${at(cs.since)} · לא ידוע אם ישנה` : `בכלוב מ־${at(cs.since)}`;
   }
@@ -8088,7 +8100,7 @@ function hmCrate(p){
     det.push(`מ־${hmTime(d.start)}`); if(crateOver(p)) det.push(`<b class="h-warn">יותר מ${words(CRATE_MAX)}</b>`); det.push(crateAwakeNote(p));
   } else if(crateHere(p)){   // LOGIC 32 / 35: the camera has her in the crate and nothing is recorded yet — the same reading as the full card
     const here = crateHere(p);
-    lbl = 'כנראה בכלוב'; val = `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
+    lbl = 'כנראה בכלוב'; val = here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
     det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">זיהוי מצלמה · לא אושר, לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
   } else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
   if(!crateHere(p) || d.start){ det.push(camDoorLine(p)); if(camDoorDet(p)) det.push(`<span class="hmx">דלת: ${camDoorDet(p)}</span>`); }
@@ -8238,8 +8250,8 @@ function durRead(pet, k){
   const here = !live && (k === 'sleep' || k === 'crate') ? crateHere(pet) : null;
     if(here && k === 'crate'){   // not a running timer: nothing is recorded until the question is answered
       lbl = 'לפי המצלמה: כנראה בכלוב'; kind = 'unk';
-      big = `<div class="big txt"><bdi dir="ltr">${clock(here.since)}</bdi></div>`;
-      sub = `${here.grid ? 'בערך' : 'לא אושר'}<span class="pfx"> · ${here.grid ? 'לפי שחזור המצלמה · ' : 'כניסה שזוהתה · '}לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>` : ''}</span>`;
+      big = `<div class="big txt"><bdi dir="ltr">${clock(here.since)}${here.win ? '–' + clock(here.hi) : ''}</bdi></div>`;
+      sub = `${here.grid ? 'בערך' : 'לא אושר'}<span class="pfx"> · ${here.grid ? 'לפי שחזור המצלמה · ' : here.win ? 'כניסה בראיית לילה, שעה מדויקת לא ידועה · ' : 'כניסה שזוהתה · '}לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>` : ''}</span>`;
     } else if(live && k === 'sleep' && sleepSU(pet)){
       lbl = `<span class="dot"></span>${it.live}`; kind = 'unk';
       big = `<div class="big txt">לא ידוע ממתי</div>`;
