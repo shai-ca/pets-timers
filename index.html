@@ -2812,6 +2812,11 @@ const GRAVEL_MAX = 60*60000, GRAVEL_OPTS = [2, 5, 10, 15, 20];
 // derive marks it (V[p].gravel.lapsed / lapsedIds) and gravelCloseAuto writes its end. No evidence → it runs as before (a
 // long outing is legitimate; endGravel tidies one past GRAVEL_MAX at the next tap). The photo rules (camsShown, the
 // 5-minute refresh) are not read: a picture shown is not a place or a transition.
+// OWNER 04.12 22:0x (she ended the 21:43 outing by hand): a RELIABLE departure (CAM3 closed the visit as 'departed') closes
+// the outing GRAVEL_DEPART after her last sighting; her results logged up to GRAVEL_RES_SLACK after it (tapping lag) belong
+// to the same outing and neither block nor delay it. Stillness, lying down, no elimination, a detection gap or a visit
+// without a stated end are never a departure; a new sighting before the close cancels it.
+const GRAVEL_DEPART = 2*60000, GRAVEL_RES_SLACK = 60000;
 const GRAVEL_LINK = 5*60000, GRAVEL_ABSENT = 5*60000;   // sustained absence before CAM3's visit end closes the outing (CAM3 republishes every ~2 min)
 function gravelEnclosure(p, after, now){   // the earliest reliable observation of her in the crate / pen after `after`
   if(p !== CAMJ_P) return null; const hits = [], add = (t, why) => { if(typeof t === 'number' && t > after && t <= now + 60000) hits.push({ t, why }); };
@@ -2886,7 +2891,7 @@ function gravelLapse(p, e, log, now = Date.now()){
   // CAM3's OWN VISIT END (owner 04.12: "when she leaves the gravel, CAM3 should detect the end of her visit and stop the
   // timer — do not wait for another camera"): the visits chained to the outing (each beginning within GRAVEL_LINK of the
   // last) end in one the recorder has CLOSED (its hi = the last sighting = her departure, not when it was processed; CAM3
-  // merges gaps under 60 s itself), and CAM3 has gone on watching an empty gravel for GRAVEL_ABSENT since: the events document
+  // merges gaps under 60 s itself), and CAM3 has gone on watching an empty gravel for GRAVEL_DEPART since: the events document
   // was published that long after the last sighting with no newer linked visit. An open visit that stops being refreshed
   // (recorder down, detection failure) never closes it — that is not absence. CAM1 / CAM2 evidence (below) confirms
   // independently and at once.
@@ -2897,9 +2902,10 @@ function gravelLapse(p, e, log, now = Date.now()){
   // CAMERA 04.12 schema: a visit that says how it ended closes only if it was a clean 'departed' (feed_gap / occluded / unknown are not
   // a departure), and never while CAM3 is stale / down; any later item (short or unconfirmed too) still blocks it
   const blind = typeof CAMJ !== 'undefined' && (CAMJ.cam3 === 'stale' || CAMJ.cam3 === 'down');
-  if(last && !last.open && (last.endk == null || last.endk === 'departed') && !blind && last.to >= e.t && evAt >= last.to + GRAVEL_ABSENT && now >= last.to + GRAVEL_ABSENT && !res.some(x => x.from > last.to) && !pres.some(g => g.from > last.to)){
-    const conf = gravelEnclosure(p, last.to, now);
-    return { why: 'cam3', lo: Math.max(last.to, e.t), hi: conf ? conf.t : Math.max(last.to, e.t), src: conf ? 'cam3+' + conf.why : 'cam3', vis: last.id };
+  if(last && !last.open && last.endk === 'departed' && !blind && last.to + GRAVEL_RES_SLACK >= e.t && evAt >= last.to + GRAVEL_DEPART && now >= last.to + GRAVEL_DEPART && !res.some(x => x.from > last.to + GRAVEL_RES_SLACK) && !pres.some(g => g.from > last.to)){
+    // the end: her departure, or the last of her results logged within the slack after it (they stay inside the outing)
+    const dep = Math.max(last.to, e.t, ...res.filter(x => x.from > last.to).map(x => x.from)), conf = gravelEnclosure(p, dep, now);
+    return { why: 'cam3', lo: dep, hi: conf ? Math.max(conf.t, dep) : dep, src: conf ? 'cam3+' + conf.why : 'cam3', vis: last.id };
   }
   if(hit){   // a gravel sighting linked to the outing AFTER that enclosure evidence (she, or the other dog, back there within
     // minutes): the exit is only known to lie before the first enclosure evidence after the LAST linked sighting
@@ -2911,6 +2917,7 @@ function gravelLapse(p, e, log, now = Date.now()){
 function endGravel(p, t, staleOnly){   // staleOnly: a pee / poop only tidies up an outing left running past GRAVEL_MAX
   const g = state.log.filter(e => e.p===p && e.k==='gravel' && e.end == null);
   for(const e of g){
+    if(staleOnly && p === CAMJ_P && typeof CAM_PRES !== 'undefined' && CAM_PRES.some(x => x.open && Date.now() - x.to <= PRES_FRESH && x.to >= e.t - GRAVEL_LINK)) continue;   // owner 04.12: still seen on the gravel = still out there, however long
     if(e.t < t && t - e.t <= GRAVEL_MAX){ if(!staleOnly && !gLapsed(p, e)) e.end = t; continue; }   // a lapsed one never gets a later action's time as its end
     const res = state.log.filter(x => x.p===p && (x.k==='pee' || x.k==='poop') && !isTU(x) && x.t > e.t && x.t - e.t <= GRAVEL_MAX).sort((x,y) => y.t - x.t)[0];
     if(res) e.end = res.t; else state.log = state.log.filter(x => x !== e);
@@ -3973,7 +3980,7 @@ function presClock(p, now = Date.now()){
   for(let i = CAM_PRES.length - 1; i >= 0; i--){
     const x = CAM_PRES[i];
     if(x.from > now + 60000) continue;
-    if(now - x.from > GRAVEL_MAX) return null;
+    if(now - x.from > GRAVEL_MAX && !(x.open && now - x.to <= PRES_FRESH)) return null;   // owner 04.12: no duration limit while she is seen there
     if(!presOK(x) || (x.vdog && x.vdog !== p)) continue;
     if(x.open ? now - x.to > PRES_FRESH : !!presDeparted(p, x, now)) continue;   // not refreshed = unknown; departed = stopped
     // 04.12 20:55 (owner: "why is the gravel timer still running though she is not on CAM3"): the camera's OWN closure of the
