@@ -21,7 +21,7 @@
     // 1. onset: asleep 30 min by the night model -> one entry, by the model, editable, no toast
     scene([], ST(S())); run();
     { const a = auto(); ok('asleep (IR, R-STILL-EARLY/1, 30 min): one sleep entry from since_ms', a.length === 1 && a[0].k === 'sleep' && a[0].t === sn() && a[0].end == null && a[0].id === 'auto_sleep_' + (sn()));
-      ok('…provenance as agreed with SLEEP', a[0].by === 'sleep_auto' && a[0].prov.start === 'camera_model' && a[0].prov.end === 'camera_model' && a[0].prov.rule === 'R-STILL-EARLY/1' && a[0].prov.since_ms === sn());
+      ok('…provenance as agreed with SLEEP (all three markers its wake-alarm filter reads: id prefix, by, src)', a[0].by === 'sleep_auto' && a[0].src === 'sleep_model_auto' && a[0].prov.start === 'camera_model' && a[0].prov.end === 'camera_model' && a[0].prov.rule === 'R-STILL-EARLY/1' && a[0].prov.since_ms === sn());
       ok('…the state is simply asleep (logged), no "כנראה", no question', currentState(P).state === 'asleep' && currentState(P).basis === 'logged' && !$q('[data-camss]') && !stillAsleep(P));
       ok('…learners take it as an estimate, never as hers', episodes(P, T0 - HOUR, T0 + MIN, { now: T0 }).every(e => e.src !== 'marked'));
       run(); ok('…running again changes nothing', auto().length === 1 && state.log.length === 3); }
