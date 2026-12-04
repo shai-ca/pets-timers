@@ -153,6 +153,7 @@ def main():
         lockf.write(str(os.getpid())); lockf.flush()
     # immutable snapshot
     snap = os.path.join(tempfile.gettempdir(), 'ptt-' + hsh)
+    snap_use(snap); prune_snaps(keep=snap)
     if not os.path.isdir(snap):
         tmp = snap + '.tmp%d' % os.getpid(); shutil.rmtree(tmp, ignore_errors=True)
         for rel in SRC:
@@ -297,6 +298,42 @@ def alive(pid):
 def cleanup_all():
     for prof, proc in list(ACTIVE.items()):
         reap(proc, prof); shutil.rmtree(prof, ignore_errors=True); ACTIVE.pop(prof, None)
+    snap_release()
+
+# ---------- snapshot retention (CAMERA 04.12: 37 snapshots = 19.8 GiB on the camera Mac, whose recording stops at 100 GB free) ----------
+# A snapshot is only this run's working copy (results live in CACHE). Each run holds a SHARED lock on <snap>.use while it uses
+# it; at the end (normal exit, error or signal) the snapshot is deleted unless another run still holds it. At start, snapshots
+# and profiles that no live run holds are pruned (left by killed runs).
+SNAP_HOLD = []
+def snap_use(snap):
+    f = open(snap + '.use', 'a+'); fcntl.flock(f, fcntl.LOCK_SH); SNAP_HOLD.append((f, snap))
+
+def _drop_if_free(snap, f):
+    try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (BlockingIOError, OSError): return False
+    shutil.rmtree(snap, ignore_errors=True); return True
+
+def snap_release():
+    while SNAP_HOLD:
+        f, snap = SNAP_HOLD.pop()
+        try: fcntl.flock(f, fcntl.LOCK_UN); _drop_if_free(snap, f)
+        finally: f.close()
+
+def prune_snaps(keep=None):
+    tmp = tempfile.gettempdir(); now = time.time()
+    for d in glob.glob(os.path.join(tmp, 'ptt-*')):
+        b = os.path.basename(d)
+        if d.endswith('.use') or d == keep or not os.path.isdir(d): continue
+        if b.startswith('ptt-prof-'):
+            if now - os.path.getmtime(d) > 3 * 3600 and not any(d in c for c in ACTIVE): shutil.rmtree(d, ignore_errors=True)
+            continue
+        m = re.search(r'\.tmp(\d+)$', b)
+        if m:
+            try: os.kill(int(m.group(1)), 0)
+            except ProcessLookupError: shutil.rmtree(d, ignore_errors=True)
+            except PermissionError: pass
+            continue
+        with open(d + '.use', 'a+') as f: _drop_if_free(d, f)
 
 def on_signal(n, _frame):
     STOPPING.set(); cleanup_all(); os._exit(128 + n)   # completed results are already on disk (appended per page)
