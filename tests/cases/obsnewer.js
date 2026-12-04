@@ -19,7 +19,7 @@
     ok('in the crate with only a crate frame: the frame stands in', camsShown() && camsShown().snap && !camsShown().obsk);
     await feed('obs_kishmish_latest', OBSKD(2*MIN));
     ok('her own photo newer than the crate frame: HER photo is shown, not the older frame', obskPic() && camsShown() && camsShown().obsk === true && camPlain(P) === null);
-    await feed('snapshot', SNAP(2*MIN));
+    { const T = OBSK.doc.capture_ts, sn = SNAP(0); sn.capture_ts = T; sn.published_at = T + 500; await feed('snapshot', sn); }
     ok('…a frame from the same moment: still her photo', camsShown() && camsShown().obsk === true);
   } catch(e){ ok('no exception: ' + (e && e.stack || e), false); }
   done();
