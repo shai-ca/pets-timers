@@ -1012,7 +1012,9 @@ async function gravel1204Suite(){
   srv4 = fresh([{ ...R0[0] }, { ...K0, k: 'crate', t: now - 60*m, by: 'shai' }, meal(now - 80*m)]); camSet(RV, null, null, now - 30000); await wait(2);
   ok('her list has her in the crate through the visit: not her (nothing changes, nothing written)', srv4.writes === 0 && !gravelRecent(p));
   srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, short: true })), null, null, now - 30000); await wait(2);
-  ok('short (< 10 s) items are presence only: they hold back no advice', !!pottyDue(p));
+  ok('short (< 10 s) items NOT confirmed are presence only: they hold back no advice', !!pottyDue(p));
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, short: true, occupancy: 'confirmed' })), null, null, now - 30000); await wait(2);
+  ok('short visits the camera CONFIRMED count like any visit: no "לצאת לחצץ"', !pottyDue(p) && !goOut());
   srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, roi: 'full_frame', occupancy: 'unconfirmed' })), null, null, now - 30000); await wait(2);
   ok('full-frame / unconfirmed items hold back no advice', !!pottyDue(p));
 
@@ -1024,8 +1026,11 @@ async function gravel1204Suite(){
     ok(`a visit that ended "${k}" is not a departure: still running, nothing written`, run() && srv3.writes === 0); }
   srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { roi: 'full_frame', occupancy: 'unconfirmed', end: 'departed' })], null, null, V1 + 10*m); await wait(2);
   ok('a full-frame (unconfirmed) visit never closes the outing', run() && srv3.writes === 0);
-  srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' }), D(GP('s', V1 + 2*m, V1 + 2*m + 6000), { short: true, occupancy: 'confirmed', end: 'departed' })], null, null, V1 + 10*m); await wait(2);
-  ok('a short item after the last sighting extends nothing but still blocks a CAM3-only close (something was there)', run() && srv3.writes === 0);
+  srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' }), D(GP('s', V1 + 2*m, V1 + 2*m + 6000), { short: true, end: 'departed' })], null, null, V1 + 10*m); await wait(2);
+  ok('a short item NOT confirmed after the last sighting extends nothing but still blocks a CAM3-only close (something was there)', run() && srv3.writes === 0);
+  // owner 04.12 evening: a short visit the camera CONFIRMED is a visit — duration alone never discards it
+  srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' }), D(GP('s', V1 + 2*m, V1 + 2*m + 6000), { short: true, occupancy: 'confirmed', end: 'departed' })], null, null, V1 + 10*m); await wait(3);
+  ok('a short CONFIRMED visit 2 min later is part of the outing: closed at its last sighting', !run() && G(S2).end === V1 + 2*m + 6000 && G(S2).xs === 'cam3');
   srv3 = fresh([...HIS, OUT2]); { const v = camjValid({ schema: 'cam-events/1', events: [D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' })], coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], camera_validity: { cam3: { state: 'stale', at: now - m } }, published_at: V1 + 10*m });
     ok('camera_validity.cam3 is read', v.cam3 === 'stale'); }
   camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' })], null, null, V1 + 10*m, { camera_validity: { cam3: { state: 'stale', at: now - m } } }); await wait(2);
@@ -1038,4 +1043,49 @@ async function gravel1204Suite(){
   ok('…the item back to ok: closed at the last sighting', CAMJ.cam3 === 'ok' && !run() && G(S2).end === V1);
   srv3 = fresh([...HIS, OUT2]); camSet([D(GP('v', V0, V1), { occupancy: 'confirmed', end: 'departed' }), CA('c', V1 + 40000, now - 60000)], null, null, V1 + 60000, { camera_validity: { cam3: { state: 'down', at: now - m } } }); await wait(3);
   ok('CAM3 down: CAM1 evidence still closes it at once', !run() && G(S2).end === V1);
+
+  // 9. AUTOMATIC GRAVEL TIMER FROM CAM3 PRESENCE (owner 04.12 ~17:15, after 16:53: a dog on the gravel, identity abstained, no timer)
+  const Q0 = [{ ...K0, k: 'pee', t: now - 3*HOUR, w: 'gravel', by: 'shai' }], gp = id => state.log.find(e => e.id === 'gp:' + id), A0 = now - 2*m;
+  const head = () => { const v = glOpen(p); return v ? glHeadHTML(p).replace(/<[^>]+>/g, '') : ''; };
+  let srv5 = fresh(Q0); camSet([GP('u1', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
+  ok('an open visit, identity unknown: a CAMERA clock on her screen ("' + head().slice(0, 60) + '"), nothing written', glOpen(p) && glOpen(p).src === 'events' && /כלב בחצץ לפי המצלמה/.test(head()) && /כלב בחצץ לפי המצלמה/.test(txt()) && srv5.writes === 0 && !run());
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 40000, w: 'gravel', by: 'shai' }]); camSet([GP('u2', A0, now - 10000, true)], null, null, now - 5000); await wait(3);
+  ok('…her pee logged during it: the visit becomes HER outing from the camera\'s first sighting (running), the pee unchanged, no other result', gp('u2') && gp('u2').t === A0 && gp('u2').end == null && run() && srv5.writes === 1 && state.log.filter(e => e.k === 'pee' && e.t > now - HOUR).length === 1);
+  { const L = Math.max(...state.log.filter(e => e.k === 'gravel').map(e => e.t)); ok('…written once with a deterministic id (gp:<visit>) and a camera marker, so the other phone writes the same entry', srv5.doc.log.filter(e => e.id === 'gp:u2').length === 1 && L === A0 && camjDec('gp:u2')); }
+  // the real 16:53 replica (times only): logged asleep, a dog 16:53:05–16:54:12, her gravel pee 16:53:44, published closed, then 5 min of absence
+  const B0 = now - 12*m, B1 = B0 + 67000;
+  srv5 = fresh([...Q0, { ...K0, k: 'sleep', t: B0 - 53*m, end: B0 + 39000, by: 'shai' }, { ...K0, k: 'pee', t: B0 + 39000, w: 'gravel', by: 'shai' }]); camSet([GP('inc', B0, B1)], null, null, B1 + 6*m); await wait(3);
+  ok('16:53 replica: her outing 16:53:05–16:54:12, closed by CAM3\'s visit end, one write, nothing else', gp('inc') && gp('inc').t === B0 && gp('inc').end === B1 && gp('inc').xs === 'cam3' && srv5.writes === 1 && !run() && !glOpen(p));
+  srv5 = fresh(Q0); camSet([GP('u3', B0, B1)], null, null, B1 + 6*m); await wait(2);
+  ok('a visit that ended (departure established) with nothing logged: no clock, nothing written', !glOpen(p) && srv5.writes === 0);
+  srv5 = fresh(Q0); camSet([GP('u4', now - 6*m, now - 2*m)], null, null, now - 30000); await wait(2);
+  ok('closed but only 2 minutes of absence so far: the clock still runs (departure not established yet)', glOpen(p) && glOpen(p).src === 'events' && srv5.writes === 0);
+  srv5 = fresh(Q0); camSet([{ ...GP('r1', A0, now - 10000, true), dog: 'kishmish', identity_basis: 'direct_validated' }], null, null, now - 5000); await wait(3);
+  ok('Kishmish RELIABLY identified: her outing is written at once from the first sighting', gp('r1') && gp('r1').t === A0 && gp('r1').end == null && run() && srv5.writes === 1);
+  srv5 = fresh(Q0); camSet([{ ...GP('k1', A0, now - 10000, true), dog: 'kochik', identity_basis: 'direct_validated' }], null, null, now - 5000); await wait(2);
+  ok('Kochik reliably identified: no clock, nothing written', !glOpen(p) && srv5.writes === 0);
+  srv5 = fresh(Q0); camSet([{ ...GP('k2', A0, now - 10000, true), dog: 'kochik', identity_basis: 'model_probable' }], null, null, now - 5000); await wait(2);
+  ok('the model only PROBABLY names Kochik: uncertain → the clock, with the model\'s guess said as such, nothing written', glOpen(p) && /כנראה קוצ/.test(head()) && srv5.writes === 0);
+  for(const [lab, o] of [['short', { short: true }], ['full-frame', { roi: 'full_frame', occupancy: 'unconfirmed' }]]){ srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 5000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('x' + lab, A0, now - 10000, true), ...o }], null, null, now - 5000); await wait(2);
+    ok(`a ${lab} item: no clock and no outing, even with her pee`, !glOpen(p) && srv5.writes === 0); }
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 3000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('sc', B0, B0 + 7000), short: true, occupancy: 'confirmed', end: 'departed' }], null, null, B0 + 6*m); await wait(3);
+  ok('a SHORT visit the camera confirmed, with her gravel pee: her outing, closed at its last sighting', gp('sc') && gp('sc').t === B0 && gp('sc').end === B0 + 7000);
+  // owner 04.12 evening: a STALE journal must not suppress a genuine visit — her list still says crate / asleep from hours ago
+  srv5 = fresh([...Q0, { ...K0, k: 'crate', t: now - 4*HOUR, by: 'shai' }, { ...K0, k: 'sleep', t: now - 4*HOUR + 2*m, by: 'shai' }]); camSet([GP('sj', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
+  ok('her list still says crate + asleep (not updated for hours): the camera clock shows anyway, nothing written', glOpen(p) && glOpen(p).src === 'events' && srv5.writes === 0);
+  srv5 = fresh([...Q0, { ...K0, k: 'crate', t: now - 4*HOUR, by: 'shai' }, { ...K0, k: 'sleep', t: now - 4*HOUR + 2*m, by: 'shai' }, { ...K0, k: 'pee', t: A0 + 30000, w: 'gravel', by: 'shai' }]); camSet([GP('sj2', A0, now - 10000, true)], null, null, now - 5000); await wait(3);
+  ok('…and her pee logged then makes it her outing from the camera\'s start', gp('sj2') && gp('sj2').t === A0 && run());
+  srv5 = fresh(Q0); camSet([GP('cv', A0, now - 10000, true), { event_id: 'cp1', kind: 'crate_presence', status: 'active', dog: 'kishmish', lo: now - 30*m, hi: now, open: true, conf: 'high' }], null, null, now - 5000); await wait(2);
+  ok('the CAMERA sees her in the crate during the visit: not her, no clock', !glOpen(p) && srv5.writes === 0);
+  srv5 = fresh(Q0); camSet([GP('st', A0, now - 10000, true)], null, null, now - 5000, { camera_validity: { cam3: { state: 'stale', at: now - m } } }); await wait(2);
+  ok('CAM3 stale: no clock', !glOpen(p) && srv5.writes === 0);
+  srv5 = fresh([...Q0, { ...K0, p: 'kochik', k: 'pee', t: A0 + 20000, w: 'gravel', by: 'shai' }]); camSet([GP('kj', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
+  ok('Kochik\'s gravel pee on the visit (her list has none): no clock for Kishmish', !glOpen(p) && srv5.writes === 0);
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 40000, w: 'pad', by: 'shai' }]); camSet([GP('pd', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
+  ok('her pee on the PAD during the visit does not make it her outing', !gp('pd') && srv5.writes === 0);
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 40000, w: 'gravel', by: 'shai' }]); camSet([GP('del', A0, now - 10000, true)], null, null, now - 5000); await wait(3);
+  commit('', () => { state.log = state.log.filter(e => e.id !== 'gp:del'); }); render(); await wait(3);
+  ok('an auto outing she deleted never comes back', !gp('del'));
+  srv5 = fresh([...Q0, { ...K0, k: 'gravel', t: A0 + 10000, by: 'shai' }]); camSet([GP('man', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
+  ok('her own running outing: no camera clock and nothing written (hers wins)', !glOpen(p) && !gp('man') && srv5.writes === 0);
 }

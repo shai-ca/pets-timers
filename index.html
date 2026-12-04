@@ -2828,7 +2828,7 @@ function gravelLapse(p, e, log, now = Date.now()){
   if(pres.some(g => g.open && now - g.to <= PRES_FRESH && g.from <= now)){   // a dog is on the gravel right now, chained to the outing: it goes on
     let lo0 = e.t; for(const g of [...pres].sort((a, b) => a.from - b.from)) if(g.from <= lo0 + GRAVEL_LINK){ if(g.open && now - g.to <= PRES_FRESH) return null; lo0 = Math.max(lo0, g.to); } }
   // a short (< 10 s) or unconfirmed (full-frame) item is presence only: it never links to, extends or closes an outing
-  const presC = pres.filter(g => !g.short && g.occ !== 'unconfirmed');
+  const presC = pres.filter(presOK);   // a short item counts only when its occupancy is confirmed (owner 04.12 evening)
   let lo = e.t, hit = null;
   for(let i = 0; i < 50; i++){
     hit = gravelEnclosure(p, lo, now);
@@ -3851,7 +3851,7 @@ function gravelRecent(p, now = Date.now()){
   const camIn = x => { let last = null; for(const e of ev){ if(e.ts > x.to) break; last = e; } return !!(last && last.kind === 'crate_entry'); };
   for(let i = CAM_PRES.length - 1; i >= 0; i--){
     const x = CAM_PRES[i]; if(x.to > now + 60000) continue; if(now - x.to > PRES_RECENT) return null;
-    if((x.mdog && x.mdog !== p) || x.short || x.occ === 'unconfirmed') continue;   // a short / full-frame item is no visit to rely on
+    if((x.mdog && x.mdog !== p) || !presOK(x)) continue;   // an unconfirmed / full-frame item (or a short one not confirmed) is no visit to rely on
     if(L.some(e => e.p === p && e.k === 'crate' && e.t <= x.from && (e.end == null || e.end >= x.to))) continue;
     if(camIn(x)) continue;
     if(near(p === 'kishmish' ? 'kochik' : 'kishmish', x) && !near(p, x)) continue;
@@ -3861,6 +3861,62 @@ function gravelRecent(p, now = Date.now()){
 }
 // the visit ended after every reason she had to go out (`t`): that reason is covered
 const gravelRecentAfter = (p, t) => { const x = gravelRecent(p); return x && x.to > (t || 0) ? x : null; };
+// AUTOMATIC GRAVEL TIMER FROM CAM3 PRESENCE (owner 04.12 ~17:15, after 16:53: she took Kishmish to the gravel and no timer
+// started; camera/events had the open visit 38 s after the first sighting, identity abstained). Her decision:
+//  - Kishmish RELIABLY identified (PV_RELIABLE; the frozen model's model_probable is NOT) → her outing is written at once;
+//  - Kochik reliably identified → nothing (Kochik has no gravel timer);
+//  - uncertain → a temporary CAMERA clock on Kishmish's screen (derived from the shared doc, so the same on both phones),
+//    nothing written; it stops when the departure is established (the closure rules: a clean CAM3 end after 5 min of
+//    absence, or CAM1 / CAM2 evidence); the visit becomes HER outing (from the camera's first sighting) only when her
+//    pee / poop / "לא עשתה" is logged during it. No question, no cleanup. Short / unconfirmed (full-frame) items, a stale CAM3,
+//    her logged crate stay or sleep, CAM1 seeing her in the crate, or Kochik's journal on the visit → no clock.
+const PV_RELIABLE = ['direct_validated'];
+// A presence item to rely on (owner 04.12 evening): not unconfirmed / full-frame; a SHORT one only when the camera confirmed the
+// occupancy — duration alone never discards a reliably detected visit
+function presOK(x){ return x.occ !== 'unconfirmed' && !(x.short && x.occ !== 'confirmed'); }
+// CAMERA sees her in the crate during the visit: CAM1 now, or a certain crate-presence interval overlapping it (the JOURNAL's
+// crate / sleep state alone never vetoes — owner 04.12: a stale journal must not suppress a genuine visit)
+function presInCrate(x){ const cn = typeof camNowReading === 'function' ? camNowReading() : null;
+  return !!(cn && cn.occ === 'in' && cn.t >= x.from) || (typeof CAM_CPRES !== 'undefined' && CAM_CPRES.some(c => !c.unc && c.from + 60000 <= x.to && (c.open ? Date.now() : c.to) - 60000 >= x.from)); }   // minute grid: a full minute of margin each side
+function presDeparted(p, x, now){ let L = null; try { L = gravelLapse(p, { id: 'pv:' + x.id, p, k: 'gravel', t: x.from }, state.log, now); } catch(e){} return L && (L.why === 'cam3' || L.why === 'cam') ? L : null; }
+function presKochik(p, x){ const o = p === 'kishmish' ? 'kochik' : 'kishmish', hit = d => state.log.some(e => e.p === d && !isTU(e) && e.t >= x.from - 60000 && e.t <= x.to + 5*60000
+  && (e.k === 'gravel' || ((e.k === 'pee' || e.k === 'poop') && e.w === 'gravel'))); return hit(o) && !hit(p); }
+const presBlind = () => typeof CAMJ !== 'undefined' && (CAMJ.cam3 === 'stale' || CAMJ.cam3 === 'down');
+function presClock(p, now = Date.now()){
+  if(p !== CAMJ_P || !PETS[p].cycle || presBlind() || typeof CAM_PRES === 'undefined') return null;
+  const S = V[p]; if((S.gravel || {}).start) return null;   // her own outing wins; her list's crate / sleep state does not veto (owner 04.12)
+  for(let i = CAM_PRES.length - 1; i >= 0; i--){
+    const x = CAM_PRES[i];
+    if(x.from > now + 60000) continue;
+    if(now - x.from > GRAVEL_MAX) return null;
+    if(!presOK(x) || (x.vdog && x.vdog !== p)) continue;
+    if(x.open ? now - x.to > PRES_FRESH : !!presDeparted(p, x, now)) continue;   // not refreshed = unknown; departed = stopped
+    if(presInCrate(x) || presKochik(p, x)) return null;
+    return { visit_id: 'gp:' + x.id, id: x.id, status: 'open', t_start: x.from, last_seen: x.to, dog: x.vdog || null, mdog: x.mdog, src: 'events' };
+  }
+  return null;
+}
+function gravelPresAuto(){
+  if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || !V || typeof CAM_PRES === 'undefined' || presBlind()) return 0;
+  const p = CAMJ_P, now = Date.now(), L = state.log, todo = [];
+  for(const x of CAM_PRES){
+    if(now - x.from > GL_AUTO_MAX || x.from > now + 60000 || !presOK(x) || (x.vdog && x.vdog !== p)) continue;
+    const id = 'gp:' + x.id; if(L.some(e => e.id === id) || camjDec(id)) continue;
+    if(L.some(e => e.p === p && e.k === 'gravel' && e.t <= (x.open ? now : x.to) + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;   // her own outing covers it
+    if(x.vdog !== p && (presInCrate(x) || presKochik(p, x))) continue;   // camera / Kochik's list say it was not her (her list's crate state alone never)
+    const dep = x.open ? null : presDeparted(p, x, now), hiW = dep ? dep.lo + 60000 : Math.min(now, x.from + GRAVEL_MAX);
+    const res = x.vdog === p ? null : L.find(e => e.p === p && !isTU(e) && e.t >= x.from - 60000 && e.t <= hiW && (e.k === 'none' || ((e.k === 'pee' || e.k === 'poop') && (!e.w || e.w === 'gravel'))));
+    if(x.vdog !== p && !res) continue;
+    todo.push({ x, id, dep, why: x.vdog === p ? 'id' : 'res' });
+  }
+  if(!todo.length) return 0;
+  gcBusy = true;
+  try { commit(`${PETS[p].name} · יציאה לחצץ (מהמצלמה)`, () => { for(const { x, id, dep, why } of todo){ if(state.log.some(e => e.id === id)) continue;
+    state.log.push({ id, p, k: 'gravel', t: x.from, ...(dep ? { end: Math.max(dep.lo, x.from + 1000), xu: [dep.lo, dep.hi], xs: dep.src, xv: x.id } : {}),
+      cam: { src: 'gravel_presence', vis: x.id, it: x.from, ilo: x.from, ihi: x.to, ok: why === 'id' ? 'camera' : 'result' } }); } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+  camjDecide(todo.map(t => t.id), 'auto_timer', { dog: p });
+  return todo.length;
+}
 const recentTodo = x => `CAM3 ראה כלב בחצץ ב־${clock(x.from) === clock(x.to) ? clock(x.to) : `${clock(x.from)}–${clock(x.to)}`} · אם זו היא, אין צורך להוציא אותה שוב עכשיו`;
 const outReasonT = p => { const S = V[p], rt = retry(p); return Math.max(S.crate && S.crate.lastEnd || 0, S.sleep && S.sleep.lastEnd || 0, typeof S.food === 'number' ? S.food : 0, rt && rt.none && rt.none.t || 0); };
 // WHO IT PROBABLY IS, FROM THE LIST (owner, 30.11 18:44: her gravel timer and her pee at 18:42, CAM3 saw a dog at 18:43, the
@@ -4930,7 +4986,8 @@ function camjValid(d){
       // never confirmed); short = under 10 s (presence only); end = how a CLOSED visit ended ('departed' is the only confirmed
       // departure); gaps = feed gaps. Absent on older items (null = the old reading).
       occ: e.roi === 'full_frame' || e.occupancy === 'unconfirmed' ? 'unconfirmed' : e.occupancy === 'confirmed' ? 'confirmed' : null,
-      short: e.short === true, endk: typeof e.end === 'string' ? e.end.slice(0, 20) : null, gaps: num(e.gaps) ? e.gaps : 0})).sort((a, b) => a.from - b.from) : [];   // 02.12: the frozen identity model's PROBABLE dog (null = abstained / mixed)
+      short: e.short === true, endk: typeof e.end === 'string' ? e.end.slice(0, 20) : null, gaps: num(e.gaps) ? e.gaps : 0,
+      vdog: PV_RELIABLE.includes(e.identity_basis) && PV_DOGS.includes(e.dog) ? e.dog : null})).sort((a, b) => a.from - b.from) : [];   // a RELIABLE name (owner 04.12); model_probable never is   // 02.12: the frozen identity model's PROBABLE dog (null = abstained / mixed)
   // LOGIC 31 (CAMERA 02.12, owner-approved, DISPLAY ONLY): CAM2 pen stays and bowl sessions. Never a question, never an entry.
   const okE = e => e && (e.test !== true || CAMJ_TEST_OK) && e.status === 'active' && e.dog === 'kishmish' && e.basis === 'camera_access' && num(e.lo) && num(e.hi) && e.hi >= e.lo;
   const pen = d && Array.isArray(d.events) ? d.events.filter(e => okE(e) && e.kind === 'pen_presence' && e.hi - e.lo <= 12*3600000 && e.ir !== true)
@@ -5739,7 +5796,11 @@ function glValid(d){
 // The open visit shown for dog p: open, seen within 2 min, under an hour, not IR / uncertain, and no manual outing of
 // that dog running (hers wins). A visit of unknown identity shows on Kishmish's card (she is the one with an outing timer) only AS UNKNOWN ("כלב בחצץ"): it is never taken to be hers — no backdated start, no link (owner, 01.12).
 function glOpen(p, now = Date.now()){
-  if(!PETS[p] || !PETS[p].cycle || (V[p].gravel || {}).start || GL.stale || (GL.pub && now - GL.pub > GL_STALE && GL.visits.some(v => v.status === 'open'))) return null;   // stale = unknown: no timer
+  if(!PETS[p] || !PETS[p].cycle || (V[p].gravel || {}).start) return null;
+  return glOpenLive(p, now) || presClock(p, now);   // 04.12: camera/events gravel presence is the second (today the only) source
+}
+function glOpenLive(p, now){
+  if(GL.stale || (GL.pub && now - GL.pub > GL_STALE && GL.visits.some(v => v.status === 'open'))) return null;   // stale = unknown: no timer
   return GL.visits.filter(v => v.status === 'open' && (v.dog === p || v.dog === null) && now - v.last_seen <= (glMine(v, p) ? GL_GAP : GL_STALE) && now - v.t_start <= GRAVEL_MAX
     && (GL_SHOW_UNSURE || (!v.ir && !v.uncertain))).sort((a, b) => b.t_start - a.t_start)[0] || null;
 }
@@ -5790,6 +5851,8 @@ document.addEventListener('visibilitychange', () => { if(document.hidden) glStop
 // The head of the gravel card while an open visit is shown (never a journal entry, never a "בחצץ כבר" of hers).
 function glHeadHTML(p){
   const v = glOpen(p); if(!v) return '';
+  if(v.src === 'events'){ const m = v.mdog ? ` · ${OBS_MODEL}: כנראה ${PETS[v.mdog].name}` : '';
+    return `<b class="gl">כלב בחצץ לפי המצלמה · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · לא ידוע איזו כלבה${m} · נרשם ל${PETS[p].name} רק כשמסמנים פיפי / קקי / לא עשתה</small>`; }
   if(v.dog !== p) return `<b class="gl">כלב בחצץ לפי המצלמה, לא אושר · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · לא ידוע איזו כלבה · ״יצאנו לחצץ״ מתחיל יציאה רק מעכשיו</small>`;   // unidentified: never hers by the open screen
   if(glMine(v, p)) return `<b class="gl">בחצץ לפי המצלמה · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · נרשם ביומן כשהמצלמה רואה אותה יוצאת</small>`;
   return `<b class="gl">בחצץ לפי המצלמה, לא אושר · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · ״יצאנו לחצץ״ מתחיל את היציאה מהשעה הזו</small>`;
@@ -7527,7 +7590,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelReopenAuto(); gravelCloseAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { clipMount(); glWatch(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelPresAuto(); gravelReopenAuto(); gravelCloseAuto(); } catch(e){} } }
 // ================= THE CALM HOME (30.11): the simplified home layer of design v2 =================
 // Presentation only. It reads the same derived view and reuses the same renderers for every alert, question and warning,
 // and every button carries the same `data-act` as the full screen, so logging, undo and camera answers are one code path.
