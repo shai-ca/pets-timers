@@ -2015,7 +2015,7 @@ function advice(p){
   return say('idle', pf ? `הפיפי הבא צפוי ${clock(pf.from)}–${clock(pf.to)}; אין עכשיו שום דבר שצריך לעשות.` : 'אין עכשיו שום דבר שצריך לעשות.');
 }
 // adviceHTML(p): the advice slot in the side column (Agent E draws it). Empty while `advice` says nothing.
-function adviceHTML(p){ const a = advice(p), occ = p === CAMJ_P && typeof camjOccNow === 'function' && !(V[p].sleep || {}).start && !(V[p].crate || {}).start ? camjOccNow(p) : null;
+function adviceHTML(p){ const a = advice(p), occ = p === CAMJ_P && typeof camjOccNow === 'function' && !(V[p].sleep || {}).start && !(V[p].crate || {}).start && (currentState(p) || {}).src === 'label' ? camjOccNow(p) : null;
   // a live camera entry nobody approved: said as the camera has it now (seen / entered, then unclear), from `currentState`
   const cf = (p === CAMJ_P && typeof camjConflict === 'function' ? camjConflict() : '') || (occ ? `לפי התיוג שלך בכלוב מ־<bdi dir="ltr">${clock(occ)}</bdi> · לא ידוע אם ישנה` : '');
   return a.level === 'none' && !cf ? '' : `<div class="card slim advice ${a.level === 'none' ? 'info' : a.level}"><span><b>${esc(a.level === 'none' ? 'כדאי לבדוק' : a.text)}</b>${a.why ? `<small>${esc(a.why)}</small>` : ''}${cf ? `<small class="cam-err">${cf}</small>` : ''}</span></div>`; }
@@ -4283,7 +4283,9 @@ function currentState(p){
   // out of the crate by the journal. Running activities that put her outside it:
   const run = ['gravel', 'playt', 'pen', 'carrier'].map(k => S[k] && S[k].start ? {k, t:S[k].start} : null).filter(Boolean).sort((a, b) => b.t - a.t)[0];
   // the camera's occupancy: her own labels (an open verified stay), else a live entry not yet answered, else the fresh reading
-  const lab = cam && typeof camjOccNow === 'function' ? camjOccNow(p) : null, pe = cam && !lab && typeof camjPendingEntry === 'function' ? camjPendingEntry() : null;
+  const lab0 = cam && typeof camjOccNow === 'function' ? camjOccNow(p) : null, labNeg = !!(lab0 && rd && rd.occ === 'out' && rd.t > lab0 && !camInAfter(p, rd.t));
+  if(labNeg && !run) return mk('unknown', 'camera-confirmed', lab0, {occ: 'out', conflicts: [{src:'camera', state:'in_crate', t: lab0, conf: true}, {src:'camera', state:'out', t: rd.t, what:'now'}]});   // audit H-1
+  const lab = labNeg ? null : lab0, pe = cam && !lab && typeof camjPendingEntry === 'function' ? camjPendingEntry() : null;
   // a live entry nobody answered, and the camera's own fresh reading AFTER it says she is not there (release 6b: the
   // preview said "the camera sees her in the crate since 18:55" next to "not in the crate according to the camera"): the
   // camera contradicts itself — neither wins, the state is UNKNOWN with both readings (no exit event came yet)
@@ -5119,6 +5121,7 @@ function camjFlag(e){   // may this event exist in the app at all?
 //  Her marked waking ENDS a camera estimate that began before it — it never resumes (`camProbSpans`; no switch).
 //  The gravel row's time is the outing's START (`lastOuting`).
 const CAMJ_OWNER = { feedLabelTap: false, estHoldsAlerts: false };
+const CAMJ_LAB_MAX = 16*3600000;   // a label stay with no exit counts as "now" at most this long (a night)
 const CAMJ_P = 'kishmish', CAMJ_MATCH = 10*60000, CAMJ_TTL = 6*3600000, CAMJ_SEC = 60000, CAMJ_WIDE = 15*60000, CAMJ_LIVE = 15*60000;
 let serverSeen = false;   // the journal has come from the server at least once here (never reconcile a stale copy)
 const camjDoc = () => MODE === 'live' ? 'events' : 'events_preview';
@@ -6599,6 +6602,8 @@ function camjFusedIn(p){
 function camjOccNow(p){
   if(p !== CAMJ_P || !CAMJ.ready) return null;
   const s = camjStays(Date.now()).filter(s => s.verified && s.to == null).pop(); if(!s) return null;
+  // audit H-1 (04.12): an exit-less label stay is bounded — its exit may be truncated from camera/events (D-02) or never labelled
+  if(Date.now() - s.from > CAMJ_LAB_MAX) return null;
   // the journal says she was taken out after it (gravel, pee, poop, "לא עשתה", carrier, pen): that stay is over
   const out = state.log.some(e => e.p === p && e.t > s.from && (OUT_KINDS[e.k] || e.k === 'gravel' || e.k === 'carrier' || e.k === 'pen'));
   return out ? null : s.from;
@@ -6633,7 +6638,7 @@ function nowWhat(p){
   const ifUp = crateHere(p) && !currentState(p).awake ? 'אם היא ערה: ' : '';   // LOGIC 35: in the crate by the camera, awake unknown — the same condition as the wheel's line
   if(pd) return { t: ifUp + (pd.poop ? POOP_CHECK : 'לצאת לחצץ'), s: '', b: B('dur', 'gravel', ITEMS.gravel.start), x: 1 };   // x: her × goes beside it (added unescaped by the renderer)
   const k = tap[0];
-  if(!asleep && camjOccNow(p)) return { t: 'בכלוב לפי התיוג שלך', s: '', b: B('dur', 'sleep', ITEMS.sleep.start) };   // in the crate by her labels: the useful tap is "נרדמה"
+  if(!asleep && (currentState(p) || {}).src === 'label') return { t: 'בכלוב לפי התיוג שלך', s: '', b: B('dur', 'sleep', ITEMS.sleep.start) };   // in the crate by her labels: the useful tap is "נרדמה"
   if(!asleep && k === 'crate' && !inCrate) return inPen(p) ? { t: 'אפשר להשאיר אותה בגדר', s: '', b: '' }
     : gravelMiss(p) ? { t: 'לגדר', s: '', b: B('dur', 'pen', ITEMS.pen.start) } : { t: 'לכלוב', s: '', b: B('dur', 'crate', ITEMS.crate.start) };
   if(!asleep && k === 'food') return { t: 'זמן אוכל', s: '', b: B('pt', 'food', ITEMS.food.btn) };
@@ -6675,11 +6680,18 @@ function nowCardHTML(p){
 // refresh icon and one status line; the one camera approval when it matters; a quiet link to what the camera did.
 const camjOutAfter = t => state.log.filter(e => e.p === CAMJ_P && e.t > t && (OUT_KINDS[e.k] || e.k === 'gravel' || e.k === 'carrier' || e.k === 'pen')).sort(byT)[0] || null;
 // A live crate entry the camera saw after the journal last had her out, not yet approved / rejected / disputed.
+// audit H-2 (04.12): the entry's exit may be missing (truncated from camera/events, D-02, or never emitted). The camera's
+// own CERTAIN crate presence that began around / after the entry and has ENDED, with no certain open one since, says that
+// occupancy is over: the entry is a past stay to answer, not "now". Evidence only — the mere absence of an exit changes nothing.
+function camjCpresEnded(t){
+  const c = CAM_CPRES.filter(x => !x.unc && x.to >= t - 60000);
+  return c.length > 0 && !c.some(x => x.open) && c[c.length - 1].to > t;
+}
 function camjPendingEntry(){
   if(!CAMJ.ready || !V || !V[CAMJ_P]) return null;
   const S = V[CAMJ_P]; if((S.crate || {}).start || (S.sleep || {}).start) return null;
   // …and not when the camera itself saw that occupancy end (an exit event): then it is a past stay to answer, not "now"
-  const lv = camjPlan(state.log, Date.now()).rv.live[0]; return lv && lv.kind === 'start' && !camjOutAfter(lv.ev.ts) && !(lv.ep && lv.ep.to != null) ? { ...lv.ev, epFrom: lv.ep ? lv.ep.from : lv.ev.ts, epN: lv.ep ? lv.ep.n : 1 } : null;   // she was taken out since: not "in the crate now"
+  const lv = camjPlan(state.log, Date.now()).rv.live[0]; return lv && lv.kind === 'start' && !camjOutAfter(lv.ev.ts) && !(lv.ep && lv.ep.to != null) && !camjCpresEnded(lv.ev.ts) ? { ...lv.ev, epFrom: lv.ep ? lv.ep.from : lv.ev.ts, epN: lv.ep ? lv.ep.n : 1 } : null;   // she was taken out since: not "in the crate now"
 }
 // The camera inside the crate card (owner, 26.11 evening): one full-width row of the card — the image with its capture
 // time and a refresh icon on its corner, a status line only when it matters, and the one approval right under it.
