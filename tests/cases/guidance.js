@@ -50,7 +50,7 @@
       camSet([E('c3', 'crate_entry', now - 5*MIN)], 'positive'); cs = currentState(p);
       // INCIDENT 04.12 (owner: "find out when she's no longer on the gravel and close the timer"): the newer observed arrival
       // CLOSES the outing (end = its start, no gravel sighting; the exit window up to the arrival kept), nothing else written
-      ok(tag + `D. newer observed crate entry: in the crate by the camera, unconfirmed; the outing closed by the camera ("${gda()}")`, cs.state === 'in_crate' && cs.basis === 'camera-unconfirmed' && cs.since === now - 5*MIN && gda().includes('לא אושר') && !gda().includes('בחצץ') && state.log.length === 2 && state.log[1].end != null && Array.isArray(state.log[1].xu) && state.log[1].xu[1] === now - 5*MIN);
+      ok(tag + `D. newer observed crate entry: in the crate by the camera, unconfirmed; the outing closed by the camera ("${gda()}")`, cs.state === 'in_crate' && cs.basis === 'camera-unconfirmed' && cs.since === now - 5*MIN && gda().includes('כנראה בכלוב') && !gda().includes('בחצץ') && state.log.length === 2 && state.log[1].end != null && Array.isArray(state.log[1].xu) && state.log[1].xu[1] === now - 5*MIN);
       // D2. a REAL conflict stays unknown: the camera's entry is OLDER than the gravel start (she was taken out after it) but the crate still reads occupied
       camSet(null, null); seed([{ ...K0, k:'crate', t: now - 3*HOUR, end: now - 2*HOUR }, { ...K0, k:'gravel', t: now - 12*MIN }]);
       camSet([E('c3', 'crate_entry', now - 20*MIN)], 'positive'); cs = currentState(p);
