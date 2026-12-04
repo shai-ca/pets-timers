@@ -52,7 +52,7 @@
   cs = scene({ log: [...log, ['gravel', 10]] });
   ok('a gravel timer newer than the arrival, no new arrival: the camera claims nothing, the disagreement is shown', cs.state === 'unknown' && cs.conflicts.some(c => c.src === 'journal') && camContext('kishmish').loc === 'gravel');
   cs = scene({ log: [...log, ['gravel', 10]], events: [exit(), entry(), ev('crate_exit', 9, 'ce_o2'), ev('crate_entry', 4, 'ce_in2')] });
-  ok('an arrival after the running gravel timer wins, however new the timer is', cs.state === 'in_crate' && cs.since === T - 4*MIN && cs.listed.k === 'gravel' && camContext('kishmish').loc === 'crate');
+  ok('an arrival after the running gravel timer wins, however new the timer is — and closes the outing (incident 04.12; its window ends at the arrival)', cs.state === 'in_crate' && cs.since === T - 4*MIN && camContext('kishmish').loc === 'crate' && state.log.some(e => e.k === 'gravel' && e.end != null && Array.isArray(e.xu) && e.xu[1] === T - 4*MIN));
   cs = scene({ log: [...log, ['pen', 1]], events: [ev('crate_entry', 0.4, 'ce_new')] });
   ok('...even seconds after the timer started', cs.state === 'in_crate');
   ok('a potty trip after the arrival: the earlier arrival no longer places her', scene({ log: [...log, ['pee', 20]] }).state !== 'in_crate' || !currentState('kishmish').listed);

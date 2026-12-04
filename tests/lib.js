@@ -853,7 +853,7 @@ async function pendSuite(){
 async function gravel1204Suite(){
   const p = 'kishmish', K0 = { p }, now = Date.now(), m = 60000;
   const S0 = now - 99*m - 17000;                          // 10:48:32 against 12:27:49
-  const at = d => S0 + d;                                  // ms after the outing's start
+  const at = d => S0 + d;
   const E = (id, kind, ts, o = {}) => ({ event_id: id, kind, ts, lo: ts - 30000, hi: ts + 30000, source: 'live_model', confidence: 0.94, status: 'active', model_version: 't', ...o });
   const GP = (id, lo, hi, open) => ({ event_id: id, kind: 'gravel_presence', lo, hi, open: !!open, view: 'unverified', ir: false, dog: null, identity_basis: null, source: 'live_model', status: 'active' });
   const CA = (id, lo, hi) => ({ event_id: id, kind: 'crate_activity', lo, hi, source: 'live_model', status: 'active' });
@@ -862,79 +862,84 @@ async function gravel1204Suite(){
     CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!events; CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || [];
     CAMS.status = cn ? { checked_at: cn.t, crate_now: { status: cn.s, capture_ts: cn.t, confidence: 1 } } : null;
     LREC.rec = loc || null; setState(state); render(); };
-  const INC = [GP('gp_216', at(-16000), at(154000)), CA('ca_1', at(27*m + 21000), at(52*m + 24000)), E('ce_cam1', 'crate_entry', at(27*m + 35000)),
+  // the real 12:27 evidence (times only): CAM3 a dog 10:48:16–10:51:06, CAM1 crate movement from 11:02:19, a CAM1 crate entry 11:16:07, CAM2 exits / entries, an unidentified CAM3 sighting 11:53
+  const INC = [GP('gp_216', at(-16000), at(154000)), CA('ca_0', at(13*m + 47000), at(14*m + 18000)), CA('ca_1', at(27*m + 21000), at(52*m + 24000)), E('ce_cam1', 'crate_entry', at(27*m + 35000)),
     E('ce_x1', 'crate_exit', at(36*m + 23000), { basis: 'cam2' }), E('ce_e2', 'crate_entry', at(78*m + 56000), { basis: 'cam2' }), E('ce_e3', 'crate_entry', at(82*m + 20000), { basis: 'cam2' }),
     GP('gp_218', at(64*m + 47000), at(65*m + 16000))];
   const HIS = [{ ...K0, k: 'gravel', t: S0 - 87*m, end: S0 - 82*m, by: 'yonatan' }, { ...K0, k: 'pee', t: S0 - 87*m + 2000, by: 'yonatan' }, { ...K0, k: 'food', t: S0 - 82*m + 9000, m: 'meal', by: 'yonatan' }];
-  const OUT = { ...K0, k: 'gravel', t: S0, by: 'yonatan' };
   const run = () => !!(V[p].gravel && V[p].gravel.start), lap = () => V[p].gravel && V[p].gravel.lapsed;
+  const G = t => state.log.find(e => e.k === 'gravel' && e.t === t);
   const txt = () => (document.getElementById('shell') || document.body).innerText.replace(/\s+/g, ' ');
-  const noResult = () => !state.log.some(e => e.p === p && ['pee', 'poop', 'none'].includes(e.k) && e.t > S0);
-
-  // 1. fresh reload, camera documents not in yet: the outing is 99 min old → it stops running by its own limit, end unknown
-  reset('shai', p); const srv = fakeServer(norm({ v: 2, log: [...HIS, OUT] })); seed([...HIS, OUT]); pet = p; view = 'now'; camSet(null, null, null); await wait(2);
-  const log0 = JSON.stringify(state.log);
-  ok('fresh reload, no camera yet: a 99-minute outing with no result is not running', !run() && lap() && lap().why === 'max' && lap().hi === null);
-  ok('…not "on the gravel": current state is not the outing, "מה לעשות" does not ask to mark the result ' + JSON.stringify(currentState(p)) + ' | ' + (txt().match(/.{0,40}(בחצץ: לסמן|בחצץ כבר).{0,20}/) || [''])[0] + ' | gravel entries ' + JSON.stringify(state.log.filter(e => e.k === 'gravel').map(e => [e.t - S0, e.end ? e.end - S0 : null])), currentState(p).state !== 'out' && !/בחצץ: לסמן מה יצא/.test(txt()) && !/בחצץ כבר/.test(txt()));
   const rowOn = () => !!$q('.h-row[data-row=gravel]') || /יוצאים לחצץ\?/.test(txt());
-  if(rowOn()) ok('…the row says when it began and that the end is unknown | ' + (txt().match(/.{0,60}(חצץ|יצאנו).{0,80}/) || [''])[0], /יציאה לחצץ מ־/.test(txt()) && /לא ידוע מתי הסתיימה/.test(txt()));
+  const noResult = t0 => !state.log.some(e => e.p === p && ['pee', 'poop', 'none'].includes(e.k) && e.t > t0) && !state.log.some(e => e.p === p && e.k === 'crate' && e.t > t0);
+  const fresh = (list) => { reset('shai', p); camSet(null, null, null); OBSK.doc = null; const srv = fakeServer(norm({ v: 2, log: list })); seed(list); pet = p; view = 'now'; return srv; };
 
-  // 2. the incident's camera evidence arrives (delayed): CAM1 / CAM2 enclosure evidence after the last gravel sighting
-  camSet(INC, { s: 'positive', t: now - 60000 }, { loc: 'crate', cam: 'cam1', t: now - 20000, assumed: false, model: false, src: 'crate_state', idc: 0.95, lc: 0.9 }); await wait(2);
-  const L = lap();
-  ok('camera: ended by the enclosure evidence, the exit kept as an interval [last gravel sighting, first enclosure evidence] ' + JSON.stringify(L && { lo: L.lo - S0, hi: L.hi - S0 }),
-    !run() && L && L.why === 'cam' && L.lo === at(154000) && L.hi === at(27*m + 21000));
-  ok('…a later unidentified gravel sighting (11:53, after she was back in the enclosure) does not reopen or move it', L.lo === at(154000));
-  ok('…the current state follows the camera (in the crate), not the gravel ' + JSON.stringify(currentState(p)), currentState(p).state !== 'out' && (currentState(p).state === 'in_crate' || currentState(p).occ === 'in'));
-  ok('…nothing written: no pee, poop or "לא עשתה", no end time on the outing', JSON.stringify(state.log) === log0 && noResult() && state.log.find(e => e.k === 'gravel' && e.t === S0).end == null);
-  ok('…the server saw no write', srv.writes === 0);
-  ok('…the recommendation does not come from the outing', !/בחצץ: לסמן מה יצא/.test(txt()) && !/בחצץ כבר/.test(txt()) && !(typeof nowAssess === 'function' && /בחצץ: לסמן/.test(JSON.stringify(nowAssess(p)))));
-  if(rowOn()) ok('…the row shows the camera bracket', /לא ידוע מתי הסתיימה \(בין/.test(txt()));
+  // 1. fresh reload, camera documents not in yet: no evidence of when she left → it runs as before and nothing is made up
+  const OUT = { ...K0, k: 'gravel', t: S0, by: 'yonatan' };
+  let srv = fresh([...HIS, OUT]); await wait(2);
+  ok('fresh reload, no camera yet: no evidence, so nothing is decided or written (no end made up)', run() && G(S0).end == null && srv.writes === 0);
+  // …only the camera's fused state so far (crate_now / loc_kishmish carry over, hysteresis): not a transition
+  camSet(null, { s: 'positive', t: now - 60000 }, { loc: 'crate', cam: 'cam1', t: now - 20000, assumed: false, model: false, src: 'crate_state', idc: 0.95, lc: 0.9 }); await wait(2);
+  ok('…crate_now positive + her location record "crate" alone (fused, carried-over state): not a transition, nothing written', run() && srv.writes === 0);
 
-  // 3. under the hour: camera evidence alone ends it; a STALE enclosure reading never overrides a newer gravel sighting
+  // 2. the camera evidence arrives late: the outing is CLOSED at the last gravel sighting, the exit window kept, nothing else written
+  camSet(INC, { s: 'positive', t: now - 60000 }, { loc: 'crate', cam: 'cam1', t: now - 20000, assumed: false, model: false, src: 'crate_state', idc: 0.95, lc: 0.9 }); await wait(3);   // the events arrive (late)
+  const o = G(S0);
+  ok('camera: the timer is closed — end = the last gravel sighting (10:51:06), left the gravel between that and the first enclosure evidence (11:02:19) ' + JSON.stringify(o && [o.end - S0, o.xu && o.xu.map(x => x - S0), o.xs]),
+    !run() && o.end === at(154000) && Array.isArray(o.xu) && o.xu[0] === at(154000) && o.xu[1] === at(13*m + 47000));
+  ok('…the 11:53 unidentified gravel sighting (after she was back in the enclosure) does not move it', o.end === at(154000));
+  ok('…one write, and only that: no pee, poop, "לא עשתה" or crate entry', srv.writes === 1 && noResult(S0) && srv.doc.log.find(e => e.t === S0 && e.k === 'gravel').end === at(154000));
+  ok('…the current state follows the camera (in the crate) ' + JSON.stringify(currentState(p)), currentState(p).state !== 'out' && (currentState(p).state === 'in_crate' || currentState(p).occ === 'in') && !currentState(p).conflicts.some(c => c.what === 'gravel'));
+  ok('…the recommendation does not come from the outing', !/בחצץ: לסמן מה יצא/.test(txt()) && !/בחצץ כבר/.test(txt()));
+  if(rowOn()) ok('…the row says when she left the gravel, by the camera', /יצאה מהחצץ בין/.test(txt()) && /לפי המצלמה/.test(txt()));
+  await wait(2); render(); await wait(2);
+  ok('…written once (a repaint does not write again)', srv.writes === 1);
+
+  // 3. under the hour: what is and is not evidence (each case from a fresh list)
   const S1 = now - 30*m, OUT1 = { ...K0, k: 'gravel', t: S1, by: 'yonatan' };
-  reset('shai', p); fakeServer(norm({ v: 2, log: [...HIS, OUT1] })); seed([...HIS, OUT1]); camSet(null, null, null); await wait(2);
-  ok('30 minutes, no camera: still running (the outing is live)', run() && V[p].gravel.start === S1);
+  srv = fresh([...HIS, OUT1]); await wait(2);
+  ok('30 minutes, no camera: still running', run() && V[p].gravel.start === S1);
   camSet([GP('g1', S1 - 10000, S1 + 2*m)], null, null); await wait(2);
-  ok('…only the gravel sighting so far (delayed enclosure events not in yet): still running', run());
+  ok('…only the gravel sighting so far (enclosure events delayed): still running, nothing written', run() && srv.writes === 0);
   camSet([E('old', 'crate_entry', S1 + 4*m), GP('g1', S1 - 10000, S1 + 2*m), GP('g2', S1 + 6*m, now - 30000, true)], null, null); await wait(2);
-  ok('…an open, fresh gravel sighting after an older crate entry: still running (stale never overrides newer)', run());
+  ok('…an open, fresh gravel sighting after an older crate entry: still running (a stale reading never overrides a newer one)', run() && srv.writes === 0);
   camSet([E('old', 'crate_entry', S1 + 4*m), GP('g1', S1 - 10000, S1 + 2*m), GP('g2', S1 + 6*m, S1 + 9*m), E('new', 'crate_entry', S1 + 12*m)], null, null); await wait(2);
-  ok('…a linked gravel sighting after the older crate entry, then a crate entry at +12: ended, the exit only known between +2 (first gravel run) and +12 (the enclosure after the last sighting) ' + JSON.stringify(lap() && [lap().lo - S1, lap().hi - S1]), !run() && lap().why === 'cam' && lap().lo === S1 + 2*m && lap().hi === S1 + 12*m);
-  camSet([GP('g1', S1 - 10000, S1 + 2*m), E('ir', 'crate_entry', S1 + 12*m, { ir: true }), E('rej', 'crate_entry', S1 + 13*m)], null, null); CAMJ.fb = { rej: { d: 'rejected' } }; setState(state); await wait(1);
-  ok('…an IR / uncertain entry or one she rejected is not evidence', run());
-  CAMJ.fb = {};
-  // observation time, never publication time: a location record observed BEFORE the outing (published late) is not evidence
-  camSet([GP('g1', S1 - 10000, S1 + 2*m)], null, { loc: 'crate', cam: 'cam1', t: S1 - 5*m, assumed: false, src: 'crate_state', idc: 0.95, lc: 0.9 }); await wait(1);
-  ok('…her location record observed before the outing began (whenever it was published): still running', run());
-  camSet([GP('g1', S1 - 10000, S1 + 2*m)], null, { loc: 'crate', cam: 'cam1', t: S1 + 7*m, assumed: false, src: 'crate_state', idc: 0.95, lc: 0.9 }); await wait(1);
-  ok('…observed after the last gravel sighting: ended at that observation', !run() && lap().hi === S1 + 7*m);
-  camSet([GP('g1', S1 - 10000, S1 + 2*m)], { s: 'positive', t: S1 - 3*m }, null); await wait(1);
-  ok('…a positive crate reading captured before the outing: still running', run());
-  // the photo rules are separate: a newer crate FRAME (snapshot / 5-minute refresh) is not a place or a transition
-  const snap0 = CAMS.snap; CAMS.snap = { capture_ts: now - 30000, view: 'full', ir: false }; setState(state); await wait(1);
-  ok('…a newer crate picture alone (photo rule) does not end the outing', run());
-  CAMS.snap = snap0;
+  ok('…then the sighting closes at +9 and a crate entry at +12: closed; she may have left at +2 (before the +4 entry) or after the unidentified +6–+9 sighting, so the window is +2 … +12 ' + JSON.stringify(G(S1) && [G(S1).end - S1, G(S1).xu && G(S1).xu.map(x => x - S1)]),
+    !run() && G(S1).end === S1 + 2*m && G(S1).xu[0] === S1 + 2*m && G(S1).xu[1] === S1 + 12*m);
+  srv = fresh([...HIS, OUT1]); camSet([GP('g1', S1 - 10000, S1 + 2*m), E('ir', 'crate_entry', S1 + 12*m, { ir: true })], null, null); await wait(2);
+  ok('…an IR / uncertain crate entry is not evidence', run() && srv.writes === 0);
+  srv = fresh([...HIS, OUT1]); CAMJ.fbLocal = { rej: { d: 'rejected' } }; camSet([GP('g1', S1 - 10000, S1 + 2*m), E('rej', 'crate_entry', S1 + 13*m)], null, null); CAMJ.fbLocal = { rej: { d: 'rejected' } }; setState(state); render(); await wait(2);
+  ok('…a crate entry she rejected is not evidence', run() && srv.writes === 0); CAMJ.fbLocal = {}; CAMJ.fb = {};
+  srv = fresh([...HIS, OUT1]); camSet([GP('g1', S1 - 10000, S1 + 2*m)], null, { loc: 'crate', cam: 'cam1', t: S1 - 5*m, assumed: false, src: 'crate_state', idc: 0.95, lc: 0.9 }); await wait(2);
+  ok('…her location record OBSERVED before the outing (whenever it was published): still running', run() && srv.writes === 0);
+  srv = fresh([...HIS, OUT1]); camSet([GP('g1', S1 - 10000, S1 + 2*m)], { s: 'positive', t: S1 - 3*m }, null); await wait(2);
+  ok('…a positive crate reading CAPTURED before the outing: still running', run() && srv.writes === 0);
+  srv = fresh([...HIS, OUT1]); camSet([GP('g1', S1 - 10000, S1 + 2*m)], null, null); const snap0 = CAMS.snap; CAMS.snap = { capture_ts: now - 30000, view: 'full', ir: false }; setState(state); render(); await wait(2);
+  ok('…a newer crate picture alone (the photo / 5-minute rule) is not a transition: still running', run() && srv.writes === 0); CAMS.snap = snap0;
+  srv = fresh([...HIS, OUT1]); camSet([GP('g1', S1 - 10000, S1 + 2*m), CA('ca_x', S1 - 20*m, now - 60000)], null, null); await wait(2);
+  ok('…crate movement that began BEFORE the outing and runs on (carried over): not a return', run() && srv.writes === 0);
+  camSet([GP('g1', S1 - 10000, S1 + 2*m)], null, null); OBSK.doc = { dog: 'kishmish', cam: 'cam1', loc: 'crate', ir: false, basis: 'camera_access', capture_ts: S1 + 7*m, w: 640, h: 480, sha: '0123456789abcdef', url: 'data:image/jpeg;base64,/9j/' }; setState(state); render(); await wait(2);
+  ok('…her own crate picture captured after the last sighting: closed at +2, left between +2 and +7', !run() && G(S1).end === S1 + 2*m && G(S1).xu[1] === S1 + 7*m && noResult(S1));
+  OBSK.doc = null;
 
-  // 4. after it ended: a later pee on the pad is not counted as part of that outing; a new outing works normally
-  camSet([GP('g1', S1 - 10000, S1 + 2*m), E('new', 'crate_entry', S1 + 12*m)], null, null); await wait(1);
-  ok('ended again by the crate entry ' + JSON.stringify(state.log.filter(e => e.k === 'gravel').map(e => [e.t - S1, e.end, e.id])), !run());
+  // 4. after it closed: a later pee on the pad is not part of it; a new outing works normally
   const pee = { ...K0, k: 'pee', t: S1 + 20*m, w: 'pad' }; commit('', () => state.log.push(pee)); await wait(1);
-  ok('…a pee after the enclosure evidence does not belong to the ended outing (no "אחרי N דקות בחצץ")', !gravelOf(state.log.find(e => e.k === 'pee' && e.t === S1 + 20*m)) && waitOf(state.log.find(e => e.k === 'pee' && e.t === S1 + 20*m)) == null);
-  ok('…and the ended outing still has no end time (nothing invented) ' + JSON.stringify(state.log.filter(e => e.k === 'gravel').map(e => [e.t - S1, e.end, e.id])), (state.log.find(e => e.k === 'gravel' && e.t === S1) || {end: 1}).end == null);
+  const pe = state.log.find(e => e.k === 'pee' && e.t === S1 + 20*m);
+  ok('a pee after she left is not counted in that outing (no "אחרי N דקות בחצץ")', !gravelOf(pe) && waitOf(pe) == null);
+  ok('…the closed outing keeps the camera\'s end', G(S1).end === S1 + 2*m);
   tapDur(p, 'gravel'); await wait(1);
   const nw = state.log.filter(e => e.k === 'gravel' && e.end == null).sort((a, b) => b.t - a.t)[0];
-  ok('a new "יצאנו לחצץ": the new outing runs, the old one is neither ended nor deleted', run() && V[p].gravel.start === nw.t && nw.t > S1 + 20*m && state.log.some(e => e.k === 'gravel' && e.t === S1 && e.end == null));
+  ok('a new "יצאנו לחצץ" runs normally', run() && nw && V[p].gravel.start === nw.t);
   tapDur(p, 'gravel', undefined, true); await wait(1);
-  ok('…"סיום" ends only the new one', !run() && state.log.find(e => e.id === nw.id).end != null && state.log.find(e => e.k === 'gravel' && e.t === S1).end == null);
+  ok('…"סיום" ends it; the earlier one is unchanged', !run() && state.log.find(e => e.id === nw.id).end != null && G(S1).end === S1 + 2*m);
 
-  // 5. two phones: Yonatan's phone (the server) and this phone see the same list and the same camera → the same reading;
-  // this phone writes nothing for it, and Yonatan's later "סיום" from his phone arrives without disturbing anything
-  reset('shai', p); const srv2 = fakeServer(norm({ v: 2, log: [...HIS, OUT] })); seed([...HIS, OUT]); camSet(INC, { s: 'positive', t: now - 60000 }, null); await wait(2);
-  const a = JSON.stringify(lap()), aw = srv2.writes;
-  const doc = clone(srv2.doc); const phoneB = derive(norm(doc));
-  ok('two phones, same list and camera: the same reading on both ' + a, JSON.stringify(phoneB[p].gravel.lapsed) === a && !phoneB[p].gravel.start);
-  ok('…neither phone writes because of it', aw === 0);
-  const fromB = clone(srv2.doc); const o = fromB.log.find(e => e.k === 'gravel' && e.t === S0); o.end = now - 60000; srv2.doc = fromB; await ref.fresh(); await wait(2);
-  ok('…Yonatan ends it on his phone (his own end time): this phone takes his entry, no lapse line any more', !run() && !lap() && state.log.find(e => e.k === 'gravel' && e.t === S0).end === now - 60000 && !/לא ידוע מתי הסתיימה/.test(txt()));
+  // 5. two phones: this phone closes it; the other phone reads the same entry from the server
+  const srv2 = fresh([...HIS, OUT]); camSet(INC, { s: 'positive', t: now - 60000 }, null); await wait(3);
+  const mine = G(S0), b = derive(norm(clone(srv2.doc))), theirs = norm(clone(srv2.doc)).log.find(e => e.k === 'gravel' && e.t === S0);
+  ok('two phones: the server and the other phone have the same closed outing (end, window)', JSON.stringify([theirs.end, theirs.xu]) === JSON.stringify([mine.end, mine.xu]) && !b[p].gravel.start);
+  ok('…the other phone, deciding for itself from the same evidence, would write exactly the same values', (() => { const L = gravelLapse(p, { ...OUT, id: 'x' }, state.log.filter(e => e.t !== S0), now); return L && L.lo === mine.xu[0] && L.hi === mine.xu[1]; })());
+  // Yonatan's phone still held the open outing (stale copy) and pressed "סיום" now: his change goes through the same patch as every phone's
+  { const stale = norm({ v: 2, log: [...HIS, OUT] }), his = clone(stale); his.log.find(e => e.k === 'gravel' && e.t === S0).end = now - 60000; srv2.doc = clone(patch(diff(stale, his), srv2.read())); }
+  await ref.fresh(); await wait(2);
+  ok('…Yonatan presses "סיום" on his phone later: one end survives on both (the earlier, the camera\'s), no duplicate', state.log.filter(e => e.k === 'gravel' && e.t === S0).length === 1 && G(S0).end === at(154000) && !run());
 }
