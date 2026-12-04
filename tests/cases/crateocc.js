@@ -88,8 +88,8 @@
     await doorSet([{ ...DOOR('CLOSED', now - MIN, { state: 'CLOSED', observed_at: now - MIN, confidence: .94 }), ir: true }]);
     ok('a confident night (IR) reading is shown like any other (the door model accepts both lightings)', row() === 'דלת סגורה');
     // ---- door incident 04.12 20:06: closed in reality, the app said open ----
-    { await doorSet([]); const L0 = state.log.slice(), occ = () => { const c = currentState(p); return JSON.stringify([c.state, c.basis, c.occ, c.since]); }, occ0 = occ(), T1 = Date.now(), sp0 = JSON.stringify(camjDoorSpans(T1));
-      state.log.push({ id: 'inc-open', p, k: 'cset', t: now - 68*HOUR, door: 'open', by: 'shai' }); setState(state);
+    { await doorSet([]); const L0 = state.log.slice(), occ = () => { const c = currentState(p); return JSON.stringify([c.state, c.basis, c.occ, c.since]); }, occ0 = occ(), T1 = Date.now();
+      state.log.push({ id: 'inc-open', p, k: 'cset', t: now - 68*HOUR, door: 'open', by: 'shai' }); setState(state); const sp0 = JSON.stringify(camjDoorSpans(T1));   // the camera's door readings below never move them
       const steady = (ago, o = {}) => doorSet([DOOR('CLOSED', now - ago, { state: 'CLOSED', observed_at: now - ago, confidence: .96 })], { pub: now - ago, ...o });
       await steady(9*MIN);
       ok('unchanged closed door: a steady CLOSED last published 9 min ago (routine cadence ≤ 10 min) is current ' + row(), row() === 'דלת סגורה' && doorRead(p, 'crate_door').kind === 'observed');
