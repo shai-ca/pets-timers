@@ -27,7 +27,7 @@
     pet = 'kishmish'; render(); await settle();
     ok('no setting needed: Kishmish\'s screen watches the shared slot and listens while it is on screen', !!$q('.cams-slot') && !!subs.latest && !!subs.status);
     ok('nothing published yet: no card at all', !card());
-    ok('its own listeners: only camera documents (latest, status, snapshot, the events for the journal, the gravel visits) — never the journal\'s', names.every(n => ['latest', 'status', 'snapshot', 'events', 'feedback', 'suggestions', 'gravel_live', ...NEWDOCS].includes(n)));
+    ok('its own listeners: only camera documents (latest, status, snapshot, the events for the journal, which carry the gravel presence) — never the journal\'s, and camera/gravel_live is never read (04.12)', names.every(n => ['latest', 'status', 'snapshot', 'events', 'feedback', 'suggestions', ...NEWDOCS].includes(n)) && !names.some(n => /gravel_live/.test(n)));
     // Logic 23: exactly three new camera documents, by their exact ids (no pattern), each opened once
     ok('Logic 23–25 listeners: ev_kishmish_latest, ev_kochik_latest, loc_kishmish, obs_kishmish_latest and door_state, each exactly once', NEWDOCS.every(n => names.filter(x => x === n).length === 1));
     ok('…no other ev_ / loc_ / obs_ document is listened to', names.filter(n => /^(ev_|loc_|obs_)/.test(n)).every(n => NEWDOCS.includes(n)));

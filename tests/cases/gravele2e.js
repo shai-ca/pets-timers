@@ -1,4 +1,4 @@
-// END-TO-END wiring (owner 01.12): the documents below were produced by the REAL camera code (pets-camera tools/gravel_live.py
+// END-TO-END wiring (owner 01.12): the documents below were produced by the REAL camera code (pets-camera tools/gravel_live.py; 04.12: the app no longer reads camera/gravel_live, so each doc's visits are re-published as camera/events gravel_presence items, same ids and times
 // step + tools/gravel_identity.py identity / suggest_tick, via tools/gen_gravel_e2e_fixture.py) from synthetic CAM3 visits with
 // SIMULATED validated direct identity — no real identity source exists. They are fed, in order, into the real app page.
 // This proves the wiring camera code → app, NOT that CAM3 can tell the dogs apart. Times are shifted uniformly to "now".
@@ -18,10 +18,12 @@
     const fresh = async () => { reset('shai'); close();
       fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async (n, d) => { merged.push([n, d]); } };
       CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null;
-      glStop(); GL.visits = []; GL.denied = false; GL.retryAt = 0; GL.sig = ''; GL.pub = 0; GL.stale = false; merged.length = 0;
+      CAM_PRES = []; merged.length = 0;
       seed([]); serverSeen = true; pet = 'kishmish'; view = 'now'; render(); await wait(2); };
     // a doc as the listener receives it: published "now" (the heartbeat), visits at their shifted times
-    const feedGL = async d => { subs[glDoc()] && subs[glDoc()]({ ...d, published_at: Date.now() }, false); await wait(3); render(); await wait(2); };
+    const toEv = v => ({ event_id: v.visit_id, kind: 'gravel_presence', lo: v.t_start, hi: v.status === 'closed' ? v.t_end : v.last_seen, open: v.status === 'open', view: 'unverified', ir: v.ir, dog: v.dog || null,
+      identity_basis: v.dog && v.identity_confidence === 'reliable' ? 'direct_validated' : null, source: 'live_model', status: 'active', ...(v.status === 'closed' ? { occupancy: 'confirmed', end: v.uncertain ? 'disappeared' : 'departed' } : {}) });
+    const feedGL = async d => { subs[camjDoc()] && subs[camjDoc()]({ schema: 'cam-events/1', events: d.visits.map(toEv), coverage: [{ from: Date.now() - 30*HOUR, to: Date.now() }], door_spans: [], published_at: Date.now() }, false); await wait(3); render(); await wait(2); };
     const feedSug = async () => { subs[camjSugDoc()] && subs[camjSugDoc()]({ ...sug, published_at: Date.now() }, false); await wait(3); render(); await wait(2); };
     const D = V2 ? 'v2: ' : 'v1: ';
     CAMJ_TEST_OK = true;
@@ -29,15 +31,15 @@
     ok('fixture: the camera\'s suggestion items are the app\'s exact ids (pv_cam3_<t_start>_kochik)', sug.suggestions.length === 1 && sug.suggestions[0].id === kItem);
 
     await fresh();
-    ok('listeners open: gravel feed + suggestions', !!subs[glDoc()] && !!subs[camjSugDoc()]);
+    ok('listeners open: camera events + suggestions; gravel_live never subscribed', !!subs[camjDoc()] && !!subs[camjSugDoc()] && !subs.gravel_live && !subs.gravel_live_preview);
     // ---- Kishmish: her timer, then exactly one outing ----
     { const raw = FX.gravel_docs[1].doc, live = shiftBy(raw, Date.now() - 5000 - raw.visits[0].last_seen);   // "her open visit after a gap", as if happening now
-      await feedGL(live);
+      GP_AUTO_FROM = Infinity; await feedGL(live);   // the clock only; the automatic outing is checked below
       ok(D + '[' + FX.gravel_docs[1].label + '] her reliable open visit: her timer runs from the camera\'s start', !!$q('.gravel.glive') && +$q('.gravel.glive [data-since]').dataset.since === live.visits[0].t_start && $q('.gravel.glive').textContent.includes('בחצץ לפי המצלמה ·'));
       ok('…nothing written while open', !state.log.length);
       const un = shiftBy(FX.gravel_docs[5].doc, Date.now() - 5000 - FX.gravel_docs[5].doc.visits[1].last_seen); await feedGL({ ...un, visits: [un.visits[1]] });
       ok(D + '[unknown open] shown only as "כלב בחצץ … לא ידוע", nothing written', !!$q('.gravel.glive') && $q('.gravel.glive').textContent.includes('לא ידוע איזו כלבה') && !state.log.length);
-      glStop(); GL.visits = []; GL.sig = ''; render(); await wait(2); }
+      await feedGL({ visits: [] }); GP_AUTO_FROM = -Infinity; render(); await wait(2); }
     for(const x of docs) await feedGL(x.doc);
     let g = state.log.filter(e => e.k === 'gravel');
     ok('Kishmish reliable visit → exactly ONE gravel outing, the camera\'s start and end', g.length === 1 && g[0].p === 'kishmish' && g[0].t === kStart && g[0].end === kEnd && g[0].cam && g[0].cam.vis === E.kishmish_visit);
@@ -60,7 +62,7 @@
     await feedSug(); await feedSug(); for(const x of docs) await feedGL(x.doc);
     ok('repeated feed after the answer → no duplicate entry, no question back, still one Kishmish outing', own().length === 1 && !$q('.pvq') && state.log.filter(e => e.k === 'gravel').length === 1);
     ok('nothing written for the unknown visit, ever', !state.log.some(e => (e.cam && e.cam.vis === E.unknown_visit) || (e.id || '').includes(E.unknown_visit)));
-    fb = null; glStop(); CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ_TEST_OK = TOK0; setState(state); render();
+    fb = null; CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ_TEST_OK = TOK0; setState(state); render();
     done();
   } catch(e){ CAMJ_TEST_OK = TOK0; crashed(e); }
 })();
