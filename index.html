@@ -1831,6 +1831,7 @@ const toyAt = (p, t, log) => toyIn((log || state.log).filter(e => e.p === p), t)
 const MEANINGFUL = {water:1, food:1, nofood:1, play:1, playt:1, cry:1, gravel:1, crate:1, pee:1, poop:1, none:1, carrier:1, pen:1, wake:1};
 // crateSetup(p, t, log?) -> {kind, door, cover, toy}. toy: a toy hanging in the crate at t (`toyAt`; context only). kind: the crate she is in at t (`crateAt`), else the last one used
 // before t; door / cover: the latest `cset` at or before t that sets that field, else 'unknown'.
+const CSET_LEAD = 15*60000;   // a door setting made this soon before a session belongs to it
 function crateSetup(p, t, log){
   const L = (log || state.log).filter(e => e.p===p && e.t <= t);
   let kind = crateAt(p, t, log);
@@ -1840,7 +1841,10 @@ function crateSetup(p, t, log){
   // door answer holds only within ITS stay — the session it was given in, or, given outside one ("פתחתי את הדלת"), until
   // the next session begins (someone closed her in). One "open" of 01.12 23:25 had made every later exit a self-exit.
   const S = (log || state.log).filter(e => e.p === p && e.k === 'crate');
-  const scope = c => { const s = S.find(x => x.t <= c.t && c.t < (x.end == null ? Infinity : x.end)); if(s) return s.end == null ? Infinity : s.end; return Math.min(Infinity, ...S.filter(x => x.t > c.t).map(x => x.t)); };
+  // Set up just before she goes in (≤ CSET_LEAD), it is that stay's setup and holds to its end.
+  const scope = c => { const s = S.find(x => x.t <= c.t && c.t < (x.end == null ? Infinity : x.end)); if(s) return s.end == null ? Infinity : s.end;
+    const nx = S.filter(x => x.t > c.t).sort((a, b) => a.t - b.t)[0]; if(!nx) return Infinity;
+    return nx.t - c.t <= CSET_LEAD ? (nx.end == null ? Infinity : nx.end) : nx.t; };
   for(const e of L) if(e.k === 'cset'){
     if(CSET_DOOR[e.door] && e.t >= dt && t < scope(e)){ door = e.door; dt = e.t; }
     if(CSET_COVER[e.cover] && e.t >= ct){ cover = e.cover; ct = e.t; }

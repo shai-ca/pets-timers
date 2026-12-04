@@ -88,7 +88,7 @@
     await doorSet([{ ...DOOR('CLOSED', now - MIN, { state: 'CLOSED', observed_at: now - MIN, confidence: .94 }), ir: true }]);
     ok('a confident night (IR) reading is shown like any other (the door model accepts both lightings)', row() === 'דלת סגורה');
     // ---- door incident 04.12 20:06: closed in reality, the app said open ----
-    { const L0 = state.log.slice(), occ0 = JSON.stringify(currentState(p)), sp0 = JSON.stringify(camjDoorSpans(Date.now()));
+    { await doorSet([]); const L0 = state.log.slice(), occ0 = JSON.stringify(currentState(p)), sp0 = JSON.stringify(camjDoorSpans(Date.now()));
       state.log.push({ id: 'inc-open', p, k: 'cset', t: now - 68*HOUR, door: 'open', by: 'shai' }); setState(state);
       const steady = (ago, o = {}) => doorSet([DOOR('CLOSED', now - ago, { state: 'CLOSED', observed_at: now - ago, confidence: .96 })], { pub: now - ago, ...o });
       await steady(9*MIN);
@@ -116,6 +116,9 @@
       ok('an "open" answer holds until the next session: between, the setup is open', crateSetup(p, t0 + 30*MIN).door === 'open');
       ok('…the next session (someone closed her in) no longer reads it, and its exit is not a self-exit', crateSetup(p, t0 + 90*MIN).door === 'unknown' && selfExit(p, t0 + 2*HOUR) === null);
       state.log.push({ id: 'dsi', p, k: 'cset', t: t0 + 70*MIN, door: 'closed' }); setState(state);
+      state.log.push({ id: 'dsl', p, k: 'cset', t: t0 + 2*HOUR + 5*MIN, door: 'open' }, { id: 'dsn', p, k: 'crate', t: t0 + 2*HOUR + 15*MIN, end: t0 + 3*HOUR, c: 'mesh' }); setState(state);
+      ok('…set up just before she goes in (10 min): that stay\'s setup to its end', crateSetup(p, t0 + 2*HOUR + 50*MIN).door === 'open' && crateSetup(p, t0 + 4*HOUR).door === 'unknown');
+      state.log = state.log.filter(e => e.id !== 'dsl' && e.id !== 'dsn'); setState(state);
       ok('…an answer given inside a session holds for that session only', crateSetup(p, t0 + 100*MIN).door === 'closed' && crateSetup(p, t0 + 3*HOUR).door === 'unknown');
       state.log = L0; setState(state); }
     state.log.push({ p, k: 'cset', t: now - 10*MIN, door: 'closed', id: 'cs1' }); setState(state); camSet([], null); await wait(2);

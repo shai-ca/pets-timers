@@ -47,9 +47,12 @@
       render(); const ds = ($q('.dstate') || {}).textContent || '';
       ok(D + 'no manual door state anywhere (' + ds + ')', !ds.includes('דלת הכלוב'));
       CAM_DOORNOW = DN('closed', MIN);
+      ok(D + 'door incident 04.12: without verified CAM1 monitoring (no camera/status) the door is not current', doorRead('kishmish', 'crate_door').kind === 'unknown');
+      const st0 = CAMS.status, pub0 = CAMJ.evAt; CAMJ.evAt = Date.now() - MIN; CAMS.status = { checked_at: Date.now() - 20000, crate_now: { status: 'uncertain', capture_ts: Date.now() - 30000 } };
       ok(D + 'the camera observes the door now: closed, at its own time', doorRead('kishmish', 'crate_door').kind === 'observed' && doorRead('kishmish', 'crate_door').state === 'closed' && camjDoorAsk('kishmish') === null);
       CAM_DOORNOW = DN('unknown', 30000, { state: 'closed', t: Date.now() - 20*MIN });
       ok(D + 'the camera says unknown, its last call is old: unknown, no question, her answer not used', doorRead('kishmish', 'crate_door').kind === 'unknown' && camjDoorAsk('kishmish') === null);
+      CAMS.status = st0; CAMJ.evAt = pub0;
     } finally { camjStays = rs; camjOccNow = ro; CAMJ.ready = false; CAM_DOORNOW = null; fb = null; }
     done();
   } catch(e){ crashed(e); }
