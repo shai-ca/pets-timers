@@ -1083,6 +1083,8 @@ async function gravel1204Suite(){
   ok('Kochik\'s gravel pee on the visit (her list has none): no clock for Kishmish', !glOpen(p) && srv5.writes === 0);
   srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 40000, w: 'pad', by: 'shai' }]); camSet([GP('pd', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
   ok('her pee on the PAD during the visit does not make it her outing', !gp('pd') && srv5.writes === 0);
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 40000, w: 'gravel', by: 'shai' }, { ...K0, p: 'kochik', k: 'pee', t: A0 + 60000, w: 'balcony', by: 'shai' }]); camSet([GP('bo', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
+  ok('both dogs\' entries on the visit (Kochik on the balcony too): it may be Kochik\'s time — not her outing, her pee stands alone', !gp('bo') && !glOpen(p) && srv5.writes === 0);
   srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 40000, w: 'gravel', by: 'shai' }]); camSet([GP('del', A0, now - 10000, true)], null, null, now - 5000); await wait(3);
   commit('', () => { state.log = state.log.filter(e => e.id !== 'gp:del'); }); render(); await wait(3);
   ok('an auto outing she deleted never comes back', !gp('del'));

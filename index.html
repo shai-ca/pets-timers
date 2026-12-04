@@ -3879,8 +3879,9 @@ function presOK(x){ return x.occ !== 'unconfirmed' && !(x.short && x.occ !== 'co
 function presInCrate(x){ const cn = typeof camNowReading === 'function' ? camNowReading() : null;
   return !!(cn && cn.occ === 'in' && cn.t >= x.from) || (typeof CAM_CPRES !== 'undefined' && CAM_CPRES.some(c => !c.unc && c.from + 60000 <= x.to && (c.open ? Date.now() : c.to) - 60000 >= x.from)); }   // minute grid: a full minute of margin each side
 function presDeparted(p, x, now){ let L = null; try { L = gravelLapse(p, { id: 'pv:' + x.id, p, k: 'gravel', t: x.from }, state.log, now); } catch(e){} return L && (L.why === 'cam3' || L.why === 'cam') ? L : null; }
-function presKochik(p, x){ const o = p === 'kishmish' ? 'kochik' : 'kishmish', hit = d => state.log.some(e => e.p === d && !isTU(e) && e.t >= x.from - 60000 && e.t <= x.to + 5*60000
-  && (e.k === 'gravel' || ((e.k === 'pee' || e.k === 'poop') && e.w === 'gravel'))); return hit(o) && !hit(p); }
+// the OTHER dog's journal falls on the visit (the day view's rule, `camOn`: Kochik's gravel or balcony pee / poop): it may be
+// hers — no clock, and her own result there does not make the visit her outing (her entry stands alone, as before)
+function presKochik(p, x){ const o = p === 'kishmish' ? 'kochik' : 'kishmish', now = Date.now(); return state.log.some(e => e.p === o && !isTU(e) && camOn(e, x, now)); }
 const presBlind = () => typeof CAMJ !== 'undefined' && (CAMJ.cam3 === 'stale' || CAMJ.cam3 === 'down');
 function presClock(p, now = Date.now()){
   if(p !== CAMJ_P || !PETS[p].cycle || presBlind() || typeof CAM_PRES === 'undefined') return null;
