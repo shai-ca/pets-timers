@@ -13,7 +13,7 @@
     const CP = (id, lo, hi, open, o = {}) => ({ event_id: id, kind: 'crate_presence', lo, hi, open, dog: 'kishmish', conf: 'high', status: 'active', source: 'live_model', ...o });
     const camSet = (events, cn, cnT) => {
       const v = camjValid(events ? { schema: 'cam-events/1', events, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [] } : null);
-      CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = !!events; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAM_PEN = v.pen || []; CAMJ.fb = {}; CAMJ.fbLocal = {}; CAMJ.sev = []; CAMJ.sready = false; camjMerge();
+      CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.hist = v.hist || null; CAMJ.ready = !!events; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAM_PEN = v.pen || []; CAMJ.fb = {}; CAMJ.fbLocal = {}; CAMJ.sev = []; CAMJ.sready = false; camjMerge();
       CAMS.status = cn ? { checked_at: Date.now() - 20000, crate_now: { status: cn, capture_ts: cnT || Date.now() - 30000 } } : null; setState(state); render(); };
     const LOG = [{ ...K0, k: 'pee', t: now - 18*HOUR, w: 'gravel' }, { ...K0, k: 'food', t: now - 170*MIN, m: 'meal' }];
     const LAB = (t) => E('ce_lab', 'crate_entry', t, { source: 'owner_label', confidence: null, created_at: now });
