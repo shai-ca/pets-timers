@@ -1000,7 +1000,7 @@ async function gravel1204Suite(){
   ok('(without the camera the meal / crate exit asks for the gravel: ' + JSON.stringify(due0 && due0.why) + ')', !!due0);
   // owner 04.12 evening: a generic dog may be Kochik, and Kochik's visit does not cover Kishmish's need — only a visit
   // attributable to HER (reliable identity, or her own journal on it) holds the advice back
-  const KV = RV.map(x => ({ ...x, dog: 'kishmish', identity_basis: 'direct_validated' }));
+  const KV = RV.map(x => ({ ...x, event_id: 'k7' + x.event_id, dog: 'kishmish', identity_basis: 'direct_validated' }));   // own ids: an auto outing's marker must not reach §9's r1
   camSet(RV, null, null, now - 30000); await wait(2);
   ok('her 13:48 with identity unknown: a dog on the gravel is not HER visit → the take-out reminder stays', !!pottyDue(p) && goOut());
   ok('…nothing written: no pee / poop / "לא עשתה", no outing', srv4.writes === 0 && state.log.length === 3);
@@ -1013,7 +1013,7 @@ async function gravel1204Suite(){
   ok('identity unknown but HER gravel outing lies on the visit → it is hers: the visit counts', !!gravelRecent(p));
   srv4 = fresh([...R0, meal(now - 4*m)]); camSet(KV, null, null, now - 30000); await wait(2);
   ok('a meal AFTER the visit still asks for the gravel (a new reason)', !!pottyDue(p) && pottyDue(p).why === 'אחרי אוכל');
-  srv4 = fresh([{ ...R0[0], t: now - 90*m }, { ...R0[1], t: now - 80*m, end: now - 45*m }, meal(now - 40*m)]); camSet([{ ...GP('r3', now - 39*m, now - 22*m), dog: 'kishmish', identity_basis: 'direct_validated' }], null, null, now - 30000); await wait(2);
+  srv4 = fresh([{ ...R0[0], t: now - 90*m }, { ...R0[1], t: now - 80*m, end: now - 45*m }, meal(now - 40*m)]); camSet([{ ...GP('k7r3', now - 39*m, now - 22*m), dog: 'kishmish', identity_basis: 'direct_validated' }], null, null, now - 30000); await wait(2);
   ok('the visit ended more than 20 minutes ago: the reminder is back', !!pottyDue(p));
   srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, dog: 'kochik', identity_basis: 'model_probable' })), null, null, now - 30000); await wait(2);
   ok('a visit the model names as Kochik covers nothing for her', !!pottyDue(p));
