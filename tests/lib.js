@@ -1079,7 +1079,8 @@ async function gravel1204Suite(){
   const S0 = now - 99*m - 17000;                          // 10:48:32 against 12:27:49
   const at = d => S0 + d;
   const E = (id, kind, ts, o = {}) => ({ event_id: id, kind, ts, lo: ts - 30000, hi: ts + 30000, source: 'live_model', confidence: 0.94, status: 'active', model_version: 't', ...o });
-  const GP = (id, lo, hi, open) => ({ event_id: id, kind: 'gravel_presence', lo, hi, open: !!open, view: 'unverified', ir: false, dog: null, identity_basis: null, source: 'live_model', status: 'active' });
+  // a closed visit states how it ended, as CAMERA publishes it (owner 04.12: only a stated 'departed' is a departure)
+  const GP = (id, lo, hi, open) => ({ event_id: id, kind: 'gravel_presence', lo, hi, open: !!open, view: 'unverified', ir: false, dog: null, identity_basis: null, source: 'live_model', status: 'active', ...(open ? {} : { end: 'departed' }) });
   const CA = (id, lo, hi) => ({ event_id: id, kind: 'crate_activity', lo, hi, source: 'live_model', status: 'active' });
   const camSet = (events, cn, loc, pub, extra) => {
     const v = camjValid(events ? { schema: 'cam-events/1', events, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], ...(pub ? { published_at: pub } : {}), ...(extra || {}) } : null);
