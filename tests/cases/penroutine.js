@@ -58,16 +58,22 @@
     ok('a miss adds no alert or question: ' + JSON.stringify([plainDay, withAll]), withAll.al === plainDay.al && withAll.ask === plainDay.ask && withAll.still === plainDay.still);
 
     // ---- CAM 3 sees a dog on the gravel ----
-    const doc = (ago0, ago1, open, view) => ({events:[{event_id:'gp_v1', kind:'gravel_presence', status:'active', source:'live_model', ts: now() - ago0*MIN, lo: now() - ago0*MIN, hi: now() - ago1*MIN, open, view}]});
+    const doc = (ago0, ago1, open, view, her) => ({events:[{event_id:'gp_v1', kind:'gravel_presence', status:'active', source:'live_model', ts: now() - ago0*MIN, lo: now() - ago0*MIN, hi: now() - ago1*MIN, open, view, ...(her ? {dog:'kishmish', identity_basis:'direct_validated'} : {})}]});
     const see = (...a) => { CAM_PRES = camjValid(doc(...a)).pres; setState(state); render(); };
     show(missed);
     ok('(without a sighting, the gravel is recommended or counted down to)', !gravelSeen(P));
+    const todo0 = plain(nowAssess(P).todo + nowAssess(P).btn + ' ' + nowWhat(P).t + nowWhat(P).b), due0 = JSON.stringify(pottyDue(P));
     const before = count(), logN = state.log.length;
     see(3, 1, true, 'unverified');
     const loc = plain(dogLocText(P));
     ok('location: probably on the gravel, which dog is not known, and no camera-angle jargon (01.12): ' + loc, /בחצץ/.test(loc) && loc.includes('לא זוהה איזו מהן') && !loc.includes('זווית המצלמה') && !/קוצ׳יק בחצץ|קישמיש בחצץ/.test(loc));
+    // owner 04.12: a dog nobody identified may be Kochik — it is shown, but holds none of Kishmish's potty advice back
+    const todoG = plain(nowAssess(P).todo + nowAssess(P).btn + ' ' + nowWhat(P).t + nowWhat(P).b);
+    ok('an unidentified dog on the gravel: shown, and her potty advice stays as without it: ' + todoG.slice(0, 120), !!gravelSeen(P) && !gravelHere(P) && todoG === todo0 && JSON.stringify(pottyDue(P)) === due0);
+    const logG = state.log.length; see(3, 1, true, 'unverified', true);
     const todo = plain(nowAssess(P).todo + nowAssess(P).btn + ' ' + nowWhat(P).t + nowWhat(P).b);
-    ok('no "take her to the gravel" while she is seen there: ' + todo.slice(0, 120), !/לצאת לחצץ|ניסיון חוזר: לחצץ|יצאנו לחצץ/.test(todo) && !/data-k="gravel"/.test(nowAssess(P).btn + nowWhat(P).b) && pottyDue(P) === null && tryNow(P) === null);
+    ok('no "take her to the gravel" while SHE (reliable identity) is seen there: ' + todo.slice(0, 120), gravelHere(P) && !/לצאת לחצץ|ניסיון חוזר: לחצץ|יצאנו לחצץ/.test(todo) && !/data-k="gravel"/.test(nowAssess(P).btn + nowWhat(P).b) && pottyDue(P) === null && tryNow(P) === null);
+    if(state.log.length > logG){ state.log = state.log.slice(0, logG); setState(state); render(); }   // the automatic outing of her reliable visit is the gravel suite's subject
     ok('nothing is written, no pee or poop is inferred, and no card or alarm is added', state.log.length === logN && JSON.stringify(count().al) === JSON.stringify(before.al) && count().cards <= before.cards && !count().ask === !before.ask && !document.querySelector('#shell [data-camans*="gravel"]'));
     see(3, 1, true, 'aligned'); ok('aligned: no warning about the angle', !plain(dogLocText(P)).includes('לא אומתה'));
     see(20, 6, true, 'unverified');
@@ -76,7 +82,8 @@
     ok('a visit that ended is history, not her location: ' + plain(dogLocText(P)), !gravelSeen(P) && plain(dogLocText(P)).includes('CAM3 ראה כלב בחצץ'));
     see(40, 30, false, 'unverified'); ok('...and is dropped after 20 minutes', !plain(dogLocText(P)).includes('CAM3'));
     // independent of any outing she logged
-    show(base()); see(2, 0, true, 'unverified'); ok('a visit nobody logged is recognised', gravelHere(P) && /בחצץ/.test(plain(dogLocText(P))));
+    show(base()); see(2, 0, true, 'unverified'); ok('a visit nobody logged is recognised (an unidentified dog: shown, holds nothing back)', !!gravelSeen(P) && !gravelHere(P) && /בחצץ/.test(plain(dogLocText(P))));
+    see(2, 0, true, 'unverified', true); ok('...and her own reliable visit holds advice back', gravelHere(P));
     // identity guards
     show([...base(), E('crate', 30, {c:'mesh'})]); see(3, 1, true, 'unverified');
     ok('the list says she is in the crate: the sighting is said, with that, and holds nothing back', !!gravelSeen(P) && !gravelHere(P) && plain(dogLocText(P)).includes('ברשימה רשום כלוב'));
