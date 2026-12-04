@@ -1141,6 +1141,7 @@
 .dstate{display:flex;flex-direction:column;gap:4px;margin:2px 0 6px;font-size:13.5px;color:var(--muted)} .dstate b{color:var(--ink);font-weight:600} .dstate .ds-ask{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap} .dstate .rt-a{display:flex;gap:6px}
 .slo{font-size:12.5px;color:var(--muted);margin-top:3px} .s7{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0} .s7 th,.s7 td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line, #ddd)}
 .pfo{display:inline}.pfo summary{display:inline;cursor:pointer;text-decoration:underline}
+.cq-wrap{position:relative;display:inline-block;max-width:100%}.cq-wrap .cq-img{display:block}.cq-roi{position:absolute;border:2px solid #fab219;border-radius:4px;pointer-events:none}
 </style>
 </head>
 <body>
@@ -6287,29 +6288,31 @@ CAMJ.imgs = {};
 // ----- CANDIDATE EVIDENCE ON PHONES (owner 04.12: "mobile visual evidence is core") -----
 // One small frame of the EXACT candidate, delivered like camera/snapshot (Firestore Bytes JPEG ≤ 60 KB, written by the
 // camera's uid only, `get` by caregivers only, no listing, no public URL, nothing of the Mac exposed): fixed slots
-// camera/cq_0 … cq_7 (schema cam-candidate-evidence/1). A candidate names its slot + sha (`evidence`); the app GETs that
+// camera/cq_0 … cq_11 (schema cam-candidate-evidence/1). A candidate names its slot + sha (`evidence`); the app GETs that
 // one document only when the question is drawn, once per sha, inside the per-phone byte budget, and shows it ONLY when it
 // is that candidate's own frame (candidate_id, sha, capture time inside the candidate window, not expired) — otherwise
 // "no picture", never another frame. Reusable for any candidate kind (eating, drinking, pee, poop, gravel visit, sleep).
-const CQ = { got: {}, denied: false }, CQ_MAX_B = 61440, CQ_SLOT = /^cq_[0-7]$/;
-const CQ_KEYS = ['schema','slot','kind','dog','candidate_id','episode_id','camera','capture_ts','published_at','expires_at','image','image_type','bytes','w','h','sha256_16'];
+const CQ = { got: {}, denied: false }, CQ_MAX_B = 61440, CQ_SLOT = /^cq_(?:[0-9]|1[01])$/;   // 12 slots (CAMERA 04.12)
+const CQ_KEYS = ['schema','slot','kind','dog','candidate_id','episode_id','camera','capture_ts','published_at','expires_at','image','image_type','bytes','w','h','sha256_16','ir'];   // + optional roi
 const CQ_KINDS = { eating: 1, drinking: 1, pee: 1, poop: 1, elimination: 1, gravel_visit: 1, sleep: 1 };
 function cqLink(v){ return v && typeof v === 'object' && typeof v.slot === 'string' && CQ_SLOT.test(v.slot) && typeof v.sha256_16 === 'string' && /^[0-9a-f]{16}$/.test(v.sha256_16) ? { slot: v.slot, sha: v.sha256_16 } : null; }
 function cqValid(d, x, now = Date.now()){
   if(!d || !x || !x.evd) return null;
-  const k = Object.keys(d); if(k.length !== CQ_KEYS.length || !CQ_KEYS.every(f => k.includes(f))) return null;
+  const k = Object.keys(d).filter(f => f !== 'roi'); if(k.length !== CQ_KEYS.length || !CQ_KEYS.every(f => k.includes(f)) || typeof d.ir !== 'boolean') return null;
+  const roi = 'roi' in d ? (Array.isArray(d.roi) && d.roi.length === 4 && d.roi.every(v => typeof v === 'number' && v >= 0 && v <= 1) && d.roi[2] > d.roi[0] && d.roi[3] > d.roi[1] ? d.roi : false) : null; if(roi === false) return null;
   if(d.schema !== 'cam-candidate-evidence/1' || d.slot !== x.evd.slot || !CQ_KINDS[d.kind] || d.image_type !== 'image/jpeg' || !['cam1', 'cam2', 'cam3'].includes(d.camera)) return null;
   if('sug:' + d.candidate_id !== x.event_id || d.sha256_16 !== x.evd.sha) return null;   // that candidate's own frame, that exact version
   if(![d.capture_ts, d.published_at, d.expires_at, d.w, d.h, d.bytes].every(Number.isInteger) || d.expires_at <= now || d.w <= 0 || d.h <= 0 || d.w > 1280 || d.h > 1280) return null;
   if(d.capture_ts < (x.lo != null ? x.lo : x.ts) - 60000 || d.capture_ts > (x.hi != null ? x.hi : x.ts) + 60000) return null;   // inside the candidate's own window
   let b64 = null, n = 0; try { b64 = d.image && d.image.toBase64 ? d.image.toBase64() : null; n = d.image && d.image.toUint8Array ? d.image.toUint8Array().length : 0; } catch(e){ return null; }
   if(!b64 || !n || n > CQ_MAX_B || d.bytes !== n || !/^\/9j\//.test(b64)) return null;
-  return { url: 'data:image/jpeg;base64,' + b64, t: d.capture_ts, cam: d.camera };
+  return { url: 'data:image/jpeg;base64,' + b64, t: d.capture_ts, cam: d.camera, ir: d.ir, roi };
 }
 function cqHTML(x){
   if(!x || !x.evd) return '';
   const key = x.event_id + '|' + x.evd.sha, c = CQ.got[key];
-  if(c && c.url) return `<img class="camj-img cq-img" src="${c.url}" alt="התמונה מהזיהוי" data-ts="${c.t}"><small class="cam-dim">תמונה מהזיהוי · ${c.cam.toUpperCase()} · <bdi dir="ltr">${clock(c.t)}</bdi></small>`;
+  if(c && c.url){ const r = c.roi, box = r ? `<i class="cq-roi" style="left:${(r[0]*100).toFixed(1)}%;top:${(r[1]*100).toFixed(1)}%;width:${((r[2]-r[0])*100).toFixed(1)}%;height:${((r[3]-r[1])*100).toFixed(1)}%"></i>` : '';   // the bowl / visit area (left / top in image coordinates, also in RTL)
+    return `<span class="cq-wrap" dir="ltr"><img class="camj-img cq-img" src="${c.url}" alt="התמונה מהזיהוי" data-ts="${c.t}">${box}</span><small class="cam-dim">תמונה מהזיהוי · ${c.cam.toUpperCase()} · <bdi dir="ltr">${clock(c.t)}</bdi>${c.ir ? ' · ראיית לילה' : ''}</small>`; }
   if(c && c.none && !(c.retry && Date.now() > c.retry)) return c.retry ? '' : `<small class="cam-dim camj-noimg">אין תמונה מהזיהוי הזה</small>`;
   if((c && !c.retry) || CQ.denied || !fb || !fb.camGet || !fb.auth || !fb.auth.currentUser || (typeof camsUsed === 'function' && camsUsed() >= CAMS_HARD_BYTES)) return '';
   CQ.got[key] = { loading: true };

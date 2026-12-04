@@ -49,7 +49,7 @@
     // EVIDENCE ON PHONES: the candidate's own frame from its slot (camera/cq_N), fetched once when the question is drawn
     const JPG = '/9j/4AAQSkZJRgABAQ', SHA = 'a1b2c3d4e5f60718';
     const CQD = (cid, slot, o = {}) => ({ schema: 'cam-candidate-evidence/1', slot, kind: 'eating', dog: 'kishmish', candidate_id: cid, episode_id: 'epQ', camera: 'cam2',
-      capture_ts: T - 20*MIN, published_at: T - 19*MIN, expires_at: T + 6*HOUR, image: { toBase64: () => JPG, toUint8Array: () => new Uint8Array(13) }, image_type: 'image/jpeg', bytes: 13, w: 320, h: 240, sha256_16: SHA, ...o });
+      capture_ts: T - 20*MIN, published_at: T - 19*MIN, expires_at: T + 6*HOUR, image: { toBase64: () => JPG, toUint8Array: () => new Uint8Array(13) }, image_type: 'image/jpeg', bytes: 13, w: 320, h: 240, sha256_16: SHA, ir: false, ...o });
     const gets = []; let slotDoc = {};
     const withEv = async (docs) => { await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]); slotDoc = docs; gets.length = 0; CQ.got = {}; CQ.denied = false;
       fb.camGet = async n => { gets.push(n); return slotDoc[n] || null; }; };
@@ -58,7 +58,7 @@
     { const im = $q('.camjf img.cq-img'); ok('the candidate\'s own frame is shown in the question on a phone (no camera access needed), with its camera and time', !!im && im.src.startsWith('data:image/jpeg;base64,/9j/') && $q('.camjf').textContent.includes('CAM2') && $q('.camjf').textContent.includes(clock(T - 20*MIN))); }
     render(); await wait(2); render(); await wait(2);
     ok('…fetched ONCE (get on that slot only, no listener, no listing)', gets.length === 1 && gets[0] === 'cq_2');
-    for(const [why, d] of [['another candidate\'s frame', CQD('other', 'cq_2')], ['a different version (sha)', CQD('q1', 'cq_2', { sha256_16: 'ffffffffffffffff' })], ['a frame outside the candidate window', CQD('q1', 'cq_2', { capture_ts: T - 3*HOUR })], ['an expired frame', CQD('q1', 'cq_2', { expires_at: T - MIN })], ['a non-JPEG', CQD('q1', 'cq_2', { image: { toBase64: () => 'iVBORw0K', toUint8Array: () => new Uint8Array(13) } })], ['an extra field', { ...CQD('q1', 'cq_2'), url: 'https://x' }]]){
+    for(const [why, d] of [['another candidate\'s frame', CQD('other', 'cq_2')], ['a different version (sha)', CQD('q1', 'cq_2', { sha256_16: 'ffffffffffffffff' })], ['a frame outside the candidate window', CQD('q1', 'cq_2', { capture_ts: T - 3*HOUR })], ['an expired frame', CQD('q1', 'cq_2', { expires_at: T - MIN })], ['a non-JPEG', CQD('q1', 'cq_2', { image: { toBase64: () => 'iVBORw0K', toUint8Array: () => new Uint8Array(13) } })], ['an extra field', { ...CQD('q1', 'cq_2'), url: 'https://x' }], ['ir missing', (() => { const d = CQD('q1', 'cq_2'); delete d.ir; return d; })()], ['a bad box', CQD('q1', 'cq_2', { roi: [.5, .5, .2, .9] })]]){
       await withEv({ cq_2: d });
       await sugs(DOCS([EP('q1', T - 20*MIN, 'epQ', { evidence: { slot: 'cq_2', sha256_16: SHA } })])); await wait(3); render(); await wait(2);
       ok(`${why}: never shown — "no picture" instead`, !$q('.camjf img.cq-img') && $q('.camjf').textContent.includes('אין תמונה מהזיהוי הזה'));
@@ -66,9 +66,12 @@
     await withEv({}); fb.camGet = async n => { gets.push(n); throw { code: 'permission-denied' }; };
     await sugs(DOCS([EP('q1', T - 20*MIN, 'epQ', { evidence: { slot: 'cq_2', sha256_16: SHA } })])); await wait(3); render(); await wait(2);
     ok('rules not (yet) allowing it: silent, the question still works', !$q('.camjf img.cq-img') && !!$q('.camjf [data-camf=ok]') && CQ.denied === true);
-    await withEv({ cq_9: CQD('q1', 'cq_9') });
-    await sugs(DOCS([EP('q1', T - 20*MIN, 'epQ', { evidence: { slot: 'cq_9', sha256_16: SHA } })])); await wait(3);
-    ok('a slot outside cq_0…cq_7 is never fetched', !gets.length);
+    await withEv({ cq_11: CQD('q1', 'cq_11', { ir: true, roi: [.1, .2, .4, .6] }) });
+    await sugs(DOCS([EP('q1', T - 20*MIN, 'epQ', { evidence: { slot: 'cq_11', sha256_16: SHA } })])); await wait(3); render(); await wait(2);
+    { const b = $q('.camjf .cq-roi'); ok('slot cq_11, a night-vision frame with the bowl box drawn over it', !!$q('.camjf img.cq-img') && !!b && b.style.left === '10%' && b.style.width === '30%' && $q('.camjf').textContent.includes('ראיית לילה')); }
+    await withEv({ cq_12: CQD('q1', 'cq_12') });
+    await sugs(DOCS([EP('q1', T - 20*MIN, 'epQ', { evidence: { slot: 'cq_12', sha256_16: SHA } })])); await wait(3);
+    ok('a slot outside cq_0…cq_11 is never fetched', !gets.length);
     ok('the only camera write path is camera/feedback', merged.every(([n]) => n === 'feedback'));
     done();
   } catch(e){ crashed(e); }
