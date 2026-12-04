@@ -81,6 +81,47 @@ service cloud.firestore {
         && (request.resource.data.visits.size() < 1 || gravelVisitOk(request.resource.data.visits[0], request.time.toMillis()))
         && (request.resource.data.visits.size() < 2 || gravelVisitOk(request.resource.data.visits[1], request.time.toMillis()))
         && (request.resource.data.visits.size() < 3 || gravelVisitOk(request.resource.data.visits[2], request.time.toMillis()));
+      // =====================================================
+      // Candidate evidence (owner 04.12): one small frame of the EXACT candidate a question asks about, for phones.
+      // Fixed slots camera/cq_0 … camera/cq_11. Caregivers may GET a slot (no listing). Only the camera publisher writes
+      // or deletes them, with exactly this shape. At most 12 frames exist; each expires within 7 days.
+      // =====================================================
+      allow get: if d.matches('cq_([0-9]|1[01])') && caregiver();
+
+      allow delete: if d.matches('cq_([0-9]|1[01])')
+        && request.auth != null
+        && request.auth.uid == '<CAMERA_UID>';
+
+      allow create, update: if d.matches('cq_([0-9]|1[01])')
+        && request.auth != null
+        && request.auth.uid == '<CAMERA_UID>'
+        && request.resource.data.keys().hasAll(['schema','slot','kind','dog','candidate_id','episode_id','camera','capture_ts','published_at','expires_at','image','image_type','bytes','w','h','sha256_16','ir'])
+        && request.resource.data.keys().hasOnly(['schema','slot','kind','dog','candidate_id','episode_id','camera','capture_ts','published_at','expires_at','image','image_type','bytes','w','h','sha256_16','ir','roi'])
+        && request.resource.data.schema == 'cam-candidate-evidence/1'
+        && request.resource.data.slot == d
+        && request.resource.data.kind in ['eating','drinking','pee','poop','elimination','gravel_visit','sleep']
+        && request.resource.data.dog in ['kishmish','kochik','unknown']
+        && request.resource.data.candidate_id is string && request.resource.data.candidate_id.matches('[A-Za-z0-9_:.-]{1,96}')
+        && request.resource.data.episode_id is string && request.resource.data.episode_id.size() <= 96
+        && request.resource.data.camera in ['cam1','cam2','cam3']
+        && request.resource.data.capture_ts is int && request.resource.data.capture_ts < request.time.toMillis() + 300000
+        && request.resource.data.published_at is int
+        && request.resource.data.published_at > request.time.toMillis() - 300000
+        && request.resource.data.published_at < request.time.toMillis() + 300000
+        && request.resource.data.expires_at is int
+        && request.resource.data.expires_at > request.resource.data.published_at
+        && request.resource.data.expires_at <= request.resource.data.published_at + 604800000
+        && request.resource.data.image is bytes && request.resource.data.image.size() <= 61440
+        && request.resource.data.image_type == 'image/jpeg'
+        && request.resource.data.bytes is int && request.resource.data.bytes == request.resource.data.image.size()
+        && request.resource.data.w is int && request.resource.data.w > 0 && request.resource.data.w <= 1280
+        && request.resource.data.h is int && request.resource.data.h > 0 && request.resource.data.h <= 1280
+        && request.resource.data.sha256_16 is string && request.resource.data.sha256_16.size() == 16
+        && request.resource.data.ir is bool
+        && (!('roi' in request.resource.data) || (request.resource.data.roi is list && request.resource.data.roi.size() == 4
+            && request.resource.data.roi[0] is number && request.resource.data.roi[1] is number
+            && request.resource.data.roi[2] is number && request.resource.data.roi[3] is number));
+
       allow delete: if false;
     }
   }
