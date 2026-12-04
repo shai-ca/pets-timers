@@ -27,7 +27,8 @@
     ok('state: probably in the crate (camera window) ' + JSON.stringify(currentState(p).state), currentState(p).state === 'in_crate' && !!crateHere(p));
     ok('1. the "now" block says one place: no "מיקום לא ידוע" under "כנראה בכלוב": ' + nowT.slice(0, 200), /כנראה בכלוב/.test(nowT) && !/מיקום לא ידוע/.test(nowT));
     ok('…the location line itself agrees (in the crate, last seen, no exit since): ' + dogLocParts(p).main.replace(/<[^>]+>/g, ''), /^<b>בכלוב<\/b>/.test(dogLocParts(p).main) && /לא נראתה יוצאת/.test(dogLocParts(p).main) && dogLoc(p).status === 'stale');
-    ok('2. night routine: no "חזרה לכלוב" while she is probably in, nothing tagged', !/חזרה לכלוב/.test(txt()) && /כנראה כבר בכלוב/.test(txt()) && routineTap(p).length === 0);
+    const dbg = () => JSON.stringify({ r: routine(p), g: guidance(p).mode, ctx: (txt().match(/.{0,40}לכלוב.{0,20}/g) || []).slice(0, 6) });
+    ok('2. night routine: no "חזרה לכלוב" while she is probably in, nothing tagged ' + dbg(), !/חזרה לכלוב/.test(txt()) && /כנראה כבר בכלוב/.test(txt()) && routineTap(p).length === 0);
     { const g = $q('.h-row[data-row=gravel]'), gt = g ? g.innerText.replace(/\s+/g, ' ') : '';
       ok('3. the finished outing reads finished, with the result and the approximate exit: ' + gt.slice(0, 160), /הסתיימה/.test(gt) && /בערך/.test(gt) && /פיפי/.test(gt) && !/יציאה לחצץ מ־/.test(gt)); }
     { const r = $q('.h-row[data-row=poop]'), rt = r ? r.innerText.replace(/\s+/g, ' ') : '';
@@ -38,7 +39,7 @@
     ok('no location record: no reconciled "בכלוב" line', !/לא נראתה יוצאת/.test(txt()));
     // a clear night without camera occupancy: "לילה: חזרה לכלוב" as before
     CAMS.status = { checked_at: Date.now() - 20000, crate_now: { status: 'negative', capture_ts: Date.now() - 30000 } }; LREC.rec = null; setState(state); render(); await wait(2);
-    ok('not in the crate by any camera: the night routine still says back to the crate', !crateHere(p) && /חזרה לכלוב/.test(txt()) && routineTap(p).includes('crate'));
+    ok('not in the crate by any camera: the night routine still says back to the crate ' + dbg(), !crateHere(p) && /חזרה לכלוב/.test(txt()) && routineTap(p).includes('crate'));
     FAKE_HOUR = 12; done();
   } catch(e){ crashed(e); }
 })();

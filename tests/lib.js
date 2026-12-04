@@ -1116,7 +1116,7 @@ async function gravel1204Suite(){
   ok('…one write, and only that: no pee, poop, "לא עשתה" or crate entry', srv.writes === 1 && noResult(S0) && srv.doc.log.find(e => e.t === S0 && e.k === 'gravel').end === at(154000));
   ok('…the current state follows the camera (in the crate) ' + JSON.stringify(currentState(p)), currentState(p).state !== 'out' && (currentState(p).state === 'in_crate' || currentState(p).occ === 'in') && !currentState(p).conflicts.some(c => c.what === 'gravel'));
   ok('…the recommendation does not come from the outing', !/בחצץ: לסמן מה יצא/.test(txt()) && !/בחצץ כבר/.test(txt()));
-  if(rowOn()) ok('…the row says when she left the gravel, by the camera', /יצאה מהחצץ בין/.test(txt()) && /לפי המצלמה/.test(txt()));
+  if(rowOn()) ok('…the row says the outing ended and roughly when she left, by the camera (owner 05.12: finished, a window)', /הסתיימה · יצאה בערך/.test(txt()) && /לפי המצלמה/.test(txt()));
   await wait(2); render(); await wait(2);
   ok('…written once (a repaint does not write again)', srv.writes === 1);
 
@@ -1181,7 +1181,7 @@ async function gravel1204Suite(){
   const c3 = G(S2);
   ok('…5 minutes of sustained absence: closed at her LAST SIGHTING (not the 5-minute mark, not the publication time) ' + JSON.stringify(c3 && [c3.end - S2, c3.xu && c3.xu.map(x => x - S2), c3.xs]), !run() && c3.end === V1 && c3.xu[0] === V1 && c3.xu[1] === V1 && c3.xs === 'cam3');
   ok('…one write, no pee / poop / "לא עשתה", no crate entry', srv3.writes === 1 && noResult(S2) && srv3.doc.log.find(e => e.t === S2 && e.k === 'gravel').end === V1);
-  if(rowOn()) ok('…the row: "יצאה מהחצץ ב־HH:MM (לפי המצלמה)"', /יצאה מהחצץ ב־/.test(txt()));
+  if(rowOn()) ok('…the row: "הסתיימה · יצאה בערך ב־HH:MM (לפי המצלמה)"', /יצאה בערך ב־/.test(txt()));
   // an open visit that simply stops being refreshed (recorder / detection failure) is not absence
   srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1, true)], null, null, V1 + 20*m); await wait(2);
   ok('an OPEN visit no longer refreshed (detection / recorder failure): not a visit end, still running', run() && srv3.writes === 0);

@@ -35,7 +35,7 @@
   // unknown time: a range
   base([['pee', 300, null, { w:'gravel' }], ['pee', 60, null, { w:'gravel', tu:[Date.now() - 200*MIN, Date.now() - 60*MIN] }]]);
   if(tuNewer(P, 'pee')){ const row = H().querySelector('.h-row[data-row=pee]');
-    ok('an unknown-time pee is a range on the home too, with its line', !!row && row.querySelectorAll('.h-v [data-since]').length === 2 && plain(row).includes('זמן לא ידוע')); }
+    ok('an unknown-time pee is a range on the home too, with its line', !!row && row.querySelectorAll('.h-v [data-words]').length === 2 && !/\d+:\d\d:\d\d/.test(plain(row))   /* owner 05.12: hours, no seconds */ && plain(row).includes('זמן לא ידוע')); }
   else ok('skipped (unknown-time fixture not recognised by this version)', true);
 
   // ---- parity: warnings and questions ----

@@ -2841,7 +2841,7 @@ function gravelLapseText(p, short){
   const x = state.log.filter(e => e.p === p && e.k === 'gravel' && e.end != null && Array.isArray(e.xu)).sort((a, b) => b.end - a.end)[0];
   // owner 05.12: a CLOSED outing reads as finished — when it began, "הסתיימה", and the approximate exit (a window, never a minute)
   const fin = (a, b) => `הסתיימה · יצאה בערך ${b > a ? `${c(a)}–${c(b)}` : `ב־${c(a)}`}`;
-  return x && x.end === G.lastEnd && Date.now() - x.end < 12*3600000 ? (short ? fin(x.xu[0], x.xu[1]) : `יציאה לחצץ ${c(x.t)} · ${fin(x.xu[0], x.xu[1])} (לפי המצלמה)`) : '';
+  return x && x.end === G.lastEnd && Date.now() - x.end < 12*3600000 ? (short ? fin(x.xu[0], x.xu[1]) + ' (לפי המצלמה)' : `יציאה לחצץ ${c(x.t)} · ${fin(x.xu[0], x.xu[1])} (לפי המצלמה)`) : '';
 }
 // CLOSING IT (owner 04.12: "it should find out when she's no longer on the gravel and close the timer"): an outing the camera
 // has ended ('cam' above) gets its end written — ONE commit, the same values on every phone (patch keeps the earlier end):
