@@ -66,6 +66,7 @@ def major(v):
 REMOTE_PROBE = r'''
 import hashlib, json, os, sys
 d = sys.argv[1]; cache = os.path.expanduser('~/.cache/pets-timers-tests'); out = {'files': {}}
+if not os.path.isdir(d): print(json.dumps({'files': {}, 'manifest': None, 'absent': True})); sys.exit(0)
 for base, _, fs in os.walk(d):
     for f in fs:
         p = os.path.join(base, f); rel = os.path.relpath(p, d)
@@ -101,6 +102,7 @@ def ship(c, commit, tree):
 def verify(c, commit, tree):
     """Returns (summary, provenance) or dies with the failed check."""
     lf = local_files(); hsh = prun.snapshot_hash(); P = probe(c, commit); checks = []
+    if P.get('absent'): die(f'no run directory for HEAD {commit[:12]} there: run `tests/remote.py run` (HEAD changed since the last run?)')
     m = P.get('manifest') or {}
     if m.get('commit') != commit or m.get('tree') != tree: die(f"run directory is not HEAD (manifest {m.get('commit','?')[:12]}, HEAD {commit[:12]})")
     checks.append('manifest = HEAD commit and tree')
@@ -153,7 +155,7 @@ def do_run(c, targeted):
 def do_status(c):
     commit, tree = head(); h = prun.snapshot_hash(); lp = os.path.join(prun.CACHE, h, 'PASS')
     print(f'HEAD {commit[:12]} snapshot {h}: here ' + ('PASS' + (' (imported)' if os.path.exists(lp) and 'imported' in json.load(open(lp)) else '') if os.path.exists(lp) else 'no pass'))
-    try: P = probe(c, commit); print(f"there: run dir {'present' if P.get('manifest') else 'absent'}, hash {P['hash']}, " + ('PASS' if P.get('PASS') else 'no pass'))
+    try: P = probe(c, commit); print('there: no run directory for HEAD' if P.get('absent') else f"there: run dir present, hash {P['hash']}, " + ('PASS' if P.get('PASS') else 'no pass'))
     except SystemExit: pass
     return 0
 
