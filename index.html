@@ -3855,6 +3855,10 @@ function gravelRecent(p, now = Date.now()){
     if(L.some(e => e.p === p && e.k === 'crate' && e.t <= x.from && (e.end == null || e.end >= x.to))) continue;
     if(camIn(x)) continue;
     if(near(p === 'kishmish' ? 'kochik' : 'kishmish', x) && !near(p, x)) continue;
+    // owner 04.12 evening: a generic dog on the gravel may be Kochik, and Kochik's visit does not cover Kishmish's need — only a
+    // visit ATTRIBUTABLE to her holds the advice back: the camera's reliable identity (vdog, PV_RELIABLE; never model_probable)
+    // or her own journal on it (her gravel outing / gravel pee / poop, or a "לא עשתה", ±5 min)
+    if(x.vdog !== p && !near(p, x) && !L.some(e => e.p === p && e.k === 'none' && e.t >= x.from - 5*60000 && e.t <= x.to + 5*60000)) continue;
     return x;
   }
   return null;

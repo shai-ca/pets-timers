@@ -119,7 +119,11 @@ def main():
     if not os.access(CHROME, os.X_OK): print('Chrome not found; set CHROME=/path/to/chrome'); return 2
     hsh = snapshot_hash(); cdir = os.path.join(CACHE, hsh); os.makedirs(cdir, exist_ok=True)
     if check:
-        ok = os.path.exists(os.path.join(cdir, 'PASS')); print(('PASS on record for ' if ok else 'no full pass for ') + hsh); return 0 if ok else 1
+        ok = os.path.exists(os.path.join(cdir, 'PASS')); imp = None
+        if ok:
+            try: imp = json.load(open(os.path.join(cdir, 'PASS'))).get('imported')
+            except Exception: imp = None
+        print(('PASS on record for ' if ok else 'no full pass for ') + hsh + (f" (run on {imp['host']}, commit {imp['commit'][:12]}, verified and imported by tests/remote.py)" if imp else '')); return 0 if ok else 1
     lockf = None
     if full and not os.environ.get('NO_LOCK'):
         lockf = open(os.path.join(CACHE, 'run.lock'), 'w'); t0 = time.time(); said = False

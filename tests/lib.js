@@ -998,24 +998,36 @@ async function gravel1204Suite(){
   let srv4 = fresh([...R0, meal(now - 8*m)]); camSet([], null, null, now - 30000); await wait(2);
   const due0 = pottyDue(p);
   ok('(without the camera the meal / crate exit asks for the gravel: ' + JSON.stringify(due0 && due0.why) + ')', !!due0);
+  // owner 04.12 evening: a generic dog may be Kochik, and Kochik's visit does not cover Kishmish's need — only a visit
+  // attributable to HER (reliable identity, or her own journal on it) holds the advice back
+  const KV = RV.map(x => ({ ...x, dog: 'kishmish', identity_basis: 'direct_validated' }));
   camSet(RV, null, null, now - 30000); await wait(2);
-  { const a = nowAssess(p); ok('her 13:48: CAM3 saw a dog on the gravel after the meal → no take-out reminder, no "לחצץ" anywhere in the advice ("' + a.todo + '")', !pottyDue(p) && !goOut() && !tryNow(p) && /CAM3 ראה כלב בחצץ/.test(a.todo)); }
+  ok('her 13:48 with identity unknown: a dog on the gravel is not HER visit → the take-out reminder stays', !!pottyDue(p) && goOut());
   ok('…nothing written: no pee / poop / "לא עשתה", no outing', srv4.writes === 0 && state.log.length === 3);
-  srv4 = fresh([...R0, meal(now - 4*m)]); camSet(RV, null, null, now - 30000); await wait(2);
+  ok('…and nothing in the advice says a dog was on the gravel as a reason', !/CAM3 ראה כלב בחצץ/.test(nowAssess(p).todo || ''));
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, dog: 'kishmish', identity_basis: 'model_probable' })), null, null, now - 30000); await wait(2);
+  ok('the model\'s PROBABLE "Kishmish" is not attribution: the reminder stays', !!pottyDue(p) && !gravelRecent(p));
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(KV, null, null, now - 30000); await wait(2);
+  { const a = nowAssess(p); ok('Kishmish RELIABLY identified on the gravel after the meal → no take-out reminder, no "לחצץ" anywhere ("' + a.todo + '")', !pottyDue(p) && !goOut() && !tryNow(p) && !!gravelRecent(p)); }
+  srv4 = fresh([...R0, meal(now - 8*m), { ...K0, k: 'gravel', t: now - 10*m - 50000, end: now - 9*m - 30000, by: 'shai' }]); camSet(RV, null, null, now - 30000); await wait(2);
+  ok('identity unknown but HER gravel outing lies on the visit → it is hers: the visit counts', !!gravelRecent(p));
+  srv4 = fresh([...R0, meal(now - 4*m)]); camSet(KV, null, null, now - 30000); await wait(2);
   ok('a meal AFTER the visit still asks for the gravel (a new reason)', !!pottyDue(p) && pottyDue(p).why === 'אחרי אוכל');
-  srv4 = fresh([{ ...R0[0], t: now - 90*m }, { ...R0[1], t: now - 80*m, end: now - 45*m }, meal(now - 40*m)]); camSet([GP('r3', now - 39*m, now - 22*m)], null, null, now - 30000); await wait(2);
+  srv4 = fresh([{ ...R0[0], t: now - 90*m }, { ...R0[1], t: now - 80*m, end: now - 45*m }, meal(now - 40*m)]); camSet([{ ...GP('r3', now - 39*m, now - 22*m), dog: 'kishmish', identity_basis: 'direct_validated' }], null, null, now - 30000); await wait(2);
   ok('the visit ended more than 20 minutes ago: the reminder is back', !!pottyDue(p));
   srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, dog: 'kochik', identity_basis: 'model_probable' })), null, null, now - 30000); await wait(2);
   ok('a visit the model names as Kochik covers nothing for her', !!pottyDue(p));
-  srv4 = fresh([...R0, meal(now - 8*m), { ...K0, p: 'kochik', k: 'pee', t: now - 7*m, w: 'gravel', by: 'shai' }]); camSet(RV, null, null, now - 30000); await wait(2);
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, dog: 'kochik', identity_basis: 'direct_validated' })), null, null, now - 30000); await wait(2);
+  ok('Kochik reliably identified on the gravel covers nothing for her: the reminder stays', !!pottyDue(p) && !gravelRecent(p));
+  srv4 = fresh([...R0, meal(now - 8*m), { ...K0, p: 'kochik', k: 'pee', t: now - 7*m, w: 'gravel', by: 'shai' }]); camSet(KV, null, null, now - 30000); await wait(2);
   ok('Kochik\'s gravel pee on that visit: it was Kochik, the reminder stays', !!pottyDue(p));
   srv4 = fresh([{ ...R0[0] }, { ...K0, k: 'crate', t: now - 60*m, by: 'shai' }, meal(now - 80*m)]); camSet(RV, null, null, now - 30000); await wait(2);
   ok('her list has her in the crate through the visit: not her (nothing changes, nothing written)', srv4.writes === 0 && !gravelRecent(p));
-  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, short: true })), null, null, now - 30000); await wait(2);
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(KV.map(x => ({ ...x, short: true })), null, null, now - 30000); await wait(2);
   ok('short (< 10 s) items NOT confirmed are presence only: they hold back no advice', !!pottyDue(p));
-  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, short: true, occupancy: 'confirmed' })), null, null, now - 30000); await wait(2);
-  ok('short visits the camera CONFIRMED count like any visit: no "לצאת לחצץ"', !pottyDue(p) && !goOut());
-  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(RV.map(x => ({ ...x, roi: 'full_frame', occupancy: 'unconfirmed' })), null, null, now - 30000); await wait(2);
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(KV.map(x => ({ ...x, short: true, occupancy: 'confirmed' })), null, null, now - 30000); await wait(2);
+  ok('short visits the camera CONFIRMED (hers) count like any visit: no "לצאת לחצץ"', !pottyDue(p) && !goOut());
+  srv4 = fresh([...R0, meal(now - 8*m)]); camSet(KV.map(x => ({ ...x, roi: 'full_frame', occupancy: 'unconfirmed' })), null, null, now - 30000); await wait(2);
   ok('full-frame / unconfirmed items hold back no advice', !!pottyDue(p));
 
   // 8. CAMERA's additive schema (04.12, owner-approved): occupancy / end / short / roi per item, camera_validity.cam3 per doc
