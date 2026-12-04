@@ -7055,7 +7055,11 @@ function camPlain(p, now = Date.now()){
   const crate = (!s.camera || s.camera === 'cam1') && p === CAMJ_P && c.loc === 'crate' && now - s.capture_ts <= CAMS_CRATE_FRESH_MS;
   if(!gravel && !crate) return null;
   const d = obsList(p, now)[0];
-  return d && camFits(p, d) && obsT(d) >= s.capture_ts ? null : s;
+  if(d && camFits(p, d) && obsT(d) >= s.capture_ts) return null;
+  // 04.12 21:25 (owner: "the photo is not working again"): her own photo (obs_kishmish_latest / her event picture) at least as
+  // new as the frame is HER picture — an older periodic crate frame (21:18) had replaced her 21:23 photo
+  const own = p === CAMJ_P ? [obskPic(), evidPic(p)].filter(Boolean) : [];
+  return own.some(x => (x.shot || x.capture_ts) >= s.capture_ts) ? null : s;
 }
 const CAMS_SNAP_OVER_MS = 5*60000;   // owner, 01.12 02:3x: the card kept a 28-minute-old sighting over a 02:30 frame
 // WHAT PICTURE IS HERS (logic 20, owner 01.12). Her card shows the NEWEST picture that is genuinely hers: a plain CAM 1
