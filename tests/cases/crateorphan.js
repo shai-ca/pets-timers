@@ -23,7 +23,7 @@
     const n0 = JSON.stringify(state.log);
     { const c = currentState(p); ok('(an exit-less label stay with no reading: in the crate by her label ' + JSON.stringify(c).slice(0, 120) + ')', c.state === 'in_crate' && c.src === 'label'); }
     camSet([LAB(now - 40*MIN)], 'negative'); await wait(2);
-    { const c = currentState(p); ok('H-1: a fresh EMPTY reading after the label stay → unknown with both readings, never "in the crate · confirmed" ' + JSON.stringify(c).slice(0, 160), c.state === 'unknown' && c.occ === 'out' && c.conflicts.length === 2 && c.conflicts.some(x => x.state === 'in_crate') && c.conflicts.some(x => x.state === 'out')); }
+    { const c = currentState(p); ok('H-1: a fresh EMPTY reading after the label stay → unknown with both readings, never "in the crate · confirmed" ' + JSON.stringify(c).slice(0, 160), c.state === 'unknown' && c.occ === 'out' && c.conflicts.length === 2 && c.conflicts.some(x => x.state === 'in_crate') && c.conflicts.some(x => x.state === 'out') && /לפי התיוג שלך בכלוב/.test(actualText(c))); }
     ok('…the recommendation does not say "in the crate by your label" / offer "נרדמה" for it', !/בכלוב לפי התיוג שלך/.test(JSON.stringify(nowWhat(p) || {})));
     camSet([LAB(now - 40*MIN)], 'negative', now - 50*MIN); await wait(2);
     ok('…an empty reading OLDER than the label stay changes nothing: in the crate by her label', currentState(p).state === 'in_crate' && currentState(p).src === 'label');

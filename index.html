@@ -4284,7 +4284,7 @@ function currentState(p){
   const run = ['gravel', 'playt', 'pen', 'carrier'].map(k => S[k] && S[k].start ? {k, t:S[k].start} : null).filter(Boolean).sort((a, b) => b.t - a.t)[0];
   // the camera's occupancy: her own labels (an open verified stay), else a live entry not yet answered, else the fresh reading
   const lab0 = cam && typeof camjOccNow === 'function' ? camjOccNow(p) : null, labNeg = !!(lab0 && rd && rd.occ === 'out' && rd.t > lab0 && !camInAfter(p, rd.t));
-  if(labNeg && !run) return mk('unknown', 'camera-confirmed', lab0, {occ: 'out', conflicts: [{src:'camera', state:'in_crate', t: lab0, conf: true}, {src:'camera', state:'out', t: rd.t, what:'now'}]});   // audit H-1
+  if(labNeg && !run) return mk('unknown', 'camera-confirmed', lab0, {occ: 'out', conflicts: [{src:'camera', state:'in_crate', t: lab0, conf: true, what:'entry'}, {src:'camera', state:'out', t: rd.t, what:'now'}]});   // audit H-1
   const lab = labNeg ? null : lab0, pe = cam && !lab && typeof camjPendingEntry === 'function' ? camjPendingEntry() : null;
   // a live entry nobody answered, and the camera's own fresh reading AFTER it says she is not there (release 6b: the
   // preview said "the camera sees her in the crate since 18:55" next to "not in the crate according to the camera"): the
@@ -4327,7 +4327,8 @@ function actualText(cs){
     if(!cs.conflicts.length) return (cs.since ? `לא ידוע · לא נרשם כלום בשעה ידועה מאז ${at(cs.since)}${tuSinceText(CAMJ_P, cs.since)}` : 'לא ידוע') + camGapText();
     const J = cs.conflicts.find(c => c.src === 'journal'), C = cs.conflicts.find(c => c.src === 'camera');
     if(!J){ const E = cs.conflicts.find(c => c.what === 'entry'), N = cs.conflicts.find(c => c.what === 'now');   // the camera against itself
-      return `לא ברור · המצלמה זיהתה כניסה לכלוב ב־${at(E.t)}, ועכשיו (${at(N.t)}) לא רואה אותה בכלוב · לא אושר`; }
+      return E.conf ? `לא ברור · לפי התיוג שלך בכלוב מ־${at(E.t)}, ועכשיו (${at(N.t)}) המצלמה לא רואה אותה בכלוב`
+        : `לא ברור · המצלמה זיהתה כניסה לכלוב ב־${at(E.t)}, ועכשיו (${at(N.t)}) לא רואה אותה בכלוב · לא אושר`; }
     const j = J.state === 'in_crate' ? `בכלוב מ־${at(J.t)}` : J.state === 'asleep' ? `כנראה ישנה מ־${at(J.t)}` : `${J.what === 'gravel' ? 'בחצץ' : J.what === 'playt' ? 'משחק' : J.what === 'pen' ? 'בגדר' : 'במנשא'} מ־${at(J.t)}`;
     const c = C.state === 'out' ? `לא בכלוב (${at(C.t)}${C.conf ? ', מהתיוג שלך' : ', לא אושר'})` : `בכלוב${C.t ? ` מ־${at(C.t)}` : ''} (${C.conf ? 'מהתיוג שלך' : 'לא אושר'})`;
     return `לא ידוע · ברישום: ${j} · המצלמה: ${c}`;
