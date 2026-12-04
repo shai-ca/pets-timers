@@ -48,9 +48,15 @@
       // observed arrival wins (CAM1 is hers alone); the list's place is still shown, nothing is written
       camSet(null, null); seed([{ ...K0, k:'crate', t: now - 3*HOUR, end: now - 2*HOUR }, { ...K0, k:'gravel', t: now - 12*MIN }]);
       camSet([E('c3', 'crate_entry', now - 5*MIN)], 'positive'); cs = currentState(p);
-      ok(tag + `D. newer observed crate entry: in the crate by the camera, unconfirmed; the list's gravel still shown ("${gda()}")`, cs.state === 'in_crate' && cs.basis === 'camera-unconfirmed' && cs.since === now - 5*MIN && gda().includes('לא אושר') && gda().includes('בחצץ') && state.log.length === 2);
-      // D2. a REAL conflict stays unknown: the camera's entry is OLDER than the gravel start (she was taken out after it) but the crate still reads occupied
+      // INCIDENT 04.12 (owner): the newer reliable crate observation ENDS the outing (derived, nothing written, end unknown) — the
+      // list's gravel is no longer shown as where she is (it used to be: "בפועל: … · ברישום: בחצץ")
+      ok(tag + `D. newer observed crate entry: in the crate by the camera, unconfirmed; the outing is over, not shown as running ("${gda()}")`, cs.state === 'in_crate' && cs.basis === 'camera-unconfirmed' && cs.since === now - 5*MIN && gda().includes('לא אושר') && !gda().includes('בחצץ') && !V[p].gravel.start && V[p].gravel.lapsed && V[p].gravel.lapsed.hi === now - 5*MIN && state.log.length === 2 && state.log[1].end == null);
+      // D1b. an older crate entry but a crate reading CAPTURED after the outing began (12 min): the newer observation ends it too
       camSet(null, null); seed([{ ...K0, k:'crate', t: now - 3*HOUR, end: now - 2*HOUR }, { ...K0, k:'gravel', t: now - 12*MIN }]);
+      camSet([E('c3', 'crate_entry', now - 20*MIN)], 'positive'); cs = currentState(p);
+      ok(tag + 'D. a fresh positive crate reading captured after the gravel start: the outing is over (no conflict), nothing written', !V[p].gravel.start && V[p].gravel.lapsed && V[p].gravel.lapsed.why === 'cam' && cs.state !== 'out' && !cs.conflicts.some(c => c.what === 'gravel') && state.log.length === 2 && state.log[1].end == null);
+      // D2. a REAL conflict stays unknown: the camera's entry and its reading are OLDER than the gravel start (taken out 20 s ago, the crate still reads occupied as of 30 s ago)
+      camSet(null, null); seed([{ ...K0, k:'crate', t: now - 3*HOUR, end: now - 2*HOUR }, { ...K0, k:'gravel', t: now - 20000 }]);
       camSet([E('c3', 'crate_entry', now - 20*MIN)], 'positive'); cs = currentState(p);
       ok(tag + 'D. gravel running + camera in the crate: unknown, both in conflicts, occupancy from the fresh camera', cs.state === 'unknown' && cs.conflicts.length === 2 && cs.conflicts[0].src === 'journal' && cs.conflicts[0].what === 'gravel' && cs.conflicts[1].src === 'camera' && cs.occ === 'in');
       ok(tag + 'D. both shown: "ברישום: בחצץ … · המצלמה: בכלוב … (לא אושר)"; the box says they disagree', guidance(p).mode === 'unknown' && gda().includes('ברישום: בחצץ') && gda().includes('המצלמה: בכלוב') && gda().includes('לא אושר') && what().includes('הרישום והמצלמה לא מסכימים'));

@@ -1451,11 +1451,17 @@ function derive(s){
       else if(ITEMS[e.k].dur){
         if(e.k === 'sleep') continue;   // sleep is read from the spans below (logged + assumed)
         const c = S[e.k] = S[e.k] || {};
+        if(e.end == null && e.k === 'gravel'){ (S.gOpen = S.gOpen || []).push(e); continue; }   // decided below (gravelLapse)
         if(e.end == null){ if(!(c.start <= e.t)) c.start = e.t; }
         else if(!(c.lastEnd >= e.end)){ c.lastStart = e.t; c.lastEnd = e.end; }
       } else if(isTU(e)){ const u = e.k + 'U'; if(!(S[u] && S[u].t >= e.t)) S[u] = e; }   // unknown time: never the "last" time
       else if(!(S[e.k] >= e.t)) S[e.k] = e.t;
     }
+    // INCIDENT 04.12: an open outing is RUNNING only until something shows it is over (gravelLapse); nothing is written
+    if(S.gOpen){ S.gravel.lapsedIds = new Map(); for(const e of S.gOpen){ let L = null; try { L = gravelLapse(p, e, s.log, now); } catch(x){}
+      if(L){ S.gravel.lapsedIds.set(e.id, L); if(!(S.gravel.lapsed && S.gravel.lapsed.t >= e.t)) S.gravel.lapsed = { id: e.id, t: e.t, ...L }; }
+      else if(!(S.gravel.start <= e.t)) S.gravel.start = e.t; }
+      delete S.gOpen; }
     // Food (routine pets): the timer, the alert and the forecasts follow MEALS; a bite in between does not reset them.
     S.mealOf = PETS[p].cycle ? mealKinds(p, s.log) : new Map();
     if(PETS[p].cycle){ delete S.food; for(const [e, k] of S.mealOf){ const key = k === 'meal' ? 'food' : 'bite'; if(!(S[key] >= e.t)) S[key] = e.t; } }
@@ -2743,16 +2749,75 @@ const AWAKE_KINDS = {food:1, water:1, play:1, nofood:1};
 // result ended it — those entries keep their `end` at that result. One left running for more than an hour ends at its
 // last result, or is dropped if nothing happened in it.
 const GRAVEL_MAX = 60*60000, GRAVEL_OPTS = [2, 5, 10, 15, 20];
+// INCIDENT 04.12 ~12:27 (Yonatan's "יצאנו לחצץ" 10:48:32 was never ended; CAM3 saw a dog on the gravel to 10:51:06, CAM1 /
+// CAM2 had her back in the enclosure from 11:16:07 and the camera's fused state had her in the crate at 12:27, yet the app
+// still ran the outing — an open outing used to close only at the NEXT tap). An open outing stops RUNNING (derived on every
+// device, on every reload; NOTHING is written, no exit time is invented, no pee / poop / "לא עשתה") when:
+//  (a) 'cam' — reliable evidence of her back in the enclosure (crate / pen), OBSERVED after the last evidence of the gravel:
+//      lo = the latest of the outing's start, its own results and the CAM3 gravel presence chained to it (each beginning within
+//      GRAVEL_LINK of the last); hi = the earliest enclosure evidence after lo. Only Kishmish can be in the crate / pen (CAMERA
+//      04.12), so any CAM1 / CAM2 crate entry / exit, crate movement, pen / crate presence, a positive crate_now and her
+//      own location record / picture outside the gravel count. Observation (capture) times only, never publication times;
+//      a later gravel sighting moves lo past older enclosure evidence, so a stale reading never overrides a newer one.
+//  (b) 'max' — the outing's own limit, GRAVEL_MAX after its start (the rule endGravel applies at the next tap, now from the
+//      moment it holds); the end stays unknown here.
+// The photo rules (camsShown, the 5-minute refresh) are not read here: a picture is not a place or a transition.
+const GRAVEL_LINK = 5*60000, GRAVEL_EVID_LC = 0.8;
+function gravelEnclosure(p, after, now){   // the earliest reliable observation of her in the crate / pen after `after`
+  if(p !== CAMJ_P) return null; const hits = [], add = (t, why) => { if(typeof t === 'number' && t > after && t <= now + 60000) hits.push({ t, why }); };
+  if(typeof CAMJ !== 'undefined' && Array.isArray(CAMJ.ev)) for(const e of CAMJ.ev) if(e && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.status === 'active' && e.source === 'live_model'
+    && !camjCtx(e) && !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected')) add(e.ts, e.basis === 'cam2' ? 'cam2' : 'cam1');
+  for(const m of CAM_MOVES) add(m.from > after ? m.from : (m.to > after ? after + 1 : null), 'cam1');
+  for(const x of CAM_PEN) add(x.from > after ? x.from : (x.to > after ? after + 1 : null), 'cam2');
+  for(const x of CAM_CPRES) if(!x.unc) add(x.from > after ? x.from : (x.to > after ? after + 1 : null), 'cam1');
+  const cn = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.crate_now; if(cn && cn.status === 'positive') add(cn.capture_ts, 'cam1');
+  const lr = typeof locRec === 'function' ? locRec(p, now) : null; if(lr && lr.loc !== 'gravel' && !lr.assumed && lr.lc >= GRAVEL_EVID_LC) add(lr.t, lr.cam);
+  const ob = typeof OBSK !== 'undefined' && OBSK.doc; if(ob && ob.loc !== 'gravel' && ob.cam !== 'cam3') add(ob.capture_ts, ob.cam);
+  return hits.sort((a, b) => a.t - b.t)[0] || null;
+}
+// The one quiet line for a lapsed outing: when it began and that its end is not known (the camera's bracket when there is one).
+function gravelLapseText(p){
+  const L = V && V[p] && V[p].gravel && V[p].gravel.lapsed; if(!L || (V[p].gravel.lastEnd >= L.t)) return '';
+  const c = t => `<bdi dir="ltr">${clock(t)}</bdi>`;
+  return L.why === 'cam' ? `יציאה לחצץ מ־${c(L.t)} · לא ידוע מתי הסתיימה (בין ${c(L.lo)} ל־${c(L.hi)}, לפי המצלמה)` : `יציאה לחצץ מ־${c(L.t)} · לא נסגרה, לא ידוע מתי הסתיימה`;
+}
+function gravelLapse(p, e, log, now = Date.now()){
+  if(!PETS[p] || !PETS[p].cycle || e.t > now) return null;
+  // evidence of the gravel: her results there (a pee / poop on the gravel or unmarked, a "לא עשתה") and the CAM3 sightings
+  // chained to the outing — each only while no enclosure evidence came before it (a pee on the pad after she was seen back
+  // in the crate says nothing about the gravel)
+  const res = log.filter(x => x.p === p && (x.k === 'none' || ((x.k === 'pee' || x.k === 'poop') && (!x.w || x.w === 'gravel'))) && !isTU(x) && x.t >= e.t && x.t - e.t <= GRAVEL_MAX && x.t <= now)
+    .map(x => ({ from: x.t, to: x.t, res: 1 }));
+  const pres = p === CAMJ_P ? CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= now) : [];
+  if(pres.some(g => g.open && now - g.to <= PRES_FRESH && g.from <= now)){   // a dog is on the gravel right now, chained to the outing: it goes on
+    let lo0 = e.t; for(const g of [...pres].sort((a, b) => a.from - b.from)) if(g.from <= lo0 + GRAVEL_LINK){ if(g.open && now - g.to <= PRES_FRESH) return null; lo0 = Math.max(lo0, g.to); } }
+  let lo = e.t, hit = null;
+  for(let i = 0; i < 50; i++){
+    hit = gravelEnclosure(p, lo, now);
+    const nx = [...res, ...pres.filter(g => g.from <= lo + GRAVEL_LINK)].filter(g => g.to > lo && (!hit || (g.res ? g.from : g.from) < hit.t));
+    if(!nx.length) break;
+    lo = Math.max(lo, ...nx.map(g => Math.min(g.to, now)));
+  }
+  if(hit){   // a gravel sighting linked to the outing AFTER that enclosure evidence (she, or the other dog, back there within
+    // minutes): the exit is only known to lie before the first enclosure evidence after the LAST linked sighting
+    let end = e.t; for(const g of [...res, ...pres].sort((a, b) => a.from - b.from)) if(g.from <= end + GRAVEL_LINK) end = Math.max(end, Math.min(g.to, now));
+    if(end > lo){ const h2 = gravelEnclosure(p, end, now); if(!h2) return now - e.t > GRAVEL_MAX ? { why: 'max', lo, hi: null } : null; hit = h2; }
+    return { why: 'cam', lo, hi: hit.t, src: hit.why }; }
+  if(now - e.t > GRAVEL_MAX) return { why: 'max', lo, hi: null };   // endGravel's rule (ends at its last result, or nothing happened), from the moment it holds
+  return null;
+}
 function endGravel(p, t, staleOnly){   // staleOnly: a pee / poop only tidies up an outing left running past GRAVEL_MAX
   const g = state.log.filter(e => e.p===p && e.k==='gravel' && e.end == null);
   for(const e of g){
-    if(e.t < t && t - e.t <= GRAVEL_MAX){ if(!staleOnly) e.end = t; continue; }
+    if(e.t < t && t - e.t <= GRAVEL_MAX){ if(!staleOnly && !gLapsed(p, e)) e.end = t; continue; }   // a lapsed one never gets a later action's time as its end
     const res = state.log.filter(x => x.p===p && (x.k==='pee' || x.k==='poop') && !isTU(x) && x.t > e.t && x.t - e.t <= GRAVEL_MAX).sort((x,y) => y.t - x.t)[0];
     if(res) e.end = res.t; else state.log = state.log.filter(x => x !== e);
   }
 }
 // The gravel outing a result belongs to: started before it and still running then (or ended at / after it).
-const gravelOf = e => !isTU(e) && state.log.find(x => x.p===e.p && x.k==='gravel' && x.t < e.t && e.t - x.t <= GRAVEL_MAX && (x.end == null || x.end >= e.t));
+const gravelOf = e => !isTU(e) && state.log.find(x => x.p===e.p && x.k==='gravel' && x.t < e.t && e.t - x.t <= GRAVEL_MAX && (x.end == null ? !gOver(e.p, x, e.t) : x.end >= e.t));
+// INCIDENT 04.12: an open outing the evidence has already ended (camera: from its first enclosure evidence on) owns nothing later
+function gOver(p, x, t){ const m = V && V[p] && V[p].gravel && V[p].gravel.lapsedIds, L = m && m.get(x.id); return !!L && (L.why === 'max' || t >= L.hi); }
 // The wait behind a pee / poop / "לא עשתה": what she said afterwards (`g`, minutes), else the time since the outing began.
 function gravelDone(p, from){   // what this outing has had so far: "נרשם: פיפי 17:40 · קקי 17:42"
   const r = state.log.filter(e => e.p===p && (e.k==='pee' || e.k==='poop') && !isTU(e) && e.t > from).sort((x,y) => x.t - y.t);
@@ -2804,8 +2869,9 @@ function impliesOut(p, k, t){
 }
 // End the running timer of kind k: its entry gets an `end`. If two phones started the same stay, there are
 // two running entries — the earliest is kept as the stay and the others are dropped.
+const gLapsed = (p, e) => !!(e.k === 'gravel' && V && V[p] && V[p].gravel && V[p].gravel.lapsedIds && V[p].gravel.lapsedIds.has(e.id));   // INCIDENT 04.12: over, end unknown
 function stopDur(p, k, t){
-  const open = state.log.filter(e => e.p===p && e.k===k && e.end == null).sort((x,y) => x.t-y.t);
+  const open = state.log.filter(e => e.p===p && e.k===k && e.end == null && !gLapsed(p, e)).sort((x,y) => x.t-y.t);
   if(!open.length) return;
   open[0].end = Math.max(t, open[0].t + 1);
   if(open.length > 1) state.log = state.log.filter(e => !open.slice(1).includes(e));
@@ -6873,7 +6939,7 @@ function locLoad(){   // after every render: one listener while the page is visi
     if(d && !cache) camsUse(JSON.stringify(d).length);
     const x = locValid(d); if(x && LREC.rec && LREC.rec.t > x.t) return;   // never an older reading over a newer one on this device
     const was = JSON.stringify(LREC.rec); if(x) LREC.rec = x;
-    if(JSON.stringify(LREC.rec) !== was) dogLocPatch();
+    if(JSON.stringify(LREC.rec) !== was){ if(V && V[LOC_P] && V[LOC_P].gravel && (V[LOC_P].gravel.start || V[LOC_P].gravel.lapsed)){ setState(state); render(); } else dogLocPatch(); }   // INCIDENT 04.12: a newer place can end a running outing
   }, err => { if(err && err.code === 'permission-denied') LREC.denied = true; else LREC.retryAt = Date.now() + 60000; locStop(); });
 }
 document.addEventListener('visibilitychange', () => { if(document.hidden) locStop(); });
@@ -6987,7 +7053,7 @@ function obskLoad(){   // after every render: one listener while the page is vis
     if(x && o && o.capture_ts > x.capture_ts) return;   // never an older picture over a newer one on this device
     const was = o ? o.capture_ts + o.sha : '';
     if(x) OBSK.doc = x; else if(d === null) OBSK.doc = null;   // gone: nothing; unusable: the last valid one stays
-    if(was !== (OBSK.doc ? OBSK.doc.capture_ts + OBSK.doc.sha : '')) render();
+    if(was !== (OBSK.doc ? OBSK.doc.capture_ts + OBSK.doc.sha : '')){ if(V && V[OBSK_P] && V[OBSK_P].gravel && V[OBSK_P].gravel.start) setState(state); render(); }   // INCIDENT 04.12: her picture's PLACE (capture time) can end a running outing; the picture itself decides nothing
   }, err => { if(err && err.code === 'permission-denied') OBSK.denied = true; else OBSK.retryAt = Date.now() + 60000; obskStop(); });
 }
 document.addEventListener('visibilitychange', () => { if(document.hidden) obskStop(); });
@@ -7563,7 +7629,7 @@ function homeHTML(p, parts){
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
     qPlayOn(p) ? hmPlay(p) : '',
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
-  const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', (V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו', [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>`, '', 'potty');
+  const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p) || ((V[p].gravel || {}).lastEnd ? hmAgo(V[p].gravel.lastEnd) : 'עוד לא יצאו'), [tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>`, '', 'potty');
   return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${gravelSeen(p) ? `<p class="h-sub h-loc">${gravelLocText(p, Date.now())}</p>` : ''}</section>${cam ? `<div class="h-cam">${cam}${/<img/.test(cam) ? hmLive() : ''}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.html}</div>${hmCol('h-b', list(rows) + list([gravel, hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
@@ -7761,7 +7827,7 @@ function renderView(){
       ? `<div class="card slim gravel on${rc}">${rh}<span><b>בחצץ כבר <span class="rt-t" data-since="${gv}">${dur(Date.now() - gv)}</span></b><small>${gravelDone(pet, gv) || 'פיפי וקקי נרשמים והשעון ממשיך · "לא עשתה" או "סיום" סוגרים את היציאה'}</small></span>
           <span class="rt-a"><button class="go" data-act="pt" data-k="pee">פיפי</button><button class="go" data-act="pt" data-k="poop">קקי</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button><button class="btn gend" data-act="dur" data-k="gravel">סיום</button></span></div>`
       : `<div class="card slim gravel ${glOpen(pet) ? 'glive ' : ''}${tap.includes('none') ? 'nowt' : ''}"><span>${glOpen(pet) ? glHeadHTML(pet)   // §18c: the camera's open visit, provisional — nothing written until "יצאנו לחצץ"
-            : `<b>יוצאים לחצץ?</b>${slim ? '' : tryNowHTML(pet)}<small>${uw && uw.n >= 3 ? `בדרך כלל עושה פיפי תוך ${words(uw.ms)}` : 'השעון מודד כמה זמן לקח ומה יצא'}${lastOutingText(pet)}</small>`}</span>
+            : `<b>יוצאים לחצץ?</b>${slim ? '' : tryNowHTML(pet)}<small>${uw && uw.n >= 3 ? `בדרך כלל עושה פיפי תוך ${words(uw.ms)}` : 'השעון מודד כמה זמן לקח ומה יצא'}${gravelLapseText(pet) ? ' · ' + gravelLapseText(pet) : lastOutingText(pet)}</small>`}</span>
           <span class="rt-a"><button class="go" data-act="dur" data-k="gravel">${ITEMS.gravel.start}</button><button class="btn" data-act="pt" data-k="none">לא עשתה</button></span></div>`);   // §18c: the visit's question is in "ממתין לאימות" at the bottom (owner 02.12)
     if(home){ const m = document.getElementById('main'); m.className = 'home'; m.innerHTML = homeHTML(pet, { gravelCard: gravelRow }); camsWatch(); camjSub(); return; }
     if(slim){ camsWatch(); side.innerHTML = alertsHTML(pet) + nightRecheckHTML(pet) + sleepAskHTML(pet); /* v3 validation S5: no advice line on the slim night screen */ document.getElementById('main').innerHTML = nightCardsHTML(pet, tileOf, gravelRow) + pendingHTML(pet); return; }
