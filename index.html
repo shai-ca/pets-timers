@@ -5730,7 +5730,7 @@ function camjSugValid(d){
     // somewhere INSIDE [start, end] (kept on the entry, shown as such)
     if(rvw && g.kind === 'sleep_suggestion' && !(num(g.end) && g.end > g.ts && g.end - g.ts <= 12*3600000 && (!num(g.lo) || g.lo <= g.ts) && (!num(g.hi) || g.hi >= g.ts))) continue;
     if(!rvw && g.kind === 'drinking_suggestion') continue;   // automatic drinking suggestions stay off (drinkSuggest); only her reviewed + answered ones pass
-    const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, evd: cqLink(g.evidence), ep: typeof g.episode_id === 'string' && /^[\w:.\-]{1,90}$/.test(g.episode_id) ? 'sug:' + g.episode_id : null, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
+    const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, evd: cqLink(g.evidence), cqid: g.id, ep: typeof g.episode_id === 'string' && /^[\w:.\-]{1,90}$/.test(g.episode_id) ? 'sug:' + g.episode_id : null, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
       image_id: g.image_id, image_ts: g.image_ts, ir: false, uncertain: g.uncertain === true, lo: g.lo, hi: g.hi, ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}), ...(rvw ? { rvw: true, ...(g.interval_basis === 'outer_bound' ? { ob: 1 } : {}) } : {}) };
     if(g.kind === 'eating_suggestion') out.push({ ...base, event_id: id, kind: 'food_seen', ts: g.ts });
     else if(g.kind === 'drinking_suggestion') out.push({ ...base, event_id: id, kind: 'water_seen', ts: g.ts });   // §18b: reviewed only (above)
@@ -5827,7 +5827,7 @@ function pvItemValid(g, now){
   const on = pvNum(g.onset_ts) && g.onset_ts >= g.t_start && g.onset_ts <= g.t_end ? g.onset_ts : null;
   return { id: g.id, dog, ask: g.identity_confidence === 'ask', t_start: g.t_start, t_end: g.t_end, duration_s: g.duration_s, onset_ts: on, visit_id: g.visit_id || null,
     clip: { cam: 'cam3', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) }, ir: g.ir, uncertain: g.uncertain || g.ir, lighting: g.lighting,
-    published_at: null, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
+    published_at: null, evd: cqLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
 }
 function pvValid(d){
   if(!d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];   // the same kill switch as every suggestion
@@ -5884,7 +5884,7 @@ const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a 
 function pvRowHTML(p){
   const rows = pvRows(p); if(!rows.length) return '';
   const x = rows[0], more = rows.length - 1, f = pvFlags(x);
-  return `<div class="card slim pvq" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?</b><small>${x.ask ? `${PETS[p].name}? ` : ''}${f ? f + ' · ' : ''}לא נרשם עד שעונים</small>${pvClip(x)}</span>
+  return `<div class="card slim pvq" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?</b><small>${x.ask ? `${PETS[p].name}? ` : ''}${f ? f + ' · ' : ''}לא נרשם עד שעונים</small>${cqHTML(x)}${pvClip(x)}</span>
     ${pvBtns(x, p)}${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} ביקורים לשאלה</button>` : ''}</div>`;
 }
 // "מה עושים עכשיו?" / the red pee or poop card: a CONDITIONAL line only (never a stage that happened, never a timer).
@@ -6297,20 +6297,21 @@ const CQ_KEYS = ['schema','slot','kind','dog','candidate_id','episode_id','camer
 const CQ_KINDS = { eating: 1, drinking: 1, pee: 1, poop: 1, elimination: 1, gravel_visit: 1, sleep: 1 };
 function cqLink(v){ return v && typeof v === 'object' && typeof v.slot === 'string' && CQ_SLOT.test(v.slot) && typeof v.sha256_16 === 'string' && /^[0-9a-f]{16}$/.test(v.sha256_16) ? { slot: v.slot, sha: v.sha256_16 } : null; }
 function cqValid(d, x, now = Date.now()){
-  if(!d || !x || !x.evd) return null;
+  if(!d || !x || !x.evd || !x.cqid) return null;
   const k = Object.keys(d).filter(f => f !== 'roi'); if(k.length !== CQ_KEYS.length || !CQ_KEYS.every(f => k.includes(f)) || typeof d.ir !== 'boolean') return null;
   const roi = 'roi' in d ? (Array.isArray(d.roi) && d.roi.length === 4 && d.roi.every(v => typeof v === 'number' && v >= 0 && v <= 1) && d.roi[2] > d.roi[0] && d.roi[3] > d.roi[1] ? d.roi : false) : null; if(roi === false) return null;
   if(d.schema !== 'cam-candidate-evidence/1' || d.slot !== x.evd.slot || !CQ_KINDS[d.kind] || d.image_type !== 'image/jpeg' || !['cam1', 'cam2', 'cam3'].includes(d.camera)) return null;
-  if('sug:' + d.candidate_id !== x.event_id || d.sha256_16 !== x.evd.sha) return null;   // that candidate's own frame, that exact version
+  if(d.candidate_id !== x.cqid || d.sha256_16 !== x.evd.sha) return null;   // that candidate's own frame, that exact version
   if(![d.capture_ts, d.published_at, d.expires_at, d.w, d.h, d.bytes].every(Number.isInteger) || d.expires_at <= now || d.w <= 0 || d.h <= 0 || d.w > 1280 || d.h > 1280) return null;
-  if(d.capture_ts < (x.lo != null ? x.lo : x.ts) - 60000 || d.capture_ts > (x.hi != null ? x.hi : x.ts) + 60000) return null;   // inside the candidate's own window
+  const lo = x.cqlo != null ? x.cqlo : x.lo != null ? x.lo : x.ts, hi = x.cqhi != null ? x.cqhi : x.hi != null ? x.hi : x.ts;
+  if(d.capture_ts < lo - 60000 || d.capture_ts > hi + 60000) return null;   // inside the candidate's own window
   let b64 = null, n = 0; try { b64 = d.image && d.image.toBase64 ? d.image.toBase64() : null; n = d.image && d.image.toUint8Array ? d.image.toUint8Array().length : 0; } catch(e){ return null; }
   if(!b64 || !n || n > CQ_MAX_B || d.bytes !== n || !/^\/9j\//.test(b64)) return null;
   return { url: 'data:image/jpeg;base64,' + b64, t: d.capture_ts, cam: d.camera, ir: d.ir, roi };
 }
 function cqHTML(x){
   if(!x || !x.evd) return '';
-  const key = x.event_id + '|' + x.evd.sha, c = CQ.got[key];
+  const key = x.cqid + '|' + x.evd.sha, c = CQ.got[key];
   if(c && c.url){ const r = c.roi, box = r ? `<i class="cq-roi" style="left:${(r[0]*100).toFixed(1)}%;top:${(r[1]*100).toFixed(1)}%;width:${((r[2]-r[0])*100).toFixed(1)}%;height:${((r[3]-r[1])*100).toFixed(1)}%"></i>` : '';   // the bowl / visit area (left / top in image coordinates, also in RTL)
     return `<span class="cq-wrap" dir="ltr"><img class="camj-img cq-img" src="${c.url}" alt="התמונה מהזיהוי" data-ts="${c.t}">${box}</span><small class="cam-dim">תמונה מהזיהוי · ${c.cam.toUpperCase()} · <bdi dir="ltr">${clock(c.t)}</bdi>${c.ir ? ' · ראיית לילה' : ''}</small>`; }
   if(c && c.none && !(c.retry && Date.now() > c.retry)) return c.retry ? '' : `<small class="cam-dim camj-noimg">אין תמונה מהזיהוי הזה</small>`;

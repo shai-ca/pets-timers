@@ -72,6 +72,18 @@
     await withEv({ cq_12: CQD('q1', 'cq_12') });
     await sugs(DOCS([EP('q1', T - 20*MIN, 'epQ', { evidence: { slot: 'cq_12', sha256_16: SHA } })])); await wait(3);
     ok('a slot outside cq_0…cq_11 is never fetched', !gets.length);
+    // the same slots serve the gravel-visit questions (CAMERA 04.12: a CAM3 frame from inside the visit)
+    { const ts = T - 30*MIN, te = T - 27*MIN;
+      const PVI = { id: `pv_cam3_${ts}_kishmish`, kind: 'potty_visit', status: 'active', validated: false, source: 'camera_visit', camera: 'cam3', visit_id: 'v3_' + ts, dog: 'kishmish', identity_confidence: 'reliable',
+        ts, lo: ts, hi: te, t_start: ts, t_end: te, duration_s: (te - ts) / 1000, onset_ts: null, clip: { cam: 'cam3', t: ts, before: 15, after: 190 }, ir: false, uncertain: false, lighting: 'day',
+        confidence: null, model_version: 'E-POTTY-MIL-1/202612030326', episode_id: 'v3_' + ts, model: { candidate: true, score: .999, threshold: .9988, call: 'elimination', status: 'called' },
+        evidence: { slot: 'cq_5', sha256_16: SHA } };
+      await withEv({ cq_5: CQD(PVI.id, 'cq_5', { kind: 'gravel_visit', camera: 'cam3', capture_ts: ts + 60000, episode_id: 'v3_' + ts }) });
+      await sugs(DOCS([PVI])); await wait(3); render(); await wait(2);
+      ok('a gravel-visit question shows that visit\'s own CAM3 frame (the new model fields are accepted)', !!$q('.pvq img.cq-img') && $q('.pvq').textContent.includes('CAM3'));
+      await withEv({ cq_5: CQD(PVI.id, 'cq_5', { kind: 'gravel_visit', camera: 'cam3', capture_ts: te + 5*MIN }) });
+      await sugs(DOCS([PVI])); await wait(3); render(); await wait(2);
+      ok('…a frame from after the visit is never shown', !!$q('.pvq') && !$q('.pvq img.cq-img')); }
     ok('the only camera write path is camera/feedback', merged.every(([n]) => n === 'feedback'));
     done();
   } catch(e){ crashed(e); }
