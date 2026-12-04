@@ -1836,8 +1836,13 @@ function crateSetup(p, t, log){
   let kind = crateAt(p, t, log);
   if(!kind){ const e = L.filter(e => e.k==='crate' || (e.k==='swap' && CRATES[e.c])).sort((x,y) => x.t-y.t).pop(); kind = e ? (e.k === 'swap' ? e.c : crateKind(e)) : crateKind({t}); }
   let door = 'unknown', cover = 'unknown', dt = -Infinity, ct = -Infinity;
+  // DOOR INCIDENT 04.12 (owner: "a historical manual confirmation must not override newer evidence indefinitely"): her
+  // door answer holds only within ITS stay — the session it was given in, or, given outside one ("פתחתי את הדלת"), until
+  // the next session begins (someone closed her in). One "open" of 01.12 23:25 had made every later exit a self-exit.
+  const S = (log || state.log).filter(e => e.p === p && e.k === 'crate');
+  const scope = c => { const s = S.find(x => x.t <= c.t && c.t < (x.end == null ? Infinity : x.end)); if(s) return s.end == null ? Infinity : s.end; return Math.min(Infinity, ...S.filter(x => x.t > c.t).map(x => x.t)); };
   for(const e of L) if(e.k === 'cset'){
-    if(CSET_DOOR[e.door] && e.t >= dt){ door = e.door; dt = e.t; }
+    if(CSET_DOOR[e.door] && e.t >= dt && t < scope(e)){ door = e.door; dt = e.t; }
     if(CSET_COVER[e.cover] && e.t >= ct){ cover = e.cover; ct = e.t; }
   }
   return {kind, door, cover, toy: toyIn(L, t)};
@@ -4209,16 +4214,28 @@ function jLeft(p, loc, t, now = Date.now()){
 // LOGIC 32 (CAMERA 02.12): the crate door as the camera sees it — one quiet experimental line, display only (the door
 // questions, sessions, visits and sleep never read it). UNKNOWN now: the last confident reading with its own time.
 const DOOR_WORD = {open: 'פתוחה', closed: 'סגורה'}, DOOR_KEEP = 12*3600000;
+const DOOR_PUB_FRESH = 35*60000, CAM1_FRAME_FRESH = 5*60000;   // CAMERA 04.12: 30-min heartbeat + margin; CAM1 samples every ~30 s
+// CAM1 monitoring alive, independent of camera/events: camera/status fresh (camjCamOk) AND its CAM1 frame recent
+function cam1Live(now = Date.now()){
+  const cn = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.crate_now;
+  return camjCamOk() && !!cn && typeof cn.capture_ts === 'number' && now - cn.capture_ts <= CAM1_FRAME_FRESH && cn.capture_ts <= now + 60000;
+}
 // owner 03.12 (binding): the door is said ONCE, in the crate row — "דלת פתוחה" / "דלת סגורה" / "דלת: לא ידוע" —
 // from the model only; its camera, time and confidence are in the row's details (`camDoorDet`)
 function camDoorDet(p, now = Date.now()){
-  const r = p === CAMJ_P ? doorRead(p, 'crate_door', now) : null; if(!r || r.kind !== 'observed') return '';
-  return `${r.cam.toUpperCase()} · <bdi dir="ltr">${clock(r.t)}</bdi>${typeof r.conf === 'number' ? ` · ביטחון ${Math.round(r.conf * 100)}%` : ''}${r.held ? ' · הקריאה הוודאית האחרונה' : ''} · זיהוי מודל`;
+  const r = p === CAMJ_P ? doorRead(p, 'crate_door', now) : null; if(!r || (r.kind !== 'observed' && !r.last && r.why === 'none')) return '';
+  const at = t => `<bdi dir="ltr">${clock(t)}</bdi>`, tm = [r.obs ? `תצפית ${at(r.obs)}` : '', r.pub ? `פורסם ${at(r.pub)}` : '', r.chg ? `שינוי אחרון ${at(r.chg)}` : ''].filter(Boolean).join(' · ');
+  if(r.kind === 'observed') return `CAM1 · ${tm}${typeof r.conf === 'number' ? ` · ביטחון ${Math.round(r.conf * 100)}%` : ''} · זיהוי מודל`;
+  const why = r.why === 'stale' ? 'המצלמה לא פרסמה קריאה עדכנית' : r.why === 'cam1' ? 'CAM1 לא מעדכנת כרגע' : 'המודל לא בטוח כרגע';
+  return `לא ידוע עכשיו: ${why}${r.last ? ` · ידוע לאחרונה ${DOOR_WORD[r.last.state]} ב־${at(r.last.t)}` : ''}${tm ? ' · ' + tm : ''} · זיהוי מודל`;
 }
 function camDoorLine(p, now = Date.now()){
   if(p !== CAMJ_P) return '';
   const r = doorRead(p, 'crate_door', now);   // LOGIC 35: the ONE door display — model only
-  return r && r.kind === 'observed' ? `<span class="cdoor">דלת ${DOOR_WORD[r.state]}</span>` : `<span class="cdoor">דלת: לא ידוע</span>`;
+  if(r && r.kind === 'observed') return `<span class="cdoor">דלת ${DOOR_WORD[r.state]}</span>`;
+  // no fresh evidence: UNKNOWN, and the last known state beside it with its own time (owner, door incident 04.12)
+  const l = r && r.last && now - r.last.t <= DOOR_KEEP ? r.last : null;
+  return `<span class="cdoor">דלת: לא ידוע${l ? ` · ידוע לאחרונה ${DOOR_WORD[l.state]} ב־<bdi dir="ltr">${clock(l.t)}</bdi>` : ''}</span>`;
 }
 function camCrateNow(p){
   if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
@@ -5162,7 +5179,8 @@ function camjValid(d){
   // the crate door now (display only; never read by the door / session / sleep logic)
   const dr = d && Array.isArray(d.events) ? d.events.find(e => e && e.kind === 'crate_door' && e.event_id === 'door_now' && e.status !== 'retracted') : null, DS = {OPEN: 'open', CLOSED: 'closed'};
   const lr = dr && dr.last_reliable && DS[dr.last_reliable.state] && num(dr.last_reliable.observed_at) ? {state: DS[dr.last_reliable.state], t: dr.last_reliable.observed_at} : null;
-  const door = dr && num(dr.observed_at) ? {state: DS[dr.state] || 'unknown', t: dr.observed_at, conf: num(dr.confidence) ? dr.confidence : null, ir: dr.ir === true, last: lr} : null;
+  const chg = dr && num(dr.changed_at) ? dr.changed_at : null;   // the last actual transition, when CAMERA publishes it (door incident 04.12)
+  const door = dr && num(dr.observed_at) ? {state: DS[dr.state] || 'unknown', t: dr.observed_at, conf: num(dr.confidence) ? dr.confidence : null, ir: dr.ir === true, last: lr, chg} : null;
   // SLEEP's retrospective windows (sleep-reconstruction/1, carried by CAMERA): display only, never an entry or a model input
   const sleepw = d && Array.isArray(d.events) ? d.events.filter(e => e && e.kind === 'sleep_window' && e.status !== 'retracted' && e.dog === 'kishmish' && (e.win === 'night' || e.win === 'day') && num(e.start_ms) && num(e.end_ms) && e.end_ms > e.start_ms && num(e.built_at) && num(e.total_lo) && num(e.total_hi))
     .map(e => ({win: e.win, date: String(e.date || ''), a: e.start_ms, b: e.end_ms, built: e.built_at, lo: e.total_lo, hi: e.total_hi, own: num(e.owner_min) ? e.owner_min : 0, clo: num(e.cam_lo) ? e.cam_lo : 0, chi: num(e.cam_hi) ? e.cam_hi : 0, unk: num(e.unknown_min) ? e.unknown_min : null, wakes: num(e.awakenings) ? e.awakenings : null, cov: num(e.coverage) ? e.coverage : null,
@@ -7359,11 +7377,20 @@ function doorRead(p, part, now = Date.now()){   // → {kind:'observed'|'owner'|
   // the last confident frame's time); otherwise unknown. Never her historical answers. Display only: occupancy, sessions,
   // sleep and wake alarms never read this.
   if(part === 'crate_door'){
-    const d = CAM_DOORNOW, ok = x => x && (x.state === 'open' || x.state === 'closed') && now - x.t <= DOOR_FRESH && x.t <= now + 60000;
+    // DOOR INCIDENT 04.12 (owner; CAMERA: a door CHANGE is republished within ~1 min, a steady door only with routine
+    // writes ≤ 10 min or the 30-min heartbeat): CURRENT only while ALL hold — the model's own call is open / closed (a held
+    // UNKNOWN is not), camera/events was published within DOOR_PUB_FRESH, its door sample is that recent, AND CAM1 is
+    // independently alive (camera/status fresh with a CAM1 frame within CAM1_FRAME_FRESH). Otherwise UNKNOWN, with the last
+    // known state at its own observation time (`last`) and why. Three times kept apart: observation (t), publication (pub),
+    // last transition (chg, only when CAMERA publishes it). Never her historical answers.
+    const d = CAM_DOORNOW, pub = (typeof CAMJ !== 'undefined' && CAMJ.evAt) || 0, known = x => x && (x.state === 'open' || x.state === 'closed');
+    const lastK = d ? [known(d) ? { state: d.state, t: d.t } : null, known(d.last) ? { state: d.last.state, t: d.last.t } : null].filter(Boolean).sort((a, b) => b.t - a.t)[0] || null : null;
+    const base = { cam: 'cam1', pub, chg: d && d.chg || null, obs: d ? d.t : null };
+    if(!d) return { kind: 'unknown', state: 'unknown', why: 'none', ...base, last: null };
+    const why = !known(d) ? 'model' : now - pub > DOOR_PUB_FRESH || now - d.t > DOOR_PUB_FRESH || d.t > now + 60000 ? 'stale' : !cam1Live(now) ? 'cam1' : d.conf != null && d.conf < DOOR_REL ? 'model' : null;
     // IR included: the door model was evaluated on both lightings (CAMERA 02.12); it says UNKNOWN itself otherwise
-    if(d && ok(d) && (d.conf == null || d.conf >= DOOR_REL)) return { kind: 'observed', state: d.state, t: d.t, cam: 'cam1', conf: d.conf };
-    if(d && d.state === 'unknown' && ok(d.last)) return { kind: 'observed', state: d.last.state, t: d.last.t, cam: 'cam1', conf: null, held: true };
-    return { kind: 'unknown', state: 'unknown' };
+    if(!why) return { kind: 'observed', state: d.state, t: d.t, conf: d.conf, ...base };
+    return { kind: 'unknown', state: 'unknown', why, ...base, last: lastK };
   }
   const c = DOORS.doc && !CAMS.denied ? DOORS.doc[part] : null, f = DOOR_PART[part].f;
   const own = state.log.filter(e => e.p === p && e.k === 'cset' && (e[f] === 'open' || e[f] === 'closed') && e.t <= now + 60000).sort(byT).pop();

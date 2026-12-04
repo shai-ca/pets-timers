@@ -71,17 +71,53 @@
       ok('…the parts add up to the span exactly, the gaps between intervals stay unknown (never "out")', Math.abs(tot - 9*HOUR) < 2000 && (ax.loc.tot.unk || 0) > 2*HOUR);
       if(now - 4*HOUR > sod(now).getTime()){ const h = ribbonHTML(p); ok('…the day ribbon (since midnight) names the camera\'s share and its uncertain part', /לפי המצלמה/.test(h) && /לא ודאי/.test(h)); } }
     ok('…nothing written', JSON.stringify(state.log) === n0);
-    // the door: known → state + time; unknown → the last confident reading with its own time; display only
-    camSet([DOOR('CLOSED', now - 2*MIN, { state: 'CLOSED', observed_at: now - 2*MIN, confidence: .94 })], null); await wait(2);
-    { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('door known (owner 03.12, model only): exactly "דלת סגורה"; camera, its own time and confidence in the details ' + t, t === 'דלת סגורה' && camDoorDet(p).includes(clock(now - 2*MIN)) && camDoorDet(p).includes('CAM1') && camDoorDet(p).includes('94%')); }
-    camSet([DOOR('UNKNOWN', now - MIN, { state: 'OPEN', observed_at: now - 30*MIN, confidence: .9 })], null); await wait(2);
-    { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('door unknown now, last confident reading 30 min old (Logic 35: stale = unknown, never an old reading) ' + t, t === 'דלת: לא ידוע' && camDoorDet(p) === ''); }
-    camSet([DOOR('UNKNOWN', now - MIN, { state: 'OPEN', observed_at: now - 2*MIN, confidence: .9 })], null); await wait(2);
-    { const t = camDoorLine(p).replace(/<[^>]+>/g, ''); ok('a held call (weak frame): open, at the last confident frame\'s own time (in the details) ' + t, t === 'דלת פתוחה' && camDoorDet(p).includes(clock(now - 2*MIN))); }
-    camSet([{ ...DOOR('CLOSED', now - MIN, { state: 'CLOSED', observed_at: now - MIN, confidence: .94 }), ir: true }], null); await wait(2);
-    ok('a confident night (IR) reading is shown like any other (the door model accepts both lightings)', camDoorLine(p).replace(/<[^>]+>/g, '') === 'דלת סגורה');
-    camSet([DOOR('OPEN', now - 7*MIN, { state: 'OPEN', observed_at: now - 7*MIN, confidence: .94 })], null); await wait(2);
-    ok('a stale prediction (over DOOR_FRESH): unknown', camDoorLine(p).replace(/<[^>]+>/g, '') === 'דלת: לא ידוע');
+    // the door (door incident 04.12, owner + CAMERA): CURRENT while the model's own call is open / closed, camera/events was
+    // published within 35 min, its sample is that recent and CAM1 is independently alive (camera/status + a recent frame);
+    // otherwise UNKNOWN with the last known state at its own time. Display only.
+    const doorSet = async (events, o = {}) => { camSet(events, null);
+      CAMJ.evAt = o.pub != null ? o.pub : Date.now();
+      CAMS.status = o.cam1 === false ? null : { checked_at: Date.now() - (o.stChk || 20000), crate_now: { status: 'uncertain', capture_ts: Date.now() - (o.frame || 30000) } };
+      setState(state); render(); await wait(2); };
+    const row = () => camDoorLine(p).replace(/<[^>]+>/g, ''), det = () => camDoorDet(p).replace(/<[^>]+>/g, '');
+    await doorSet([DOOR('CLOSED', now - 2*MIN, { state: 'CLOSED', observed_at: now - 2*MIN, confidence: .94 })], { pub: now - 2*MIN });
+    ok('door known (owner 03.12, model only): exactly "דלת סגורה"; camera, observation and publication times and confidence in the details ' + det(), row() === 'דלת סגורה' && det().includes('תצפית ' + clock(now - 2*MIN)) && det().includes('פורסם ' + clock(now - 2*MIN)) && det().includes('CAM1') && det().includes('94%'));
+    await doorSet([DOOR('UNKNOWN', now - MIN, { state: 'OPEN', observed_at: now - 30*MIN, confidence: .9 })]);
+    ok('the model says UNKNOWN: unknown now, with its last confident reading and that reading\'s own time ' + row(), row().startsWith('דלת: לא ידוע') && row().includes('ידוע לאחרונה פתוחה') && row().includes(clock(now - 30*MIN)) && doorRead(p, 'crate_door').kind === 'unknown');
+    await doorSet([DOOR('UNKNOWN', now - MIN, { state: 'OPEN', observed_at: now - 2*MIN, confidence: .9 })]);
+    ok('a held call (weak frame) is not a current reading: unknown, last known open at its own time ' + row(), row().startsWith('דלת: לא ידוע') && row().includes(clock(now - 2*MIN)) && /המודל לא בטוח/.test(det()));
+    await doorSet([{ ...DOOR('CLOSED', now - MIN, { state: 'CLOSED', observed_at: now - MIN, confidence: .94 }), ir: true }]);
+    ok('a confident night (IR) reading is shown like any other (the door model accepts both lightings)', row() === 'דלת סגורה');
+    // ---- door incident 04.12 20:06: closed in reality, the app said open ----
+    { const L0 = state.log.slice(), occ0 = JSON.stringify(currentState(p)), sp0 = JSON.stringify(camjDoorSpans(Date.now()));
+      state.log.push({ id: 'inc-open', p, k: 'cset', t: now - 68*HOUR, door: 'open', by: 'shai' }); setState(state);
+      const steady = (ago, o = {}) => doorSet([DOOR('CLOSED', now - ago, { state: 'CLOSED', observed_at: now - ago, confidence: .96 })], { pub: now - ago, ...o });
+      await steady(9*MIN);
+      ok('unchanged closed door: a steady CLOSED last published 9 min ago (routine cadence ≤ 10 min) is current ' + row(), row() === 'דלת סגורה' && doorRead(p, 'crate_door').kind === 'observed');
+      await steady(28*MIN);
+      ok('…still current at 28 min (the 30-min heartbeat, CAM1 alive)', row() === 'דלת סגורה');
+      ok('stale manual confirmation: her 68-hour-old "open" is shown nowhere and is not the crate\'s setting now', !/פתוחה/.test(row() + det()) && crateSetup(p, Date.now()).door !== 'open');
+      await steady(40*MIN);
+      ok('camera disconnection (nothing published for 40 min): UNKNOWN, last known closed with its time ' + row() + ' | ' + det(), row().startsWith('דלת: לא ידוע') && row().includes('ידוע לאחרונה סגורה') && row().includes(clock(now - 40*MIN)) && /לא פרסמה קריאה עדכנית/.test(det()) && !/פתוחה/.test(row()));
+      await steady(3*MIN, { cam1: false });
+      ok('CAM1 monitoring not verified (no camera/status): UNKNOWN even with a fresh publication ' + det(), row().startsWith('דלת: לא ידוע') && /CAM1 לא מעדכנת/.test(det()));
+      await steady(3*MIN, { frame: 12*MIN });
+      ok('CAM1 frames stale (12 min) while events still publish: UNKNOWN', row().startsWith('דלת: לא ידוע') && doorRead(p, 'crate_door').why === 'cam1');
+      await steady(3*MIN, { stChk: 20*MIN });
+      ok('camera/status itself stale (20 min): UNKNOWN', row().startsWith('דלת: לא ידוע'));
+      await steady(MIN);
+      ok('reconnection: a fresh publication with CAM1 alive is current again ' + row(), row() === 'דלת סגורה');
+      await doorSet([{ ...DOOR('CLOSED', now - MIN, { state: 'CLOSED', observed_at: now - MIN, confidence: .96 }), changed_at: now - 50*MIN }], { pub: now - MIN });
+      ok('observation, publication and last transition are three different times in the details ' + det(), det().includes('תצפית ' + clock(now - MIN)) && det().includes('פורסם ' + clock(now - MIN)) && det().includes('שינוי אחרון ' + clock(now - 50*MIN)));
+      ok('the door never moves occupancy or the door spans', JSON.stringify(currentState(p)) === occ0 && JSON.stringify(camjDoorSpans(Date.now())) === sp0);
+      state.log = L0; setState(state); }
+    // her manual door answer holds only within ITS stay: an old "open" never makes a later exit a self-exit
+    { const L0 = state.log.slice(), t0 = now - 20*HOUR;
+      state.log.push({ id: 'dso', p, k: 'cset', t: t0, door: 'open' }, { id: 'dsc', p, k: 'crate', t: t0 + HOUR, end: t0 + 2*HOUR, c: 'mesh' }); setState(state);
+      ok('an "open" answer holds until the next session: between, the setup is open', crateSetup(p, t0 + 30*MIN).door === 'open');
+      ok('…the next session (someone closed her in) no longer reads it, and its exit is not a self-exit', crateSetup(p, t0 + 90*MIN).door === 'unknown' && selfExit(p, t0 + 2*HOUR) === null);
+      state.log.push({ id: 'dsi', p, k: 'cset', t: t0 + 70*MIN, door: 'closed' }); setState(state);
+      ok('…an answer given inside a session holds for that session only', crateSetup(p, t0 + 100*MIN).door === 'closed' && crateSetup(p, t0 + 3*HOUR).door === 'unknown');
+      state.log = L0; setState(state); }
     state.log.push({ p, k: 'cset', t: now - 10*MIN, door: 'closed', id: 'cs1' }); setState(state); camSet([], null); await wait(2);
     ok('never her historical manual answer: unknown with a "closed" answer in the list, and no door question', camDoorLine(p).replace(/<[^>]+>/g, '') === 'דלת: לא ידוע' && doorRead(p, 'crate_door').kind === 'unknown' && camjDoorAsk(p) === null && state.log.some(e => e.id === 'cs1'));
     ok('…the manual answer is kept in the data (training) but not listed in the history or the export (owner 03.12)', unlisted(state.log.find(e => e.id === 'cs1')) && !entriesIn(p, now - HOUR, now + MIN).some(e => e.id === 'cs1') && !logText(p, now - HOUR, now + MIN).includes('דלת'));
