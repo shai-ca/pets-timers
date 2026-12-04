@@ -1397,7 +1397,7 @@ const iconOf = k => (ITEMS[k] && ITEMS[k].icon) || k;
 // deploy.sh / preview.sh publish it with the deployed commit as /version.json; the research UI warns when its copy differs.
 // 21 = event pictures from the cloud (camera/ev_<dog>_<entry_id>, cam-evidence/1), on every phone, no private network; 22 = manual play logging.
 // 23 = Logic 21 on top of Logic 22 (Logic 22 is live); final design 01.12: two latest-picture docs (ev_<dog>_latest) + Kishmish's location record (loc_kishmish) + per-dog gravel workflows (Kishmish: camera timer from a RELIABLE visit, one outing on a reliable exit; Kochik: the "מה היה?" question only; unknown identity: nothing dog-specific).
-const LOGIC_VERSION = 35;
+const LOGIC_VERSION = 36;
 window.APP_VERSION = { logic_version: LOGIC_VERSION };
 const LOG_MAX = 5000, LS_KEY = 'pets-timers-v1', LS_DATA = 'pets-timers-v2';
 const SCHEMA = 2;   // version of the saved data; see `norm()` and the Firestore rule
@@ -5959,7 +5959,7 @@ function glOpen(p, now = Date.now()){
 // (the 04.12 replay of her real data: the first load would have back-filled 8–9 outings from the evening before wherever
 // her logged pee fell on a visit, moving past wait times and gravel rates). Set to the publish time; tests pin -Infinity.
 const GL_AUTO_MAX = 24*3600000;
-let GP_AUTO_FROM = Date.UTC(2026, 11, 4, 16, 0);   // 04.12.2026 18:00 in Israel — move to the publish time when deploying
+let GP_AUTO_FROM = Date.UTC(2026, 11, 4, 18, 50);   // 04.12.2026 20:50 in Israel — the Logic 36 publish time (automatic gravel outings only for visits from then on)
 // The head of the gravel card while a camera clock is shown (never a journal entry, never a "בחצץ כבר" of hers).
 function glHeadHTML(p){
   const v = glOpen(p); if(!v) return '';
