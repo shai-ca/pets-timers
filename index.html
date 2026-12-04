@@ -5084,7 +5084,8 @@ function camCardHTML(p){
   // 04.12 20:55 (owner: "where did the last photo go?"): the direct-connection card has a picture only when its sighting is
   // attributed to her; when it has none, her own latest photo (the shared card) is shown instead of a crate icon
   const privPic = priv && CAM.thumb && CAM.data && CAM.data.ls && CAM.data.ls.photo_attributed === true && (CAM.st === 'ok' || CAM.st === 'stale');
-  if((!priv || !privPic) && camsShown() && fb && fb.camDoc && !CAMS.denied) return camsCardHTML();
+  const herPic = !!(obskPic() || evidPic(CAMJ_P));   // only HER photo replaces the direct card — never a plain shared frame
+  if((!priv || (!privPic && herPic)) && camsShown() && fb && fb.camDoc && !CAMS.denied) return camsCardHTML();
   if(!camBase()) return camsCardHTML();   // nothing published yet: just the watched slot
   return camPrivHTML(p);
 }
