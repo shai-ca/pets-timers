@@ -186,6 +186,8 @@ def main():
         rr = None if os.environ.get('NO_REUSE') else reuse_get(REUSE_DIR, j['fp'])
         if rr:
             results[j['key']] = {'key': j['key'], 'name': j['name'], 'clk': j['clk'], 'st': rr['st'], 'title': rr['title'], 's': 0, 'reused': 1}; counts['reused'] += 1
+            if full and rr['st'] == 'ok':   # recorded like a page that ran, so the run's file accounts for every pass (tests/remote.py checks it)
+                with open(resf, 'a') as fh: fh.write(json.dumps({**results[j['key']], 'fp': j['fp']}) + '\n')
         else: todo.append(j)
     print(f"{len(jobs)} pages: {counts['dayonly']} day-only skipped · {len(fol)} identical to another page · {counts['reused']} reused · {len(todo)} to run", flush=True)
     reuse_prune(REUSE_DIR)
