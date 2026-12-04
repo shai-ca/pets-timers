@@ -1306,9 +1306,8 @@ async function gravel1204Suite(){
     ok('detected there again before the close: the pending close is cancelled, still running', run() && sv.writes === 0);
     const L0 = now - 75*m, OL = { ...K0, id: 'oL', k: 'gravel', t: L0 + 5000, by: 'shai' };
     sv = fresh([...HIS, OL]); camSet([GP('L', L0, now - 10000, true)], null, null, now - 5000); await wait(2);
-    const dbg0 = JSON.stringify([state.log.some(e => e.id === 'oL'), CAM_PRES.map(x => [x.id, x.open, Math.round((now - x.to)/1000)])]);
     endGravel(p, now, true);
-    ok('seen on the gravel for 75 minutes: no duration limit, the outing keeps running ' + dbg0 + JSON.stringify([state.log.filter(e => e.k === 'gravel').map(e => [e.id, Math.round((now - e.t)/m), e.end == null ? null : Math.round((now - e.end)/m)]), sv.writes]), state.log.some(e => e.id === 'oL' && e.end == null) && sv.writes === 0); }
+    ok('seen on the gravel for 75 minutes: no duration limit, the outing keeps running', state.log.some(e => e.id === 'oL' && e.end == null) && sv.writes === 0); }
 
   // 9. AUTOMATIC GRAVEL TIMER FROM CAM3 PRESENCE (owner 04.12 ~17:15, after 16:53: a dog on the gravel, identity abstained, no timer)
   const Q0 = [{ ...K0, k: 'pee', t: now - 3*HOUR, w: 'gravel', by: 'shai' }], gp = id => state.log.find(e => e.id === 'gp:' + id), A0 = now - 2*m;

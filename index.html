@@ -5178,7 +5178,7 @@ function camjValid(d){
       return { ...e, lo, hi, wide: !!e.wide || hi - lo > CAMJ_WIDE, ir: e.ir === true, uncertain: e.uncertain === true, ...img }; }) : [];
   const moves = d && Array.isArray(d.events) ? d.events.filter(e => e && (e.test !== true || CAMJ_TEST_OK) && e.kind === 'crate_activity' && e.status === 'active' && num(e.lo) && num(e.hi) && e.hi > e.lo && e.hi - e.lo <= 6*3600000)
     .map(e => ({from: e.lo, to: e.hi})).sort((a, b) => a.from - b.from) : [];
-  const pres = d && Array.isArray(d.events) ? d.events.filter(e => e && (e.test !== true || CAMJ_TEST_OK) && e.kind === 'gravel_presence' && e.status === 'active' && num(e.lo) && num(e.hi) && e.hi >= e.lo && e.hi - e.lo <= 3600000)
+  const pres = d && Array.isArray(d.events) ? d.events.filter(e => e && (e.test !== true || CAMJ_TEST_OK) && e.kind === 'gravel_presence' && e.status === 'active' && num(e.lo) && num(e.hi) && e.hi >= e.lo && e.hi - e.lo <= 6*3600000)   /* owner 04.12: a visit may last over an hour (sanity cap only) */
     .map(e => ({from: e.lo, to: e.hi, open: e.open === true, view: e.view === 'aligned' ? 'aligned' : 'unverified', id: String(e.event_id).slice(0, 100),
       mdog: e.identity_basis === 'model_probable' && PV_DOGS.includes(e.dog) ? e.dog : null,
       // CAMERA 04.12 (owner-approved, additive): roi 'gravel' | 'full_frame'; occupancy 'confirmed' | 'unconfirmed' (full_frame is
