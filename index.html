@@ -5172,7 +5172,11 @@ function camjValid(d){
   // doc-level camera_validity.cam3 is read too, should the rules ever allow it. Stale / down: the items may be outdated — unknown.
   const si = d && Array.isArray(d.events) ? d.events.filter(e => e && e.kind === 'cam3_status' && e.status === 'active' && (e.test !== true || CAMJ_TEST_OK)).sort((a, b) => (b.ts || 0) - (a.ts || 0))[0] : null;
   const c3 = si || (d && d.camera_validity && typeof d.camera_validity === 'object' && d.camera_validity.cam3), cam3 = c3 && ['ok', 'stale', 'down'].includes(c3.state) ? c3.state : null;
-  return { ev, cov, doors, moves, pres, pen, bowl, cpres, door, sleepw, cam3, pub: d && num(d.published_at) ? d.published_at : 0 };
+  // D-02 (CAMERA 04.12, no rules change): ONE item {kind:'history_status', truncated_before, side_truncated_before:{list: ms}} —
+  // the doc's size cap dropped (whole, pair-safe) history before that time: history before it is UNKNOWN, never "nothing happened"
+  const hi0 = d && Array.isArray(d.events) ? d.events.find(e => e && e.kind === 'history_status' && e.status === 'active' && (e.test !== true || CAMJ_TEST_OK)) : null;
+  const hist = hi0 ? { before: num(hi0.truncated_before) ? hi0.truncated_before : null, side: hi0.side_truncated_before && typeof hi0.side_truncated_before === 'object' ? Object.fromEntries(Object.entries(hi0.side_truncated_before).filter(([k, v]) => typeof k === 'string' && k.length <= 40 && num(v))) : {} } : null;
+  return { ev, cov, doors, moves, pres, pen, bowl, cpres, door, sleepw, cam3, hist, pub: d && num(d.published_at) ? d.published_at : 0 };
 }
 const CAMJ_KIND = { crate_entry: 'כניסה לכלוב', crate_exit: 'יציאה מהכלוב', sleep_onset: 'נרדמה', sleep_wake: 'התעוררה', food_seen: 'אכלה', water_seen: 'שתתה' };
 let CAMJ_HIDE = null;   // §18: one event's answer hidden while asking whether it would be pending without it
@@ -5182,7 +5186,7 @@ const camjCtx = e => !!e && e.source === 'live_model' && (e.ir || e.uncertain ||
 // LOGIC 31 (CAMERA 02.12): crate transitions led by CAM2 (`basis:'cam2'`) or the night "IR return" (`'cam1_ir'`, also
 // uncertain) come from ONE fused state with the CAM1 ones (no duplicates). They are occupancy for the state and the day's
 // timeline, NEVER a question (owner: less manual work). A missing basis = the CAM1 events as before.
-const camjNoAsk = e => camjCtx(e) || (!!e && (e.basis === 'cam2' || e.basis === 'cam1_ir'));
+const camjNoAsk = e => camjCtx(e) || (!!e && (e.basis === 'cam2' || e.basis === 'cam1_ir' || e.late === true));   // D-02 (04.12): a transition published LATE (older than 30 min, never seen by the app) is occupancy only, never a question
 // §15 — a live event whose new state came from a DIFFERENT model version than the state before it (the camera flags it:
 // `model_switch:true` / `prev_model_version`; production 26.11, 17:06). It may only reflect the switch: uncertain, so
 // context only — never offered as a new entry; listed (folded) in the review with a neutral note, and dismissible.
@@ -5695,7 +5699,7 @@ function camjTakeS(){
 function camjAnsReady(){   // her answers are in (or cannot be read): take in what the camera already sent
   if(CAMJ.fbIn) return; CAMJ.fbIn = true;
   if(CAMJ.rawS !== undefined) camjTakeS();
-  if(CAMJ.rawE !== undefined){ const d = CAMJ.rawE, v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint(); }
+  if(CAMJ.rawE !== undefined){ const d = CAMJ.rawE, v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.hist = v.hist || null; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint(); }
 }
 function camjMerge(){ CAMJ.ev = CAMJ.ev0.concat(CAMJ.sev).filter(camjFlag); }   // the feature flags decide what exists at all
 function camjSub(){
@@ -5707,7 +5711,7 @@ function camjSub(){
   if(!CAMJ.unsub) CAMJ.unsub = fb.camDoc(camjDoc(), (d, cache) => {
     if(!cache) camsUse(JSON.stringify(d || {}).length);
     CAMJ.rawE = d; if(!camjAnsIn()) return;
-    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
+    const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.hist = v.hist || null; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
   }, e => { CAMJ.retryAt = Date.now() + (e && e.code === 'permission-denied' ? 3600000 : 60000); if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } });
   // camera/status (~400 B, <= 1/min) is a STATE input (owner, 30.11 20:32: the card showed "in the crate" while the state,
   // routine and timers kept the list's "out"): its own listener whenever signed in and visible — not tied to the picture
@@ -6521,7 +6525,7 @@ function camjOccNow(p){
   if(p !== CAMJ_P || !CAMJ.ready) return null;
   const s = camjStays(Date.now()).filter(s => s.verified && s.to == null).pop(); if(!s) return null;
   // audit H-1 (04.12): an exit-less label stay is bounded — its exit may be truncated from camera/events (D-02) or never labelled
-  if(Date.now() - s.from > CAMJ_LAB_MAX) return null;
+  if(Date.now() - s.from > CAMJ_LAB_MAX || (CAMJ.hist && CAMJ.hist.before && s.from < CAMJ.hist.before)) return null;   // D-02: never "now" from before the truncation point
   // the journal says she was taken out after it (gravel, pee, poop, "לא עשתה", carrier, pen): that stay is over
   const out = state.log.some(e => e.p === p && e.t > s.from && (OUT_KINDS[e.k] || e.k === 'gravel' || e.k === 'carrier' || e.k === 'pen'));
   return out ? null : s.from;
@@ -6609,7 +6613,7 @@ function camjPendingEntry(){
   if(!CAMJ.ready || !V || !V[CAMJ_P]) return null;
   const S = V[CAMJ_P]; if((S.crate || {}).start || (S.sleep || {}).start) return null;
   // …and not when the camera itself saw that occupancy end (an exit event): then it is a past stay to answer, not "now"
-  const lv = camjPlan(state.log, Date.now()).rv.live[0]; return lv && lv.kind === 'start' && !camjOutAfter(lv.ev.ts) && !(lv.ep && lv.ep.to != null) && !camjCpresEnded(lv.ev.ts) ? { ...lv.ev, epFrom: lv.ep ? lv.ep.from : lv.ev.ts, epN: lv.ep ? lv.ep.n : 1 } : null;   // she was taken out since: not "in the crate now"
+  const lv = camjPlan(state.log, Date.now()).rv.live[0]; return lv && lv.kind === 'start' && !camjOutAfter(lv.ev.ts) && !(lv.ep && lv.ep.to != null) && !camjCpresEnded(lv.ev.ts) && !(CAMJ.hist && CAMJ.hist.before && lv.ev.ts < CAMJ.hist.before) ? { ...lv.ev, epFrom: lv.ep ? lv.ep.from : lv.ev.ts, epN: lv.ep ? lv.ep.n : 1 } : null;   // she was taken out since: not "in the crate now"
 }
 // The camera inside the crate card (owner, 26.11 evening): one full-width row of the card — the image with its capture
 // time and a refresh icon on its corner, a status line only when it matters, and the one approval right under it.

@@ -39,6 +39,15 @@
     ok('…an UNCERTAIN presence that ended proves nothing: still probably in the crate', currentState(p).state === 'in_crate' && currentState(p).src === 'live');
     camSet([E('ce_live', 'crate_entry', ENT), CP('cp1', ENT - 20000, now - 30*MIN, false), CP('cp2', now - 20*MIN, now - 60000, true)], null); await wait(2);
     ok('…a certain presence that ended and a NEWER open one: she is in (the entry still counts)', currentState(p).state === 'in_crate');
+    // D-02: the history_status item (CAMERA's pair-safe truncation) and late transitions
+    const HS = (before) => ({ event_id: 'history_status', kind: 'history_status', status: 'active', open: false, view: null, ts: now, lo: now, hi: now, truncated_before: before, dropped: { crate_pairs: 2, coverage_old: 0, tombstones: 3, other: 0 }, side_truncated_before: { bowl_events_recent: now - 2*HOUR } });
+    camSet([E('ce_live', 'crate_entry', ENT), HS(now - 3*HOUR)], null); await wait(2);
+    ok('D-02: history_status is read (truncation point and the side lists)', CAMJ.hist && CAMJ.hist.before === now - 3*HOUR && CAMJ.hist.side.bowl_events_recent === now - 2*HOUR);
+    ok('…an entry AFTER the truncation point still counts as now', currentState(p).state === 'in_crate' && currentState(p).src === 'live');
+    camSet([E('ce_live', 'crate_entry', ENT), HS(now - 60*MIN)], null); await wait(2);
+    ok('D-02: an unanswered entry from BEFORE the truncation point is never "now" (its exit may be gone)', !(currentState(p).state === 'in_crate' && currentState(p).src === 'live'));
+    camSet([E('ce_late', 'crate_entry', ENT, { late: true })], null); await wait(2);
+    ok('D-02: a transition published LATE is never asked about', camjNoAsk(CAMJ.ev.find(e => e.event_id === 'ce_late')) && !document.querySelector('[data-camans][data-ev=ce_late]'));
     // the fresh empty reading LAST: the app keeps the newest reading it saw (an older one never replaces it)
     camSet([LAB(now - 40*MIN)], null); await wait(2);
     camSet([LAB(now - 40*MIN)], 'negative'); await wait(2);
