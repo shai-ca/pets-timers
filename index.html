@@ -4276,6 +4276,7 @@ function camDoorLine(p, now = Date.now()){
 function cnOcc(cn){
   if(!cn) return 'unknown';
   if(cn.basis === 'list' || cn.basis === 'unknown' || cn.occupancy === 'unknown') return 'unknown';
+  if(cn.status === 'positive' && cn.occupancy === 'empty') return 'unknown';   // one raw positive while the state is out: not a state (CAMERA semantics §3)
   return cn.status === 'positive' ? 'in' : cn.status === 'negative' ? 'out' : 'unknown';
 }
 function camCrateNow(p){

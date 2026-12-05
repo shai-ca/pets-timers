@@ -49,6 +49,10 @@
     ok('positive with basis "list": not camera evidence (the journal coming back) — no camera occupancy', !camCrateNow('kishmish') && !camjInferNow());
     ST({ status: 'uncertain', occupancy: 'unknown', basis: 'unknown', reason: 'ir_cam3_visit' });
     ok('occupancy unknown: UNKNOWN — no camera occupancy, no carried-over interval', !camCrateNow('kishmish') && !camjInferNow());
+    ST({ status: 'positive', occupancy: 'empty', basis: 'frames' });
+    ok('one raw positive while CAMERA\'s state is out (occupancy empty): unknown, not in', !camCrateNow('kishmish') && cnOcc(CAMS.status.crate_now) === 'unknown');
+    ST({ status: 'positive', occupancy: 'occupied', basis: 'frames+cam2' });
+    ok('positive, occupied, basis frames+cam2: in', !!camCrateNow('kishmish') && cnOcc(CAMS.status.crate_now) === 'in');
     CAMS.status = null;
     done();
   } catch(e){ crashed(e); }
