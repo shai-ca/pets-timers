@@ -2741,7 +2741,7 @@ function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("
   // §18c: "יצאנו לחצץ" while the camera shows an open gravel visit = that visit: the outing starts at its t_start (one outing)
   // …only a visit the camera names as THIS dog: an unidentified one may be the other dog (owner, 01.12: identity never comes
   // from whose screen is open), so it neither moves her start nor links to her outing
-  const gl0 = k === 'gravel' && !running && !at && typeof glOpen === 'function' ? glOpen(p, now) : null, gl = gl0 && gl0.dog === p ? gl0 : null;
+  const gl0 = k === 'gravel' && !running && !at && typeof glOpen === 'function' ? glOpen(p, now) : null, gl = gl0 && glMine(p, gl0, now) ? gl0 : null;
   if(gl && gl.t_start < now){ at = gl.t_start; }
   if(k === 'crate' && p === CAMJ_P && !at && !camOk){   // the camera saw it within 10 min: one entry, not two
     const pd = camjNearPending(!running);
@@ -2953,6 +2953,8 @@ const waitTag = e => { const w = waitOf(e); return w == null ? '' : ` · אחר�
 function lastOuting(p){
   const j = lastOutingJ(p), v = PETS[p].cycle && typeof pvRows === 'function' && typeof CAMJ !== 'undefined' && CAMJ.pv ? pvRows(p)[0] : null;
   const jt = j ? (j.g ? Math.max(j.g.t, j.g.end || 0) : j.t) : 0;
+  const co = PETS[p].cycle && typeof camOuts === 'function' ? camOuts(p).filter(o => !o.open).pop() : null;
+  if(co && co.t > jt && !(v && v.t_start > co.t)) return { g: null, t: co.t, out: null, cam: true, text: `ניסיון אחרון: בחצץ <bdi dir="ltr">${clock(co.t)}–${clock(co.to)}</bdi>${dayLabel(co.t) === 'היום' ? '' : ' ' + dayLabel(co.t)} לפי המצלמה${co.model ? ' · ' + OBS_MODEL : ''} · לא נרשם מה יצא` };
   if(v && v.t_start > jt) return { g: null, t: v.t_start, out: null, cam: true, text: `בחצץ לפי המצלמה · <bdi dir="ltr">${clock(v.t_start)}</bdi>${dayLabel(v.t_start) === 'היום' ? '' : ' ' + dayLabel(v.t_start)}` };
   return j;
 }
@@ -6091,8 +6093,38 @@ function glOpen(p, now = Date.now()){
 const GL_AUTO_MAX = 24*3600000;
 let GP_AUTO_FROM = Date.UTC(2026, 11, 4, 18, 50);   // 04.12.2026 20:50 in Israel — the Logic 36 publish time (automatic gravel outings only for visits from then on)
 // The head of the gravel card while a camera clock is shown (never a journal entry, never a "בחצץ כבר" of hers).
+// CAMERA OUTINGS AND STAYS, DISPLAY ONLY (owner 05.12, direct): a confirmed CAM3 visit that the camera names as her (model or
+// verified) is HER camera outing — started and ended by the camera, said as the camera's ("לפי המצלמה · זיהוי מודל, לא מאומת"),
+// never written (no kind:'gravel' / 'crate' entry: the wake alarm reads the journal), the outcome never assumed. Her own result
+// inside a visit still writes the gp: outing as before. Re-derived from camera/events on every render; the start is the first sighting.
+function camOutQual(p, x, now = Date.now()){
+  if(!x || p !== CAMJ_P || presBlind() || !presOK(x) || x.occ !== 'confirmed' || x.short || (x.open ? now : x.to) - x.from < 20000) return false;
+  if(!(x.vdog === p || (!x.vdog && x.mdog === p))) return false;
+  return !presKochik(p, x) && !presInCrate(x);
+}
+function camOuts(p, now = Date.now()){
+  if(p !== CAMJ_P || typeof CAM_PRES === 'undefined') return [];
+  const out = [];
+  for(const x of CAM_PRES){ if(x.from > now + 60000 || !camOutQual(p, x, now)) continue;
+    const last = out[out.length - 1], to = x.open ? now : x.to;
+    if(last && x.from - last.to <= GRAVEL_LINK){ last.to = Math.max(last.to, to); last.open = x.open; last.ids.push(x.id); last.model = last.model && !x.vdog; }
+    else out.push({ t: x.from, to, open: x.open, ids: [x.id], model: !x.vdog }); }
+  // her own outing (gp: / manual) over the same time is the journal's — the camera's is not said twice
+  return out.filter(o => !state.log.some(e => e.p === p && e.k === 'gravel' && e.t <= o.to + 60000 && (e.end == null ? now : e.end) >= o.t - 60000));
+}
+const glMine = (p, v, now = Date.now()) => !!v && (v.dog === p || (v.mdog === p && camOutQual(p, CAM_PRES.find(x => x.id === v.id), now)));
+// the last crate stay the CAMERA saw (entry / exit, certain crate_presence) that is newer than her journal's last stay; closed only
+function camStayLast(p, now = Date.now()){
+  if(p !== CAMJ_P || typeof camPlaces !== 'function' || (V[p].crate || {}).start) return null;
+  const iv = camPlaces(p, now).filter(q => q[2] === 'lcrate' && !q[3]).map(q => [q[0], q[1]]).sort((a, b) => a[0] - b[0]), m = [];
+  for(const [a, b] of iv){ const l = m[m.length - 1]; if(l && a <= l[1] + 2*60000) l[1] = Math.max(l[1], b); else m.push([a, b]); }
+  const last = m.filter(([a, b]) => b < now - 60000 && b - a >= 60000).pop(), je = (V[p].crate || {}).lastEnd || 0;
+  return last && last[1] > je + 60000 ? { from: last[0], to: last[1] } : null;
+}
+const camStayText = c => `הייתה ${words(c.to - c.from)} · <bdi dir="ltr">${clock(c.from)}–${clock(c.to)}</bdi> · לפי המצלמה, לא נרשם ביומן`;
 function glHeadHTML(p){
   const v = glOpen(p); if(!v) return '';
+  if(glMine(p, v)) return `<b class="gl">${PETS[p].name} בחצץ לפי המצלמה · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi>${v.dog === p ? '' : ' · ' + OBS_MODEL} · מה יצא: לסמן פיפי / קקי / לא עשתה</small>`;
   const m = v.mdog ? ` · ${OBS_MODEL}: כנראה ${PETS[v.mdog].name}` : '';
   return `<b class="gl">כלב בחצץ לפי המצלמה · <span class="rt-t" data-since="${v.t_start}">${dur(Date.now() - v.t_start)}</span></b><small>מ־<bdi dir="ltr">${clock(v.t_start)}</bdi> · לא ידוע איזו כלבה${m} · נרשם ל${PETS[p].name} רק כשמסמנים פיפי / קקי / לא עשתה</small>`;
 }
@@ -8087,7 +8119,7 @@ function simpleHTML(p){
     ? `<div class="card smp-out"><div class="smp-oh"><b>בחצץ כבר <span data-since="${gv}">${dur(Date.now() - gv)}</span></b><small>${gravelDone(p, gv) || 'פיפי וקקי נרשמים והשעון ממשיך · "לא עשתה" או "סיום" סוגרים את היציאה'}</small></div>
         <div class="smp-g">${big('pee', 'פיפי')}${big('poop', 'קקי')}${big('both', 'פיפי וקקי')}${big('none', 'לא עשתה', 'sec')}</div>
         <button class="btn smp-end" data-act="spl" data-k="end">סיום</button></div>`
-    : big('gravel', ITEMS.gravel.start, 'smp-main') + (glOpen(p) ? `<div class="smp-gl">${glOpen(p).dog === p ? 'בחצץ' : 'כלב בחצץ (לא ידוע איזו)'} לפי המצלמה מ־<bdi dir="ltr">${clock(glOpen(p).t_start)}</bdi>, לא אושר</div>` : '');   // §18c: provisional, never written
+    : big('gravel', ITEMS.gravel.start, 'smp-main') + (glOpen(p) ? `<div class="smp-gl">${glMine(p, glOpen(p)) ? 'בחצץ' : 'כלב בחצץ (לא ידוע איזו)'} לפי המצלמה מ־<bdi dir="ltr">${clock(glOpen(p).t_start)}</bdi>, לא אושר</div>` : '');   // §18c: provisional, never written
   return alertsHTML(p)
     + `<div class="card slim smp-h"><span><b>מסך יונתן</b><small>${name} · רישום מהיר, עכשיו</small></span><button class="btn" data-act="simple" data-k="0">למסך המלא</button></div>`
     + (rt ? `<div class="card slim withrt smp-rt ${rt.state}">${retryHead(rt)}</div>` : '')
@@ -8280,7 +8312,8 @@ function hmCrate(p){
     const here = crateHere(p);
     lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
     det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">${here.fresh ? 'המצלמה רואה אותה עכשיו · לא נרשם ביומן' : 'זיהוי מצלמה · לא אושר, לא נרשם'}${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
-  } else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
+  } else if(camStayLast(p)){ const c = camStayLast(p); val = `יצאה ${hmAgo(c.to)}`; det.push(camStayText(c)); det.push(crateMealHint(p).replace(/^ · /, '')); }
+  else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
   if(!crateHere(p) || d.start){ det.push(camDoorLine(p)); if(camDoorDet(p)) det.push(`<span class="hmx">דלת: ${camDoorDet(p)}</span>`); }
   const extra = d.start ? `<div class="incr"><span>קיבלה בכלוב:</span><button class="btn" data-act="play" data-k="kong">${PLAY.kong}</button><button class="btn" data-act="play" data-k="lick">${PLAY.lick}</button><button class="btn" data-act="crfood">ארוחה</button></div>` : '';
   return hmRow('crate', lbl, val, det, hmBtn('dur', 'crate', d.start ? ITEMS.crate.stop : ITEMS.crate.start), extra, 'crate');
@@ -8463,6 +8496,9 @@ function durRead(pet, k){
       big = ww ? `<div class="big"><bdi dir="ltr"><span data-since="${ww.hi}">${dur(Date.now()-ww.hi)}</span><small class="rng">–</small><span data-since="${ww.lo}">${dur(Date.now()-ww.lo)}</span></bdi></div>`   /* shorter–longer, read in order */
         : `<div class="big" data-since="${aw}">${dur(Date.now()-aw)}</div>`;
       sub = (ww ? `התעוררה בין <bdi dir="ltr">${clock(ww.lo)}</bdi> ל־<bdi dir="ltr">${clock(ww.hi)}</bdi>` : `מ־${clock(aw)}`) + (d.lastEnd ? ` · ישנה לאחרונה ${words(d.lastEnd-d.lastStart)}` : '');
+    } else if(k === 'crate' && camStayLast(pet)){ const c = camStayLast(pet);
+      lbl = it.lbl; big = `<div class="big txt">${words(c.to - c.from)}</div>`;
+      sub = `לפני <span data-words="${c.to}">${words(Date.now() - c.to)}</span> · <bdi dir="ltr">${clock(c.from)}–${clock(c.to)}</bdi><span class="pfx"> · לפי המצלמה, לא נרשם ביומן</span>`;
     } else if(d.lastEnd){
       lbl = it.lbl;
       big = `<div class="big txt">${words(d.lastEnd-d.lastStart)}</div>`;
