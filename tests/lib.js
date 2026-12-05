@@ -1746,7 +1746,7 @@ async function inc1548Suite(){
   const modes = V2 && CALM ? ['calm', 'full'] : ['full'];
   for(const m of modes){
     const D = `${m}${V2 ? ' v2' : ' v1'}: `;
-    reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render();
+    CAM_PRES = []; CAMJ.ready = false; CAMJ.fb = {}; CAMJ.fbLocal = {}; reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render();
     // 15:48:47 open, no identity (the screen is looked at "now": the visit is still fresh in these writes)
     camSet([GP({ hi: N - 10*S })], N - 8*S); await wait(2);
     { const t = txt(), c = (document.querySelector('.card.gravel') || {}).textContent || 'NO CARD'; ok(D + 'open visit, no identity: a dog on the gravel is shown with a clock' + (/כלב בחצץ לפי המצלמה/.test(t) ? '' : ' :: ' + c.replace(/\s+/g, ' ').slice(0, 300)), /כלב בחצץ לפי המצלמה/.test(t)); }
@@ -1764,19 +1764,19 @@ async function inc1548Suite(){
     { const t = txt(), c = (document.querySelector('.card.gravel') || {}).textContent || 'NO CARD', good = /ניסיון אחרון: בחצץ/.test(t) && /לא נרשם מה יצא/.test(t) && !/בחצץ כבר/.test(t); ok(D + '…kept as her latest gravel activity' + (good ? '' : ' :: ' + c.replace(/\s+/g, ' ').slice(0, 300) + ' || ' + (t.match(/.{0,80}בחצץ.{0,80}/g) || []).slice(0, 4).join(' | ')), good); }
     ok(D + '…the list says it is the camera\'s, by the model', /זיהוי מודל/.test(camjNote(g, true)));
     // her poop logged later during such a visit: kept, the outing still closes by the camera alone
-    reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render();
+    CAM_PRES = []; CAMJ.ready = false; CAMJ.fb = {}; CAMJ.fbLocal = {}; reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render();
     camSet([GP({ hi: N - 10*S, dog: 'kishmish', identity_basis: 'model_probable' })], N - 8*S); await wait(2);
     seed([...state.log, { ...K0, id: 'pp', k: 'poop', t: V0 + 90*S, w: 'gravel', by: 'shai' }]); render();
     camSet([GP({ hi: V1, open: false, end: 'departed', dog: 'kishmish', identity_basis: 'model_probable' })], W3); await wait(2); render(); await wait(2);
     g = state.log.find(e => e.k === 'gravel');
     ok(D + 'poop logged during it: kept, and the outing still closes at the departure', g && g.end === V1 && state.log.filter(e => e.k === 'gravel').length === 1 && state.log.some(e => e.id === 'pp' && e.t === V0 + 90*S));
     // contradicted: the camera later names Kochik → the model outing is removed (no result of hers in it)
-    reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render();
+    CAM_PRES = []; CAMJ.ready = false; CAMJ.fb = {}; CAMJ.fbLocal = {}; reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render();
     camSet([GP({ hi: N - 10*S, dog: 'kishmish', identity_basis: 'model_probable' })], N - 8*S); await wait(2);
     camSet([GP({ hi: V1, open: false, end: 'departed', dog: 'kochik', identity_basis: 'model_probable' })], W3); await wait(2); render(); await wait(2);
     ok(D + 'later named Kochik: the model outing is removed', !state.log.some(e => e.k === 'gravel'));
     // the switch off (before the release): display only, as before
-    reset('shai', P); CAMJ_TEST_OK = true; CALM_DETAIL = m === 'full'; seed(base); pet = P; view = 'now'; render();
+    CAM_PRES = []; CAMJ.ready = false; CAMJ.fb = {}; CAMJ.fbLocal = {}; reset('shai', P); CAMJ_TEST_OK = true; CALM_DETAIL = m === 'full'; seed(base); pet = P; view = 'now'; render();
     camSet([GP({ hi: V1, open: false, end: 'departed', dog: 'kishmish', identity_basis: 'model_probable' })], W3); await wait(2);
     ok(D + 'a visit from before the release is not back-filled', !state.log.some(e => e.k === 'gravel') && /בחצץ .{0,40}לפי המצלמה/.test(txt()));
   }
