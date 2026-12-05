@@ -28,7 +28,7 @@
       camSet([...STAY, GP('gp_v', V0, V1)], 'negative'); await wait(2);
       const sc = screen();
       ok(tag + '1. the crate row shows the CAMERA\'s stay 10:30–11:53 (' + words(OUT - IN) + '), said as the camera\'s, not the journal\'s 6 min', sc.includes(clock(IN) + '–' + clock(OUT)) && sc.includes(words(OUT - IN)) && sc.includes('לפי המצלמה, לא נרשם ביומן'));
-      ok(tag + '2. the 11:53 visit is her latest gravel visit after it ended, as the camera\'s model identification, outcome not assumed', sc.includes('ניסיון אחרון: בחצץ ' + clock(V0) + '–' + clock(V1)) && sc.includes('לא נרשם מה יצא'));
+      ok(tag + '2. the 11:53 visit is her latest gravel visit after it ended, as the camera\'s model identification, outcome not assumed [' + camOuts(p).length + ' / ' + T0(((lastOuting(p) || {}).text || '').replace(/<[^>]+>/g, '')) + ']', sc.includes('ניסיון אחרון: בחצץ ' + clock(V0) + '–' + clock(V1)) && sc.includes('לא נרשם מה יצא'));
       ok(tag + '3. nothing written: no crate, gravel, pee or poop entry', state.log.length === n0 && !state.log.some(e => /^gp:|^cam/.test(e.id || '')));
       // an open visit the model names her, identity arriving mid-visit: start kept
       camSet([...STAY, GP('gp_o', T(2), now - 5000, { open: true, dog: null, identity_basis: null })], 'negative'); await wait(2);
@@ -42,7 +42,7 @@
         ok(tag + '5. ' + why + ': no camera outing', camOuts(p).length === 0 && !screen().includes('ניסיון אחרון: בחצץ')); }
       // her pee inside the visit: the existing gp: outing (journal) as before, and the camera's is not said twice
       seed([...J, { ...K0, k: 'pee', t: V0 + 33000, w: 'gravel', by: 'shai' }]); camSet([...STAY, GP('gp_v', V0, V1)], 'negative'); await wait(3);
-      ok(tag + '6. her own pee in the visit: her gp: outing as before, the camera outing steps aside', state.log.some(e => e.id === 'gp:gp_v') && camOuts(p).length === 0 && /ניסיון אחרון: פיפי/.test(screen()));
+      ok(tag + '6. her own pee in the visit: her gp: outing as before, the camera outing steps aside [' + state.log.map(e => e.id + ':' + e.k).join(',') + ' / ' + camOuts(p).length + ' / ' + T0(((lastOuting(p) || {}).text || '').replace(/<[^>]+>/g, '')) + ']', state.log.some(e => e.id === 'gp:gp_v') && camOuts(p).length === 0 && /ניסיון אחרון: פיפי/.test(screen()));
       // her journal stay is newer than the camera's: hers
       seed([...J, { ...K0, k: 'crate', t: T(10), end: T(5), by: 'shai' }]); camSet([...STAY], 'negative'); await wait(1);
       ok(tag + '7. a newer journal stay wins: no camera stay line', camStayLast(p) === null && !screen().includes('לפי המצלמה, לא נרשם ביומן'));
