@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run the regression suite on another Mac and reuse its full pass here (owner-approved 04.12).
 
-  tests/remote.py run    [--targeted case ...]   ship HEAD, run there, import a full pass
+  tests/remote.py run    [--urgent] [--targeted case ...]   ship HEAD, run there, import a full pass
+                                                (--urgent: a live production fix; skips only the research-priority rule)
                                                 (a full run waits while research runs there; targeted = 1 worker then)
   tests/remote.py import                         verify the remote pass for HEAD and record it here
   tests/remote.py status                         what is on record for HEAD, here and there
@@ -158,6 +159,10 @@ def gate(c):
         sys.path.insert(0, jr)
         try:
             import jonmac_run
+            # owner 05.12 ~19:10: queued research (waiting < 15 min) goes before a non-urgent regression; --urgent skips only this rule
+            if not c.get('urgent') and hasattr(jonmac_run, 'research_waiting'):
+                n, age = jonmac_run.research_waiting()
+                if n: return f'research priority: {n} queued research job(s) waiting ({int(age)} s)'
             st, why = jonmac_run.preflight(cls='light', threads=2)
             return None if st == 'ok' else f'scheduler: {st} ({why})'
         except Exception as e: return f'scheduler error: {type(e).__name__}'
@@ -191,5 +196,7 @@ if __name__ == '__main__':
     a = sys.argv[1:]
     if not a or a[0] not in ('run', 'import', 'status'): print(__doc__); sys.exit(2)
     c = conf()
-    if a[0] == 'run': sys.exit(do_run(c, a[2:] if len(a) > 1 and a[1] == '--targeted' else []))
+    if a[0] == 'run':
+        if '--urgent' in a: a = [x for x in a if x != '--urgent']; c = {**c, 'urgent': True}   # a live production fix: skips only the research-priority rule
+        sys.exit(do_run(c, a[2:] if len(a) > 1 and a[1] == '--targeted' else []))
     sys.exit(do_import(c) if a[0] == 'import' else do_status(c))
