@@ -31,7 +31,7 @@
     ok('…camCrateNow is not switched off by the running sleep', !!camCrateNow(p) && camCrateNow(p).since === ENTRY);
     if(!isNight()){
       const t = crateText();
-      ok('…the crate row says "probably in the crate" at the camera\'s detected entry, not confirmed: ' + t.replace(/\s+/g, ' ').slice(0, 160), /כנראה בכלוב/.test(t) && t.includes(clock(ENTRY)) && /לא אושר/.test(t));
+      ok('…the crate row says "probably in the crate" at the camera\'s detected entry, not confirmed: ' + t.replace(/\s+/g, ' ').slice(0, 160), /בכלוב/.test(t) && !/כנראה בכלוב|אולי בכלוב/.test(t) && t.includes(clock(ENTRY)) && /לא נרשם/.test(t));
       ok('…and no longer "exited 7 hours ago" as the answer (the list\'s last exit only as a note)', !/^\s*כלוב\s*יצאה/.test(t) && (!$q('.h-row[data-row=crate]') || !/יצאה לפני/.test(($q('.h-row[data-row=crate] .h-v') || {}).textContent || '')));
     }
     ok('…nothing written', JSON.stringify(state.log) === n0);
@@ -54,7 +54,7 @@
     // an open, certain interval since 90 min ago (no live entry event): probably in the crate since ~then
     camSet([CP(now - 90*MIN, now - 3*MIN, { open: true })], 'positive'); await wait(2);
     { const h = camCrateNow(p); ok('an open certain crate interval: "probably in the crate since about" its start ' + JSON.stringify(h), !!h && h.since === now - 90*MIN && h.grid === true); }
-    if(!isNight()) ok('…the crate row says "since about", not an exact entry', /כנראה בכלוב/.test(crateText()) && /בערך/.test(crateText()));
+    if(!isNight()) ok('…the crate row says "since about", not an exact entry', /בכלוב/.test(crateText()) && /בערך/.test(crateText()));
     camSet([CP(now - 90*MIN, now - 3*MIN, { open: true, conf: 'medium', uncertain: true })], 'positive'); await wait(2);
     ok('…an uncertain interval is not taken as where she is now', !camCrateNow(p));
     camSet([CP(now - 90*MIN, now - 40*MIN, { open: true })], 'positive'); await wait(2);

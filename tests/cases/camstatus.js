@@ -22,7 +22,7 @@
   // NO render() here: the listener itself must re-derive
   const cs = currentState('kishmish');
   ok(`status arrival alone updates the state: ${cs.state}/${cs.basis}`, cs.state === 'in_crate' && cs.basis === 'camera-unconfirmed');
-  ok('the rendered screen follows without a manual render (probably in the crate)', /כנראה בכלוב/.test(shown()));
+  ok('the rendered screen follows without a manual render (a fresh CAM1 positive: "בכלוב", observed — owner 05.12)', /בכלוב/.test(shown()) && !/כנראה בכלוב|אולי בכלוב/.test(shown()));
   ok('routine: the pen is not recommended while the camera has her in the crate', !/אפשר להשאיר אותה בגדר/.test(shown()) && !inPen('kishmish'));
   ok('no awake timer from the list while the camera has her in the crate', awakeFrom('kishmish') === 0);
   ok('occupancy is not sleep and not a closed door', cs.state !== 'asleep' && !(V.kishmish.sleep || {}).start && !(cs.door));

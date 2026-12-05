@@ -22,7 +22,7 @@
       camSet([E('x1', 'crate_exit', now - 4*MIN), E('e1', 'crate_entry', now - 30000)], fresh ? 'positive' : 'uncertain', 30000);   // not fresh = only an uncertain (IR) reading: no evidence either way
       const cs = currentState(p);
       ok(tag + 'the resolver: in the crate by the camera, awake unknown', cs.state === 'in_crate' && cs.occ === 'in' && cs.awake == null);
-      ok(tag + '(a) the crate row / card says the camera has her in the crate (' + crateTxt().slice(0, 90) + ')', crateTxt().includes('כנראה בכלוב') && !/יצאה לפני 6/.test(crateTxt()));
+      ok(tag + '(a) the crate row / card says the camera has her in the crate (' + crateTxt().slice(0, 90) + ')', (fresh ? /בכלוב/.test(crateTxt()) && !/כנראה בכלוב|אולי בכלוב/.test(crateTxt()) : crateTxt().includes('כנראה בכלוב')) && !/יצאה לפני 6/.test(crateTxt()));
       { const nowEl = document.querySelector('.grp.now, .h-row.now'), hint = !!document.querySelector('.mealcrate');
         ok(tag + '(b) no potty push: no "עכשיו בשגרה" tag, no "try the gravel before the crate" (' + routineTap(p).join() + '|' + (nowEl ? nowEl.id || nowEl.className : '') + '|' + hint + ')', routineTap(p).length === 0 && !nowEl && !hint); }
       ok(tag + '(c) the sleep card has no awake timer (' + sleepTxt().slice(0, 90) + ')', !/ערה כבר/.test(sleepTxt()) && sleepTxt().includes('לא ידוע אם ערה או ישנה'));
