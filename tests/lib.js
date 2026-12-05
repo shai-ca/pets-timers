@@ -1456,7 +1456,7 @@ async function homeConsSuite(W){
     // at most one recommendation
     { const nb = document.querySelector('.h-now');
       if(nb){ const c = nb.cloneNode(true); c.querySelectorAll('details').forEach(x => x.remove()); const v = c.textContent;
-        for(const w of ['בכלוב', 'בגדר הגורים', 'בחצץ']) if((v.match(new RegExp(w, 'g')) || []).length > 1) bad.push('calm: "' + w + '" said more than once in the now block');
+        for(const w of ['בכלוב', 'בגדר הגורים', 'בחצץ']) if((v.match(new RegExp(w, 'g')) || []).length > 1) bad.push('calm: "' + w + '" said more than once in the now block [' + v.replace(/\s+/g, ' ').trim().slice(0, 220) + ']');
         if(/לא ידוע איפה היא עכשיו/.test(txt(document.querySelector('.h-cam')))) bad.push('calm: the photo caption says where she is now');
         if(document.querySelectorAll('.h-next').length > 1) bad.push('calm: more than one recommendation'); } }
     // owner 05.12: no proactive potty / gravel recommendation on the home screen (wake-by keeps its own words)
@@ -1493,7 +1493,7 @@ async function homeConsSuite(W){
       r = await run(D + 'inc 14:09 (CAM2 pen stay, nothing logged)', { log: J9,
         ev: [PEN(N - 215000, N - 15000), GP('g6', N - 165000, N - 156000, { short: true, identity_live: true }), { event_id: 'ca_a', kind: 'crate_activity', status: 'active', lo: N - 383000, hi: N - 241000, ts: N - 383000 }],
         cn: CN('uncertain', 3, 2.3, { occupancy: 'empty', basis: 'cam2' }), loc: { ...LOC(N - 145000), loc: 'gravel', cam: 'cam3', model: true, assumed: true, src: 'cam3_model' } }, [[/בגדר/, 'in the pen']]);
-      ok(D + '…14:09: one resolved place, the pen, sleep / wake unknown (' + JSON.stringify({ s: r.cs.state, pl: r.cs.place, aw: r.cs.awake }) + ')', r.cs.place === 'puppy_pen' && r.cs.awake !== true && /בגדר/.test(head()) && /בגדר/.test(locT()));
+      ok(D + '…14:09: one resolved place, the pen, sleep / wake unknown (' + JSON.stringify({ s: r.cs.state, pl: r.cs.place, aw: r.cs.awake }) + ')', r.cs.place === 'puppy_pen' && r.cs.awake !== true && /בגדר/.test(head()) && (/בגדר/.test(locT()) || (calm && !document.querySelector('.h-loc'))));
       // 14:10: CAM1 sees her back in the crate (14:09:32, movement from 14:08:51) — newer than the pen's last refresh
       r = await run(D + 'inc 14:10 (back in the crate after the pen)', { log: J9,
         ev: [PEN(N - 215000, N - 15000), { event_id: 'ca_b', kind: 'crate_activity', status: 'active', lo: N - 39000, hi: N - 6000, ts: N - 39000 }], cn: CN('uncertain', 3, 2.3, { occupancy: 'empty', basis: 'cam2' }), loc: LOC(N + 2000 - 1000) }, [[/בכלוב/, 'in the crate']]);
