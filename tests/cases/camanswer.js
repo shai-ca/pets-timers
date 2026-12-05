@@ -98,12 +98,12 @@
     ok('sleep suggestion confirmed: a sleep entry', !!byId('cam:sug:sug_z'));
     camjSetAnswer('sug:sug_z', 'unsure'); await wait(3);
     ok('…changed to "לא בטוחה": the sleep entry removed, back to nothing (no estimate either)', !byId('cam:sug:sug_z') && dec('sug:sug_z') === 'unsure' && !V.kishmish.spans.some(x => x.cam === 'sug:sug_z'));
+    camjSetAnswer('sug:sug_z', 'ok'); await wait(3);
+    ok('…and confirmed again: one sleep entry', state.log.filter(e => e.id === 'cam:sug:sug_z').length === 1);
     await fresh(() => [{ ...K0, k:'pee', t: T - 3*HOUR }, { ...K0, k:'water', t: T - 25*MIN }]);
     await sugs({ schema: 'cam-suggestions/1', enabled: true, suggestions: [{ id: 'sug_g', kind: 'eating_suggestion', ts: T - 30*MIN, lo: T - 31*MIN, hi: T - 29*MIN, ir: false, status: 'active' }], published_at: Date.now() });
     $q('.camjf [data-camf=drink]') ? $q('.camjf [data-camf=drink]').click() : camjSetAnswer('sug:sug_g', 'drink'); await wait(3);
     ok('"שתתה, לא אכלה" with her own water entry 5 min later: deduplicated — no second water entry, decision drinking', state.log.filter(e => e.k === 'water').length === 1 && !byId('cam:sug:sug_g') && dec('sug:sug_g') === 'drinking');
-    camjSetAnswer('sug:sug_z', 'ok'); await wait(3);
-    ok('…and confirmed again: one sleep entry', state.log.filter(e => e.id === 'cam:sug:sug_z').length === 1);
     ok('only camera/feedback is written outside the journal', merged.every(([n]) => n === 'feedback'));
     fb = null; CAMJ.ready = CAMJ.sready = false; CAMJ.ev = []; CAMJ.ev0 = []; CAMJ.sev = []; setState(state);
     done();
