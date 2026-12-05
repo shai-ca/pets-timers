@@ -5677,7 +5677,7 @@ function camjDo(a, who){   // inside a commit's mutate
     // owner 05.12: the end came from her list (no camera exit at or before it) — the exit itself was not seen: "at the latest";
     // `unc` keeps the stay out of the timing learners, as an uncertain camera time always is
     const oj = a.until == null && e.end != null && !!o && (!xo || o.t < xo.ts);
-    e.id = id; e.cam = { cid: id, in: x.event_id, it: x.ts, ilo: x.lo, ihi: x.hi, src: 'live_model', ...ok, ...(oj ? { oj: 1, unc: 1 } : {}) }; state.log.push(e);
+    e.id = id; e.cam = { cid: id, in: x.event_id, it: x.ts, ilo: x.lo, ihi: x.hi, src: 'live_model', ...ok, cat: (camjDec(x.event_id) || {}).at || Date.now(), ...(oj ? { oj: 1, unc: 1 } : {}) }; state.log.push(e);   // provenance (owner 05.12): cat = when it was confirmed, it = when it was observed
   } else if(a.do === 'feed'){   // §12c: a caregiver approved a food / water detection — a normal entry at the camera's time
     const x = a.ev, k = CAMJ_FEED[x.kind], id = 'cam:' + x.event_id; if(!k || find(id)) return;
     // exactly what logging it by hand at that time does (water: awake and out) — except her reviewed footage of the PAST
