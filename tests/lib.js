@@ -1409,6 +1409,7 @@ async function homeConsSuite(W){
   const CN = (status, ago = 0.5, pubAgo = 0.3, o = {}) => ({ checked_at: now - pubAgo*MIN, published_at: now - pubAgo*MIN, crate_now: { status, capture_ts: now - ago*MIN, confidence: 0.99,
     occupancy: status === 'positive' ? 'occupied' : status === 'negative' ? 'empty' : 'unknown', basis: status === 'uncertain' ? 'unknown' : 'frames', ...o } });
   const parts = { ev: [], cn: null, loc: null };
+  const PEN = (lo, hi, o = {}) => ({ event_id: 'pp_' + lo, kind: 'pen_presence', status: 'active', source: 'live_model', ts: lo, lo, hi, open: true, dog: 'kishmish', basis: 'camera_access', conf: 0.9, still_from: null, ir: false, ...o });
   const apply = (k, v) => { parts[k] = v;
     if(k === 'ev'){ const d = camjValid({ schema: 'cam-events/1', events: v, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], published_at: Date.now() - 20000 });
       CAMJ.ev0 = d.ev; CAMJ.cov = d.cov; CAMJ.evAt = d.pub || 0; CAMJ.cam3 = d.cam3 || null; CAMJ.doors = d.doors; CAMJ.ready = true; CAM_MOVES = d.moves || []; CAM_PRES = d.pres || []; CAM_PEN = d.pen || []; CAM_CPRES = d.cpres || [];
@@ -1441,6 +1442,13 @@ async function homeConsSuite(W){
     if(/בחצץ כבר/.test(sc) && !(S.gravel && S.gravel.start) && !glOpen(p)) bad.push('a gravel clock with no running outing');
     if((S.gravel && S.gravel.start) && cs.state === 'in_crate' && !cs.listed) bad.push('a running outing and in the crate with no conflict said');
     if(/^.?בחצץ/.test(l) && inCrate && !(S.gravel && S.gravel.start)) bad.push('location gravel while in the crate');
+    // WHERE: a place the location line states as seen is the headline's place too — never a bare UNKNOWN beside it (owner 05.12 14:09:
+    // CAM2 had her in the pen, the headline said unknown), and never the opposite side of the crate door
+    const lp = (/^(?:כנראה )?(בכלוב|בגדר הגורים|בחצץ)(?! · נצפתה לאחרונה)/.exec(l) || [])[1];
+    if(lp && /^לא ידוע/.test(h)) bad.push('location says ' + lp + ' but the headline says unknown');
+    if(lp === 'בכלוב' && /מחוץ לכלוב|^בגדר|^בחצץ/.test(h)) bad.push('location in the crate, headline outside');
+    if(lp && lp !== 'בכלוב' && /^בכלוב|^כנראה בכלוב/.test(h)) bad.push('location ' + lp + ', headline in the crate');
+    if(cs.place && !h.includes(OBS_LOC[cs.place])) bad.push('resolved place ' + cs.place + ' not in the headline');
     for(const [re, why] of (want || [])) if(!re.test(sc)) bad.push('missing: ' + why);
     ok(tag + ' · ' + cs.state + '/' + (cs.src || cs.basis) + ' · "' + h.slice(0, 50) + '"' + (bad.length ? ' ✗ ' + bad.join(' | ') : ''), !bad.length);
     return { sc: sc.replace(/\d+:\d\d(:\d\d)?/g, 'T').replace(/\d+/g, '#'), cs };
@@ -1466,6 +1474,17 @@ async function homeConsSuite(W){
     ok(D + '…13:02: the stuck automatic outing is closed at the last sighting, no gravel clock' + JSON.stringify((({end, xs}) => ({end: end && clock(end), xs, want: clock(T(40))}))(state.log.find(e => e.id === 'gp:s1') || {})), (state.log.find(e => e.id === 'gp:s1') || {}).end === T(40) && !/בחצץ כבר/.test(r.sc));
     r = await run(D + 'inc 13:10 (automatic outing running, newer CAM1 crate sighting)', { log: [...J, { ...K0, id: 'gp:s2', k: 'gravel', t: T(12), cam: { src: 'gravel_presence', vis: 's2', it: T(12), ilo: T(12), ihi: T(11), ok: 'result' } }, { ...K0, k: 'pee', t: T(11.5), w: 'gravel', by: 'shai' }],
       ev: [GP('s2', T(12), T(11), { end: 'feed_gap' })], cn: CN('positive'), loc: LOC(T(3)) }, [[/בכלוב/, 'in the crate']]);
+    // inc 14:09 (owner's screen): CAM2 pen stay open 14:05:54–14:09:15, CAM3 had a short probable visit 14:06:45, the identity model's
+    // location said gravel 14:07:05, the crate reading uncertain / empty, nothing logged since 13:16 → in the pen, awake / asleep unknown
+    { const N = now, J9 = [...J, { ...K0, k: 'pee', t: N - 8*MIN - 15000, by: 'shai' }, { ...K0, k: 'food', t: N - 53*MIN, m: 'meal', by: 'shai' }];
+      r = await run(D + 'inc 14:09 (CAM2 pen stay, nothing logged)', { log: J9,
+        ev: [PEN(N - 215000, N - 15000), GP('g6', N - 165000, N - 156000, { short: true, identity_live: true }), { event_id: 'ca_a', kind: 'crate_activity', status: 'active', lo: N - 383000, hi: N - 241000, ts: N - 383000 }],
+        cn: CN('uncertain', 3, 2.3, { occupancy: 'empty', basis: 'cam2' }), loc: { ...LOC(N - 145000), loc: 'gravel', cam: 'cam3', model: true, assumed: true, src: 'cam3_model' } }, [[/בגדר/, 'in the pen']]);
+      ok(D + '…14:09: one resolved place, the pen, sleep / wake unknown (' + JSON.stringify({ s: r.cs.state, pl: r.cs.place, aw: r.cs.awake }) + ')', r.cs.place === 'puppy_pen' && r.cs.awake !== true && /בגדר/.test(head()) && /בגדר/.test(locT()));
+      // 14:10: CAM1 sees her back in the crate (14:09:32, movement from 14:08:51) — newer than the pen's last refresh
+      r = await run(D + 'inc 14:10 (back in the crate after the pen)', { log: J9,
+        ev: [PEN(N - 215000, N - 15000), { event_id: 'ca_b', kind: 'crate_activity', status: 'active', lo: N - 39000, hi: N - 6000, ts: N - 39000 }], cn: CN('uncertain', 3, 2.3, { occupancy: 'empty', basis: 'cam2' }), loc: LOC(N + 2000 - 1000) }, [[/בכלוב/, 'in the crate']]);
+    }
     // EVIDENCE KINDS
     await run(D + 'observed: crate reading positive, no sighting, start unknown (missing timestamp)', { log: J, cn: CN('positive') }, [[/בכלוב/, 'in the crate']]);
     await run(D + 'inferred: CAMERA holding her (uncertain + occupied + inferred)', { log: J, cn: CN('uncertain', 0.5, 0.3, { occupancy: 'occupied', basis: 'inferred' }) });
