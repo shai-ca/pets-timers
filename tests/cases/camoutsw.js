@@ -128,7 +128,7 @@
         { ...K0, id: 'gp:g3', k: 'gravel', t: G0, end: G1, xu: [G1, T(28)], xs: 'gap', xv: 'g3', cam: { src: 'gravel_presence', vis: 'g3', it: G0, ilo: G0, ihi: G1, ok: 'result' } },
         { ...K0, k: 'pee', t: PE, by: 'shai' }, { ...K0, k: 'water', t: T(23), by: 'shai' }, { ...K0, k: 'food', t: T(21), m: 'meal', by: 'shai' }]);
       camSet([GP('g3', G0, G1, { end: 'occluded' }), GP('g4', V0, V1, { end: 'occluded' })], 'positive');
-      CAMJ.fb = { 'gp:g3': { d: 'auto_timer', at: A, by: 'shai' }, 'gp:g4': { d: 'auto_timer', at: A, by: 'shai' } }; CAMJ_TEST_OK = true; setState(state); render(); await wait(3);
+      CAMJ.fb = { 'gp:g3': { d: 'auto_timer', at: A, by: 'shai' }, 'gp:g4': { d: 'auto_timer', at: A, by: 'shai' } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(3);
       const g4 = state.log.find(e => e.id === 'gp:g4'), pee = state.log.find(e => e.k === 'pee' && e.t === PE);
       ok(tag + 'the 13:00 visit is written as her outing and owns the 13:01 pee (' + JSON.stringify(g4 && { t: clock(g4.t), end: clock(g4.end), xs: g4.xs }) + ')', !!g4 && gravelOf(pee) && gravelOf(pee).id === 'gp:g4' && /פיפי/.test(lastOuting(p).text || ''));
       const cs = currentState(p), sc = screen(), nw = nowWhat(p);
@@ -137,11 +137,11 @@
       ok(tag + '…no awake clock carried in from before the stay, location is the crate', !/ערה כבר|ערה, מחוץ לכלוב/.test(sc) && !/מיקום לא ידוע/.test(sc) && /בכלוב/.test(sc));
       // her deletion stays final: a decision with no sibling of the same time is never re-written; nor one taken after the fix
       reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; CAMJ_TEST_OK = false; GP_DECFIX = Date.now() + HOUR; seed([...J, { ...K0, k: 'pee', t: PE, by: 'shai' }]); camSet([GP('g4', V0, V1, { end: 'occluded' })], 'positive');
-      CAMJ.fb = { 'gp:g4': { d: 'auto_timer', at: A, by: 'shai' } }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
+      CAMJ.fb = { 'gp:g4': { d: 'auto_timer', at: A, by: 'shai' } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
       ok(tag + '…a deleted automatic outing (no sibling decision) is not written again', !state.log.some(e => e.id === 'gp:g4'));
       reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; CAMJ_TEST_OK = false; GP_DECFIX = A - 1; seed([...J, { ...K0, id: 'gp:g3', k: 'gravel', t: G0, end: G1, xs: 'gap', cam: { src: 'gravel_presence', vis: 'g3' } }, { ...K0, k: 'pee', t: PE, by: 'shai' }]);
       camSet([GP('g3', G0, G1, { end: 'occluded' }), GP('g4', V0, V1, { end: 'occluded' })], 'positive');
-      CAMJ.fb = { 'gp:g3': { d: 'auto_timer', at: A }, 'gp:g4': { d: 'auto_timer', at: A } }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
+      CAMJ.fb = { 'gp:g3': { d: 'auto_timer', at: A }, 'gp:g4': { d: 'auto_timer', at: A } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
       ok(tag + '…decisions taken after the fix are final', !state.log.some(e => e.id === 'gp:g4'));
       window.__locRec = null;
     }
