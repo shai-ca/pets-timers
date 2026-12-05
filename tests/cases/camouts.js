@@ -11,10 +11,10 @@
     const E = (id, kind, ts, o = {}) => ({ event_id: id, kind, ts, lo: ts - 30000, hi: ts, source: 'live_model', confidence: 0.99, status: 'active', model_version: 't', ...o });
     const GP = (id, lo, hi, o = {}) => ({ event_id: id, kind: 'gravel_presence', status: 'active', lo, hi, ts: lo, open: false, view: 'aligned', roi: 'gravel', occupancy: 'confirmed', short: false, end: 'feed_gap', dog: 'kishmish', identity_basis: 'model_probable', ...o });
     const IN = T(102), OUT = T(19), V0 = OUT, V1 = OUT + 91000;   // 10:30 → 11:53 (83 min), visit 91 s, "now" ≈ 12:12
-    const camSet = (ev, cn) => {
+    const camSet = (ev, cn, dec) => {
       const v = camjValid({ schema: 'cam-events/1', events: ev, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], published_at: Date.now() - 20000 });
       CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || [];
-      CAMJ.fb = {}; CAMJ.fbLocal = {}; CAMJ.sev = []; CAMJ.sready = false; camjMerge();
+      CAMJ.fb = { ...(dec || {}) }; CAMJ.fbLocal = { ...(dec || {}) }; CAMJ.sev = []; CAMJ.sready = false; camjMerge();
       LREC.rec = window.__locRec || null;
       CAMS.status = cn ? { checked_at: Date.now() - 20000, published_at: Date.now() - 20000, crate_now: { status: cn, capture_ts: Date.now() - 30000, confidence: 0.95, occupancy: cn === 'positive' ? 'occupied' : 'empty', basis: 'frames' } } : null;
       setState(state); render(); };
@@ -120,15 +120,15 @@
     // commit as the 12:19 outing (then stretched over it) and never written. One resolved state: in the crate everywhere, no "to the
     // crate", no awake clock carried in from before the stay; the 13:00 visit becomes her outing with the pee.
     for(const calm of [true, false]){
-      reset('shai', p); CAMJ_TEST_OK = false; pet = p; view = 'now'; CALM_DETAIL = !calm; GP_DECFIX = Date.now() + HOUR;
+      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; GP_DECFIX = Date.now() + HOUR;
       const tag = '12. live 13:37 ' + (calm ? 'calm' : 'full') + (V2 ? ' v2' : ' v1') + ': ';
       const G0 = T(78), G1 = T(73), V0 = T(37), V1 = V0 + 30000, PE = V1 + 17000, A = PE + 1000;
       window.__locRec = { loc: 'crate', cam: 'cam1', t: T(21), assumed: false, model: false, echo: false, src: 'crate_state', idc: 0.95, lc: 0.9 };
       seed([...J, { ...K0, k: 'crate', t: T(190), end: T(105), by: 'shai' },
         { ...K0, id: 'gp:g3', k: 'gravel', t: G0, end: G1, xu: [G1, T(28)], xs: 'gap', xv: 'g3', cam: { src: 'gravel_presence', vis: 'g3', it: G0, ilo: G0, ihi: G1, ok: 'result' } },
         { ...K0, k: 'pee', t: PE, by: 'shai' }, { ...K0, k: 'water', t: T(23), by: 'shai' }, { ...K0, k: 'food', t: T(21), m: 'meal', by: 'shai' }]);
-      camSet([GP('g3', G0, G1, { end: 'occluded' }), GP('g4', V0, V1, { end: 'occluded' })], 'positive');
-      CAMJ.fb = { 'gp:g3': { d: 'auto_timer', at: A, by: 'shai' }, 'gp:g4': { d: 'auto_timer', at: A, by: 'shai' } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(3);
+      camSet([GP('g3', G0, G1, { end: 'occluded' }), GP('g4', V0, V1, { end: 'occluded' })], 'positive', { 'gp:g3': { d: 'auto_timer', at: A, by: 'shai' }, 'gp:g4': { d: 'auto_timer', at: A, by: 'shai' } });
+       await wait(3);
       const g4 = state.log.find(e => e.id === 'gp:g4'), pee = state.log.find(e => e.k === 'pee' && e.t === PE);
       ok(tag + 'the 13:00 visit is written as her outing and owns the 13:01 pee (' + JSON.stringify(g4 && { t: clock(g4.t), end: clock(g4.end), xs: g4.xs }) + ')', !!g4 && gravelOf(pee) && gravelOf(pee).id === 'gp:g4' && /פיפי/.test(lastOuting(p).text || ''));
       const cs = currentState(p), sc = screen(), nw = nowWhat(p);
@@ -136,12 +136,12 @@
       ok(tag + '…no "to the crate" recommendation (' + nw.t + ')', nw.t !== 'לכלוב' && !/לנוח, בכלוב או בגדר/.test(sc) && !/לכלוב לישון/.test(sc));
       ok(tag + '…no awake clock carried in from before the stay, location is the crate', !/ערה כבר|ערה, מחוץ לכלוב/.test(sc) && !/מיקום לא ידוע/.test(sc) && /בכלוב/.test(sc));
       // her deletion stays final: a decision with no sibling of the same time is never re-written; nor one taken after the fix
-      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; CAMJ_TEST_OK = false; GP_DECFIX = Date.now() + HOUR; seed([...J, { ...K0, k: 'pee', t: PE, by: 'shai' }]); camSet([GP('g5', V0, V1, { end: 'occluded' })], 'positive');
-      CAMJ.fb = { 'gp:g5': { d: 'auto_timer', at: A, by: 'shai' } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
+      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; GP_DECFIX = Date.now() + HOUR; seed([...J, { ...K0, k: 'pee', t: PE, by: 'shai' }]); camSet([GP('g5', V0, V1, { end: 'occluded' })], 'positive', { 'gp:g5': { d: 'auto_timer', at: A, by: 'shai' } });
+       await wait(2);
       ok(tag + '…a deleted automatic outing (no sibling decision) is not written again', !state.log.some(e => e.id === 'gp:g5'));
-      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; CAMJ_TEST_OK = false; GP_DECFIX = A - 1; seed([...J, { ...K0, id: 'gp:g7', k: 'gravel', t: G0, end: G1, xs: 'gap', cam: { src: 'gravel_presence', vis: 'g7' } }, { ...K0, k: 'pee', t: PE, by: 'shai' }]);
-      camSet([GP('g7', G0, G1, { end: 'occluded' }), GP('g6', V0, V1, { end: 'occluded' })], 'positive');
-      CAMJ.fb = { 'gp:g7': { d: 'auto_timer', at: A }, 'gp:g6': { d: 'auto_timer', at: A } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
+      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; GP_DECFIX = A - 1; seed([...J, { ...K0, id: 'gp:g7', k: 'gravel', t: G0, end: G1, xs: 'gap', cam: { src: 'gravel_presence', vis: 'g7' } }, { ...K0, k: 'pee', t: PE, by: 'shai' }]);
+      camSet([GP('g7', G0, G1, { end: 'occluded' }), GP('g6', V0, V1, { end: 'occluded' })], 'positive', { 'gp:g7': { d: 'auto_timer', at: A }, 'gp:g6': { d: 'auto_timer', at: A } });
+       await wait(2);
       ok(tag + '…decisions taken after the fix are final', !state.log.some(e => e.id === 'gp:g6'));
       window.__locRec = null;
     }
