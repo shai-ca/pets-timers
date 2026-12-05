@@ -94,6 +94,20 @@
       ok(`CAM1 ${lab}: asked once, tagged "בכלוב · CAM1", no score or model claim`, !!c && c.textContent.includes('בכלוב · CAM1') && !/\d+%|ביטחון|המודל חושב/.test(c.textContent) && noStats());
       c.querySelector('[data-camf=no]').click(); await wait(2);
       ok(`…"לא" = a negative label, nothing written`, camjDec('sug:c1' + lab.length) && camjDec('sug:c1' + lab.length).d === 'rejected' && !state.log.some(e => e.k === 'food')); }
+    // CAMERA 05.12: A1 calls carry evidence.model_kinds — drinking only is a drink claim (off: drinkSuggest), never "אכלה?";
+    // eating + drinking stays the food question, and her food entry in the window answers it
+    { const A1 = (id, ts, kinds) => EP(id, ts, 'eat_c1_' + id, { evidence: { camera: 'cam1', model_status: 'called', model_kinds: kinds, call_source: 'A1', a1_sha: 'x', z0_score: 0.98 } });
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
+      await sugs(DOCS([A1('dk', T - 12*MIN, ['drinking'])]));
+      ok('A1 drinking-only card: not asked as eating, no drink question (drinkSuggest off)', !$q('.camjf') && !CAMJ.ev.some(e => e.event_id === 'sug:dk'));
+      await sugs(DOCS([A1('de', T - 12*MIN, ['drinking', 'eating'])]));
+      ok('A1 eating + drinking card: the food question, tagged CAM1', !!$q('.camjf[data-feed=food]') && $q('.camjf[data-feed=food]').textContent.includes('בכלוב · CAM1'));
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 10*MIN }]);
+      await sugs(DOCS([A1('df', T - 12*MIN, ['drinking', 'eating'])]));
+      ok('…her food entry 2 min after it answers it (no question)', !$q('.camjf'));
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 24*MIN }]);
+      await sugs(DOCS([A1('dg', T - 12*MIN, ['drinking', 'eating'])]));
+      ok('…a food entry 12 min before it does not (asked)', !!$q('.camjf[data-feed=food]')); }
     ok('the only camera write path is camera/feedback', merged.every(([n]) => n === 'feedback'));
     done();
   } catch(e){ crashed(e); }

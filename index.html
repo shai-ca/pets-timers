@@ -5760,7 +5760,10 @@ function camjSugValid(d){
     if(!rvw && g.kind === 'drinking_suggestion') continue;   // automatic drinking suggestions stay off (drinkSuggest); only her reviewed + answered ones pass
     const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, evd: cqLink(g.evidence), cqid: g.id, ecam: g.evidence && typeof g.evidence === 'object' && /^cam[123]$/.test(g.evidence.camera) ? g.evidence.camera : null, ep: typeof g.episode_id === 'string' && /^[\w:.\-]{1,90}$/.test(g.episode_id) ? 'sug:' + g.episode_id : null, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
       image_id: g.image_id, image_ts: g.image_ts, ir: false, uncertain: g.uncertain === true, lo: g.lo, hi: g.hi, ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}), ...(rvw ? { rvw: true, ...(g.interval_basis === 'outer_bound' ? { ob: 1 } : {}) } : {}) };
-    if(g.kind === 'eating_suggestion') out.push({ ...base, event_id: id, kind: 'food_seen', ts: g.ts });
+    // CAMERA 05.12 (A1 calls on CAM1): `evidence.model_kinds` names what the model called; an item whose kinds are drinking
+    // only is a DRINK claim, never "אכלה?" (it is a water question, which `drinkSuggest` keeps off) — eating, or eating + drinking, stays food
+    const mk = !rvw && g.evidence && Array.isArray(g.evidence.model_kinds) ? g.evidence.model_kinds : null, drinkOnly = !!mk && mk.includes('drinking') && !mk.includes('eating');
+    if(g.kind === 'eating_suggestion') out.push({ ...base, event_id: id, kind: drinkOnly ? 'water_seen' : 'food_seen', ts: g.ts });
     else if(g.kind === 'drinking_suggestion') out.push({ ...base, event_id: id, kind: 'water_seen', ts: g.ts });   // §18b: reviewed only (above)
     else if(g.kind === 'sleep_suggestion'){
       out.push({ ...base, event_id: id, kind: 'sleep_onset', ts: g.ts, ...(num(g.end) ? { pair_id: id + ':w' } : {}) });
