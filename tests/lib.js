@@ -1523,9 +1523,9 @@ async function homeConsSuite(W){
     // TRANSITIONS (no camera — out of coverage): crate → gravel → play → crate → sleep → wake, through the real buttons' code paths
     reset('shai', p); HOME_POTTY_ADVICE = false; pet = p; view = 'now'; clear(); seed([...J, { ...K0, k: 'crate', t: T(40), by: 'shai' }]); await wait(1);
     inv(D + 'chain · crate', [[/בכלוב/, 'in the crate']]);
-    tapDur(p, 'gravel'); await wait(1); inv(D + 'chain · gravel'); ok(D + '…gravel ended the crate stay', !(V[p].crate || {}).start && !!(V[p].gravel || {}).start);
-    tapDur(p, 'playt'); await wait(1); inv(D + 'chain · play (outside camera coverage)'); ok(D + '…play ended the outing', !(V[p].gravel || {}).start && !!playRunning(p));
-    tapDur(p, 'crate'); await wait(1); inv(D + 'chain · crate again', [[/בכלוב/, 'in the crate']]); ok(D + '…the crate entry ended play ' + JSON.stringify({ play: playRunning(p) && clock(playRunning(p)), crate: (V[p].crate || {}).start && clock(V[p].crate.start), sheet: !!document.querySelector('.sheet.on, #sheet:not([hidden])') }), !playRunning(p));
+    tapDur(p, 'gravel', T(8)); await wait(1); inv(D + 'chain · gravel'); ok(D + '…gravel ended the crate stay', !(V[p].crate || {}).start && !!(V[p].gravel || {}).start);
+    tapDur(p, 'playt', T(6)); await wait(1); inv(D + 'chain · play (outside camera coverage)'); ok(D + '…play ended the outing', !(V[p].gravel || {}).start && !!playRunning(p));
+    tapDur(p, 'crate', T(4)); await wait(1); inv(D + 'chain · crate again', [[/בכלוב/, 'in the crate']]); ok(D + '…the crate entry ended play ' + JSON.stringify({ play: playRunning(p) && clock(playRunning(p)), crate: (V[p].crate || {}).start && clock(V[p].crate.start), sheet: !!document.querySelector('.sheet.on, #sheet:not([hidden])') }), !playRunning(p));
     tapDur(p, 'sleep'); await wait(1); inv(D + 'chain · sleep', [[/ישנה/, 'asleep']]);
     tapDur(p, 'sleep'); await wait(1); inv(D + 'chain · wake'); ok(D + '…awake again', currentState(p).state !== 'asleep');
     // NO PROACTIVE POTTY / GRAVEL ADVICE (owner 05.12): the situations that used to push it — after a meal, after a long nap,

@@ -54,7 +54,7 @@
     await fresh(); put();
     await sugs(SDOC([SUG('sug_b', T - 5*MIN, { episode_id: 'eat_3' })]));
     const sc = document.body.textContent;
-    ok('a suggestion with no clip: no play button, "אין סרטון לאימות" said once', !document.querySelector('[data-clip]') && (sc.match(/אין סרטון לאימות/g) || []).length === 1 && clipGets() === 0);
+    ok('a suggestion with no clip: no play button, "אין סרטון לאימות" said once (' + JSON.stringify({ n: (sc.match(/אין סרטון לאימות/g) || []).length, clip: [...document.querySelectorAll('[data-clip]')].map(b => b.dataset.clip), q: /אכלה ב/.test(sc) }) + ')', !document.querySelector('[data-clip]') && (sc.match(/אין סרטון לאימות/g) || []).length === 1 && clipGets() === 0);
     done();
   } catch(e){ crashed(e); }
 })();
