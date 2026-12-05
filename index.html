@@ -7536,13 +7536,16 @@ const LREC = { rec: null, unsub: null, denied: false, retryAt: 0 }, LOC_DOC = 'l
 const LOC_KEYS = ['schema', 'dog', 'loc', 'cam', 'src', 'observed_at', 'identity_basis', 'identity_confidence', 'location_confidence', 'published_at'];
 function locValid(d, now = Date.now()){
   if(!d || typeof d !== 'object') return null;
-  const k = Object.keys(d); if(k.length !== LOC_KEYS.length || !LOC_KEYS.every(x => k.includes(x))) return null;
+  // owner 05.12 (rules diff approved separately): ONE optional key, unchanged_through = CAMERA's latest CAM1 check with the stay
+  // still open (no exit detected). It is NOT a sighting: observed_at stays the last positive frame, t never moves; a bad value is ignored
+  const k = Object.keys(d).filter(x => x !== 'unchanged_through'); if(k.length !== LOC_KEYS.length || !LOC_KEYS.every(x => k.includes(x))) return null;
   if(d.schema !== 'dog-location/1' || d.dog !== LOC_P || !Object.prototype.hasOwnProperty.call(OBS_CAM, d.cam) || OBS_CAM[d.cam] !== d.loc) return null;
   if(!(d.cam === 'cam3' ? ['journal_match', 'model_probable'].includes(d.identity_basis) : d.identity_basis === 'camera_access')) return null;   // 02.12: CAM 3 by the frozen identity model = PROBABLE
   const c01 = v => typeof v === 'number' && v >= 0 && v <= 1;
   if(!Number.isInteger(d.observed_at) || d.observed_at > now + 5*60000 || !Number.isInteger(d.published_at) || !c01(d.identity_confidence) || !c01(d.location_confidence)
     || typeof d.src !== 'string' || d.src.length > 40) return null;
-  return { loc: d.loc, cam: d.cam, t: d.observed_at, assumed: d.identity_basis !== 'camera_access', model: d.identity_basis === 'model_probable', echo: d.identity_basis === 'journal_match', src: d.src, idc: d.identity_confidence, lc: d.location_confidence };
+  const ut = d.unchanged_through, utOk = Number.isInteger(ut) && d.cam === 'cam1' && d.loc === 'crate' && ut >= d.observed_at && ut <= now + 60000;
+  return { ...(utOk ? { ut } : {}), loc: d.loc, cam: d.cam, t: d.observed_at, assumed: d.identity_basis !== 'camera_access', model: d.identity_basis === 'model_probable', echo: d.identity_basis === 'journal_match', src: d.src, idc: d.identity_confidence, lc: d.location_confidence };
 }
 function locStop(){ if(LREC.unsub){ try { LREC.unsub(); } catch(e){} LREC.unsub = null; } }
 function locLoad(){   // after every render: one listener while the page is visible
@@ -7761,6 +7764,12 @@ function dogLocCam(p, now, L, rec){
 }
 // LOGIC 35 (owner 02.12, adjustment 3): the main line is the resolved place + its basis + the time only; what CAM3 saw without
 // knowing which dog, the journal as history under a newer camera sighting, and "the list says crate" go into a fold right under it
+// owner 05.12: CAMERA still watching CAM1 with no exit detected (loc_kishmish.unchanged_through) — said as watching, never as
+// a sighting and never "in the crate now (seen)"; only while that check is itself fresh (OBS_FRESH_MS), else the plain line
+function locWatch(p, seen, now = Date.now()){
+  const lr = typeof locRec === 'function' ? locRec(p, now) : null, ut = lr && lr.cam === 'cam1' && lr.loc === 'crate' && lr.t === seen ? lr.ut : null;
+  return ut && ut > seen && ut <= now + 60000 && now - ut <= OBS_FRESH_MS ? ` · המצלמה ממשיכה לצפות, לא נראתה יציאה עד <bdi dir="ltr">${clock(ut)}</bdi>` : ', לא נראתה יוצאת מאז';
+}
 function dogLocParts(p, now = Date.now()){
   const g = gravelSeen(p, now), t = dogLocBase(p, now), r = dogLoc(p, now);
   const open = V && V[p] && V[p].crate && V[p].crate.start, lst = r.status === 'seen' && r.basis !== 'journal' && r.loc !== 'crate' && open && r.t > open ? 'ברשימה רשום כלוב' : '';
@@ -7768,7 +7777,7 @@ function dogLocParts(p, now = Date.now()){
   // owner 05.12 (her 01:50 screen: "כנראה בכלוב" over "מיקום לא ידוע"): the last direct sighting is old, but it was the crate and
   // the resolved state still has her there (no exit since) — say THAT: the sighting's time and "no exit seen since", never "unknown"
   if(r.status === 'stale' && r.last === 'crate' && p === CAMJ_P && crateHere(p) && !(g && g.from > r.t))
-    return { main: `<b>בכלוב</b> · נצפתה לאחרונה ב־<bdi dir="ltr">${clock(r.t)}</bdi>, לא נראתה יוצאת מאז`, det: [g ? cam3Clause(p, now, g) : gravelWasText(p, now).replace(/^ · /, ''), note] };
+    return { main: `<b>בכלוב</b> · נצפתה לאחרונה ב־<bdi dir="ltr">${clock(r.t)}</bdi>${locWatch(p, r.t, now)}`, det: [g ? cam3Clause(p, now, g) : gravelWasText(p, now).replace(/^ · /, ''), note] };
   if(g){ const who = gravelWho(p, g);
     // the model names her and nothing newer of hers says otherwise: Logic 33's probable location stands
     if(who && who.model && !(r.basis === 'journal' && r.t > g.from)) return { main: `כנראה <b>בחצץ</b>`, det: [cam3Clause(p, now, g), note] };
