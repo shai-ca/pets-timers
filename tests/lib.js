@@ -383,7 +383,7 @@ async function obskSuite(tag, FX){
   ok(D + 'the document is gone: no observation picture', !imgs().includes(src2) && OBSK.doc === null);
   // stale / night / CAM 3
   await send(at(c1, now - 45*MIN));
-  ok(D + 'stale (45 min): said as old ("מלפני"), its place and time kept; "where she is now" is the headline\'s, not the caption\'s (owner 05.12 calm)', imgs().includes(src1) && txt().includes('מלפני') && txt().includes(clock(now - 45*MIN)) && !$q('.cam-cap, .cam-t') ? true : imgs().includes(src1) && txt().includes('מלפני') && txt().includes(clock(now - 45*MIN)));
+  ok(D + 'stale (45 min): said as old ("מלפני"), its place and time kept; "where she is now" is the headline\'s, not the caption\'s (owner 05.12 calm)', imgs().includes(src1) && txt().includes('מלפני') && txt().includes(clock(now - 45*MIN)) && !txt().includes('לא ידוע איפה היא עכשיו'));
   const ir = byLabel('cam1_crate_ir_night'); await send(at(ir, now - 3*MIN));
   ok(D + 'IR: a night picture', imgs().includes('data:image/jpeg;base64,' + ir.image) && txt().includes('תמונת לילה'));
   const g3 = byLabel('cam3_direct_validated_FUTURE'); await send(at(g3, now - MIN));
@@ -1452,6 +1452,13 @@ async function homeConsSuite(W){
     if(lp === 'בכלוב' && /מחוץ לכלוב|^בגדר|^בחצץ/.test(h)) bad.push('location in the crate, headline outside');
     if(lp && lp !== 'בכלוב' && /^בכלוב|^כנראה בכלוב/.test(h)) bad.push('location ' + lp + ', headline in the crate');
     if(cs.place && !h.includes(OBS_LOC[cs.place])) bad.push('resolved place ' + cs.place + ' not in the headline');
+    // owner 05.12 (calm): the place said ONCE in the "now" block (details folded), the photo caption never says where she is now,
+    // at most one recommendation
+    { const nb = document.querySelector('.h-now');
+      if(nb){ const c = nb.cloneNode(true); c.querySelectorAll('details').forEach(x => x.remove()); const v = c.textContent;
+        for(const w of ['בכלוב', 'בגדר הגורים', 'בחצץ']) if((v.match(new RegExp(w, 'g')) || []).length > 1) bad.push('calm: "' + w + '" said more than once in the now block');
+        if(/לא ידוע איפה היא עכשיו/.test(txt(document.querySelector('.h-cam')))) bad.push('calm: the photo caption says where she is now');
+        if(document.querySelectorAll('.h-next').length > 1) bad.push('calm: more than one recommendation'); } }
     // owner 05.12: no proactive potty / gravel recommendation on the home screen (wake-by keeps its own words)
     { const wb = (S.sleep || {}).start ? wakeBy(p) : null, PR = wb && wb.past ? /זמן להוציא לצרכים|ניסיון חוזר: לחצץ|ישר לחצץ|זה זמן טוב ל|זמן החופש נגמר|כדאי לנסות חצץ|קודם לחצץ/ : /לצאת לחצץ|זמן להוציא לצרכים|ניסיון חוזר: לחצץ|ישר לחצץ|זה זמן טוב ל|זמן החופש נגמר|כדאי לנסות חצץ|קודם לחצץ|להוציא אותה לחצץ|להוציא לחצץ/;
       const m = PR.exec(sc); if(m) bad.push('proactive potty advice on the home screen: "' + m[0] + '"'); }
