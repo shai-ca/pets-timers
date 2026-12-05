@@ -75,7 +75,8 @@
     CAMS.cnD = null; CAMS.status = { checked_at: Date.now() - 20000, published_at: Date.now() - 20000, crate_now: { status: 'positive', capture_ts: Date.now() - 30000, confidence: 0.9998 } }; setState(state); render(); await wait(2);
     { const cs = currentState('kishmish'), tx = document.body.textContent.replace(/\s+/g, ' ');
       ok('10:47 replica: in the crate, observed (fresh), from the camera entry ' + JSON.stringify({ st: cs.state, f: cs.fresh }), cs.state === 'in_crate' && cs.fresh && cs.since === T - 10*MIN);
-      ok('…the screen says "בכלוב" and never "כנראה / אולי בכלוב"', /בכלוב/.test(tx) && !/כנראה בכלוב|אולי בכלוב/.test(tx)); }
+      const hh = tx.match(/.{0,80}(?:כנראה בכלוב|אולי בכלוב).{0,60}/);
+      ok('…the screen says "בכלוב" and never "כנראה / אולי בכלוב"' + (hh ? ' >>' + hh[0] + '<<' : ''), /בכלוב/.test(tx) && !hh); }
     CAMS.status = null;
     done();
   } catch(e){ crashed(e); }
