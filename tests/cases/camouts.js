@@ -151,6 +151,7 @@
     // outing, her start and id untouched; a manual end of hers is never moved.
     for(const calm of [true, false]){
       reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm;
+      CAM_PRES = []; CAM_PEN = [];
       const tag = '13. live 14:35 ' + (calm ? 'calm' : 'full') + (V2 ? ' v2' : ' v1') + ': ';
       const S0 = now - 364000, V0 = now - 385000, E0 = now - 240000, VH = now - 178000, P0 = now - 146000, X1 = now - 119000;
       const PEN = (id, lo, hi, open) => ({ event_id: id, kind: 'pen_presence', status: 'active', source: 'live_model', ts: lo, lo, hi, open, dog: 'kishmish', basis: 'camera_access', conf: 0.9, still_from: null, ir: false });
@@ -165,7 +166,7 @@
       ok(tag + '…not reopened, no new or duplicate outing, her own outing untouched', state.log.length === n0 && state.log.filter(e => e.k === 'gravel').length === 2 && !state.log.some(e => e.k === 'gravel' && e.end == null) && mine.end === T(58) && !mine.xu);
       ok(tag + '…the screen says she left between 14:32 and 14:33, never a running gravel clock', !/בחצץ כבר/.test(screen()));
       // a visit still open: the end waits (never reopened by this rule)
-      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm;
+      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; CAM_PRES = []; CAM_PEN = [];
       seed([...J, { ...K0, id: 'g1428', k: 'gravel', t: S0, end: E0, xu: [E0, X1], xs: 'cam2', by: 'shai' }]);
       camSet([GP('gp_v3_142835', V0, VH, { open: true, end: null }), PEN('pp_b', P0, now - 116000, false)], 'negative'); await wait(2);
       const g2 = state.log.find(e => e.id === 'g1428');

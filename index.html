@@ -2888,20 +2888,18 @@ function gravelRepairAuto(){
 // OWNER 05.12 14:35 (live: her 14:28:56 outing was closed at 14:31:00 by CAM2's pen sighting while CAM3's visit later grew to its
 // departure at 14:32:02): a CAMERA-WRITTEN end (end === max(xu[0], t + 1 s), xs set) never precedes a valid sighting of the same
 // visit — the end moves forward to the latest presOK sighting of the visits chained to the outing that began before the first
-// reliable observation elsewhere, and the exit window becomes [that sighting, the first reliable crate / pen observation after
+// reliable observation elsewhere (the same visit only), and the exit window becomes [that sighting, the first reliable crate / pen observation after
 // it]. Only end / xu (and xv for an outing the camera wrote); never reopened, never a new entry, never her own start or end.
 function gravelExtendAuto(){
   if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || typeof CAM_PRES === 'undefined' || !CAM_PRES.length) return 0;
   const fix = [], now = Date.now();
   for(const e of state.log){
     if(e.k !== 'gravel' || e.p !== CAMJ_P || e.end == null || !e.xs || !Array.isArray(e.xu) || e.end !== Math.max(e.xu[0], e.t + 1000)) continue;
-    let end = e.t - GRAVEL_LINK, last = null;
-    for(const g of CAM_PRES.filter(presOK).sort((a, b) => a.from - b.from)){
-      if(g.from > Math.max(end, e.t) + GRAVEL_LINK || g.to < e.t - GRAVEL_LINK) continue;
-      if(g.from > e.xu[1]) break;   // began after she was seen elsewhere: not this outing's visit
-      end = Math.max(end, g.to); last = g;
-    }
-    if(!last || last.open || !(last.to > e.end)) continue;
+    // the SAME visit only: one that was already running at the stored end and has grown since (CAMERA merges gaps under 60 s into
+    // one id) — a separate later sighting, after evidence of her elsewhere, may be the other dog and only widens the window (gravelLapse)
+    const vs = CAM_PRES.filter(g => presOK(g) && g.from <= e.end && g.to > e.end && g.to >= e.t - GRAVEL_LINK && g.from <= e.xu[1]);
+    if(!vs.length || vs.some(g => g.open)) continue;
+    const last = vs.sort((a, b) => b.to - a.to)[0];
     const ne = Math.min(last.to, now), h = gravelEnclosure(e.p, ne, now);
     fix.push({ id: e.id, ne, hi: h ? Math.max(h.t, ne) : Math.max(e.xu[1], ne), vis: String(e.id || '').startsWith('gp:') ? last.id : null });
   }
