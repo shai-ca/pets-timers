@@ -23,12 +23,12 @@
   const n0 = state.log.length, cs = currentState(P), V_ = el => el ? el.innerText.replace(/\s+/g, ' ').trim() : '';
   ok('the resolver: asleep (an older exit never beats the newer entry; UNKNOWN never ends it) (' + JSON.stringify(cs).slice(0, 160) + ')', cs.state === 'asleep' && !cs.conflicts.length);
   const now = V_(document.querySelector('.h-now'));
-  ok('"עכשיו" says simply "ישנה" (' + now + ')', /^עכשיו ישנה מ־/.test(now) && !/לא ידוע|לא בכלוב|כנראה ישנה|לא אושר/.test(now));
+  ok('"עכשיו" says simply "ישנה" with the elapsed sleep (owner 05.12) (' + now + ')', /^עכשיו ישנה כבר/.test(now) && !/לא ידוע|לא בכלוב|כנראה ישנה|לא אושר/.test(now));
   const nx = document.querySelector('.h-next');
-  ok('one recommendation: let her sleep (' + V_(nx) + ')', !!nx && V_(nx) === 'נותנים לה לישון');
+  ok('no routine advice while she sleeps (owner 05.12: the home says what she is doing) (' + V_(nx) + ')', !nx || !/נותנים לה לישון/.test(V_(nx)));
   ok('no free-time, routine or meal arithmetic lines', !/זמן החופש|יעברו|חזרה לשגרה/.test(V_(document.querySelector('#main .h'))));
   const sl = document.querySelector('.h-row[data-row="sleep"]');
-  ok('sleep row: "ישנה כבר" and the time, no model words visible (' + V_(sl) + ')', /ישנה כבר/.test(V_(sl)) && !/הערכת מצלמה|לא מאומת|לפי הנחה/.test(V_(sl)));
+  ok('sleep row: does not repeat the headline (today\'s total), no model words visible, the wake button kept (' + V_(sl) + ')', !/ישנה כבר/.test(V_(sl)) && /שינה היום/.test(V_(sl)) && !/הערכת מצלמה|לא מאומת|לפי הנחה/.test(V_(sl)) && !!sl.querySelector('[data-act="dur"][data-k="sleep"]'));
   ok('…the provenance is in its fold', /הערכת מצלמה/.test(sl.textContent));
   ok('no camera sleep line, no sleep confirmation question', !document.querySelector('.camsl') && !document.querySelector('[data-camss]') && !stillAsleep(P));
   ok('nothing written', state.log.length === n0);
