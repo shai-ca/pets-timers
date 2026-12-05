@@ -22,13 +22,13 @@
     const J = [{ ...K0, k: 'crate', t: T(137), end: T(131), by: 'shai' }, { ...K0, k: 'pee', t: T(138), w: 'gravel', by: 'shai' }];
     const STAY = [E('ce_in', 'crate_entry', IN), E('ce_out', 'crate_exit', OUT, { basis: 'cam3', uncertain: true }), { event_id: 'cp_1', kind: 'crate_presence', status: 'active', dog: 'kishmish', lo: IN, hi: OUT, open: false, conf: 'high' }];
     for(const calm of [true, false]){
-      reset('shai', p); CALM_DETAIL = !calm; pet = p; view = 'now';
+      reset('shai', p); CAMJ_TEST_OK = true; CALM_DETAIL = !calm; pet = p; view = 'now';
       const tag = (calm ? 'calm' : 'full') + (V2 ? ' v2' : ' v1') + ': ';
       seed(J); CALM_DETAIL = !calm; render(); const n0 = state.log.length;
       camSet([...STAY, GP('gp_v', V0, V1)], 'negative'); await wait(2);
       const sc = screen();
       ok(tag + '1. the crate row shows the CAMERA\'s stay 10:30–11:53 (' + words(OUT - IN) + '), said as the camera\'s, not the journal\'s 6 min', sc.includes(clock(IN) + '–' + clock(OUT)) && sc.includes(words(OUT - IN)) && sc.includes('לפי המצלמה, לא נרשם ביומן'));
-      ok(tag + '2. the 11:53 visit is her latest gravel visit after it ended, as the camera\'s model identification, outcome not assumed [' + camOuts(p).length + ' / ' + T0(((lastOuting(p) || {}).text || '').replace(/<[^>]+>/g, '')) + ']', sc.includes('ניסיון אחרון: בחצץ ' + clock(V0) + '–' + clock(V1)) && sc.includes('לא נרשם מה יצא'));
+      ok(tag + '2. the 11:53 visit is her latest gravel visit after it ended, as the camera\'s model identification, outcome not assumed [' + (sc.match(/.{0,80}ניסיון אחרון.{0,80}/) || ['NONE: ' + (sc.match(/.{0,60}חצץ.{0,60}/g) || []).slice(0, 4).join(' ## ')])[0] + ' / ' + camOuts(p).length + ' / ' + T0(((lastOuting(p) || {}).text || '').replace(/<[^>]+>/g, '')) + ']', sc.includes('ניסיון אחרון: בחצץ ' + clock(V0) + '–' + clock(V1)) && sc.includes('לא נרשם מה יצא'));
       ok(tag + '3. nothing written: no crate, gravel, pee or poop entry', state.log.length === n0 && !state.log.some(e => /^gp:|^cam/.test(e.id || '')));
       // an open visit the model names her, identity arriving mid-visit: start kept
       camSet([...STAY, GP('gp_o', T(2), now - 5000, { open: true, dog: null, identity_basis: null })], 'negative'); await wait(2);
