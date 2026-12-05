@@ -6199,6 +6199,21 @@ function camjSetAnswer(id, ans, meta){   // meta (§18): {by:'research_ui', rid,
   else return;
   camjDecide(ids, d, mt);
   if(meta && meta.nojournal){ setState(state); camjLast = ''; render(); return; }   // §18 guard: not pending in the app — the decision only
+  // owner 05.12: "שתתה, לא אכלה" on an eating question RECORDS the drink — a water entry at the camera's time, unless her own
+  // (or another camera) water entry lies −10 / +30 min of it (the existing dedup). One entry per question: changing the answer
+  // swaps food ↔ water, any other answer removes it.
+  const fk = !crate && CAMJ_FEED[x.kind] ? (ans === 'ok' ? CAMJ_FEED[x.kind] : ans === 'drink' && CAMJ_FEED[x.kind] === 'food' ? 'water' : null) : undefined;
+  if(fk !== undefined){
+    const cur = state.log.find(e => e.id === eid), dupW = fk === 'water' && state.log.some(e => e.p === CAMJ_P && e.k === 'water' && e.id !== eid && !isTU(e) && e.t - x.ts <= CAMJ_LATE && x.ts - e.t <= CAMJ_MATCH);
+    const mk = fk && !(cur && cur.k === fk) && !dupW;
+    if((cur && cur.k !== fk) || (cur && dupW) || mk) commit('', () => { state.log = state.log.filter(e => e.id !== eid); if(mk) camjMake(fk === CAMJ_FEED[x.kind] ? x : { ...x, kind: 'water_seen' }, who); }, { cam: true, quiet: true });
+    else { setState(state); camjLast = ''; render(); }
+    if(meta && meta.quiet) return;
+    showToast(''); document.getElementById('toastMsg').innerHTML = `${nm} · ${fk === 'water' ? ITEMS.water.log : ITEMS[CAMJ_FEED[x.kind]].log} <bdi dir="ltr">${clock(x.ts)}</bdi>: ${camjAnsWord(x, d)}`;
+    document.getElementById('undo').hidden = true; lastUndo = null;
+    const tw = document.getElementById('toastWhere'); if(tw) tw.innerHTML = `<button class="btn" data-camchg="${esc(id)}">שינוי תשובה</button>`;
+    return;
+  }
   const want = crate ? ans === 'closed' || ans === 'closedM' || ans === 'inM' : ans === 'ok', has = state.log.some(e => e.id === eid);
   const what = crate ? 'בכלוב' : CAMJ_FEED[x.kind] ? ITEMS[CAMJ_FEED[x.kind]].log : 'שינה', msg = `${nm} · ${what} <bdi dir="ltr">${clock(x.ts)}</bdi>: ${camjAnsWord(x, d)}`;
   if(crate && x.source === 'owner_label'){ setState(state); camjLast = ''; camjApply(); render(); }   // her labels: the reconcile adds / removes the session

@@ -89,9 +89,15 @@
     $q('.camjf [data-camf=ok]').click(); await wait(3);
     ok('eating suggestion confirmed: a food entry', !!byId('cam:sug:sug_f'));
     camjSetAnswer('sug:sug_f', 'drink'); await wait(3);
-    ok('…changed to "שתתה, לא אכלה": the food entry removed, decision drinking, history kept', !byId('cam:sug:sug_f') && dec('sug:sug_f') === 'drinking' && camjDec('sug:sug_f').prev[0].d === 'confirmed');
+    ok('…changed to "שתתה, לא אכלה" (owner 05.12): the food entry becomes ONE water entry at the camera time, decision drinking, history kept', !!byId('cam:sug:sug_f') && byId('cam:sug:sug_f').k === 'water' && byId('cam:sug:sug_f').t === T - 30*MIN && !state.log.some(e => e.k === 'food') && dec('sug:sug_f') === 'drinking' && camjDec('sug:sug_f').prev[0].d === 'confirmed');
     camjSetAnswer('sug:sug_f', 'ok'); await wait(3); camjSetAnswer('sug:sug_f', 'ok'); await wait(3);
-    ok('…back to אישור: exactly one food entry', state.log.filter(e => e.id === 'cam:sug:sug_f').length === 1);
+    ok('…back to אישור: exactly one food entry, no water', state.log.filter(e => e.id === 'cam:sug:sug_f').length === 1 && byId('cam:sug:sug_f').k === 'food' && !state.log.some(e => e.k === 'water'));
+    camjSetAnswer('sug:sug_f', 'unsure'); await wait(3);
+    ok('…"לא בטוחה": nothing written', !byId('cam:sug:sug_f'));
+    await fresh(() => [{ ...K0, k:'pee', t: T - 3*HOUR }, { ...K0, k:'water', t: T - 25*MIN }]);
+    await sugs({ schema: 'cam-suggestions/1', enabled: true, suggestions: [{ id: 'sug_g', kind: 'eating_suggestion', ts: T - 30*MIN, lo: T - 31*MIN, hi: T - 29*MIN, ir: false, status: 'active' }], published_at: Date.now() });
+    $q('.camjf [data-camf=drink]') ? $q('.camjf [data-camf=drink]').click() : camjSetAnswer('sug:sug_g', 'drink'); await wait(3);
+    ok('"שתתה, לא אכלה" with her own water entry 5 min later: deduplicated — no second water entry, decision drinking', state.log.filter(e => e.k === 'water').length === 1 && !byId('cam:sug:sug_g') && dec('sug:sug_g') === 'drinking');
     camjReview(); await wait(3); $q('.cam-sheet [data-camss=ok]').click(); await wait(3); close();
     ok('sleep suggestion confirmed: a sleep entry', !!byId('cam:sug:sug_z'));
     camjSetAnswer('sug:sug_z', 'unsure'); await wait(3);

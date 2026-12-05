@@ -77,7 +77,7 @@
     SUG = [{ id: 'e1', kind: 'eating_suggestion', ts: T - 10*MIN, lo: T - 11*MIN, hi: T - 9*MIN, status: 'active', confidence: .7, ...OD('drink', 'r7') },
            { id: 's1', kind: 'sleep_suggestion', ts: T - 80*MIN, end: T - 40*MIN, lo: T - 81*MIN, hi: T - 79*MIN, status: 'active', confidence: .7, ...OD('ok', 'r8') }];
     await send();
-    ok('an eating suggestion + research "שתתה, לא אכלה": drinking, no food entry', camjDec('sug:e1') && camjDec('sug:e1').d === 'drinking' && !byId('cam:sug:e1'));
+    ok('an eating suggestion + research "שתתה, לא אכלה": drinking — a water entry (owner 05.12), no food entry', camjDec('sug:e1') && camjDec('sug:e1').d === 'drinking' && !!byId('cam:sug:e1') && byId('cam:sug:e1').k === 'water' && !state.log.some(e => e.k === 'food' && /^cam:/.test(e.id)));
     ok('a sleep suggestion + research "אישור": one sleep entry cam:sug:s1, confirmed', !!byId('cam:sug:s1') && byId('cam:sug:s1').k === 'sleep' && camjDec('sug:s1').d === 'confirmed' && camjDec('sug:s1').rid === 'r8');
     ok('…the sleep wake companion carries no decision of its own', !camjDec('sug:s1:w'));
     // 10. a malformed answer for its kind is ignored (e.g. "closed" on food, "drink" on a camera food event)
