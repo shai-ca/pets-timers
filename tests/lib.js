@@ -1663,7 +1663,7 @@ async function gravelLive2Suite(){
     const closedOld = state.log.find(e => e.k === 'gravel').end != null;
     ok(D + 'without v2 the CAM3-only rule closes her outing', closedOld);
     scene(mode, [...base, G2], DOC({ location: { state: 'on', changed_at: N - 20000, transition: 'enter', exit_kind: null, visible: true, n_animals: 1 }, outing: OUT({ started_at: N - 7*M }) })); camSet(); await wait(2);
-    ok(D + 'a fresh open v2 outing holds the CAM3-only close', state.log.find(e => e.k === 'gravel').end == null, JSON.stringify(state.log.find(e => e.k === 'gravel')));
+    { const g9 = state.log.find(e => e.k === 'gravel'); ok(D + 'a fresh open v2 outing holds the CAM3-only close' + (g9.end == null ? '' : ' ' + JSON.stringify({ g9, fresh: gv2Fresh(), live: !!gv2Live(P), L: gravelLapse(P, { ...g9, end: undefined }, state.log) })), g9.end == null); }
     CAM_PRES = []; CAMJ.ready = false;
   }
   GV2 = null; CAM_PRES = [];
