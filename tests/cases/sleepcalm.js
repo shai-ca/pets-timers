@@ -23,13 +23,15 @@
   const n0 = state.log.length, cs = currentState(P), V_ = el => el ? el.innerText.replace(/\s+/g, ' ').trim() : '';
   ok('the resolver: asleep (an older exit never beats the newer entry; UNKNOWN never ends it) (' + JSON.stringify(cs).slice(0, 160) + ')', cs.state === 'asleep' && !cs.conflicts.length);
   const now = V_(document.querySelector('.h-now'));
-  ok('"עכשיו" says simply "ישנה" with the elapsed sleep (owner 05.12) (' + now + ')', /^עכשיו ישנה כבר/.test(now) && !/לא ידוע|לא בכלוב|כנראה ישנה|לא אושר/.test(now));
+  // owner 05.12 evening (sleep card): the state "ישנה", the elapsed sleep under it
+  ok('"עכשיו" says simply "ישנה" with the elapsed sleep (owner 05.12) (' + now + ')', /^עכשיו ישנה \d+ דקות/.test(now) && !/לא ידוע|לא בכלוב|כנראה ישנה|לא אושר/.test(now));
   const nx = document.querySelector('.h-next');
   ok('no routine advice while she sleeps (owner 05.12: the home says what she is doing) (' + V_(nx) + ')', !nx || !/נותנים לה לישון/.test(V_(nx)));
   ok('no free-time, routine or meal arithmetic lines', !/זמן החופש|יעברו|חזרה לשגרה/.test(V_(document.querySelector('#main .h'))));
-  const sl = document.querySelector('.h-row[data-row="sleep"]');
-  ok('sleep row: does not repeat the headline (today\'s total), no model words visible, the wake button kept (' + V_(sl) + ')', !/ישנה כבר/.test(V_(sl)) && /שינה היום/.test(V_(sl)) && !/הערכת מצלמה|לא מאומת|לפי הנחה/.test(V_(sl)) && !!sl.querySelector('[data-act="dur"][data-k="sleep"]'));
-  ok('…the provenance is in its fold', /הערכת מצלמה/.test(sl.textContent));
+  // owner 05.12 evening: the sleep card replaces the sleep row — today's total and the wake button on the card, the provenance small
+  const sl = document.querySelector('.h-now .slpc');
+  ok('sleep card: no separate sleep row, today\'s total, the wake button kept, no "לא מאומת" visible (' + V_(sl) + ')', !document.querySelector('.h-row[data-row="sleep"]') && !!sl && /שינה היום/.test(V_(sl)) && !/לא מאומת/.test(V_(sl)) && !!sl.querySelector('[data-act="dur"][data-k="sleep"]'));
+  ok('…the provenance is said (small line or its fold)', !!sl && /הערכת מצלמה/.test(sl.textContent));
   ok('no camera sleep line, no sleep confirmation question', !document.querySelector('.camsl') && !document.querySelector('[data-camss]') && !stillAsleep(P));
   ok('nothing written', state.log.length === n0);
   fb = null; CAMJ.ready = CAMJ.sready = false; CAMJ.ev = []; CAMJ.ev0 = []; CAMJ.sev = []; CAMS.status = null; done();

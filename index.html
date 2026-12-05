@@ -8838,8 +8838,9 @@ const SC_LEG = { conf: 'שינה שנרשמה', est: 'שינה משוערת', aw
 const scMins = ms => { const m = Math.round(Math.max(0, ms) / 60000), h = Math.floor(m / 60), r = m % 60, mm = n => n === 1 ? 'דקה' : `${n} דקות`;
   return m < 60 ? words(ms) : (h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`) + (r ? ` ו־${mm(r)}` : ''); };
 const SC_MOON = '<svg class="sc-moon" viewBox="0 0 64 64" aria-hidden="true"><path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="var(--sc-lav)"/><path d="M50 13l1.2 2.6 2.6 1.2-2.6 1.2L50 20.6l-1.2-2.6-2.6-1.2 2.6-1.2z" fill="var(--sc-lav)" opacity=".8"/><circle cx="57" cy="27" r="1.6" fill="var(--sc-lav)" opacity=".6"/><circle cx="45" cy="6" r="1.2" fill="var(--sc-lav)" opacity=".5"/></svg>';
-function sleepCardHTML(p, fold = []){
+function sleepCardHTML(p, fold = [], word = null){
   const now = Date.now(), M = sleepCardModel(p, now); if(!M) return '';
+  if(word === 'plain' || word === 'est') M.est = word === 'est';   // the resolved headline's own word (owner 03.12: the sleep model's sleep is simply "ישנה")
   const span = Math.max(60000, M.now - M.start), pct = t => Math.max(0, Math.min(100, (t - M.start) / span * 100));
   const bar = M.seg.map(x => `<i class="sc-p ${x.c}" style="inline-size:${((x.b - x.a) / span * 100).toFixed(2)}%" title="${SC_LEG[x.c]} ${clock(x.a)}–${clock(x.b)}"></i>`).join('');
   const ticks = M.onsets.filter(t => t > M.start).map(t => `<i class="sc-tick" style="inset-inline-start:${pct(t).toFixed(2)}%"></i>`).join('');
@@ -8915,7 +8916,7 @@ function homeHTML(p, parts){
   // and the sleep row (the same facts again) steps aside — its buttons are on the card
   const plainB = x => String(x || '').replace(/<[^>]+>/g, '');
   const scFold = [...bits.slice(1).filter(b => !/ישנה|ערה|נרדמה/.test(plainB(b))), PETS[p].cycle && (dogLoc(p).status !== 'none' || gravelSeen(p)) ? dogLocText(p) : ''].filter(Boolean);
-  const sc = sleepCardHTML(p, scFold);
+  const swB = plainB(bits.find(b => /ישנה/.test(plainB(b))) || ''), sc = sleepCardHTML(p, scFold, swB ? (/כנראה ישנה|ישנה כנראה/.test(swB) ? 'est' : 'plain') : null);
   const rows = [
     A.keys.has('food') ? '' : hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn) + `<button class="h-lnk" data-act="nofood">לא אכלה</button>`),
     hmWater(p),
