@@ -902,6 +902,37 @@
   .h .lnk{font-size:13px;min-height:24px;color:var(--btn)}
   /* now */
   .h-now{padding:4px 4px 0}
+  /* sleep card (owner 05.12 evening): lavender moon, the elapsed sleep large, a proportional bar of the crate stay */
+  :root{--sc-lav:#9690C9; --sc-lavc:#7f79bd; --sc-sand:#C8AC79}
+  .night{--sc-lav:#a9a3dc; --sc-lavc:#8f89cf; --sc-sand:#b39866}
+  .sc{display:flex;flex-direction:column;gap:14px;padding:6px 0 4px}
+  .sc-top{display:flex;align-items:center;gap:16px}
+  .sc-moon{inline-size:60px;block-size:60px;flex:none}
+  .sc-h{display:flex;flex-direction:column;min-width:0}
+  .sc .h-state{font-size:17px;font-weight:600;color:color-mix(in srgb,var(--sc-lavc) 70%,var(--ink))}
+  .sc-dur{font-size:34px;font-weight:700;line-height:1.1;letter-spacing:-.5px;margin:2px 0!important;color:var(--ink)}
+  .sc-tl{position:relative;padding-top:4px}
+  .sc-bar{position:relative;display:flex;block-size:14px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--faint) 25%,transparent)}
+  .sc-p{display:block;block-size:100%;flex:none}
+  .sc-p.conf{background:var(--sc-lavc)} .sc-p.est{background:var(--sc-lav);opacity:.72}
+  .sc-p.awake{background:var(--sc-sand);opacity:.55}
+  .sc-p.unk{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--faint) 60%,transparent) 0 3px,transparent 3px 6px)}
+  .sc-tick{position:absolute;inset-block:0;inline-size:2px;margin-inline-start:-1px;background:var(--card);opacity:.9}
+  .sc-now{position:absolute;inset-inline-end:-1px;inset-block:-3px;inline-size:4px;border-radius:2px;background:var(--ink);opacity:.55}
+  .sc-lbs,.sc-up{position:relative;block-size:34px;margin-top:6px}
+  .sc-up{margin:0 0 4px}
+  .sc-lb{position:absolute;top:0;transform:translateX(50%);display:flex;flex-direction:column;align-items:center;font-size:13px;font-weight:600;line-height:1.25;white-space:nowrap;color:var(--ink)}
+  .sc-lb small{font-size:11.5px;font-weight:400;color:var(--muted)}
+  .sc-lb.st{transform:none;align-items:flex-start} .sc-lb.en{transform:translateX(100%);align-items:flex-end}
+  .sc-leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
+  .sc-lg{display:inline-flex;align-items:center;gap:6px} .sc-lg .sc-p{inline-size:14px;block-size:8px;border-radius:4px}
+  .sc-tot{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-top:12px;border-top:.5px solid var(--line)}
+  .sc-tot small{font-size:13px;color:var(--muted)} .sc-tot b{font-size:17px;font-weight:600}
+  .sc-sm{font-size:12px;color:var(--muted);margin-top:-6px!important}
+  .sc-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .sc-acts .h-btn{min-height:44px;padding:0 16px;border-radius:999px}
+  .sc-acts .h-lnk{min-height:44px}
+  .h-now.scw{padding-block:14px 12px}
   .h-state{font-size:22px;font-weight:700;line-height:1.3;letter-spacing:-.2px;text-wrap:balance}
   .h-sub{font-size:13px;color:var(--muted);line-height:1.45;margin-top:2px!important}
   /* attention: one container, the most urgent first */
@@ -8756,6 +8787,80 @@ const hmLive = () => onMacDesk() ? '<a class="h-live" href="http://127.0.0.1:878
 const hmCol = (c, html) => `<div class="h-col ${c}">${html}</div>`;
 // owner 05.12 (calm, "not a monitoring console"): ONE headline = where + asleep / awake; ONE provenance line; everything else (the
 // location line when the headline already names the place, camera / tracker details, conflicts) under one "פרטים"
+// ---- Sleep card (owner 05.12 evening, calm home, presentation only) ----
+// One card while she is asleep (her logged sleep, an estimate, or SLEEP's live camera estimate): a lavender moon, the state ("כנראה
+// ישנה" / "ישנה"), the elapsed sleep LARGE and live (data-words), "מאז HH:MM (בערך)", and a proportional bar of the current crate stay
+// (or of the sleep alone when no stay is known): every minute one of — sleep she logged · estimated sleep (her list's estimate, the
+// camera's estimate / naps) · awake (CAM1 movement, or watched by the camera and not estimated asleep) · unknown (no camera coverage
+// and nothing logged). Several sleep / wake transitions show as they are. Today's sleep under it; provenance + the door small; the
+// technical lines in "פרטים". Reads only what the screen already reads — nothing is written, no model / alarm / threshold is touched.
+function sleepCardModel(p, now = Date.now()){
+  if(!PETS[p] || !PETS[p].cycle || !V || !V[p]) return null;
+  const d = V[p].sleep || {}, se = camSleepEst(p, now);
+  let since, kind, est, stir = false;
+  if(d.start && !d.quiet){ if(sleepSU(p)) return null; since = d.start; est = !!d.assumed; kind = d.assumed ? (d.cam ? 'cam' : 'assumed') : sleepAutoOpen(p) ? 'auto' : 'own'; }
+  else if(se){ since = se.since; est = se.kind !== 'camera'; kind = se.kind === 'camera' ? 'camrule' : 'cam'; stir = se.kind === 'stirring'; }
+  else return null;
+  if(!(since > 0) || since > now) return null;
+  const cr = V[p].crate || {}, here = crateHere(p), st0 = cr.start || (here && here.since) || 0;
+  const stay = st0 && st0 <= since && since - st0 < 12*3600000 ? st0 : 0, start = stay || since;
+  const cov = (typeof CAMJ !== 'undefined' && CAMJ.ready && CAMJ.cov) || [], covd = t => cov.some(r => r[0] <= t && t <= r[1]);
+  const spans = (V[p].spans || []).filter(x => x.t < now && (x.end == null ? now : x.end) > start);
+  const naps = typeof napsAll === 'function' ? napsAll(p, now).filter(x => !x.own && x.a < now && x.end > start) : [];
+  const moves = (typeof camMoves === 'function' ? camMoves(p) : []).filter(m => m.from < now && m.to > start);
+  const cls = t => {
+    for(const x of spans) if(x.t <= t && t < (x.end == null ? now : x.end)) return x.assumed || x.a ? 'est' : 'conf';
+    if(se && !d.start && t >= se.since) return 'est';
+    for(const x of naps) if(x.a <= t && t < x.end) return 'est';
+    if(moves.some(m => m.from <= t && t < m.to)) return 'awake';
+    if(kind !== 'own' && kind !== 'auto' && t >= since) return 'est';
+    return covd(t) ? 'awake' : 'unk';
+  };
+  // breakpoints → pieces (same class merged); a piece under 30 s is folded into its neighbour
+  const B = new Set([start, now, since]);
+  for(const x of spans){ B.add(Math.max(start, x.t)); if(x.end != null) B.add(Math.min(now, x.end)); }
+  for(const x of naps){ B.add(Math.max(start, x.a)); B.add(Math.min(now, x.end)); }
+  for(const m of moves){ B.add(Math.max(start, m.from)); B.add(Math.min(now, m.to)); }
+  for(const r of cov){ if(r[0] > start && r[0] < now) B.add(r[0]); if(r[1] > start && r[1] < now) B.add(r[1]); }
+  const bs = [...B].filter(t => t >= start && t <= now).sort((a, b) => a - b), seg = [];
+  for(let i = 0; i + 1 < bs.length; i++){ const a = bs[i], b = bs[i + 1]; if(b - a < 1000) continue; const c = cls((a + b) / 2), l = seg[seg.length - 1];
+    if(l && (l.c === c || b - a < 30000)) l.b = b; else seg.push({ a, b, c }); }
+  const onsets = seg.filter((x, i) => (x.c === 'conf' || x.c === 'est') && (i === 0 ? !stay : !['conf', 'est'].includes(seg[i - 1].c))).map(x => x.a);
+  const firstSleep = seg.findIndex(x => x.c === 'conf' || x.c === 'est'), awakeOnlyBefore = seg.every((x, i) => x.c !== 'awake' || i < firstSleep);
+  const place = stay ? 'בכלוב' : (currentState(p).place && OBS_LOC[currentState(p).place]) || '';
+  const extra = se && !d.start ? now - Math.max(se.since, sod(now).getTime()) : 0;
+  return { since, kind, est, stir, stay, start, now, seg, onsets, awakeOnlyBefore, place, total: todayTotal(p, 'sleep') + Math.max(0, extra), totalEst: extra > 0 || spans.some(x => x.assumed), se, approx: kind !== 'own' };
+}
+const SC_LEG = { conf: 'שינה שנרשמה', est: 'שינה משוערת', awake: 'ערה', unk: 'לא ידוע' };
+const scMins = ms => { const m = Math.round(Math.max(0, ms) / 60000), h = Math.floor(m / 60), r = m % 60, mm = n => n === 1 ? 'דקה' : `${n} דקות`;
+  return m < 60 ? words(ms) : (h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`) + (r ? ` ו־${mm(r)}` : ''); };
+const SC_MOON = '<svg class="sc-moon" viewBox="0 0 64 64" aria-hidden="true"><path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="var(--sc-lav)"/><path d="M50 13l1.2 2.6 2.6 1.2-2.6 1.2L50 20.6l-1.2-2.6-2.6-1.2 2.6-1.2z" fill="var(--sc-lav)" opacity=".8"/><circle cx="57" cy="27" r="1.6" fill="var(--sc-lav)" opacity=".6"/><circle cx="45" cy="6" r="1.2" fill="var(--sc-lav)" opacity=".5"/></svg>';
+function sleepCardHTML(p, fold = []){
+  const now = Date.now(), M = sleepCardModel(p, now); if(!M) return '';
+  const span = Math.max(60000, M.now - M.start), pct = t => Math.max(0, Math.min(100, (t - M.start) / span * 100));
+  const bar = M.seg.map(x => `<i class="sc-p ${x.c}" style="inline-size:${((x.b - x.a) / span * 100).toFixed(2)}%" title="${SC_LEG[x.c]} ${clock(x.a)}–${clock(x.b)}"></i>`).join('');
+  const ticks = M.onsets.filter(t => t > M.start).map(t => `<i class="sc-tick" style="inset-inline-start:${pct(t).toFixed(2)}%"></i>`).join('');
+  // labels: start, the current sleep's onset, now — the onset label moves above the bar when it would collide with an end label
+  const on = M.since > M.start ? pct(M.since) : -1, near = on >= 0 && (on < 22 || on > 78);
+  const lab = (pos, t, w, c = '') => `<span class="sc-lb ${c}" style="inset-inline-start:${pos.toFixed(2)}%"><bdi dir="ltr">${clock(t)}</bdi><small>${w}</small></span>`;
+  const labels = (M.stay ? lab(0, M.start, 'נכנסה לכלוב', 'st') : lab(0, M.start, 'הירדמות', 'st')) + (on >= 0 && !near ? lab(on, M.since, 'הירדמות') : '') + lab(100, M.now, 'עכשיו', 'en');
+  const above = on >= 0 && near ? `<div class="sc-up">${lab(on, M.since, 'הירדמות', on < 50 ? 'st' : 'en')}</div>` : '';
+  const used = [...new Set(M.seg.map(x => x.c))], leg = ['conf', 'est', 'awake', 'unk'].filter(c => used.includes(c))
+    .map(c => `<span class="sc-lg"><i class="sc-p ${c}"></i>${c === 'awake' && M.awakeOnlyBefore ? 'לפני ההירדמות' : SC_LEG[c]}</span>`).join('');
+  const how = M.kind === 'own' ? 'נרשם ביומן' : M.kind === 'auto' ? 'לפי מודל השינה' : M.kind === 'assumed' ? 'לפי הנחה' : M.kind === 'camrule' ? 'לפי כלל השינה של המצלמה' : 'הערכת מצלמה';
+  const door = M.stay && p === CAMJ_P ? camDoorLine(p).replace(/<[^>]+>/g, '').replace(/ · ידוע לאחרונה.*$/, '') : '';
+  const small = [how, M.stir ? 'יש תנועה עכשיו' : '', door].filter(Boolean).join(' · ');
+  const d = V[p].sleep || {}, wb = wakeBy(p), det = [M.se ? SE_WORD[M.se.kind] : d.assumed ? (d.cam ? 'הערכת מצלמה, לא מאומת' : 'לפי הנחה') : sleepAutoOpen(p) ? SLEEP_AUTO_TXT : '',
+    wb && !wb.past ? `עד ${hmTime(wb.t)} לכל המאוחר · ${hmWhy(wb)}` : '', sleepPeeNote(p), M.stay && camDoorDet(p) ? 'דלת: ' + camDoorDet(p) : '', sleepLastObsHTML(p), ...fold].filter(Boolean);
+  const acts = d.start && !d.quiet ? `<button class="h-btn sc-b" data-act="dur" data-k="sleep">${ITEMS.sleep.stop}</button><button class="h-lnk sc-b" data-act="notasleep">לא נרדמה</button>`
+    : hmBtn('dur', 'sleep', ITEMS.sleep.start, 'sc-b') + sleepWakeChip(p, 'h-lnk sc-b');
+  return `<div class="sc" data-sc="${M.kind}"><div class="sc-top">${SC_MOON}<div class="sc-h"><p class="h-state">${M.est ? 'כנראה ישנה' : 'ישנה'}</p>`
+    + `<p class="sc-dur"><span data-words="${M.since}">${words(now - M.since)}</span></p><p class="h-sub h-lead">${M.place ? M.place + ' · ' : ''}מאז <bdi dir="ltr">${clock(M.since)}</bdi>${M.approx ? ' בערך' : ''}</p></div></div>`
+    + `<div class="sc-tl" role="img" aria-label="${M.stay ? `בכלוב מ־${clock(M.start)}, ` : ''}נרדמה ${M.approx ? 'בערך ' : ''}ב־${clock(M.since)}, עכשיו ${clock(M.now)}">${above}<div class="sc-bar">${bar}${ticks}<i class="sc-now"></i></div><div class="sc-lbs">${labels}</div></div>`
+    + `<div class="sc-leg">${leg}</div><p class="sc-tot"><small>שינה היום${M.totalEst ? ' (כולל הערכה)' : ''}</small><b>${scMins(M.total)}</b></p><p class="sc-sm">${small}</p>`
+    + `<div class="sc-acts">${acts}</div>`
+    + (det.length ? `<details class="fold h-nowd" data-f="sc-${p}"${FOLD.has('sc-' + p) ? ' open' : ''}><summary>פרטים</summary><div class="fold-b">${det.join('<br>')}</div></details>` : '') + `</div>`;
+}
 function hmNowBlock(p, cs, bits){
   const plain = s => String(s || '').replace(/<[^>]+>/g, '');
   const rest = bits.slice(1), sw = rest.find(b => /ישנה|ערה/.test(plain(b)));
@@ -8803,15 +8908,20 @@ function homeHTML(p, parts){
   const saidState = bits.some(b => /ישנה|ערה/.test(String(b).replace(/<[^>]+>/g, '')));
   const ask = [doorStateHTML(p), sleepAskHTML(p), stillAsleepHTML(p)].join('');   // camera QUESTIONS: `pendingHTML`, at the bottom (owner 02.12)
   const N = hmNext(p, A, parts.gravelCard);
+  // owner 05.12 evening: asleep → the sleep card is the "now" block; the other "now" facts and the location go into its "פרטים",
+  // and the sleep row (the same facts again) steps aside — its buttons are on the card
+  const plainB = x => String(x || '').replace(/<[^>]+>/g, '');
+  const scFold = [...bits.slice(1).filter(b => !/ישנה|ערה|נרדמה/.test(plainB(b))), PETS[p].cycle && (dogLoc(p).status !== 'none' || gravelSeen(p)) ? dogLocText(p) : ''].filter(Boolean);
+  const sc = sleepCardHTML(p, scFold);
   const rows = [
     A.keys.has('food') ? '' : hmPoint(p, 'food', 'אוכל', hmBtn('pt', 'food', ITEMS.food.btn) + `<button class="h-lnk" data-act="nofood">לא אכלה</button>`),
     hmWater(p),
     A.keys.has('pee') ? '' : hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')),
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
     qPlayOn(p) ? hmPlay(p) : '',
-    hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake, state: saidState })];
+    sc ? '' : hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake, state: saidState })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p, true) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small>${hmNowBlock(p, cs, bits)}${!cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;

@@ -1528,9 +1528,10 @@ async function homeConsSuite(W){
         ok(D + '…15:03: no routine advice on the home', !/אם היא בכלוב ונרדמה|השלב האחרון שנרשם|ממשיכים בשגרה|נותנים לה לישון|למה\?/.test(calm ? vis(document.querySelector('.h')) : vis(document.querySelector('.h-now'))));
         if(calm){
           const nb = document.querySelector('.h-now'), hd = head(), all = vis(document.querySelector('.h'));
-          ok(D + '…15:03: the headline is the elapsed sleep from the estimated onset, live, uncertainty kept [' + hd + ']',
-            txt(nb.querySelector('.h-state')).startsWith('כנראה ישנה כבר') && hd.startsWith('כנראה ישנה כבר ' + words(now - ON)) && !!nb.querySelector('.h-state [data-words="' + ON + '"]') && /בכלוב/.test(txt(nb.querySelector('.h-lead'))) && txt(nb.querySelector('.h-lead')).includes('נרדמה בסביבות ' + clock(ON)));
-          ok(D + '…15:03: the sleep state said once on the home (headline), the row adds today\'s total [' + (all.match(/.{0,30}ישנה.{0,30}/g) || []).join(' ## ') + ']', (all.match(/ישנה/g) || []).length === 1 && !/כנראה ישנה מ־/.test(sc));
+          // owner 05.12 evening (sleep card): the state, the elapsed sleep large and live from the estimated onset, "בכלוב · מאז HH:MM בערך"
+          ok(D + '…15:03: the sleep card: state, elapsed sleep from the estimated onset (live), uncertainty kept [' + hd + ' | ' + txt(nb.querySelector('.sc-dur')) + ']',
+            txt(nb.querySelector('.h-state')) === 'כנראה ישנה' && txt(nb.querySelector('.sc-dur')) === words(now - ON) && !!nb.querySelector('.sc-dur [data-words="' + ON + '"]') && /בכלוב/.test(txt(nb.querySelector('.h-lead'))) && txt(nb.querySelector('.h-lead')).includes('מאז ' + clock(ON) + ' בערך'));
+          ok(D + '…15:03: the sleep state said once on the home (the card; no separate sleep row) [' + (all.match(/.{0,30}ישנה.{0,30}/g) || []).join(' ## ') + ']', (all.match(/ישנה/g) || []).length === 1 && !/כנראה ישנה מ־/.test(sc) && !document.querySelector('.h [data-row="sleep"]') && /שינה היום/.test(all));
           ok(D + '…15:03: no attributed photo → no photo section (only the watched slot)', !document.querySelector('.h-cam') && !!document.querySelector('.cams-slot'));
           ok(D + '…15:03: the sleep and gravel buttons stay', !!document.querySelector('[data-act="dur"][data-k="sleep"]') && !!document.querySelector('[data-act="dur"][data-k="gravel"]'));
         } else ok(D + '…15:03: the full screen says the same resolved duration [' + ((sc.match(/.{0,20}ישנה כבר.{0,40}/) || [''])[0]) + ']', sc.includes('כנראה ישנה כבר ' + words(now - ON)) && sc.includes('נרדמה בסביבות ' + clock(ON)));
@@ -1862,4 +1863,61 @@ async function gravelGapManSuite(){
     ok(D + 'before the release: still running (old rule)', g().end == null);
   }
   CAM_PRES = []; CAMJ.ready = false;
+}
+// owner 05.12 evening: the calm home's sleep card (presentation only) — state, live elapsed sleep, "מאז", a proportional bar of the
+// crate stay with confirmed / estimated / awake / unknown, several transitions, a legend of what is shown, today's total, provenance +
+// door small, the sleep row not repeated, buttons kept; nothing written or re-derived differently.
+async function sleepCardSuite(){
+  const p = 'kishmish', K0 = { p }, M = 60000, txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+  const scene = (o = {}) => {
+    const now = Date.now(), T = m => now - m*M;
+    reset('shai', p); CALM_DETAIL = false; FOLD.clear(); CAMS.cnD = null; CAMS.status = null;
+    seed([{ ...K0, k: 'sleep', t: T(300), end: T(200), by: 'shai' }, { ...K0, k: 'pee', t: T(50), w: 'gravel', by: 'shai' }, ...(o.log || [])]);
+    const evs = [{ event_id: 'ce_1', kind: 'crate_entry', ts: T(42), lo: T(43), hi: T(42), source: 'live_model', confidence: 0.99, status: 'active', model_version: 't' },
+      { event_id: 'door_now', kind: 'crate_door', status: 'active', source: 'live_model', state: 'OPEN', observed_at: now - 30000, ts: now - 30000, confidence: .97, ir: false, validated: false, model_version: 't' }, ...(o.ev || [])];
+    const v = camjValid({ schema: 'cam-events/1', events: o.noCam ? [] : evs, coverage: o.noCam ? [] : [{ from: o.covFrom ? T(o.covFrom) : now - 30*HOUR, to: now }], door_spans: [], published_at: now - 20000 });
+    CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.evAt = v.pub; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_MOVES = v.moves || []; CAM_DOORNOW = v.door || null; CAMJ.fb = {}; CAMJ.fbLocal = {}; CAMJ.sev = []; camjMerge();
+    if(o.se !== false){ const on = T(12), w = now - 20000;
+      CAMS.status = { checked_at: w, published_at: w, crate_now: { status: 'positive', capture_ts: w - 10000, confidence: 0.9998, sleep_estimate: { at: w - 5000, state: 'probable_sleep', onset_ms: on, onset_basis: 'S0', stay_since_ms: T(42), confirmed: false, light: 'day', basis: 'camera_model_unconfirmed',
+        current_nap: { id: 'rn_' + on, onset_est: on, onset_lo: on - M, onset_hi: on, end_open: true, live: true, state: 'probable_sleep', confirmed: false }, recent_naps: o.naps || [] } } }; }
+    pet = p; view = 'now'; setState(state); render(); return { now, T };
+  };
+  const D = (FAKE_PHONE ? 'phone' : 'desktop') + ': ';
+  // 1. the owner's example: in the crate from 19:07 (T-42), estimated asleep from 19:37 (T-12), now 19:49
+  { const { now, T } = scene(), L0 = JSON.stringify(state.log), cs0 = JSON.stringify(currentState(p)), wb0 = JSON.stringify(wakeBy(p)), sp0 = JSON.stringify(V[p].spans);
+    const c = document.querySelector('.h-now .sc');
+    ok(D + '1. the sleep card is the "now" block', !!c);
+    if(c){
+      ok(D + '…state "כנראה ישנה", the elapsed sleep large and live from the onset', txt(c.querySelector('.h-state')) === 'כנראה ישנה' && txt(c.querySelector('.sc-dur')) === words(12*M) && !!c.querySelector('.sc-dur [data-words="' + T(12) + '"]'));
+      ok(D + '…"בכלוב · מאז HH:MM בערך" [' + txt(c.querySelector('.h-lead')) + ']', txt(c.querySelector('.h-lead')) === 'בכלוב · מאז ' + clock(T(12)) + ' בערך');
+      const lb = txt(c.querySelector('.sc-tl'));
+      ok(D + '…timeline labels: entry, falling asleep, now [' + lb + ']', lb.includes(clock(T(42)) + 'נכנסה לכלוב') && lb.includes(clock(T(12)) + 'הירדמות') && lb.includes(clock(now) + 'עכשיו'));
+      const ps = [...c.querySelectorAll('.sc-bar .sc-p')].map(x => [x.classList[1], parseFloat(x.style.inlineSize)]);
+      ok(D + '…proportional: before sleep ≈ 30/42, estimated sleep ≈ 12/42 [' + JSON.stringify(ps) + ']', ps.length === 2 && ps[0][0] === 'awake' && Math.abs(ps[0][1] - 100*30/42) < 1.5 && ps[1][0] === 'est' && Math.abs(ps[1][1] - 100*12/42) < 1.5);
+      const lg = txt(c.querySelector('.sc-leg'));
+      ok(D + '…legend: only what is shown [' + lg + ']', lg.includes('לפני ההירדמות') && lg.includes('שינה משוערת') && !lg.includes('שינה שנרשמה') && !lg.includes('לא ידוע'));
+      ok(D + '…today\'s sleep (with the estimate) [' + txt(c.querySelector('.sc-tot')) + ']', txt(c.querySelector('.sc-tot')).includes('שינה היום (כולל הערכה)') && txt(c.querySelector('.sc-tot')).includes('שעה ו־52 דקות'));
+      ok(D + '…small line: camera estimate + door [' + txt(c.querySelector('.sc-sm')) + ']', txt(c.querySelector('.sc-sm')) === 'הערכת מצלמה · דלת פתוחה');
+      ok(D + '…technical lines under "פרטים"', /הערכת מצלמה, לא מאומת/.test(txt(c.querySelector('details.h-nowd'))) && !c.querySelector('details.h-nowd').open);
+      ok(D + '…the buttons stay (log her sleep), no separate sleep row', !!c.querySelector('[data-act="dur"][data-k="sleep"]') && !document.querySelector('.h [data-row="sleep"]'));
+    }
+    ok(D + '…presentation only: list, state, spans, wake-by unchanged', JSON.stringify(state.log) === L0 && JSON.stringify(currentState(p)) === cs0 && JSON.stringify(wakeBy(p)) === wb0 && JSON.stringify(V[p].spans) === sp0);
+  }
+  // 2. her own logged sleep in her logged crate stay: "ישנה", confirmed colour, no "בערך", her wake buttons
+  { const { now, T } = scene({ se: false, noCam: true, log: [{ ...K0, k: 'crate', t: T(40), by: 'shai' }, { ...K0, k: 'sleep', t: T(15), by: 'shai' }] }), c = document.querySelector('.h-now .sc');
+    ok(D + '2. her logged sleep: "ישנה", confirmed, exact time', !!c && txt(c.querySelector('.h-state')) === 'ישנה' && txt(c.querySelector('.h-lead')) === 'בכלוב · מאז ' + clock(T(15)) && !!c.querySelector('.sc-bar .sc-p.conf'));
+    ok(D + '…no camera coverage: the time before her sleep is unknown, said so', !!c && !!c.querySelector('.sc-bar .sc-p.unk') && txt(c.querySelector('.sc-leg')).includes('לא ידוע') && txt(c.querySelector('.sc-leg')).includes('שינה שנרשמה'));
+    ok(D + '…"התעוררה" and "לא נרדמה" on the card', !!c && !!c.querySelector('[data-act="dur"][data-k="sleep"]') && !!c.querySelector('[data-act="notasleep"]') && txt(c.querySelector('.sc-sm')).startsWith('נרשם ביומן'));
+  }
+  // 3. several transitions in one stay: unknown (no coverage) → watched → a nap → movement → asleep again
+  { const { now, T } = scene({ covFrom: 37, naps: [{ id: 'rn_' + (Date.now() - 36*M), onset_est: Date.now() - 36*M, end_est: Date.now() - 27*M, state: 'probable_sleep', confirmed: false }],
+      ev: [{ event_id: 'ca_1', kind: 'crate_activity', status: 'active', source: 'live_model', ts: Date.now() - 26*M, lo: Date.now() - 26*M, hi: Date.now() - 18*M }] }), c = document.querySelector('.h-now .sc');
+    const cl = c ? [...c.querySelectorAll('.sc-bar .sc-p')].map(x => x.classList[1]) : [];
+    ok(D + '3. several transitions shown in order [' + cl.join(',') + ']', cl.join(',') === 'unk,awake,est,awake,est');
+    ok(D + '…two onset ticks, the current one labelled', !!c && c.querySelectorAll('.sc-tick').length === 2 && txt(c.querySelector('.sc-tl')).includes(clock(T(12)) + 'הירדמות'));
+    ok(D + '…legend says "ערה" (not only before sleeping) and "לא ידוע"', !!c && txt(c.querySelector('.sc-leg')).includes('ערה') && !txt(c.querySelector('.sc-leg')).includes('לפני ההירדמות') && txt(c.querySelector('.sc-leg')).includes('לא ידוע'));
+  }
+  // 4. awake / nothing says asleep: no card, the sleep row as before
+  { scene({ se: false }); ok(D + '4. not asleep: no card, the sleep row is there', !document.querySelector('.sc') && !!document.querySelector('.h [data-row="sleep"]')); }
+  CAMS.status = null; CAMJ.ready = false;
 }
