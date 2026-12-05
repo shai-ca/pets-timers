@@ -21,7 +21,7 @@
       reset(); FAKE_PHONE = phone; FOLD.clear(); CALM_DETAIL = false; const now = Date.now(), tag = (phone ? 'phone' : 'desktop') + (V2 ? ' v2' : ' v1') + ': ';
       seed([{ ...K0, k:'pee', t: now - 30*MIN, w:'gravel' }, { ...K0, k:'food', t: now - 40*MIN }]);
       setCam(now, null);
-      const cs0 = JSON.stringify(currentState(p)), sp0 = JSON.stringify(V[p].spans), L0 = JSON.stringify(state.log), wb0 = JSON.stringify(wakeBy(p));
+      const pend0 = T((document.querySelector('.pend-fold') || {}).textContent), cs0 = JSON.stringify(currentState(p)), sp0 = JSON.stringify(V[p].spans), L0 = JSON.stringify(state.log), wb0 = JSON.stringify(wakeBy(p));
       ok(tag + 'no estimate: sleep unknown, nothing said about sleep from the camera', !/כנראה ישנה|הערכת מצלמה/.test(screen()));
       // 1. probable sleep (unconfirmed)
       setCam(now, SE(now));
@@ -29,7 +29,7 @@
       ok(tag + '1. probable sleep: "כנראה ישנה מ־HH:MM" + "הערכת מצלמה, לא מאומת" (' + sleepTxt().slice(0, 160) + ')', sleepTxt().includes('כנראה ישנה') && sleepTxt().includes(at) && screen().includes('הערכת מצלמה, לא מאומת'));
       ok(tag + '…the "now" line says it too, never "לא ידוע אם ישנה"', screen().includes('כנראה ישנה מ־' + at) && !/לא ידוע אם ישנה/.test(screen()));
       ok(tag + '…display only: list, state, sleep spans and wake-by unchanged', JSON.stringify(state.log) === L0 && JSON.stringify(currentState(p)) === cs0 && JSON.stringify(V[p].spans) === sp0 && JSON.stringify(wakeBy(p)) === wb0);
-      ok(tag + '…no question added (nothing pending)', !document.querySelector('.pend-fold'));
+      ok(tag + '…no question added (the pending section is exactly as without the estimate)', T((document.querySelector('.pend-fold') || {}).textContent) === pend0);
       // 2. the camera's own rule confirmed it: "ישנה", still the camera's
       setCam(now, SE(now, { confirmed: true, basis: 'camera_rule_confirmed' }));
       ok(tag + '2. camera-confirmed: "ישנה מ־HH:MM" without "כנראה", said as the camera\'s (not her journal)', sleepTxt().includes('ישנה') && !sleepTxt().includes('כנראה ישנה') && screen().includes('לפי כלל השינה של המצלמה, לא נרשם ביומן'));
