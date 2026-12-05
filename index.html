@@ -1793,7 +1793,7 @@ function enforcePlay(log, p){
 // change, whatever order the entries arrived in. Outcomes already logged (pee / poop / none) and durations are kept; nothing is
 // ever written. Camera outings (`cam`) are never touched.
 function enforceExclusive(log, p){
-  const L = log.filter(e => e.p === p && ((e.k === 'gravel' && !e.cam) || e.k === 'playt')).sort((a, b) => a.t - b.t || String(a.id).localeCompare(String(b.id)));
+  const L = log.filter(e => e.p === p && ((e.k === 'gravel' && (!e.cam || e.cam.src === 'gravel_start')) || e.k === 'playt')).sort((a, b) => a.t - b.t || String(a.id).localeCompare(String(b.id)));
   for(let j = 1; j < L.length; j++) for(let i = 0; i < j; i++){
     const a = L[i], b = L[j];
     if(a.k === b.k || (a.end != null && a.end <= b.t)) continue;
@@ -6337,6 +6337,29 @@ function gravelLive2Close(){
     const t = Math.max(f.o.departure_at, e.t + 1000); e.end = t; e.xu = [t, t]; e.xs = 'cam3live'; e.xv = f.o.outing_id; } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
   return fix.length;
 }
+// owner 05.12 ~17:40 (relayed by SLEEP; her 18:19 / 18:50 taps): "the gravel timer shouldn't count from 0 … once it's confirmed,
+// it should start from when the movement was detected". Her "יצאנו לחצץ" often comes before the camera names the visit (the model's
+// identity arrives ~1 min in), so tapDur cannot adopt it then; once CAM3 names THIS visit as hers (camOutQual: verified or model,
+// confirmed, ≥ 20 s, no Kochik / crate veto), her outing that began inside it (≤ GRAVEL_LINK after its first sighting) starts at that
+// sighting. Identity still comes only from the camera, never from her screen (01.12). Only her own outings started from GP_ADOPT_FROM,
+// no camera link yet, no other outing / "לא עשתה" in between; the original time is kept in cam.t0. Nothing else is written.
+let GP_ADOPT_FROM = Date.UTC(2026, 11, 5, 17, 0);   // 05.12 19:00 Israel (release); tests move it
+function gravelAdoptAuto(){
+  if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || !V || typeof CAM_PRES === 'undefined' || presBlind()) return 0;
+  const p = CAMJ_P, now = Date.now(), L = state.log, fix = [];
+  for(const e of L){
+    if(e.p !== p || e.k !== 'gravel' || e.cam || String(e.id || '').startsWith('gp:') || e.t < GP_ADOPT_FROM || e.t > now + 60000) continue;
+    const x = CAM_PRES.filter(v => v.from < e.t - 1000 && e.t - v.from <= GRAVEL_LINK && e.t <= (v.open ? now : v.to) + 60000 && camOutQual(p, v, now)).sort((a, b) => a.from - b.from)[0];
+    if(!x) continue;
+    if(L.some(o => o !== e && o.p === p && ((o.k === 'gravel' && o.t < e.t && (o.end == null ? now : o.end) >= x.from) || (o.k === 'none' && o.t >= x.from && o.t < e.t)))) continue;
+    fix.push({ id: e.id, t0: e.t, x });
+  }
+  if(!fix.length) return 0;
+  gcBusy = true;
+  try { commit(`${PETS[p].name} · יציאה לחצץ מתחילת הביקור (לפי המצלמה)`, () => { for(const f of fix){ const e = state.log.find(y => y.id === f.id && y.t === f.t0 && !y.cam); if(!e) continue;
+    e.t = f.x.from; e.cam = { src: 'gravel_start', vis: f.x.id, it: f.x.from, ilo: f.x.from, ihi: f.x.to, ok: 'adopt', idb: f.x.vdog === p ? 'camera' : 'model', t0: f.t0 };   // never ok:'model' / prob: SLEEP's wake alarm must keep reading her tapped outing } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+  return fix.length;
+}
 function glOpen(p, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || (V[p].gravel || {}).start) return null;
   // a fresh v2 doc is the newer authority: its outing (or none) replaces the presence clock; a stale one falls back to it
@@ -6397,6 +6420,7 @@ function camjNote(e, long){   // list rows and the entry's sheet
   if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] && clock(e.xu[1]) !== clock(e.xu[0]) ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}`;
   // owner 05.12: an unconfirmed (full-frame) CAM3 visit made hers by HER logged result — the times are the camera's, approximate
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_presence' && e.cam.occ === 'unconfirmed') return ` · זמנים משוערים לפי המצלמה (תמונה מלאה, לא אומת)${long ? ' · שויך אליה לפי מה שרשמת, לא לפי זיהוי' : ''}`;
+  if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_start') return ` · ההתחלה לפי המצלמה (נראתה בחצץ מ־<bdi dir="ltr">${clock(e.cam.it)}</bdi>${long ? `, נרשם ב־<bdi dir="ltr">${clock(e.cam.t0)}</bdi>` : ''})${e.cam.idb === 'model' ? ' · ' + OBS_MODEL : ''}`;
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_live') return ' · טיימר אוטומטי מהמצלמה (כניסה ויציאה)';
   if(e.k === 'gravel' && e.cam && e.cam.prob && !Array.isArray(e.xu)) return ` · טיימר אוטומטי מהמצלמה · ${OBS_MODEL}`;
   if(camjIsVisit(e) && OUT_KINDS[e.k]) return ` · מביקור שהמצלמה זיהתה${e.cam.ok === 'research_ui' ? ' (אושר במחקר)' : ''}${long ? camjWin(e.cam.ilo, e.cam.ihi) : ''}`;   // §18c, both dogs
@@ -8486,7 +8510,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelPresAuto(); gravelDedupAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} } }
 // THE FULL SCREEN, LESS PROSE (owner 03.12: "an engineering dashboard rather than a personal pet-care app"; the full view
 // offers more functionality, not more prose). Presentation only, after every render of the new design's tracking view:
 // each tile keeps its title, value, first line, warnings, forecast bar and every button; its other lines move, unchanged,
@@ -9207,7 +9231,7 @@ function logPlay(p, y, sure, t){
   commit(`${PETS[p].name} · משחק · ${PLAY[y]}`, () => {
     const now = t || Date.now();
     impliesOut(p, 'play', now);   // awake, wherever she is
-    if(PETS[p].cycle) for(const e of state.log) if(e.p === p && e.k === 'gravel' && e.end == null && !e.cam && e.t < now) e.end = now;   // Logic 35: a typed play point also closes a MANUAL outing (a play SESSION is handled by `enforceExclusive`); no outcome written
+    if(PETS[p].cycle) for(const e of state.log) if(e.p === p && e.k === 'gravel' && e.end == null && (!e.cam || e.cam.src === 'gravel_start') && e.t < now) e.end = now;   // Logic 35: a typed play point also closes a MANUAL outing (a play SESSION is handled by `enforceExclusive`); no outcome written
     state.log.push({p, k:'play', t:now, y});
     // Play with food is a meal too — one meal per play session, however many food games are marked.
     if(PLAY_FOOD[y] && !state.log.some(e => e.p===p && e.k==='food' && e.y==='play' && now - e.t < 30*60000)){

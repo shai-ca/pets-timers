@@ -32,6 +32,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof RETRY3_FROM !== 'undefined') RETRY3_FROM = Infinity;   // …not yet her own rhythm (25.11); rhythm.js moves it
   if(typeof GP_AUTO_FROM !== 'undefined') GP_AUTO_FROM = -Infinity;
   if(typeof GP_MODEL_FROM !== 'undefined') GP_MODEL_FROM = Infinity;   // model-probable outings off in older cases; inc1548 turns them on
+  if(typeof GP_ADOPT_FROM !== 'undefined') GP_ADOPT_FROM = Infinity;   // adopting the camera's start off in older cases; gravelAdopt turns it on
   if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it
   if(typeof CRATE_TREAT_FROM !== 'undefined') CRATE_TREAT_FROM = Infinity;   // no treat delay in the crate (25.11); sleepcrate.js moves it
   if(typeof SLEEP2_FROM !== 'undefined') SLEEP2_FROM = Infinity;   // cases are written against the closed-box rules; crate2.js and sleep2.js move the cut-off
@@ -1780,6 +1781,52 @@ async function inc1548Suite(){
     CAM_PRES = []; CAMJ.ready = false; CAMJ.fb = {}; CAMJ.fbLocal = {}; reset('shai', P); CAMJ_TEST_OK = true; CALM_DETAIL = m === 'full'; seed(base); pet = P; view = 'now'; render();
     camSet([GP({ hi: V1, open: false, end: 'departed', dog: 'kishmish', identity_basis: 'model_probable' })], W3); await wait(2);
     ok(D + 'a visit from before the release is not back-filled', !state.log.some(e => e.k === 'gravel') && /בחצץ .{0,40}לפי המצלמה/.test(txt()));
+  }
+  CAM_PRES = []; CAMJ.ready = false;
+}
+// owner 05.12 ~17:40 (her 18:19 / 18:50 taps): "יצאנו לחצץ" tapped before the camera names the visit, then CAM3 names it as hers →
+// her outing starts at the first sighting, not at the tap (gravelAdoptAuto). Never for another dog, never past GRAVEL_LINK, never a second outing.
+async function gravelAdoptSuite(){
+  const P = 'kishmish', K0 = { p: P }, N = Date.now(), S = 1000;
+  const GP = (o = {}) => ({ event_id: 'gp_v019', kind: 'gravel_presence', status: 'active', lo: N - 40*S, hi: N - 5*S, ts: N - 40*S, open: true, view: 'aligned', roi: 'gravel', occupancy: 'confirmed', short: false, end: null, dog: null, identity_basis: null, ir: false, ...o });
+  const camSet = (ev, pub) => {
+    const v = camjValid({ schema: 'cam-events/1', events: ev, coverage: [{ from: N - 30*HOUR, to: pub }], door_spans: [], published_at: pub });
+    CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || []; CAM_MOVES = v.moves || [];
+    CAMJ.fb = {}; CAMJ.fbLocal = {}; CAMJ.sev = []; camjMerge(); setState(state); render(); };
+  const base = [{ ...K0, k: 'crate', t: N - 90*MIN, end: N - 25*MIN, by: 'shai' }, { ...K0, k: 'pee', t: N - 30*MIN, w: 'gravel', by: 'shai' }];
+  const modes = V2 && CALM ? ['calm', 'full'] : ['full'];
+  const scene = (m, on = true) => { CAM_PRES = []; CAMJ.ready = false; CAMJ.fb = {}; CAMJ.fbLocal = {}; reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; if(on) GP_ADOPT_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render(); };
+  const gs = () => state.log.filter(e => e.k === 'gravel');
+  for(const m of modes){
+    const D = `${m}${V2 ? ' v2' : ' v1'}: `;
+    for(const [nm, basis] of [['model', 'model_probable'], ['verified', 'direct_validated']]){
+      scene(m);
+      camSet([GP()], N - 3*S); await wait(2);
+      const tap = Date.now(); tapDur(P, 'gravel'); await wait(2);
+      let g = gs();
+      ok(D + nm + ': tapped while the visit is unnamed → starts at the tap (identity never from her screen)', g.length === 1 && g[0].t >= tap && !g[0].cam, JSON.stringify(g));
+      camSet([GP({ dog: 'kishmish', identity_basis: basis })], N - 2*S); await wait(2); render(); await wait(2);
+      g = gs();
+      ok(D + nm + ': named hers → the same outing now starts at the first sighting, original time kept', g.length === 1 && g[0].t === N - 40*S && g[0].end == null && g[0].cam && g[0].cam.src === 'gravel_start' && g[0].cam.t0 >= tap && !String(g[0].id).startsWith('gp:'), JSON.stringify(g));
+      const sinceOk = [...document.querySelectorAll('.card.gravel [data-since], .h [data-since]')].some(x => +x.dataset.since === N - 40*S);
+      ok(D + nm + ': the running clock counts from the first sighting', sinceOk, (document.querySelector('.card.gravel') || {}).outerHTML);
+      ok(D + nm + ': the list says the start is the camera\'s', /ההתחלה לפי המצלמה/.test(camjNote(g[0], true)) && (nm === 'model') === /זיהוי מודל/.test(camjNote(g[0], true)));
+      ok(D + nm + ': counted as her own outing for the wake alarm (no prob / model mark)', !g[0].cam.prob && g[0].cam.ok === 'adopt' && g[0].cam.idb === (nm === 'model' ? 'model' : 'camera'), JSON.stringify(g[0].cam));
+      render(); await wait(2);
+      ok(D + nm + ': idempotent', gs().length === 1 && gs()[0].t === N - 40*S && gs()[0].cam.t0 === g[0].cam.t0);
+    }
+    // named Kochik → untouched
+    scene(m); camSet([GP()], N - 3*S); await wait(2); tapDur(P, 'gravel'); await wait(2);
+    const t1 = gs()[0].t; camSet([GP({ dog: 'kochik', identity_basis: 'direct_validated' })], N - 2*S); await wait(2); render(); await wait(2);
+    ok(D + 'named Kochik → her outing keeps the tap time', gs().length === 1 && gs()[0].t === t1 && !gs()[0].cam);
+    // tapped long after the first sighting (> GRAVEL_LINK) → untouched
+    scene(m); camSet([GP({ lo: N - 9*MIN, ts: N - 9*MIN })], N - 3*S); await wait(2); tapDur(P, 'gravel'); await wait(2);
+    const t2 = gs()[0].t; camSet([GP({ lo: N - 9*MIN, ts: N - 9*MIN, dog: 'kishmish', identity_basis: 'model_probable' })], N - 2*S); await wait(2); render(); await wait(2);
+    ok(D + 'first sighting more than 5 min before the tap → keeps the tap time', gs().length === 1 && gs()[0].t === t2 && !gs()[0].cam);
+    // switch off (before the release) → untouched
+    scene(m, false); camSet([GP()], N - 3*S); await wait(2); tapDur(P, 'gravel'); await wait(2);
+    const t3 = gs()[0].t; camSet([GP({ dog: 'kishmish', identity_basis: 'model_probable' })], N - 2*S); await wait(2); render(); await wait(2);
+    ok(D + 'before the release → keeps the tap time', gs().length === 1 && gs()[0].t === t3 && !gs()[0].cam);
   }
   CAM_PRES = []; CAMJ.ready = false;
 }
