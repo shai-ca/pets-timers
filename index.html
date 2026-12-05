@@ -4284,6 +4284,11 @@ function cnOcc(cn){
 // frame) — CAMERA's own decay (crate_state, 05.12 semantics §7b); past it, UNKNOWN. A reading that says exit_pending / unknown /
 // empty, or rests on the list, never holds her in.
 const CRATE_HOLD = 20*60000;
+// v3 (owner 05.12, CAMERA's occupancy policy): CAMERA itself publishes the held state — uncertain + occupancy 'occupied' +
+// basis 'inferred' while its tracker holds her in (its own 20-min colour decay, IR policy unchanged), and occupancy 'unknown'
+// once it lets go. The APP follows that: inferred = "probably" (never observed, never camjInferNow), unknown = UNKNOWN.
+// Only a reading WITHOUT `occupancy` (today's publisher) falls back to the APP's own 20-min continuity cap.
+const cnCamHeld = cn => !!cn && cn.status === 'uncertain' && cn.occupancy === 'occupied' && cn.basis === 'inferred';
 const cnHolds = cn => !!cn && cn.status === 'uncertain' && !['unknown', 'exit_pending', 'empty'].includes(cn.occupancy) && cn.basis !== 'list' && cn.basis !== 'unknown';
 function camCrateNow(p){
   if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
@@ -4298,7 +4303,7 @@ function camCrateNow(p){
     const last = tr.filter(e => !camjCtx(e)).pop();
     const lm = CAMS.doc && camsMeta(CAMS.doc), ld = lm && lm.loc === 'crate' && lm.dog !== 'kochik' && CAMS.doc.detection;   // a later crate sighting (camera/latest) is support too
     const sup = Math.max(last ? last.ts : 0, CAMS.cnD && CAMS.cnD.status === 'positive' ? CAMS.cnD.capture_ts : 0, ld && ld.status === 'positive' && typeof ld.capture_ts === 'number' && ld.capture_ts <= now ? ld.capture_ts : 0);
-    if(last && last.kind === 'crate_entry' && unrej(last) && last.ts > out && (cnOcc(cn) === 'in' || (cnHolds(cn) && now - sup <= CRATE_HOLD))) return { since: last.ts, fresh: cnOcc(cn) === 'in' };   // V8: 'uncertain' alone is never occupancy — only continuity from a recent entry / positive
+    if(last && last.kind === 'crate_entry' && unrej(last) && last.ts > out && (cnOcc(cn) === 'in' || cnCamHeld(cn) || (cnHolds(cn) && cn.occupancy == null && now - sup <= CRATE_HOLD))) return { since: last.ts, fresh: cnOcc(cn) === 'in', ...(cnOcc(cn) === 'in' ? {} : { inferred: true }) };   // V8: 'uncertain' alone is never occupancy — only continuity from a recent entry / positive
     // INCIDENT 05.12 01:35 (she was in the closed crate; the screen said "awake, out of the crate · exited 3:52 ago"): at night CAM1's
     // entry is IR / uncertain, so it is context only, and the newest ADMITTED transition was a CAM2 exit — while CAMERA's own
     // location record (camera access) had her in the crate. A night entry that is the NEWEST transition of all, unrejected, after

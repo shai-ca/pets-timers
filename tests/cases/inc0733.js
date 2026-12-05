@@ -55,7 +55,13 @@
     ok('one raw positive while CAMERA\'s state is out (occupancy empty): unknown, not in', !camCrateNow('kishmish') && cnOcc(CAMS.status.crate_now) === 'unknown');
     ST({ status: 'positive', occupancy: 'occupied', basis: 'frames+cam2' });
     ok('positive, occupied, basis frames+cam2: in', !!camCrateNow('kishmish') && cnOcc(CAMS.status.crate_now) === 'in');
+    ST({ status: 'uncertain', occupancy: 'occupied', basis: 'inferred' });
+    ok('v3: CAMERA holds her (uncertain, occupied, inferred): "probably in", inferred, never observed', !!camCrateNow('kishmish') && !camCrateNow('kishmish').fresh && camCrateNow('kishmish').inferred && !camjInferNow());
     await fresh(() => [PEE]); await send([E('ce_o', 'crate_entry', T - 25*MIN)]);
+    ST({ status: 'uncertain', occupancy: 'occupied', basis: 'inferred' });
+    ok('v3: CAMERA still holds her 25 min after the entry (its own decay / IR policy decides, not the APP\'s cap)', !!camCrateNow('kishmish') && camCrateNow('kishmish').inferred);
+    ST({ status: 'uncertain', occupancy: 'unknown', basis: 'unknown', reason: 'decay' });
+    ok('v3: CAMERA decayed to unknown: UNKNOWN in the APP', !camCrateNow('kishmish') && !camjInferNow());
     ST({ status: 'uncertain' });
     ok('uncertain, last support 25 min ago (past the 20-min hold): UNKNOWN, not occupied', !camCrateNow('kishmish'));
     CAMS.doc = { capture_ts: Date.now() - 4*MIN, detection: { status: 'positive', capture_ts: Date.now() - 4*MIN }, note: 'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; t' };
