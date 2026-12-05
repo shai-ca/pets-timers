@@ -1542,7 +1542,7 @@ async function homeConsSuite(W){
       reset('shai', p); HOME_POTTY_ADVICE = false; pet = p; view = 'now'; clear(); seed(L()); await wait(1);
       inv(D + 'no push · ' + lbl);
       const sc = screen(), btn = q => !!document.querySelector(q);
-      ok(D + 'no push · ' + lbl + ': no potty / free-time instruction anywhere on the screen [' + ((sc.match(/.{0,40}(?:זמן לסיים|זמן החופש נגמר|קקי אפשרי ב|זה זמן טוב ל|זמן להוציא|לצאת לחצץ|ישר לחצץ|כדאי לנסות חצץ).{0,30}/) || [''])[0] + ']',
+      ok(D + 'no push · ' + lbl + ': no potty / free-time instruction anywhere on the screen [' + (sc.match(/.{0,40}(?:זמן לסיים|זמן החופש נגמר|קקי אפשרי ב|זה זמן טוב ל|זמן להוציא|לצאת לחצץ|ישר לחצץ|כדאי לנסות חצץ).{0,30}/) || [''])[0] + ']',
         !/זמן לסיים|זמן החופש נגמר|קקי אפשרי ב|זה זמן טוב ל|זמן להוציא לצרכים|לצאת לחצץ|ישר לחצץ|כדאי לנסות חצץ|ניסיון חוזר: לחצץ|לחצץ בעוד|לנסות שוב בעוד/.test(sc));
       ok(D + 'no push · ' + lbl + ': the manual buttons stay (pee, poop, food, gravel)', btn('[data-act="pt"][data-k="pee"]') && btn('[data-act="pt"][data-k="poop"]') && btn('[data-act="pt"][data-k="food"]') && btn('[data-act="dur"][data-k="gravel"], [data-act="spl"][data-k="gravel"]'));
       if(plan){ view = 'plan'; render(); await wait(1);
