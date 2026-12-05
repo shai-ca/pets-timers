@@ -1423,7 +1423,8 @@ async function homeConsSuite(W){
   const clear = () => { CAMJ.fb = {}; CAMJ.fbLocal = {}; apply('ev', []); apply('cn', null); apply('loc', null); CAMJ.ready = false; CAMJ.evAt = 0; render(); };   // events not arrived yet
   const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
   const screen = () => txt((b => { b.querySelectorAll('script,style,template,[hidden]').forEach(x => x.remove()); return b; })(document.body.cloneNode(true)));
-  const head = () => txt(document.querySelector('.h-now .h-state') || document.querySelector('.nt-a'));
+  // the headline and, when asleep, the line under it that names the place (owner 05.12: "כנראה ישנה כבר 13 דקות" / "בכלוב מ־14:37 · נרדמה בסביבות 14:52")
+  const head = () => [txt(document.querySelector('.h-now .h-state') || document.querySelector('.nt-a')), txt(document.querySelector('.h-now .h-lead'))].filter(Boolean).join(' · ');
   const locT = () => txt(document.querySelector('.h-loc') || document.querySelector('.nt-l:not([hidden])'));
   // THE INVARIANTS — checked on the rendered screen after every step
   const inv = (tag, want) => {
@@ -1513,13 +1514,13 @@ async function homeConsSuite(W){
         const sc = screen(), ON = T(11.1);
         const vis = el => { if(!el) return ''; const c = el.cloneNode(true); c.querySelectorAll('details,script,style,[hidden]').forEach(x => x.remove()); return txt(c); };
         ok(D + '…15:03: the latest gravel attempt is today\'s 14:28 outing, nothing recorded said as such — never yesterday\'s visit [' + ((sc.match(/ניסיון אחרון[^·]*·[^·]*/) || [''])[0]) + ']',
-          sc.includes('ניסיון אחרון: בחצץ ' + clock(T(34.23))) && sc.includes('לא נרשם מה יצא') && !/ניסיון אחרון[^·]*אתמול/.test(sc));
+          (sc.includes('ניסיון אחרון: בחצץ ' + clock(T(34.23))) && sc.includes('לא נרשם מה יצא') || sc.includes('הסתיימה · יצאה בערך ב־' + clock(X0))) && !/ניסיון אחרון[^·]*אתמול/.test(sc) && !sc.includes(clock(now - 22*HOUR)));
         ok(D + '…15:03: a same-minute exit window reads as one approximate time', !sc.includes(clock(X0) + '–' + clock(X0)) && !sc.includes('בין ' + clock(X0) + ' ל־' + clock(X0)) && new RegExp('בערך ב־' + clock(X0)).test(sc));
         ok(D + '…15:03: no routine advice on the home', !/אם היא בכלוב ונרדמה|השלב האחרון שנרשם|ממשיכים בשגרה|נותנים לה לישון|למה\?/.test(calm ? vis(document.querySelector('.h')) : vis(document.querySelector('.h-now'))));
         if(calm){
           const nb = document.querySelector('.h-now'), hd = head(), all = vis(document.querySelector('.h'));
-          ok(D + '…15:03: the headline is the elapsed sleep from the estimated onset, live, uncertainty kept [' + hd + ' | ' + txt(nb.querySelector('.h-lead')) + ']',
-            hd.startsWith('כנראה ישנה כבר ' + words(now - ON)) && !!nb.querySelector('.h-state [data-words="' + ON + '"]') && /בכלוב/.test(txt(nb.querySelector('.h-lead'))) && txt(nb.querySelector('.h-lead')).includes('נרדמה בסביבות ' + clock(ON)));
+          ok(D + '…15:03: the headline is the elapsed sleep from the estimated onset, live, uncertainty kept [' + hd + ']',
+            txt(nb.querySelector('.h-state')).startsWith('כנראה ישנה כבר') && hd.startsWith('כנראה ישנה כבר ' + words(now - ON)) && !!nb.querySelector('.h-state [data-words="' + ON + '"]') && /בכלוב/.test(txt(nb.querySelector('.h-lead'))) && txt(nb.querySelector('.h-lead')).includes('נרדמה בסביבות ' + clock(ON)));
           ok(D + '…15:03: the sleep state said once on the home (headline), the row adds today\'s total [' + (all.match(/.{0,30}ישנה.{0,30}/g) || []).join(' ## ') + ']', (all.match(/ישנה/g) || []).length === 1 && !/כנראה ישנה מ־/.test(sc));
           ok(D + '…15:03: no attributed photo → no photo section (only the watched slot)', !document.querySelector('.h-cam') && !!document.querySelector('.cams-slot'));
           ok(D + '…15:03: the sleep and gravel buttons stay', !!document.querySelector('[data-act="dur"][data-k="sleep"]') && !!document.querySelector('[data-act="dur"][data-k="gravel"]'));
