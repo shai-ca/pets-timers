@@ -1895,6 +1895,11 @@ async function sleepCardSuite(){
       const ps = [...c.querySelectorAll('.sc-bar .sc-p')].map(x => [x.classList[1], parseFloat(x.style.inlineSize)]);
       ok(D + '…proportional: before sleep ≈ 30/42, estimated sleep ≈ 12/42 [' + JSON.stringify(ps) + ']', ps.length === 2 && ps[0][0] === 'awake' && Math.abs(ps[0][1] - 100*30/42) < 1.5 && ps[1][0] === 'est' && Math.abs(ps[1][1] - 100*12/42) < 1.5);
       const lg = txt(c.querySelector('.sc-leg'));
+      { const p0 = c.querySelector('.sc-bar .sc-p'), want = 'לפני ההירדמות · ' + clock(T(42)) + '–' + clock(T(12)) + ' · ' + words(30*M);
+        p0.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        ok(D + '…interactive: tapping / hovering a part writes what it was, its times and length [' + txt(c.querySelector('.sc-tl .ptip')) + ']', p0.dataset.tip === want && txt(c.querySelector('.sc-tl .ptip')) === want && p0.classList.contains('tipon'));
+        const pl = [...c.querySelectorAll('.sc-bar .sc-p')].pop(); pl.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        ok(D + '…the running part ends "עכשיו" [' + txt(c.querySelector('.sc-tl .ptip')) + ']', txt(c.querySelector('.sc-tl .ptip')) === 'שינה משוערת · ' + clock(T(12)) + '–עכשיו · ' + words(12*M)); }
       ok(D + '…legend: only what is shown [' + lg + ']', lg.includes('לפני ההירדמות') && lg.includes('שינה משוערת') && !lg.includes('שינה שנרשמה') && !lg.includes('לא ידוע'));
       ok(D + '…today\'s sleep (with the estimate) [' + txt(c.querySelector('.sc-tot')) + ']', txt(c.querySelector('.sc-tot')).includes('שינה היום (כולל הערכה)') && txt(c.querySelector('.sc-tot')).includes('שעה ו־52 דקות'));
       ok(D + '…small line: camera estimate + door [' + txt(c.querySelector('.sc-sm')) + ']', txt(c.querySelector('.sc-sm')) === 'הערכת מצלמה · דלת פתוחה');

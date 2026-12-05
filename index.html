@@ -912,8 +912,13 @@
   .slpc .h-state{font-size:17px;font-weight:600;color:color-mix(in srgb,var(--sc-lavc) 70%,var(--ink))}
   .sc-dur{font-size:34px;font-weight:700;line-height:1.1;letter-spacing:-.5px;margin:2px 0!important;color:var(--ink)}
   .sc-tl{position:relative;padding-top:4px}
-  .sc-bar{position:relative;display:flex;block-size:14px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--faint) 25%,transparent)}
-  .sc-p{display:block;block-size:100%;flex:none}
+  .sc-bar{position:relative;display:flex;block-size:14px;border-radius:999px;background:color-mix(in srgb,var(--faint) 25%,transparent)}
+  .sc-p{position:relative;display:block;block-size:100%;flex:none;cursor:pointer}
+  .sc-bar .sc-p::after{content:'';position:absolute;inset:-14px 0}   /* a finger-sized hit area above and below the thin bar */
+  .sc-bar .sc-p.f{border-start-start-radius:999px;border-end-start-radius:999px} .sc-bar .sc-p.l{border-start-end-radius:999px;border-end-end-radius:999px}
+  .sc-bar .sc-p.tipon{outline:2px solid var(--ink);outline-offset:1px;z-index:1;opacity:1}
+  .sc-tl .ptip{font-size:12.5px;color:var(--muted);min-height:18px;margin-top:2px;text-align:start}
+  .sc-tl:has(.tipon) .ptip{color:var(--ink);font-weight:500}
   .sc-p.conf{background:var(--sc-lavc)} .sc-p.est{background:var(--sc-lav);opacity:.72}
   .sc-p.awake{background:var(--sc-sand);opacity:.55}
   .sc-p.unk{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--faint) 60%,transparent) 0 3px,transparent 3px 6px)}
@@ -8834,6 +8839,7 @@ function sleepCardModel(p, now = Date.now()){
   const extra = se && !d.start ? now - Math.max(se.since, sod(now).getTime()) : 0;
   return { since, kind, est, stir, stay, start, now, seg, onsets, awakeOnlyBefore, place, total: todayTotal(p, 'sleep') + Math.max(0, extra), totalEst: extra > 0 || spans.some(x => x.assumed), se, approx: kind !== 'own' };
 }
+const SC_HINT = 'ריחוף או נגיעה על הפס: מה היה, מתי וכמה זמן';
 const SC_LEG = { conf: 'שינה שנרשמה', est: 'שינה משוערת', awake: 'ערה', unk: 'לא ידוע' };
 const scMins = ms => { const m = Math.round(Math.max(0, ms) / 60000), h = Math.floor(m / 60), r = m % 60, mm = n => n === 1 ? 'דקה' : `${n} דקות`;
   return m < 60 ? words(ms) : (h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`) + (r ? ` ו־${mm(r)}` : ''); };
@@ -8842,7 +8848,9 @@ function sleepCardHTML(p, fold = [], word = null){
   const now = Date.now(), M = sleepCardModel(p, now); if(!M) return '';
   if(word === 'plain' || word === 'est') M.est = word === 'est';   // the resolved headline's own word (owner 03.12: the sleep model's sleep is simply "ישנה")
   const span = Math.max(60000, M.now - M.start), pct = t => Math.max(0, Math.min(100, (t - M.start) / span * 100));
-  const bar = M.seg.map(x => `<i class="sc-p ${x.c}" style="inline-size:${((x.b - x.a) / span * 100).toFixed(2)}%" title="${SC_LEG[x.c]} ${clock(x.a)}–${clock(x.b)}"></i>`).join('');
+  // owner 05.12 evening: interactive — hovering (desktop) or tapping (phone) a part writes what it was, its times and its length under the bar
+  const scName = (c, i) => c === 'awake' && M.awakeOnlyBefore ? 'לפני ההירדמות' : SC_LEG[c];
+  const bar = M.seg.map((x, i) => { const tp = `${scName(x.c, i)} · ${clock(x.a)}–${x.b >= now - 1000 ? 'עכשיו' : clock(x.b)} · ${words(x.b - x.a)}`; return `<i class="sc-p ${x.c}${i === 0 ? ' f' : ''}${i === M.seg.length - 1 ? ' l' : ''}" style="inline-size:${((x.b - x.a) / span * 100).toFixed(2)}%" data-tip="${tp}" title="${tp}" role="button" tabindex="0" aria-label="${tp}"></i>`; }).join('');
   const ticks = M.onsets.filter(t => t > M.start).map(t => `<i class="sc-tick" style="inset-inline-start:${pct(t).toFixed(2)}%"></i>`).join('');
   // labels: start, the current sleep's onset, now — the onset label moves above the bar when it would collide with an end label
   const on = M.since > M.start ? pct(M.since) : -1, near = on >= 0 && (on < 22 || on > 78);
@@ -8860,7 +8868,7 @@ function sleepCardHTML(p, fold = [], word = null){
     : hmBtn('dur', 'sleep', ITEMS.sleep.start, 'sc-b') + sleepWakeChip(p, 'h-lnk sc-b');
   return `<div class="slpc" data-sc="${M.kind}"><div class="sc-top">${SC_MOON}<div class="sc-h"><p class="h-state">${M.est ? 'כנראה ישנה' : 'ישנה'}</p>`
     + `<p class="sc-dur"><span data-words="${M.since}">${words(now - M.since)}</span></p><p class="h-sub h-lead">${M.place ? M.place + ' · ' : ''}מאז <bdi dir="ltr">${clock(M.since)}</bdi>${M.approx ? ' בערך' : ''}</p></div></div>`
-    + `<div class="sc-tl" role="img" aria-label="${M.stay ? `בכלוב מ־${clock(M.start)}, ` : ''}נרדמה ${M.approx ? 'בערך ' : ''}ב־${clock(M.since)}, עכשיו ${clock(M.now)}">${above}<div class="sc-bar">${bar}${ticks}<i class="sc-now"></i></div><div class="sc-lbs">${labels}</div></div>`
+    + `<div class="sc-tl" role="img" aria-label="${M.stay ? `בכלוב מ־${clock(M.start)}, ` : ''}נרדמה ${M.approx ? 'בערך ' : ''}ב־${clock(M.since)}, עכשיו ${clock(M.now)}">${above}<div class="sc-bar">${bar}${ticks}<i class="sc-now"></i></div><div class="sc-lbs">${labels}</div><div class="ptip" aria-live="polite">${SC_HINT}</div></div>`
     + `<div class="sc-leg">${leg}</div><p class="sc-tot"><small>שינה היום${M.totalEst ? ' (כולל הערכה)' : ''}</small><b>${scMins(M.total)}</b></p><p class="sc-sm">${small}</p>`
     + `<div class="sc-acts">${acts}</div>`
     + (det.length ? `<details class="fold h-nowd" data-f="sc-${p}"${FOLD.has('sc-' + p) ? ' open' : ''}><summary>פרטים</summary><div class="fold-b">${det.join('<br>')}</div></details>` : '') + `</div>`;
@@ -10780,17 +10788,17 @@ document.getElementById('dsw').addEventListener('click', e => {
   render(); window.scrollTo(0, 0);
 });
 // The bars of the new design: hovering (computer) or tapping (phone) a part or a mark writes its times under the bar.
-function showTip(el){ const t = el.closest('.pbar, .gauge'); if(!t) return; t.querySelector('.ptip').textContent = el.dataset.tip; t.querySelectorAll('.tipon').forEach(x => x.classList.remove('tipon')); el.classList.add('tipon'); }
-document.getElementById('shell').addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('.pbar [data-tip], .gauge [data-tip]'); if(t) showTip(t); });
+function showTip(el){ const t = el.closest('.pbar, .gauge, .sc-tl'); if(!t) return; t.querySelector('.ptip').textContent = el.dataset.tip; t.querySelectorAll('.tipon').forEach(x => x.classList.remove('tipon')); el.classList.add('tipon'); }
+document.getElementById('shell').addEventListener('pointerover', e => { const t = e.target.closest && e.target.closest('.pbar [data-tip], .gauge [data-tip], .sc-tl [data-tip]'); if(t) showTip(t); });
 document.getElementById('shell').addEventListener('pointerout', e => {   // moving off a bar (a mouse) clears its line; a tap keeps it
   if(e.pointerType !== 'mouse') return;
-  const b = e.target.closest && e.target.closest('.pbar, .gauge'); if(!b || (e.relatedTarget && b.contains(e.relatedTarget))) return;
-  const t = b.querySelector('.ptip'); if(t) t.textContent = b.closest('.ribbon') && !V2 ? PBAR_HINT : ''; b.querySelectorAll('.tipon').forEach(x => x.classList.remove('tipon'));
+  const b = e.target.closest && e.target.closest('.pbar, .gauge, .sc-tl'); if(!b || (e.relatedTarget && b.contains(e.relatedTarget))) return;
+  const t = b.querySelector('.ptip'); if(t) t.textContent = b.classList.contains('sc-tl') ? SC_HINT : b.closest('.ribbon') && !V2 ? PBAR_HINT : ''; b.querySelectorAll('.tipon').forEach(x => x.classList.remove('tipon'));
 });
 document.getElementById('shell').addEventListener('click', e => {
   const nr = e.target.closest('.note-r[data-note]');
   if(nr && !e.target.closest('button')){ noteSheet(nr.dataset.note); return; }
-  const tip = e.target.closest('.pbar [data-tip], .gauge [data-tip]');
+  const tip = e.target.closest('.pbar [data-tip], .gauge [data-tip], .sc-tl [data-tip]');
   if(tip){ showTip(tip); return; }
   const go = e.target.closest('[data-go]');
   if(go){ goSec(go.dataset.go); return; }
