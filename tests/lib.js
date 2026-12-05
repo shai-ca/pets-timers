@@ -1353,8 +1353,8 @@ async function gravel1204Suite(){
   ok('…its times are said as the camera\'s, approximate, and her pee gets no "N minutes on the gravel"', /זמנים משוערים/.test(camjNote(gp('fu'), true)) && waitOf(state.log.find(x => x.k === 'pee' && x.t === B0 + 72000)) === null);
   srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 72000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('fa', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }, { ...GP('fb', B0 + 2000, B0 + 79000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 2*m); await wait(3);
   ok('…the same visit published twice (re-calibration / restart, a new id): ONE outing', state.log.filter(x => x.k === 'gravel').length === 1 && !!(gp('fa') || gp('fb')));
-  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 72000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('fu', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 2*m); await wait(3);
-  ok('…and her pee belongs to that outing', (() => { const e = state.log.find(x => x.k === 'pee' && x.t === B0 + 72000); const g = e && gravelOf(e); return !!g && g.id === 'gp:fu'; })());
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 72000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('fu1', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 2*m); await wait(3);
+  ok('…and her pee belongs to that outing', (() => { const e = state.log.find(x => x.k === 'pee' && x.t === B0 + 72000); const g = e && gravelOf(e); return !!g && g.id === 'gp:fu1'; })());
   srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 140000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('fu2', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 3*m); await wait(3);
   ok('…her result logged within a minute after the last sighting: the outing ends at her result', gp('fu2') && gp('fu2').end === B0 + 140000);
   srv5 = fresh(Q0); camSet([{ ...GP('fu3', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 2*m); await wait(2);
