@@ -3169,7 +3169,7 @@ function scoresHTML(p){
 function openScores(p){
   const s = scores(p); if(!s) return;
   const S = V[p], now = Date.now(), nf = `${pad(s.nightFrom)}:00`, nt = `${pad(s.nightTo)}:00`;
-  const unk = !s.asleep && awakeUnknown(p), doing = s.asleep ? 'ישנה עכשיו' : unk ? 'לא נרשמה שינה' : sleepQuiet(p) ? 'בכלוב · לא ידוע אם ישנה' : S.crate && S.crate.start ? 'ערה בכלוב' : crateHere(p) ? 'כנראה בכלוב · לא ידוע אם ישנה' : S.pen && S.pen.start ? 'בגדר' : S.carrier && S.carrier.start ? 'במנשא' : 'ערה, מחוץ לכלוב';
+  const unk = !s.asleep && awakeUnknown(p), doing = s.asleep ? 'ישנה עכשיו' : unk ? 'לא נרשמה שינה' : sleepQuiet(p) ? 'בכלוב · לא ידוע אם ישנה' : S.crate && S.crate.start ? 'ערה בכלוב' : crateHere(p) ? (crateHere(p).fresh ? 'בכלוב · לא ידוע אם ישנה' : 'כנראה בכלוב · לא ידוע אם ישנה') : S.pen && S.pen.start ? 'בגדר' : S.carrier && S.carrier.start ? 'במנשא' : 'ערה, מחוץ לכלוב';
   sh.innerHTML = `<h3>${PETS[p].name} · איך מחושבים המדדים</h3>
     <div class="help">
       <p><b>שינה מוערכת ${hmm(s.total)}</b> ב־24 השעות האחרונות: <b>נצפה ${hmm(s.marked)}</b> (סומן ביד) · <b>משוער ${hmm(s.est)}</b> (הערכה של האפליקציה בכלוב — פחות בטוחה).<br>
