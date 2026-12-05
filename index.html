@@ -5949,7 +5949,7 @@ function camjSugValid(d){
     // somewhere INSIDE [start, end] (kept on the entry, shown as such)
     if(rvw && g.kind === 'sleep_suggestion' && !(num(g.end) && g.end > g.ts && g.end - g.ts <= 12*3600000 && (!num(g.lo) || g.lo <= g.ts) && (!num(g.hi) || g.hi >= g.ts))) continue;
     // automatic drinking suggestions exist only under drinkSuggest (owner 05.12: on); camjFlag gates them like every water question
-    const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, evd: cqLink(g.evidence), cqid: g.id, ecam: g.evidence && typeof g.evidence === 'object' && /^cam[123]$/.test(g.evidence.camera) ? g.evidence.camera : null, ep: typeof g.episode_id === 'string' && /^[\w:.\-]{1,90}$/.test(g.episode_id) ? 'sug:' + g.episode_id : null, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
+    const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, ecam: g.evidence && typeof g.evidence === 'object' && /^cam[123]$/.test(g.evidence.camera) ? g.evidence.camera : null, ep: typeof g.episode_id === 'string' && /^[\w:.\-]{1,90}$/.test(g.episode_id) ? 'sug:' + g.episode_id : null, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
       image_id: g.image_id, image_ts: g.image_ts, ir: false, uncertain: g.uncertain === true, lo: g.lo, hi: g.hi, ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}), ...(rvw ? { rvw: true, ...(g.interval_basis === 'outer_bound' ? { ob: 1 } : {}) } : {}) };
     // CAMERA 05.12 (A1 calls on CAM1): `evidence.model_kinds` names what the model called; an item whose kinds are drinking
     // only is a DRINK claim, never "אכלה?" (it is a water question, which `drinkSuggest` keeps off) — eating, or eating + drinking, stays food
@@ -6055,7 +6055,7 @@ function pvItemValid(g, now){
   const on = pvNum(g.onset_ts) && g.onset_ts >= g.t_start && g.onset_ts <= g.t_end ? g.onset_ts : null;
   return { id: g.id, dog, ask: g.identity_confidence === 'ask', ...(g.identity_basis === 'model_probable' && g.identity_confidence === 'reliable' ? { prob: true } : {}), t_start: g.t_start, t_end: g.t_end, duration_s: g.duration_s, onset_ts: on, visit_id: g.visit_id || null,
     clip: { cam: 'cam3', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) }, ir: g.ir, uncertain: g.uncertain || g.ir, lighting: g.lighting,
-    published_at: null, evd: cqLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
+    published_at: null, evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
 }
 function pvValid(d){
   if(!d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];   // the same kill switch as every suggestion
@@ -6104,7 +6104,7 @@ function pvSeen(p){
 }
 const pvWhen = x => `<bdi dir="ltr">${clock(x.t_start)}–${clock(x.t_end)}</bdi>${dayLabel(x.t_start) === 'היום' ? '' : ' · ' + dayLabel(x.t_start)}`;
 const pvFlags = x => [x.ask ? (x.dog ? 'המצלמה לא בטוחה איזו כלבה' : 'המצלמה לא יודעת איזו כלבה') : '', x.ir ? 'צילום לילה' : x.uncertain ? 'זיהוי לא ודאי' : ''].filter(Boolean).join(' · ');
-const pvClip = x => camjClipHTML({ kind: 'potty_visit', ts: x.clip.t, lo: x.t_start, hi: x.t_end, image_id: null, clip: x.clip });
+const pvClip = x => camjClipHTML({ kind: 'potty_visit', ts: x.clip.t, lo: x.t_start, hi: x.t_end, image_id: null, clip: x.clip, fclip: x.fclip, cqid: x.id });
 const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a => `<button class="${a === 'pee' || a === 'poop' || a === 'both' ? 'go' : a === 'unsure' || a === 'dismiss' ? 'lnk' : 'btn'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${dog}">${PV_ANS[a]}</button>`).join('')}</span>`;
 // ONE short question per dog, in the potty section (both designs; Kochik's "פיפי וקקי" group). Not on מסך יונתן: seven
 // answers break its three-button speed — the question waits (6 h) for the full screen, and a result Yonatan logs there
@@ -6714,6 +6714,43 @@ const camPriv = () => !!camBase() && (CAM.st === 'ok' || CAM.st === 'stale');
 // Mac; owner 27.11: no Tailscale, no paid cloud storage). A future source (e.g. a temporary cloud slot, CAMERA-API §17
 // proposal, needs Blaze + her OK) plugs in here with the same shape: get(cam, t, h264, ac) → {ok, blob, start, end} | {ok:false, why}.
 const CLIP_SOURCES = [{ id: 'private', on: () => camPriv(), get: (cam, t, h264, ac) => clipFetch(cam, t, h264, ac) }];
+// FIRESTORE CLIPS (owner 05.12, approved: "Approve Firestore clips"): CAMERA cuts ~12–15 s around the detection from the existing
+// recordings and stores it as n ≤ 10 Bytes chunks camera/clip_<slot>_<k> (rules: caregivers read, only CAMERA writes; deleted on
+// answer or expiry). The item names it in evidence.clip {slot, sha256_16, n, t_start_ms, t_end_ms, centre_ms}. Played ONLY when every
+// chunk is that item's own (item_id, sha, k / n, the exact 13 keys, video/mp4, not expired), the centre lies in the item's window
+// ±60 s, and the SHA-256 of the reassembled file starts with sha256_16 — otherwise no video, never another clip. Nothing is fetched
+// before her tap; the blob lives in memory only (revoked on close). Works away from home (no Tailscale), signed in only.
+const FC_KEYS = ['schema','cam','k','n','clip_id','item_id','sha256_16','mime','bytes','t_start_ms','t_end_ms','centre_ms','expires_at'], FC_MAX_B = 61440, FC_REG = {};
+function fcLink(v){
+  const c = v && typeof v === 'object' && v.clip; if(!c || typeof c !== 'object') return null;
+  const I = Number.isInteger;
+  return I(c.slot) && c.slot >= 0 && c.slot <= 11 && typeof c.sha256_16 === 'string' && /^[0-9a-f]{16}$/.test(c.sha256_16) && I(c.n) && c.n >= 1 && c.n <= 10
+    && I(c.t_start_ms) && I(c.t_end_ms) && c.t_end_ms > c.t_start_ms && c.t_end_ms - c.t_start_ms <= 60000 && I(c.centre_ms) && c.centre_ms >= c.t_start_ms && c.centre_ms <= c.t_end_ms
+    ? { slot: c.slot, sha: c.sha256_16, n: c.n, t0: c.t_start_ms, t1: c.t_end_ms, c: c.centre_ms } : null;
+}
+function fcValid(d, k, L, x, now = Date.now()){
+  if(!d) return null; const ks = Object.keys(d); if(ks.length !== FC_KEYS.length || !FC_KEYS.every(f => ks.includes(f))) return null;
+  if(d.schema !== 'cam-clip/1' || d.mime !== 'video/mp4' || d.item_id !== x.cqid || d.sha256_16 !== L.sha || d.k !== k || d.n !== L.n || d.clip_id !== `clip_${L.slot}_${L.sha}`) return null;
+  if(!['cam1', 'cam2', 'cam3'].includes(d.cam) || ![d.t_start_ms, d.t_end_ms, d.centre_ms, d.expires_at].every(Number.isInteger) || d.expires_at <= now) return null;
+  if(d.t_start_ms !== L.t0 || d.t_end_ms !== L.t1 || d.centre_ms !== L.c) return null;
+  let u = null; try { u = d.bytes && d.bytes.toUint8Array ? d.bytes.toUint8Array() : null; } catch(e){ return null; }
+  return u && u.length > 0 && u.length <= FC_MAX_B ? { u, cam: d.cam } : null;
+}
+async function fcFetch(key){
+  const r = FC_REG[key]; if(!r) return { ok: false, why: 'bad' };
+  const { x, L } = r, lo = x.cqlo != null ? x.cqlo : x.lo != null ? x.lo : x.ts, hi = x.cqhi != null ? x.cqhi : x.hi != null ? x.hi : x.ts;
+  if(!(L.c >= lo - 60000 && L.c <= hi + 60000)) return { ok: false, why: 'bad' };   // not this detection's moment
+  if(!fb || !fb.camGet || !fb.auth || !fb.auth.currentUser) return { ok: false, why: 'noauth' };
+  let docs; try { docs = await Promise.all(Array.from({ length: L.n }, (_, k) => fb.camGet(`clip_${L.slot}_${k}`))); }
+  catch(e){ return { ok: false, why: e && e.code === 'permission-denied' ? 'forbidden' : 'net' }; }
+  if(docs.some(d => !d)) return { ok: false, why: 'expired' };
+  const parts = docs.map((d, k) => fcValid(d, k, L, x)); if(parts.some(v => !v)) return { ok: false, why: 'bad' };
+  const all = new Uint8Array(parts.reduce((n, v) => n + v.u.length, 0)); let o = 0; for(const v of parts){ all.set(v.u, o); o += v.u.length; }
+  try { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', all)); if(Array.from(h.slice(0, 8), b => b.toString(16).padStart(2, '0')).join('') !== L.sha) return { ok: false, why: 'bad' }; }
+  catch(e){ return { ok: false, why: 'bad' }; }
+  if(!(all[4] === 0x66 && all[5] === 0x74 && all[6] === 0x79 && all[7] === 0x70)) return { ok: false, why: 'bad' };   // 'ftyp': an MP4
+  return { ok: true, blob: new Blob([all], { type: 'video/mp4' }), start: L.t0, end: L.t1, bytes: all.length };
+}
 const clipSource = () => CLIP_SOURCES.find(s => s.on()) || null;
 const clipClock = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
 let CLIP_HEVC = null;   // can this browser play HEVC in MP4 (hvc1)? iOS Safari / Mac: yes; else ask the service for H.264
@@ -6734,8 +6771,12 @@ function clipFor(x){
 }
 // The evidence block of one event: the image (as before) + the clip affordance / player / its state.
 function camjClipHTML(x, end){
-  const img = camjImgHTML(x, end), c = clipFor(x); if(!c) return img;
-  if(!clipSource()){   // production cards keep the still image (owner 27.11); one calm line, not two
+  const img = camjImgHTML(x, end), fl = x && x.fclip && x.cqid && fb && fb.camGet ? x.fclip : null;
+  const c = fl ? { key: 'fc:' + x.cqid + ':' + fl.sha } : clipFor(x); if(!c) return img;
+  if(fl) FC_REG[c.key] = { x, L: fl };
+  if(!fl && !clipSource()){   // production cards keep the still image (owner 27.11); one calm line, not two
+    // owner 05.12: a camera suggestion with no clip is not a normal confirmation question — said once, plainly
+    if(x && x.cqid) return img + `<small class="cam-dim cjv-na fc-none">אין סרטון לאימות · לענות רק אם ראית בעצמך</small>`;
     const acc = '</bdi> · רק במכשיר עם גישה למצלמה</small>';
     return img.includes(acc) ? img.replace(acc, '</bdi> וסרטון · רק בבדיקה במק</small>') : img + `<small class="cam-dim cjv-na">סרטון זמין רק בבדיקה במק</small>`; }
   const k = esc(c.key), thumb = /<img/.test(img), on = CLIP.key === c.key, f = !on && CLIP.fail[c.key];
@@ -6777,13 +6818,14 @@ async function clipFetch(cam, t, h264, ac){
   finally { clearTimeout(tm); }
 }
 async function clipOpen(key, inSheet, h264){
-  const [cam, ts] = key.split(':'), t = +ts; if(!(cam === 'cam1' || cam === 'cam2' || cam === 'cam3') || !(t > 0)) return;
+  const fc = key.startsWith('fc:') && FC_REG[key];
+  const [cam, ts] = key.split(':'), t = +ts; if(!fc && (!(cam === 'cam1' || cam === 'cam2' || cam === 'cam3') || !(t > 0))) return;
   clipClose(false);   // one clip at a time: the previous one is stopped and its blob revoked first
   delete CLIP.fail[key];
   const ac = new AbortController();
-  Object.assign(CLIP, { key, st: 'load', inSheet, ac, h264: h264 != null ? h264 : cam === 'cam3' ? false : !clipHevcOk() });
+  Object.assign(CLIP, { key, st: 'load', inSheet, ac, h264: fc ? true : h264 != null ? h264 : cam === 'cam3' ? false : !clipHevcOk() });
   clipRepaint();
-  const src = clipSource(), r = src ? await src.get(cam, t, CLIP.h264, ac) : { ok: false, why: 'net' };
+  const src = fc ? null : clipSource(), r = fc ? await fcFetch(key) : src ? await src.get(cam, t, CLIP.h264, ac) : { ok: false, why: 'net' };
   if(CLIP.key !== key || CLIP.ac !== ac) return;   // closed or replaced meanwhile
   CLIP.ac = null;
   if(!r.ok){ if(r.why === 'cancel') return; CLIP.st = 'err'; CLIP.why = r.why; CLIP.fail[key] = r.why; clipRepaint(); return; }
@@ -6791,7 +6833,7 @@ async function clipOpen(key, inSheet, h264){
   v.className = 'cjv-v'; v.controls = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', ''); v.preload = 'none'; v.muted = true;
   CLIP.url = URL.createObjectURL(r.blob); v.src = CLIP.url;
   v.addEventListener('error', () => { if(CLIP.el !== v) return;
-    if(!CLIP.h264){ clipOpen(key, inSheet, true); return; }   // HEVC did not decode here: ONE try as H.264, then stop
+    if(!CLIP.h264 && !fc){ clipOpen(key, inSheet, true); return; }   // HEVC did not decode here: ONE try as H.264, then stop
     clipClose(false); CLIP.fail[key] = 'decode'; clipRepaint(); });
   Object.assign(CLIP, { el: v, st: 'ok', start: r.start, end: r.end });
   clipRepaint();

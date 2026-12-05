@@ -68,7 +68,7 @@
     // ---------- 2. the card ----------
     ok(D + 'Kishmish: one question in the potty section with the visit\'s times', !!$q('.pend-fold .pvq') && $q('.pend-fold .pvq').textContent.includes(`ביקור בחצץ ${clock(ts)}–${clock(te)} (לפי המצלמה) · מה היה?`));
     ok('…seven answers: פיפי · קקי · שניהם · לא עשתה · לא היה ביקור · לא בטוחה · להסתיר', [...document.querySelectorAll('.pvq [data-pv]')].map(b => b.textContent).join('|') === 'פיפי|קקי|שניהם|לא עשתה|לא היה ביקור|לא בטוחה|להסתיר');
-    ok('…the clip affordance: none without the private service, said calmly (still image path)', $q('.pvq').textContent.includes('סרטון זמין רק בבדיקה במק'));
+    ok('…no clip for this visit: no play button on the still, "no video to verify" said plainly (owner 05.12)', $q('.pvq').textContent.includes('אין סרטון לאימות') && !$q('.pvq [data-clip]'));
     ok('…a cam3 clip key with the visit\'s own window (fetched only on a tap)', clipFor({ kind: 'potty_visit', ts, clip: { cam: 'cam3', t: ts, before: 15, after: 100 } }).key === 'cam3:' + ts && CLIP_WIN['cam3:' + ts].after === 100);
     { const L0 = JSON.stringify(state.log); ok('an unanswered visit writes nothing', JSON.stringify(state.log) === L0 && !state.log.some(e => /^cam:sug:pv_/.test(e.id)) && !merged.length); }
     pet = 'kochik'; render(); await wait(2);
