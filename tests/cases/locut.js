@@ -1,7 +1,7 @@
 // @calm
 // @window 390,844
 // @phone true
-// Owner 05.12 (decision 3, approved in principle; the rules change needs her own OK): CAMERA may add ONE optional key to
+// Owner 05.12 (approved directly; rules 1019c831): CAMERA may add ONE optional key to
 // camera/loc_kishmish, unchanged_through = its latest CAM1 check with the stay still open (no exit detected). It is not a
 // sighting: observed_at / t never move, the reader still accepts the record without it, a bad value is ignored (never the
 // whole record), any OTHER extra key still rejects the record. Shown only as "still watching, no exit seen through HH:MM",
