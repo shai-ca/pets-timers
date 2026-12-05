@@ -1,5 +1,7 @@
 // Owner 05.12 (her 21:45 answer): "הייתה בכלוב" confirms crate OCCUPANCY; it is never filed as a short visit by itself. Four
-// outcomes, no invented times: (1) ONGOING — nothing shows her out: a running stay from the camera's entry; (2) CONFIRMED,
+// outcomes, no invented times: (1) NO EXIT EVIDENCE YET — owner 05.12 07:42 (binding; it replaced "a running stay"): her answer
+// labels occupancy at the captured time only, so nothing is written and no stay is presented as ongoing; once a camera exit
+// arrives the stay is written closed, entry → exit, and a stay such a label made running before is ended there; (2) CONFIRMED,
 // ENDED — the camera saw the exit: entry → exit; (3) UNKNOWN DURATION — no camera exit, her list has her out later: ends there,
 // marked "exit not seen, at the latest" and kept out of the timing learners; (4) SHORT VISIT — only what she said herself
 // (her explicit door-open answer for the entry / "ביקור מרצון"). The door MODEL is not consulted. Synthetic replicas only.
@@ -15,14 +17,21 @@
     const crates = () => state.log.filter(e => e.k === 'crate'), byId = id => state.log.find(e => e.id === id), dec = id => camjDec(id) && camjDec(id).d;
     const PEE = { ...K0, k:'pee', t: T - 5*HOUR, w:'gravel' };
 
-    // (1) ongoing: entry 40 min ago, no exit, nothing logged since → a running stay from the camera's own time
+    // (1) no exit evidence: entry 40 min ago, nothing since → the label only; no stay, no running crate timer
     await fresh(() => [PEE]); await send([E('ce_1', 'crate_entry', T - 40*MIN)]);
     $q('[data-camans=in]').click(); await wait(3);
+    ok('(1) no exit evidence: "הייתה בכלוב" = decision approved (a label at the captured time), NO stay written, no running crate timer', dec('ce_1') === 'approved' && !crates().length && !(V.kishmish.crate && V.kishmish.crate.start));
+    ok('…the toast says what she said, not "visit"', !/ביקור/.test((document.getElementById('toastMsg') || {}).textContent || ''));
+    await send([E('ce_1', 'crate_entry', T - 40*MIN), E('cx_1', 'crate_exit', T - 30*MIN)]);
     { const s = byId('cam:ce_1');
-      ok('(1) ongoing: "הייתה בכלוב" = decision approved, ONE running stay at the camera time ' + JSON.stringify(s && { t: s.t - T, end: s.end }), dec('ce_1') === 'approved' && crates().length === 1 && !!s && s.t === T - 40*MIN && s.end == null && !(s.cam && s.cam.oj));
-      ok('…the crate timer runs from it and the round starts there (routine, timeline the same list)', V.kishmish.crate.start === T - 40*MIN && routine('kishmish').i === 0);
-      ok('…currentState: in the crate (camera-confirmed)', currentState('kishmish').state === 'in_crate' && currentState('kishmish').basis === 'camera-confirmed');
-      ok('…the toast says what she said, not "visit"', !/ביקור/.test((document.getElementById('toastMsg') || {}).textContent || '')); }
+      ok('…the camera exit arrives later: the stay is written CLOSED, camera entry → camera exit ' + JSON.stringify(s && { t: s.t - T, end: s.end && s.end - T }), crates().length === 1 && !!s && s.t === T - 40*MIN && s.end === T - 30*MIN && !(s.cam && s.cam.oj)); }
+    // (1b) 05.12 07:33 replica: a stay the earlier rule made RUNNING from her label is ended at the camera exit (nothing deleted)
+    await fresh(() => [PEE, { ...K0, id: 'cam:ce_7', k: 'crate', t: T - 12*MIN, cam: { cid: 'cam:ce_7', in: 'ce_7', it: T - 12*MIN, ilo: T - 12.5*MIN, ihi: T - 12*MIN, src: 'live_model', ok: 'shai' } }]);
+    CAMJ.fbLocal = { ce_7: { d: 'approved', by: 'shai', at: Date.now() - 2*MIN } };
+    await send([E('ce_7', 'crate_entry', T - 12*MIN)]);
+    ok('(1b) her label\'s running stay, no exit yet: left as it is', byId('cam:ce_7') && byId('cam:ce_7').end == null);
+    await send([E('ce_7', 'crate_entry', T - 12*MIN), E('cx_7', 'crate_exit', T - 6*MIN)]);
+    ok('…the camera exit arrives: the stay ends at it, the same entry kept', byId('cam:ce_7') && byId('cam:ce_7').end === T - 6*MIN && crates().length === 1);
 
     // (2) confirmed, ended: the camera's exit → entry → exit, both the camera's times
     await fresh(() => [PEE]); await send([E('ce_2', 'crate_entry', T - 4*HOUR), E('cx_2', 'crate_exit', T - 30*MIN)]);
@@ -58,7 +67,7 @@
     // the door MODEL does not decide: a model "open" reading at the time of the answer changes nothing
     await fresh(() => [PEE]); await send([E('ce_6', 'crate_entry', T - 20*MIN), { event_id: 'door_now', kind: 'crate_door', status: 'active', source: 'live_model', state: 'OPEN', observed_at: Date.now() - 30000, ts: Date.now() - 30000, confidence: .97, ir: false, validated: false, model_version: 't' }]);
     camjSetAnswer('ce_6', 'in'); await wait(3);
-    ok('a door-model "open" reading does not turn her "הייתה" into a visit', dec('ce_6') === 'approved' && !!byId('cam:ce_6'));
+    ok('a door-model "open" reading does not turn her "הייתה" into a visit', dec('ce_6') === 'approved' && !byId('cam:ce_6'));
     done();
   } catch(e){ crashed(e); }
 })();

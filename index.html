@@ -5188,6 +5188,7 @@ function camjFlag(e){   // may this event exist in the app at all?
 //  The gravel row's time is the outing's START (`lastOuting`).
 const CAMJ_OWNER = { feedLabelTap: false, estHoldsAlerts: false };
 const CAMJ_LAB_MAX = 16*3600000;   // a label stay with no exit counts as "now" at most this long (a night)
+let CAMJ_HIST_FROM = Date.UTC(2026, 11, 4, 22, 0);   // 05.12.2026 00:00 Israel: answers since then are her historical occupancy labels (owner 05.12); tests move it
 const CAMJ_P = 'kishmish', CAMJ_MATCH = 10*60000, CAMJ_TTL = 6*3600000, CAMJ_SEC = 60000, CAMJ_WIDE = 15*60000, CAMJ_LIVE = 15*60000;
 let serverSeen = false;   // the journal has come from the server at least once here (never reconcile a stale copy)
 const camjDoc = () => MODE === 'live' ? 'events' : 'events_preview';
@@ -5588,6 +5589,17 @@ function camjPlan(log, now){
     if(x && !x.wide) acts.push({ do: 'end', id: open.id, ev: x });
     else if(x && !(open.end != null && open.end >= x.lo && open.end <= x.hi)) rv.resolve.push({ x, stay: open.id, why: 'wide-exit' });
   }
+  // owner 05.12 07:42: her "הייתה בכלוב" on a live entry is a historical label — its stay is written only when the exit is
+  // evidenced (camera exit / her list's "out"); a stay such a label made running before this rule is ended there too
+  for(const x of CAMJ.ev){
+    if(x.kind !== 'crate_entry' || x.source !== 'live_model' || x.ts > now) continue;
+    const dd = camjDec(x.event_id); if(!dd || dd.d !== 'approved' || !(dd.at >= CAMJ_HIST_FROM) || (dd.ep && dd.ep !== x.event_id) || (camjDec('door:' + x.event_id) || {}).d === 'door_closed') continue;
+    const xo = CAMJ.ev.filter(z => z.status === 'active' && z.kind === 'crate_exit' && z.ts > x.ts && !(camjDec(z.event_id) && camjDec(z.event_id).d === 'rejected')).sort(byTs)[0];
+    const o = camjOutAfter(x.ts), ev = [o && o.t, xo && xo.ts].some(v => v != null && v <= now), made = L.find(e => e.id === 'cam:' + x.event_id);
+    if(!ev) continue;
+    if(!made){ if(!acts.some(a => a.ev === x)) acts.push({ do: 'start', ev: x, retro: true, own: true }); }
+    else if(made.end == null && xo && (!o || xo.ts <= o.t) && !acts.some(a => a.id === made.id)) acts.push({ do: 'end', id: made.id, ev: xo });
+  }
   // visits: verified stays with no closed-door part (door open or unknown) — observations, never stored
   for(const s of camjStays(now)) if(s.verified && !camjClosed(s.from, s.to == null ? now : s.to, now).length){
     const d = camjDoorAt(s.from, now); rv.visits.push({ s, door: d ? d.value : 'unknown' }); }
@@ -5656,7 +5668,12 @@ function camjDo(a, who){   // inside a commit's mutate
     endGravel(CAMJ_P, x.ts);
     const o = camjOutAfter(x.ts), xo = !a.retro ? null : CAMJ.ev.filter(z => z.status === 'active' && z.kind === 'crate_exit' && z.ts > x.ts && !(camjDec(z.event_id) && camjDec(z.event_id).d === 'rejected')).sort(byTs)[0];
     const endAt = a.until != null ? a.until : [o && o.t, xo && xo.ts].filter(v => v != null).sort((a, b) => a - b)[0];   // an episode: its last exit
-    const e = newStay(CAMJ_P, 'crate', x.ts, endAt != null && endAt < Date.now() - 60000 ? Math.max(endAt, x.ts + 1) : undefined);   // she was taken out since: the stay ends there
+    // owner 05.12 07:42 (binding): "הייתה בכלוב" labels occupancy AT THE CAPTURED TIME only — never current occupancy, never a
+    // running stay. With no exit evidence yet (a camera exit, or her list's later "out") nothing is written; where she is now comes
+    // from later camera evidence (camCrateNow / currentState), unknown when there is too little. The stay is written, closed, once
+    // the evidence arrives (camjPlan 'hist').
+    if(a.own && (endAt == null || endAt > Date.now())) return;
+    const e = newStay(CAMJ_P, 'crate', x.ts, endAt != null && (a.own || endAt < Date.now() - 60000) ? Math.max(endAt, x.ts + 1) : undefined);   // she was taken out since: the stay ends there
     // owner 05.12: the end came from her list (no camera exit at or before it) — the exit itself was not seen: "at the latest";
     // `unc` keeps the stay out of the timing learners, as an uncertain camera time always is
     const oj = a.until == null && e.end != null && !!o && (!xo || o.t < xo.ts);
