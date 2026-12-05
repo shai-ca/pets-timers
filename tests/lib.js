@@ -1494,6 +1494,23 @@ async function homeConsSuite(W){
         ev: [PEN(N - 215000, N - 15000), GP('g6', N - 165000, N - 156000, { short: true, identity_live: true }), { event_id: 'ca_a', kind: 'crate_activity', status: 'active', lo: N - 383000, hi: N - 241000, ts: N - 383000 }],
         cn: CN('uncertain', 3, 2.3, { occupancy: 'empty', basis: 'cam2' }), loc: { ...LOC(N - 145000), loc: 'gravel', cam: 'cam3', model: true, assumed: true, src: 'cam3_model' } }, [[/בגדר/, 'in the pen']]);
       ok(D + '…14:09: one resolved place, the pen, sleep / wake unknown (' + JSON.stringify({ s: r.cs.state, pl: r.cs.place, aw: r.cs.awake }) + ')', r.cs.place === 'puppy_pen' && r.cs.awake !== true && /בגדר/.test(head()) && (/בגדר/.test(locT()) || (calm && !document.querySelector('.h-loc'))));
+      // 15:03 (owner 05.12, her calm screen): in the crate since 14:37 (CAM1 / tracker), the camera's unconfirmed sleep estimate from
+      // 14:52, her 14:28 outing (Shai, no result, closed by the camera, exit 14:32:02–14:32:34) after a 14:06 camera-answered gravel pee,
+      // a camera gravel visit from yesterday, no attributed photo
+      { const I15 = () => ({ log: [...J, { ...K0, k: 'pee', t: T(122), by: 'shai' }, { ...K0, k: 'water', t: T(108), by: 'shai' }, { ...K0, k: 'food', t: T(107), m: 'meal', by: 'shai' },
+          { ...K0, k: 'gravel', t: T(56.4), end: T(56.25) }, { ...K0, k: 'pee', t: T(56.25), w: 'gravel' },
+          { ...K0, k: 'food', t: T(40.7), by: 'shai' }, { ...K0, k: 'food', t: T(38.4), by: 'shai' }, { ...K0, k: 'food', t: T(35.9), by: 'shai' },
+          { ...K0, id: 'g1428', k: 'gravel', t: T(34.23), end: T(31.13) - 32000 + 32000, xu: [T(31.13), T(31.13) + 32000], xs: 'cam2', by: 'shai' }],
+        ev: [GP('gp_y', now - 22*HOUR, now - 22*HOUR + 60000), GP('gp_k', T(68.4), T(68.1), { dog: 'kochik' }), GP('gp_6', T(56.4), T(56.25)), GP('gp_7', T(34.6), T(31.13), { end: 'departed' }),
+          PEN(T(37.5), T(35), { open: false }), PEN(T(30.6), T(30.1), { open: false }), PEN(T(29.75), T(28.4), { open: false }),
+          { event_id: 'ce_e', kind: 'crate_entry', ts: T(26.1), lo: T(28.5), hi: T(26.1), source: 'live_model', confidence: 0.99, status: 'active', model_version: 't' },
+          { event_id: 'cp_o', kind: 'crate_presence', status: 'active', dog: 'kishmish', lo: T(26.2), hi: T(4.2), open: true, conf: 'high', basis: 'cam1_cam2_tracker' },
+          { event_id: 'ca_1', kind: 'crate_activity', status: 'active', source: 'live_model', ts: T(28), lo: T(28), hi: T(17.5) }],
+        cn: CN('positive', 2.5, 0.3, { sleep_estimate: { state: 'probable_sleep', onset_ms: T(11.1), at: now - 0.4*MIN, basis: 'camera_model_unconfirmed', confirmed: false, light: 'day', settled_since_ms: T(16), stay_since_ms: T(26) } }),
+        loc: LOC(T(1.5)) });
+        r = await run(D + 'inc 15:03 (in the crate, camera sleep estimate, no photo)', I15(), [[/בכלוב/, 'in the crate']]);
+        ok('DUMP ' + D + ' [' + txt(document.querySelector('.h') || document.getElementById('side')) .slice(0, 1400) + '] [main: ' + txt(document.getElementById('main')).slice(0, 900) + ']', false);
+      }
       // 14:10: CAM1 sees her back in the crate (14:09:32, movement from 14:08:51) — newer than the pen's last refresh
       r = await run(D + 'inc 14:10 (back in the crate after the pen)', { log: J9,
         ev: [PEN(N - 215000, N - 15000), { event_id: 'ca_b', kind: 'crate_activity', status: 'active', lo: N - 39000, hi: N - 6000, ts: N - 39000 }], cn: CN('uncertain', 3, 2.3, { occupancy: 'empty', basis: 'cam2' }), loc: LOC(N + 2000 - 1000) }, [[/בכלוב/, 'in the crate']]);
