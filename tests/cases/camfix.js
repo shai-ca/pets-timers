@@ -113,8 +113,10 @@
     await send([E('ce_f', 'food_seen', T - 20*MIN, { source: 'live_model' }), E('ce_w', 'water_seen', T - 15*MIN, { source: 'live_model' }), E('ce_fl', 'food_seen', T - 50*MIN), E('ce_wl', 'water_seen', T - 55*MIN),
       E('ce_p', 'sleep_onset', T - 100*MIN, { source: 'live_model', pair_id: 'ce_pw' }), E('ce_pw', 'sleep_wake', T - 70*MIN, { source: 'live_model' })]);
     await sugs({ schema: 'cam-suggestions/1', enabled: true, disabled: false, suggestions: [{ id: 'sug_dr', kind: 'drinking_suggestion', ts: T - 10*MIN, lo: T - 11*MIN, hi: T - 10*MIN, ir: false, status: 'active' }], published_at: Date.now() });
-    camjApply(); await wait(3);
+    const FD5 = CAM_FEATURES; CAM_FEATURES = { ...FD5, drinkSuggest: false }; render(); camjApply(); await wait(3);
     ok('OFF flags: no food / water offer or import, no drinking UI, no live sleep estimate', !$q('.camjf') && !state.log.some(e => /^cam:/.test(e.id || '')) && !V.kishmish.spans.some(x => x.cam) && !$q('.card.water .camjf'));
+    CAM_FEATURES = FD5; render(); await wait(3);
+    ok('drinkSuggest on (owner 05.12): the drinking SUGGESTION is a question (nothing written); camera/events food / water (foodWaterEvents off) still nothing', $n('.camjf') === 1 && !!$q('.camjf[data-feed=water]') && $q('.camjf').textContent.includes('הצעה מהמצלמה') && !state.log.some(e => /^cam:/.test(e.id || '')));
     await sugs({ schema: 'cam-suggestions/1', enabled: true, disabled: false, suggestions: [{ id: 'sug_e', kind: 'eating_suggestion', ts: T - 10*MIN, lo: T - 11*MIN, hi: T - 9*MIN, ir: false, status: 'active' }], published_at: Date.now() });
     ok('ON flag: an eating suggestion still shows (only with a tap)', !!$q('.pend-fold .camjf[data-feed=food]') && !state.log.some(e => e.k === 'food'));
     { const keep = CAM_FEATURES; CAM_FEATURES = { ...keep, sleepSuggest: false, eatSuggest: false, irContext: false };
