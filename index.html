@@ -2836,11 +2836,11 @@ function gravelEnclosure(p, after, now){   // the earliest reliable observation 
 // The one quiet line for the latest outing when the camera ended it: "left the gravel between A and B (by the camera)".
 function gravelLapseText(p, short){
   const c = t => `<bdi dir="ltr">${clock(t)}</bdi>`, G = V && V[p] && V[p].gravel; if(!G) return '';
-  const left = (a, b) => b > a ? `יצאה מהחצץ בין ${c(a)} ל־${c(b)} (לפי המצלמה)` : `יצאה מהחצץ ב־${c(a)} (לפי המצלמה)`;
+  const left = (a, b) => b > a && clock(a) !== clock(b) ? `יצאה מהחצץ בין ${c(a)} ל־${c(b)} (לפי המצלמה)` : `יצאה מהחצץ בערך ב־${c(a)} (לפי המצלמה)`;
   const L = G.lapsed; if(L && !(G.lastEnd >= L.t)) return `יציאה לחצץ מ־${c(L.t)} · ${L.src === 'gap' ? `נצפתה בחצץ לאחרונה ב־${c(L.lo)} · היציאה לא נצפתה` : left(L.lo, L.hi)}`;   // until its end is written
   const x = state.log.filter(e => e.p === p && e.k === 'gravel' && e.end != null && Array.isArray(e.xu)).sort((a, b) => b.end - a.end)[0];
   // owner 05.12: a CLOSED outing reads as finished — when it began, "הסתיימה", and the approximate exit (a window, never a minute)
-  const fin = (a, b) => x && x.xs === 'gap' ? `הסתיימה · נצפתה בחצץ לאחרונה ב־${c(a)} · היציאה לא נצפתה` : `הסתיימה · יצאה בערך ${b > a ? `${c(a)}–${c(b)}` : `ב־${c(a)}`}`;
+  const fin = (a, b) => x && x.xs === 'gap' ? `הסתיימה · נצפתה בחצץ לאחרונה ב־${c(a)} · היציאה לא נצפתה` : `הסתיימה · יצאה בערך ${b > a && clock(a) !== clock(b) ? `${c(a)}–${c(b)}` : `ב־${c(a)}`}`;
   return x && x.end === G.lastEnd && Date.now() - x.end < 12*3600000 ? (short ? fin(x.xu[0], x.xu[1]) + ' (לפי המצלמה)' : `יציאה לחצץ ${c(x.t)} · ${fin(x.xu[0], x.xu[1])} (לפי המצלמה)`) : '';
 }
 // CLOSING IT (owner 04.12: "it should find out when she's no longer on the gravel and close the timer"): an outing the camera
@@ -3040,7 +3040,10 @@ function lastOutingJ(p){
   const r = state.log.filter(e => e.p===p && (e.k==='pee' || e.k==='poop' || e.k==='none') && !isTU(e) && gravelOf(e) === g).sort((x,y) => x.t - y.t);
   const pee = r.find(e => e.k==='pee'), poop = r.some(e => e.k==='poop'), none = r.some(e => e.k==='none');
   const out = pee && poop ? 'פיפי וקקי' : pee ? `פיפי${pee.t > g.t && waitOf(pee) != null ? ` תוך ${words(pee.t - g.t)}` : ''}` : poop ? 'קקי' : none ? 'לא עשתה' : null;
-  return out ? {g, out, text: `ניסיון אחרון: ${out} · <bdi dir="ltr">${clock(g.t)}</bdi>${dayLabel(g.t) === 'היום' ? '' : ' ' + dayLabel(g.t)}`} : null;
+  if(out) return {g, out, text: `ניסיון אחרון: ${out} · <bdi dir="ltr">${clock(g.t)}</bdi>${dayLabel(g.t) === 'היום' ? '' : ' ' + dayLabel(g.t)}`};
+  // owner 05.12 (her 15:00 screen said yesterday's camera visit beside today's 14:28 outing): nothing recorded is said as such —
+  // never "לא עשתה", never an older outing or visit in its place
+  return {g, out: null, text: `ניסיון אחרון: בחצץ <bdi dir="ltr">${clock(g.t)}</bdi>${dayLabel(g.t) === 'היום' ? '' : ' ' + dayLabel(g.t)} · לא נרשם מה יצא`};
 }
 const lastOutingText = p => { const o = lastOuting(p); return o ? ` · ${o.text}` : ''; };
 function usualWait(p, kinds, from, to){   // median wait for these kinds in a period, with how many it is based on
@@ -4553,7 +4556,7 @@ function actualText(cs){
   if(cs.state === 'asleep' && cs.su) return `ישנה · לא ידוע ממתי (נמצאה ישנה ב־${at(cs.since)})`;
   // owner 03.12: one simple state — "ישנה מ־HH:MM" whatever recorded it (her entry, the camera's sleep model); provenance in the
   // details; "כנראה" only for the app's own assumption, and a contradiction only when there is a real one
-  if(cs.state === 'asleep') return `${cs.basis === 'inferred' ? 'כנראה ישנה' : 'ישנה'} מ־${at(cs.since)}${cs.conflicts.length ? ` · המצלמה זיהתה יציאה ב־${at(cs.conflicts[0].t)}` : ''}`;
+  if(cs.state === 'asleep') return `${sleepDurText(cs.since, cs.basis === 'inferred', cs.basis !== 'logged')}${cs.conflicts.length ? ` · המצלמה זיהתה יציאה ב־${at(cs.conflicts[0].t)}` : ''}`;
   if(cs.state === 'in_crate'){
     if(cs.listed) return `כנראה בכלוב${cs.src === 'live' ? ` מ־${at(cs.since)}` : ''} · ${cam} · ברשימה עדיין רשום: ${cs.listed.k === 'gravel' ? 'בחצץ' : cs.listed.k === 'playt' ? 'משחק' : cs.listed.k === 'pen' ? 'בגדר' : 'במנשא'} מ־${at(cs.listed.t)}`;
     if(cs.src === 'label') return `בכלוב מ־${at(cs.since)} · לפי התיוג שלך במצלמה · לא ידוע אם ישנה`;
@@ -6258,7 +6261,7 @@ function glHeadHTML(p){
 const camjWin = (lo, hi) => hi - lo >= 60000 ? ` (בין <bdi dir="ltr">${clock(lo)}</bdi> ל־<bdi dir="ltr">${clock(hi)}</bdi>)` : '';
 function camjNote(e, long){   // list rows and the entry's sheet
   if(e.k === 'gravel' && Array.isArray(e.xu) && e.xs === 'gap') return ` · נצפתה בחצץ לאחרונה ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> · היציאה לא נצפתה (נסגר לפי המצלמה)`;
-  if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)`;
+  if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] && clock(e.xu[1]) !== clock(e.xu[0]) ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)`;
   // owner 05.12: an unconfirmed (full-frame) CAM3 visit made hers by HER logged result — the times are the camera's, approximate
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_presence' && e.cam.occ === 'unconfirmed') return ` · זמנים משוערים לפי המצלמה (תמונה מלאה, לא אומת)${long ? ' · שויך אליה לפי מה שרשמת, לא לפי זיהוי' : ''}`;
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_live') return ' · טיימר אוטומטי מהמצלמה (כניסה ויציאה)';
@@ -7210,7 +7213,10 @@ function camSleepEst(p, now = Date.now()){
   return { kind: se.state === 'stirring' ? 'stirring' : se.confirmed === true || se.state === 'asleep' ? 'camera' : 'probable', since, nap, at: se.at };
 }
 const SE_WORD = { probable: 'הערכת מצלמה, לא מאומת', camera: 'לפי כלל השינה של המצלמה, לא נרשם ביומן', stirring: 'הערכת מצלמה, לא מאומת · יש תנועה עכשיו' };
-function camSleepEstText(e, short){ return e ? `${e.kind === 'camera' ? 'ישנה' : 'כנראה ישנה'} מ־<bdi dir="ltr">${clock(e.since)}</bdi>${short ? '' : ' · ' + SE_WORD[e.kind]}` : ''; }
+// owner 05.12: the elapsed sleep is the headline fact — counted from the (estimated) ONSET, never the crate entry or a publication
+// time, updated live (data-words); a camera estimate keeps "כנראה" and "בסביבות". One wording for every place that says it.
+function sleepDurText(since, est, approx){ return `${est ? 'כנראה ישנה' : 'ישנה'} כבר <span data-words="${since}">${words(Date.now() - since)}</span> · נרדמה ${approx ? 'בסביבות ' : 'ב־'}<bdi dir="ltr">${clock(since)}</bdi>`; }
+function camSleepEstText(e, short){ return e ? sleepDurText(e.since, e.kind !== 'camera', true) + (short ? '' : ' · ' + SE_WORD[e.kind]) : ''; }
 // all naps for display: live naps (current / closed today) win over the daily reconstruction on the same id or any overlap (SLEEP's
 // merge rule); a nap overlapping her OWN sleep entry is hers — kept only as an annotation (`own`), never counted beside her entry
 function napsAll(p, now = Date.now()){
@@ -8451,15 +8457,17 @@ function hmSleep(p, said = {}){
   let lbl = 'שינה', val, acts;
   const se = camSleepEst(p, now);   // owner 05.12: SLEEP's live estimate when nothing of hers says sleep (display only)
   if(d.quiet){   // being in the crate is not sleep (owner, 30.11): no duration, no wake-by; her sleep button, and an optional "she is awake"
-    if(se){ lbl = se.kind === 'camera' ? 'ישנה' : 'כנראה ישנה'; val = `מ־${hmTime(se.since)}`; det.push(`<span class="hmx">${SE_WORD[se.kind]}</span>`); }
+    if(se && !said.state){ lbl = se.kind === 'camera' ? 'ישנה כבר' : 'כנראה ישנה כבר'; val = `<span data-words="${se.since}">${words(now - se.since)}</span>`; det.push(`נרדמה בסביבות ${hmTime(se.since)}`, `<span class="hmx">${SE_WORD[se.kind]}</span>`); }
+    else if(said.state){ lbl = 'שינה היום'; val = words(todayTotal(p, 'sleep')); }   // the headline says the state now (calm, owner 05.12): the row adds today's total
     else val = 'לא ידוע אם ישנה';
-    if(d.lastEnd) det.push(`שינה אחרונה ${hmAgo(d.lastEnd)}`);
+    if(d.lastEnd && !said.state) det.push(`שינה אחרונה ${hmAgo(d.lastEnd)}`);
     det.push(sleepPeeNote(p));
     acts = hmBtn('dur', 'sleep', ITEMS.sleep.start) + `<button class="h-lnk" data-act="notasleep">היא ערה</button>`;
   } else if(d.start){
     // owner 03.12: "ישנה כבר 20 דקות" — whatever recorded it (her entry or the camera's sleep model); how it is known, the
     // wake-by reasoning and the pee note are in its "פרטים"
     lbl = d.assumed && !d.cam ? r.lbl : 'ישנה כבר'; val = `<span data-words="${d.start}">${words(now - d.start)}</span>`;
+    if(said.state){ lbl = 'שינה היום'; val = words(todayTotal(p, 'sleep')); }   // the elapsed sleep is the headline (calm, owner 05.12)
     const how = d.assumed ? (d.cam ? 'הערכת מצלמה, לא מאומת' : 'לפי הנחה') : sleepAutoOpen(p) ? SLEEP_AUTO_TXT : '';
     if(!said.since) det.push(`מ־${hmTime(d.start)}`);
     if(how) det.push(`<span class="hmx">${how}</span>`);
@@ -8470,7 +8478,8 @@ function hmSleep(p, said = {}){
     // owner 02.12: her own "התעוררה" is always a VISIBLE button, whatever the camera says (her observation wins; ground truth for SLEEP)
     acts = hmBtn('dur', 'sleep', ITEMS.sleep.stop) + `<button class="h-lnk h-wake" data-act="dur" data-k="sleep">${ITEMS.sleep.stop}</button><button class="h-lnk" data-act="notasleep">לא נרדמה</button>`;
   } else {
-    if(se){ lbl = se.kind === 'camera' ? 'ישנה' : 'כנראה ישנה'; val = `מ־${hmTime(se.since)}`; det.push(`<span class="hmx">${SE_WORD[se.kind]}</span>`); }
+    if(se && !said.state){ lbl = se.kind === 'camera' ? 'ישנה כבר' : 'כנראה ישנה כבר'; val = `<span data-words="${se.since}">${words(now - se.since)}</span>`; det.push(`נרדמה בסביבות ${hmTime(se.since)}`, `<span class="hmx">${SE_WORD[se.kind]}</span>`); }
+    else if(se){ lbl = 'שינה היום'; val = words(todayTotal(p, 'sleep')); }
     else if(r.kind === 'unk'){ lbl = r.lbl; val = `ב־${hmTime(awakeSince(p))}`; det.push(r.sub); }
     else if(d.lastEnd){ val = hmAgo(d.lastEnd); det.push(`ישנה ${words(d.lastEnd - d.lastStart)}`); if(r.kind === 'again') det.push(`<span class="hmx">${r.gap}</span>`); }
     else val = 'עוד לא נרשם';
@@ -8551,15 +8560,16 @@ function hmNext(p, A, gravelCard){
   const wb = (V[p].sleep || {}).start ? wakeBy(p) : null;
   // owner 03.12: while she sleeps (the one resolved state) the home says ONE thing — let her sleep. No free-time or routine
   // lines, no meal arithmetic; only wake-by once it has passed (then waking her IS the recommendation) or a red card.
-  if((V[p].sleep || {}).start && currentState(p).state === 'asleep' && !(wb && wb.past) && !outing && !A.html)
-    return { gravel: false, wake: true, html: `<section class="h-next"><h2>נותנים לה לישון</h2></section>` };
+  // owner 05.12 (calm): the home shows what she is doing and has done — no routine advice. Only the running outing / play card
+  // (its buttons) and a passed wake-by (waking her is then the instruction) are drawn; the routine, its reasons and
+  // "הפסקה בשגרה" stay on "שגרה, תחזיות וכל הפרטים"
+  if(!outing && !(wb && wb.past && todo)) return { gravel: false, wake: false, html: '' };
   const saysWake = !!(wb && !wb.past && todo.includes(clock(wb.t)));
   const warns = R.warns.map(w => `<p class="h-why">${w}</p>`).join('') + (saysWake ? `<p class="h-reason">${hmWhy(wb)}</p>` : '');
   const more = R.why || R.line ? `<details class="h-more"${FOLD.has('calmwhy') ? ' open' : ''} data-f="calmwhy"><summary><span>${R.line || 'הסבר'}</span><i>למה?</i></summary><div>${R.why}${R.brk}</div></details>` : '';
-  if(outing) return { gravel: true, wake: false, html: `<section class="h-next out">${gravelCard}${warns}${more}</section>` };
-  if(!todo && !warns) return { gravel: false, wake: false, html: more ? `<section class="h-next idle">${more}</section>` : '' };
+  if(outing) return { gravel: true, wake: false, html: `<section class="h-next out">${gravelCard}</section>` };
   const nothing = key === 'dur:gravel' ? hmBtn('pt', 'none', 'לא עשתה', 'second') + (qPlayOn(p) ? hmBtn('qplay', 'play', 'משחק', 'second') : '') : '';
-  return { gravel: key === 'dur:gravel', wake: saysWake, html: `<section class="h-next"><h2>${todo || 'לשים לב'}</h2>${warns}${btn || nothing ? `<div class="h-cta">${btn}${nothing}</div>` : ''}${more}</section>` };
+  return { gravel: key === 'dur:gravel', wake: saysWake, html: `<section class="h-next"><h2>${todo}</h2>${saysWake ? `<p class="h-reason">${hmWhy(wb)}</p>` : ''}${btn || nothing ? `<div class="h-cta">${btn}${nothing}</div>` : ''}</section>` };
 }
 function hmMore(p){
   const notes = notesOf(p).filter(e => !e.done).length;
@@ -8583,7 +8593,13 @@ function hmNowBlock(p, cs, bits){
   // genuine uncertainty said once, with what it is about: "לא ידוע · ברשימה בכלוב" stays in the headline, not folded away
   const PLW = /בכלוב|בגדר הגורים|בחצץ/, pw = !PLW.test(plain(bits[0])) && rest.find(b => b !== sw && b !== pv && PLW.test(plain(b)));
   const more = rest.filter(b => b !== sw && b !== pv && b !== pw);
-  const head = bits[0] + (pw ? ' · ' + pw : '') + (sw ? ' · ' + sw : ''), hp = plain(head);
+  // owner 05.12: asleep (logged or camera-estimated) → the headline is the elapsed sleep ("כנראה ישנה כבר 13 דקות"), the line
+  // under it the place and the onset ("בכלוב מ־14:37 · נרדמה בסביבות 14:52"); the sleep said nowhere else in the block
+  const swH = sw && /כבר/.test(plain(sw)) ? sw : /ישנה כבר/.test(plain(bits[0])) ? bits[0] : null, dz = !!swH;
+  const ons = dz ? rest.find(b => /^\s*נרדמה/.test(plain(b))) : null;
+  if(ons && more.includes(ons)) more.splice(more.indexOf(ons), 1);
+  const lead = dz ? [bits[0] === swH ? '' : bits[0], pw, ons].filter(Boolean).join(' · ') : '';
+  const head = dz ? swH : bits[0] + (pw ? ' · ' + pw : '') + (sw ? ' · ' + sw : ''), hp = plain(head + ' ' + lead);
   // the place said once (owner 05.12): "בכלוב" in the headline → the provenance reads "נצפתה ב־11:59", not "נצפתה בכלוב ב־11:59"
   if(pv) for(const w of ['בכלוב', 'בגדר הגורים', 'בחצץ']) if(hp.includes(w) && plain(pv).includes(w)) pv = pv.replace(new RegExp('\\s*' + w + '(?=\\s)'), '');
   let loc = '', locDet = [];
@@ -8591,10 +8607,15 @@ function hmNowBlock(p, cs, bits){
     const P = dogLocParts(p), m = plain(P.main), pl = (/(בכלוב|בגדר הגורים|בחצץ)/.exec(m) || [])[1];
     if(pl && hp.includes(pl)) locDet = P.det.filter(Boolean); else loc = dogLocText(p);   // the headline already names the place
   }
-  const det = [...more, ...locDet];
-  return `<p class="h-state">${head}</p>${pv ? `<p class="h-sub">${pv}</p>` : ''}${loc ? `<div class="h-sub h-loc">${loc}</div>` : ''}`
+  // the sleep / wake state said once: a detail that repeats the headline's sleep phrase keeps only what it adds (its provenance)
+  const swp = (swH || sw) ? plain(swH || sw).trim() : '';
+  const det = [...more, ...locDet].map(b => { if(!swp || !plain(b).includes(swp)) return b;
+    const r = plain(b).replace(swp, '').replace(/^\s*·\s*|\s*·\s*$/g, '').trim(); return r; }).filter(Boolean);
+  return `<p class="h-state">${head}</p>${lead ? `<p class="h-sub h-lead">${lead}</p>` : ''}${pv ? `<p class="h-sub">${pv}</p>` : ''}${loc ? `<div class="h-sub h-loc">${loc}</div>` : ''}`
     + (det.length ? `<details class="fold h-nowd" data-f="nowd-${p}"${FOLD.has('nowd-' + p) ? ' open' : ''}><summary>פרטים</summary><div class="fold-b">${det.join('<br>')}</div></details>` : '');
 }
+const calmPic = p => p === CAMJ_P && !!((typeof obskPic === 'function' && obskPic()) || (typeof evidPic === 'function' && evidPic(p))
+  || (typeof camPrivWins === 'function' && camPrivWins() && CAM.thumb && CAM.data && CAM.data.ls && CAM.data.ls.photo_attributed === true));
 function homeHTML(p, parts){
   const P = PETS[p];
   const list = rows => `<ul class="h-list">${rows.filter(Boolean).join('')}</ul>`;
@@ -8607,7 +8628,9 @@ function homeHTML(p, parts){
     return `<div class="h">${hmCol('h-a', `${sprayCardHTML(p)}${parts.medHTML}${adviceHTML(p)}`)}${hmCol('h-b', list(rows.slice(0, cut)) + cam + list(rows.slice(cut)) + list(extra))}${hmMore(p)}${pendingHTML(p)}</div>`;
   }
   const A = hmAlerts(p), cs = currentState(p), now = nowAssess(p, true);
-  const bits = now.doing.split(' · '), cam = camTop(p) ? crateCamRowHTML(p, 'img') : '';
+  // owner 05.12: the photo block only with a valid image attributed to HER; otherwise only the 1 px watched slot (its listeners)
+  const bits = now.doing.split(' · '), cam = camTop(p) && calmPic(p) ? crateCamRowHTML(p, 'img') : '', camSlot = camTop(p) && !cam ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
+  const saidState = bits.some(b => /ישנה|ערה/.test(String(b).replace(/<[^>]+>/g, '')));
   const ask = [doorStateHTML(p), sleepAskHTML(p), stillAsleepHTML(p)].join('');   // camera QUESTIONS: `pendingHTML`, at the bottom (owner 02.12)
   const N = hmNext(p, A, parts.gravelCard);
   const rows = [
@@ -8616,9 +8639,9 @@ function homeHTML(p, parts){
     A.keys.has('pee') ? '' : hmPoint(p, 'pee', 'פיפי', hmBtn('pt', 'pee', 'פיפי')),
     A.keys.has('poop') ? '' : hmPoint(p, 'poop', 'קקי', hmBtn('pt', 'poop', 'קקי')),
     qPlayOn(p) ? hmPlay(p) : '',
-    hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
+    hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake, state: saidState })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p, true) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small>${hmNowBlock(p, cs, bits)}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small>${hmNowBlock(p, cs, bits)}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;

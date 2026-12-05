@@ -1497,11 +1497,12 @@ async function homeConsSuite(W){
       // 15:03 (owner 05.12, her calm screen): in the crate since 14:37 (CAM1 / tracker), the camera's unconfirmed sleep estimate from
       // 14:52, her 14:28 outing (Shai, no result, closed by the camera, exit 14:32:02–14:32:34) after a 14:06 camera-answered gravel pee,
       // a camera gravel visit from yesterday, no attributed photo
-      { const I15 = () => ({ log: [...J, { ...K0, k: 'pee', t: T(122), by: 'shai' }, { ...K0, k: 'water', t: T(108), by: 'shai' }, { ...K0, k: 'food', t: T(107), m: 'meal', by: 'shai' },
+      { const X0 = Math.floor(T(31.13) / 60000) * 60000 + 2000;   // the exit window inside one minute (14:32:02–14:32:34)
+        const I15 = () => ({ log: [...J, { ...K0, k: 'pee', t: T(122), by: 'shai' }, { ...K0, k: 'water', t: T(108), by: 'shai' }, { ...K0, k: 'food', t: T(107), m: 'meal', by: 'shai' },
           { ...K0, k: 'gravel', t: T(56.4), end: T(56.25) }, { ...K0, k: 'pee', t: T(56.25), w: 'gravel' },
           { ...K0, k: 'food', t: T(40.7), by: 'shai' }, { ...K0, k: 'food', t: T(38.4), by: 'shai' }, { ...K0, k: 'food', t: T(35.9), by: 'shai' },
-          { ...K0, id: 'g1428', k: 'gravel', t: T(34.23), end: T(31.13) - 32000 + 32000, xu: [T(31.13), T(31.13) + 32000], xs: 'cam2', by: 'shai' }],
-        ev: [GP('gp_y', now - 22*HOUR, now - 22*HOUR + 60000), GP('gp_k', T(68.4), T(68.1), { dog: 'kochik' }), GP('gp_6', T(56.4), T(56.25)), GP('gp_7', T(34.6), T(31.13), { end: 'departed' }),
+          { ...K0, id: 'g1428', k: 'gravel', t: T(34.23), end: X0, xu: [X0, X0 + 32000], xs: 'cam2', by: 'shai' }],
+        ev: [GP('gp_y', now - 22*HOUR, now - 22*HOUR + 60000), GP('gp_k', T(68.4), T(68.1), { dog: 'kochik' }), GP('gp_6', T(56.4), T(56.25)), GP('gp_7', T(34.6), X0, { end: 'departed' }),
           PEN(T(37.5), T(35), { open: false }), PEN(T(30.6), T(30.1), { open: false }), PEN(T(29.75), T(28.4), { open: false }),
           { event_id: 'ce_e', kind: 'crate_entry', ts: T(26.1), lo: T(28.5), hi: T(26.1), source: 'live_model', confidence: 0.99, status: 'active', model_version: 't' },
           { event_id: 'cp_o', kind: 'crate_presence', status: 'active', dog: 'kishmish', lo: T(26.2), hi: T(4.2), open: true, conf: 'high', basis: 'cam1_cam2_tracker' },
@@ -1509,7 +1510,20 @@ async function homeConsSuite(W){
         cn: CN('positive', 2.5, 0.3, { sleep_estimate: { state: 'probable_sleep', onset_ms: T(11.1), at: now - 0.4*MIN, basis: 'camera_model_unconfirmed', confirmed: false, light: 'day', settled_since_ms: T(16), stay_since_ms: T(26) } }),
         loc: LOC(T(1.5)) });
         r = await run(D + 'inc 15:03 (in the crate, camera sleep estimate, no photo)', I15(), [[/בכלוב/, 'in the crate']]);
-        ok('DUMP ' + D + ' [' + txt(document.querySelector('.h') || document.getElementById('side')) .slice(0, 1400) + '] [main: ' + txt(document.getElementById('main')).slice(0, 900) + ']', false);
+        const sc = screen(), ON = T(11.1);
+        const vis = el => { if(!el) return ''; const c = el.cloneNode(true); c.querySelectorAll('details,script,style,[hidden]').forEach(x => x.remove()); return txt(c); };
+        ok(D + '…15:03: the latest gravel attempt is today\'s 14:28 outing, nothing recorded said as such — never yesterday\'s visit [' + ((sc.match(/ניסיון אחרון[^·]*·[^·]*/) || [''])[0]) + ']',
+          sc.includes('ניסיון אחרון: בחצץ ' + clock(T(34.23))) && sc.includes('לא נרשם מה יצא') && !/ניסיון אחרון[^·]*אתמול/.test(sc));
+        ok(D + '…15:03: a same-minute exit window reads as one approximate time', !sc.includes(clock(X0) + '–' + clock(X0)) && !sc.includes('בין ' + clock(X0) + ' ל־' + clock(X0)) && new RegExp('בערך ב־' + clock(X0)).test(sc));
+        ok(D + '…15:03: no routine advice on the home', !/אם היא בכלוב ונרדמה|השלב האחרון שנרשם|ממשיכים בשגרה|נותנים לה לישון|למה\?/.test(calm ? vis(document.querySelector('.h')) : vis(document.querySelector('.h-now'))));
+        if(calm){
+          const nb = document.querySelector('.h-now'), hd = head(), all = vis(document.querySelector('.h'));
+          ok(D + '…15:03: the headline is the elapsed sleep from the estimated onset, live, uncertainty kept [' + hd + ' | ' + txt(nb.querySelector('.h-lead')) + ']',
+            hd.startsWith('כנראה ישנה כבר ' + words(now - ON)) && !!nb.querySelector('.h-state [data-words="' + ON + '"]') && /בכלוב/.test(txt(nb.querySelector('.h-lead'))) && txt(nb.querySelector('.h-lead')).includes('נרדמה בסביבות ' + clock(ON)));
+          ok(D + '…15:03: the sleep state said once on the home (headline), the row adds today\'s total [' + (all.match(/.{0,30}ישנה.{0,30}/g) || []).join(' ## ') + ']', (all.match(/ישנה/g) || []).length === 1 && !/כנראה ישנה מ־/.test(sc));
+          ok(D + '…15:03: no attributed photo → no photo section (only the watched slot)', !document.querySelector('.h-cam') && !!document.querySelector('.cams-slot'));
+          ok(D + '…15:03: the sleep and gravel buttons stay', !!document.querySelector('[data-act="dur"][data-k="sleep"]') && !!document.querySelector('[data-act="dur"][data-k="gravel"]'));
+        } else ok(D + '…15:03: the full screen says the same resolved duration [' + ((sc.match(/.{0,20}ישנה כבר.{0,40}/) || [''])[0]) + ']', sc.includes('כנראה ישנה כבר ' + words(now - ON)) && sc.includes('נרדמה בסביבות ' + clock(ON)));
       }
       // 14:10: CAM1 sees her back in the crate (14:09:32, movement from 14:08:51) — newer than the pen's last refresh
       r = await run(D + 'inc 14:10 (back in the crate after the pen)', { log: J9,
