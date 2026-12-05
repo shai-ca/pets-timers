@@ -2861,6 +2861,28 @@ function gravelCloseAuto(){
 // CAMERA 04.12: a CAM3 visit longer than 10 min is split, and the continuation merges into the SAME item (its hi grows). An
 // outing closed on that visit's end whose visit has since grown (or is open again) is REOPENED — the end is taken back and
 // the usual rules decide again. Only an end the camera wrote and nobody changed (end === xu[0], xv set).
+// OWNER 05.12 13:20 ("correct existing stuck outings … without modifying my genuine journal entries"): an outing the CAMERA wrote (gp:)
+// and the camera closed (end === max(xu[0], t + 1 s), untouched since) whose end lies beyond its last chained CAM3 sighting + the
+// result slack — stretched to a result logged long after (12:19 → 13:01 today) — while that visit closed WITHOUT a seen departure and
+// nothing was seen there after it: its end goes back to the last sighting (or her result within the slack), exit not observed.
+function gravelRepairAuto(){
+  if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || typeof CAM_PRES === 'undefined' || !CAM_PRES.length) return 0;
+  const fix = [];
+  for(const e of state.log){
+    if(e.k !== 'gravel' || e.end == null || !String(e.id || '').startsWith('gp:') || !Array.isArray(e.xu) || e.xs === 'gap' || e.end !== Math.max(e.xu[0], e.t + 1000)) continue;
+    const chain = []; let end = e.t - GRAVEL_LINK;
+    for(const g of CAM_PRES.filter(presOK).sort((a, b) => a.from - b.from)) if(g.from <= Math.max(end, e.t) + GRAVEL_LINK && g.to >= e.t - GRAVEL_LINK){ chain.push(g); end = Math.max(end, g.to); }
+    const last = chain[chain.length - 1];
+    if(!last || last.open || last.endk === 'departed' || CAM_PRES.some(g => g.from > last.to && g.from <= last.to + GRAVEL_LINK)) continue;
+    const res = state.log.filter(x => x.p === e.p && !isTU(x) && (x.k === 'none' || ((x.k === 'pee' || x.k === 'poop') && (!x.w || x.w === 'gravel'))) && x.t > last.to && x.t <= last.to + GRAVEL_RES_SLACK);
+    const ne = Math.max(last.to, e.t + 1000, ...res.map(x => x.t));
+    if(e.end > last.to + GRAVEL_RES_SLACK && ne < e.end) fix.push({ id: e.id, ne, hi: e.xu[1], vis: last.id });
+  }
+  if(!fix.length) return 0;
+  gcBusy = true;
+  try { commit('', () => { for(const f of fix){ const e = state.log.find(y => y.id === f.id); if(e){ e.end = f.ne; e.xu = [f.ne, Math.max(f.ne, f.hi)]; e.xs = 'gap'; e.xv = f.vis; } } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+  return fix.length;
+}
 function gravelReopenAuto(){
   if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || typeof CAM_PRES === 'undefined') return 0;
   const back = state.log.filter(e => e.k === 'gravel' && e.end != null && e.xv && Array.isArray(e.xu) && e.end === Math.max(e.xu[0], e.t + 1000)
@@ -8209,7 +8231,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelPresAuto(); gravelReopenAuto(); gravelCloseAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelPresAuto(); gravelRepairAuto(); gravelReopenAuto(); gravelCloseAuto(); } catch(e){} } }
 // THE FULL SCREEN, LESS PROSE (owner 03.12: "an engineering dashboard rather than a personal pet-care app"; the full view
 // offers more functionality, not more prose). Presentation only, after every render of the new design's tracking view:
 // each tile keeps its title, value, first line, warnings, forecast bar and every button; its other lines move, unchanged,

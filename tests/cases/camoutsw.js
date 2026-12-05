@@ -105,6 +105,16 @@
       ok(tag + '…a newer "out" in her list wins over the older CAM1 record', currentState(p).state !== 'in_crate');
       window.__locRec = null;
     }
+    // 11. LIVE 05.12 13:20: the previous build had already CLOSED gp:…121959 at 13:01:15 (the late pee) with xu 13:01–13:09. Existing
+    // stuck outings are corrected too: back to the last sighting, exit not observed; her own outing and a departed visit untouched.
+    { reset('shai', p); CAMJ_TEST_OK = true; pet = p; view = 'now';
+      const G0 = T(60), G1 = G0 + 274000, PE = T(18), X1 = PE + 8*MIN;
+      seed([...J, { ...K0, id: 'gp:gp_old', k: 'gravel', t: G0, end: PE, xu: [PE, X1], xs: 'cam1', cam: { src: 'gravel_presence', vis: 'gp_old', it: G0, ilo: G0, ihi: G1, ok: 'result' } },
+        { ...K0, id: 'mine2', k: 'gravel', t: G0, end: PE, xu: [PE, X1], xs: 'cam1', by: 'shai' }, { ...K0, k: 'pee', t: PE, by: 'shai' }]);
+      camSet([GP('gp_old', G0, G1, { end: 'occluded' }), GP('gp_dep', T(40), T(40) + 60000, { end: 'departed' })], 'negative'); await wait(3);
+      const o = state.log.find(e => e.id === 'gp:gp_old'), m = state.log.find(e => e.id === 'mine2');
+      ok('11. an already-closed, over-stretched camera outing is corrected to the last sighting (' + JSON.stringify(o && { end: clock(o.end), xs: o.xs }) + ')', o.end === G1 && o.xs === 'gap' && gravelOf(state.log.find(e => e.k === 'pee' && e.t === PE)) !== o);
+      ok('…her own outing of the same shape is untouched', m.end === PE && m.xs === 'cam1'); }
     CAMS.status = null; CAM_PRES = []; CAM_CPRES = []; LREC.rec = null; window.__locRec = null;
     done();
   } catch(e){ crashed(e); }
