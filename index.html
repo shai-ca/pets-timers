@@ -905,11 +905,11 @@
   /* sleep card (owner 05.12 evening): lavender moon, the elapsed sleep large, a proportional bar of the crate stay */
   :root{--sc-lav:#9690C9; --sc-lavc:#7f79bd; --sc-sand:#C8AC79}
   .night{--sc-lav:#a9a3dc; --sc-lavc:#8f89cf; --sc-sand:#b39866}
-  .sc{display:flex;flex-direction:column;gap:14px;padding:6px 0 4px}
+  .slpc{display:flex;flex-direction:column;gap:14px;padding:6px 0 4px}
   .sc-top{display:flex;align-items:center;gap:16px}
   .sc-moon{inline-size:60px;block-size:60px;flex:none}
   .sc-h{display:flex;flex-direction:column;min-width:0}
-  .sc .h-state{font-size:17px;font-weight:600;color:color-mix(in srgb,var(--sc-lavc) 70%,var(--ink))}
+  .slpc .h-state{font-size:17px;font-weight:600;color:color-mix(in srgb,var(--sc-lavc) 70%,var(--ink))}
   .sc-dur{font-size:34px;font-weight:700;line-height:1.1;letter-spacing:-.5px;margin:2px 0!important;color:var(--ink)}
   .sc-tl{position:relative;padding-top:4px}
   .sc-bar{position:relative;display:flex;block-size:14px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--faint) 25%,transparent)}
@@ -930,7 +930,10 @@
   .sc-tot small{font-size:13px;color:var(--muted)} .sc-tot b{font-size:17px;font-weight:600}
   .sc-sm{font-size:12px;color:var(--muted);margin-top:-6px!important}
   .sc-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-  .sc-acts .h-btn{min-height:44px;padding:0 16px;border-radius:999px}
+  .slpc .sc-acts .h-btn,.slpc .sc-acts .h-lnk{display:inline-flex;align-items:center;justify-content:center;block-size:44px;min-height:44px;max-height:44px;min-width:0;padding:0 20px;border-radius:999px;font-size:15px;line-height:1}
+  .slpc .sc-acts .h-lnk{border:1px solid var(--line);background:none;color:var(--btn);font-weight:500}
+  .slpc .h-nowd summary{font-size:13px;color:var(--muted)}
+  .sc-tl{padding-inline:2px}
   .sc-acts .h-lnk{min-height:44px}
   .h-now.scw{padding-block:14px 12px}
   .h-state{font-size:22px;font-weight:700;line-height:1.3;letter-spacing:-.2px;text-wrap:balance}
@@ -8854,7 +8857,7 @@ function sleepCardHTML(p, fold = []){
     wb && !wb.past ? `עד ${hmTime(wb.t)} לכל המאוחר · ${hmWhy(wb)}` : '', sleepPeeNote(p), M.stay && camDoorDet(p) ? 'דלת: ' + camDoorDet(p) : '', sleepLastObsHTML(p), ...fold].filter(Boolean);
   const acts = d.start && !d.quiet ? `<button class="h-btn sc-b" data-act="dur" data-k="sleep">${ITEMS.sleep.stop}</button><button class="h-lnk sc-b" data-act="notasleep">לא נרדמה</button>`
     : hmBtn('dur', 'sleep', ITEMS.sleep.start, 'sc-b') + sleepWakeChip(p, 'h-lnk sc-b');
-  return `<div class="sc" data-sc="${M.kind}"><div class="sc-top">${SC_MOON}<div class="sc-h"><p class="h-state">${M.est ? 'כנראה ישנה' : 'ישנה'}</p>`
+  return `<div class="slpc" data-sc="${M.kind}"><div class="sc-top">${SC_MOON}<div class="sc-h"><p class="h-state">${M.est ? 'כנראה ישנה' : 'ישנה'}</p>`
     + `<p class="sc-dur"><span data-words="${M.since}">${words(now - M.since)}</span></p><p class="h-sub h-lead">${M.place ? M.place + ' · ' : ''}מאז <bdi dir="ltr">${clock(M.since)}</bdi>${M.approx ? ' בערך' : ''}</p></div></div>`
     + `<div class="sc-tl" role="img" aria-label="${M.stay ? `בכלוב מ־${clock(M.start)}, ` : ''}נרדמה ${M.approx ? 'בערך ' : ''}ב־${clock(M.since)}, עכשיו ${clock(M.now)}">${above}<div class="sc-bar">${bar}${ticks}<i class="sc-now"></i></div><div class="sc-lbs">${labels}</div></div>`
     + `<div class="sc-leg">${leg}</div><p class="sc-tot"><small>שינה היום${M.totalEst ? ' (כולל הערכה)' : ''}</small><b>${scMins(M.total)}</b></p><p class="sc-sm">${small}</p>`

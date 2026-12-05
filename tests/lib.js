@@ -1885,7 +1885,7 @@ async function sleepCardSuite(){
   const D = (FAKE_PHONE ? 'phone' : 'desktop') + ': ';
   // 1. the owner's example: in the crate from 19:07 (T-42), estimated asleep from 19:37 (T-12), now 19:49
   { const { now, T } = scene(), L0 = JSON.stringify(state.log), cs0 = JSON.stringify(currentState(p)), wb0 = JSON.stringify(wakeBy(p)), sp0 = JSON.stringify(V[p].spans);
-    const c = document.querySelector('.h-now .sc');
+    const c = document.querySelector('.h-now .slpc');
     ok(D + '1. the sleep card is the "now" block', !!c);
     if(c){
       ok(D + '…state "כנראה ישנה", the elapsed sleep large and live from the onset', txt(c.querySelector('.h-state')) === 'כנראה ישנה' && txt(c.querySelector('.sc-dur')) === words(12*M) && !!c.querySelector('.sc-dur [data-words="' + T(12) + '"]'));
@@ -1904,20 +1904,20 @@ async function sleepCardSuite(){
     ok(D + '…presentation only: list, state, spans, wake-by unchanged', JSON.stringify(state.log) === L0 && JSON.stringify(currentState(p)) === cs0 && JSON.stringify(wakeBy(p)) === wb0 && JSON.stringify(V[p].spans) === sp0);
   }
   // 2. her own logged sleep in her logged crate stay: "ישנה", confirmed colour, no "בערך", her wake buttons
-  { const { now, T } = scene({ se: false, noCam: true, log: [{ ...K0, k: 'crate', t: T(40), by: 'shai' }, { ...K0, k: 'sleep', t: T(15), by: 'shai' }] }), c = document.querySelector('.h-now .sc');
+  { const { now, T } = scene({ se: false, noCam: true, log: [{ ...K0, k: 'crate', t: Date.now() - 40*M, by: 'shai' }, { ...K0, k: 'sleep', t: Date.now() - 15*M, by: 'shai' }] }), c = document.querySelector('.h-now .slpc');
     ok(D + '2. her logged sleep: "ישנה", confirmed, exact time', !!c && txt(c.querySelector('.h-state')) === 'ישנה' && txt(c.querySelector('.h-lead')) === 'בכלוב · מאז ' + clock(T(15)) && !!c.querySelector('.sc-bar .sc-p.conf'));
     ok(D + '…no camera coverage: the time before her sleep is unknown, said so', !!c && !!c.querySelector('.sc-bar .sc-p.unk') && txt(c.querySelector('.sc-leg')).includes('לא ידוע') && txt(c.querySelector('.sc-leg')).includes('שינה שנרשמה'));
     ok(D + '…"התעוררה" and "לא נרדמה" on the card', !!c && !!c.querySelector('[data-act="dur"][data-k="sleep"]') && !!c.querySelector('[data-act="notasleep"]') && txt(c.querySelector('.sc-sm')).startsWith('נרשם ביומן'));
   }
   // 3. several transitions in one stay: unknown (no coverage) → watched → a nap → movement → asleep again
   { const { now, T } = scene({ covFrom: 37, naps: [{ id: 'rn_' + (Date.now() - 36*M), onset_est: Date.now() - 36*M, end_est: Date.now() - 27*M, state: 'probable_sleep', confirmed: false }],
-      ev: [{ event_id: 'ca_1', kind: 'crate_activity', status: 'active', source: 'live_model', ts: Date.now() - 26*M, lo: Date.now() - 26*M, hi: Date.now() - 18*M }] }), c = document.querySelector('.h-now .sc');
+      ev: [{ event_id: 'ca_1', kind: 'crate_activity', status: 'active', source: 'live_model', ts: Date.now() - 26*M, lo: Date.now() - 26*M, hi: Date.now() - 18*M }] }), c = document.querySelector('.h-now .slpc');
     const cl = c ? [...c.querySelectorAll('.sc-bar .sc-p')].map(x => x.classList[1]) : [];
     ok(D + '3. several transitions shown in order [' + cl.join(',') + ']', cl.join(',') === 'unk,awake,est,awake,est');
     ok(D + '…two onset ticks, the current one labelled', !!c && c.querySelectorAll('.sc-tick').length === 2 && txt(c.querySelector('.sc-tl')).includes(clock(T(12)) + 'הירדמות'));
     ok(D + '…legend says "ערה" (not only before sleeping) and "לא ידוע"', !!c && txt(c.querySelector('.sc-leg')).includes('ערה') && !txt(c.querySelector('.sc-leg')).includes('לפני ההירדמות') && txt(c.querySelector('.sc-leg')).includes('לא ידוע'));
   }
   // 4. awake / nothing says asleep: no card, the sleep row as before
-  { scene({ se: false }); ok(D + '4. not asleep: no card, the sleep row is there', !document.querySelector('.sc') && !!document.querySelector('.h [data-row="sleep"]')); }
+  { scene({ se: false }); ok(D + '4. not asleep: no card, the sleep row is there', !document.querySelector('.slpc') && !!document.querySelector('.h [data-row="sleep"]')); }
   CAMS.status = null; CAMJ.ready = false;
 }
