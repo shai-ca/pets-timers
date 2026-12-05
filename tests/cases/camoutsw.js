@@ -69,6 +69,25 @@
       seed([...J, { ...K0, k: 'pee', t: PEE, by: 'shai' }]); camSet([GP('gp_n2', G0, G1, { end: 'occluded' })], 'negative'); await wait(3);
       ok(tag + 'a closed visit owns no result 37 min after its last sighting: no outing written', !state.log.some(e => e.id === 'gp:gp_n2'));
     }
+    // 9. LIVE 05.12 13:10 (owner): she is in the crate; on refresh the app went back to the 12:19 automatic outing and a gravel photo.
+    // A newer reliable CAM1 crate observation closes a camera-started outing at once (even within the 2-min gap); her photo context
+    // never comes from a camera-started outing; her own manual outing is not closed by it.
+    for(const calm of [true, false]){
+      reset('shai', p); CAMJ_TEST_OK = true; pet = p; view = 'now'; CALM_DETAIL = !calm;
+      const tag = '9. live 13:10 ' + (calm ? 'calm' : 'full') + (V2 ? ' v2' : ' v1') + ': ', A = T(4), B = now - 60000;
+      window.__locRec = { loc: 'crate', cam: 'cam1', t: now - 20000, assumed: false, model: false, echo: false, src: 'crate_state', idc: 0.95, lc: 0.9 };
+      // the journal arrives first (camera docs not in yet): the running automatic outing is not her photo context
+      seed([...J, { ...K0, id: 'gp:gp_c', k: 'gravel', t: A, cam: { src: 'gravel_presence', vis: 'gp_c', it: A, ilo: A, ihi: B, ok: 'result' } }]); await wait(1);
+      ok(tag + 'a running camera-started outing is no photo context (' + JSON.stringify(camContext(p)) + ')', !camContext(p) || camContext(p).loc !== 'gravel');
+      camSet([GP('gp_c', A, B, { end: 'occluded' })], 'negative'); await wait(3);
+      const o = state.log.find(e => e.id === 'gp:gp_c'), loc = T0(dogLocParts(p).main.replace(/<[^>]+>/g, ''));
+      ok(tag + 'CAM1 saw her in the crate 20 s ago: the automatic outing is closed at once (' + JSON.stringify(o && { end: o.end && clock(o.end), xs: o.xs }) + ')', !!o && o.end != null && o.end <= B + 1000 && o.xs === 'cam1' && !(V[p].gravel || {}).start);
+      ok(tag + '…the location is the crate, not the gravel (' + loc.slice(0, 60) + ')', /בכלוב/.test(loc) && !/בחצץ כבר/.test(screen()));
+      // her OWN manual outing is not closed by the location record
+      seed([...J, { ...K0, id: 'mine1', k: 'gravel', t: A, by: 'shai' }]); camSet([GP('gp_c', A, now - 20000, { open: true })], 'negative'); await wait(3);
+      ok(tag + 'her own manual outing is not closed by it', state.log.find(e => e.id === 'mine1').end == null);
+      window.__locRec = null;
+    }
     CAMS.status = null; CAM_PRES = []; CAM_CPRES = []; LREC.rec = null; window.__locRec = null;
     done();
   } catch(e){ crashed(e); }

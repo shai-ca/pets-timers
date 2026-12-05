@@ -2870,6 +2870,14 @@ function gravelReopenAuto(){
   try { commit('', () => { for(const id of back){ const e = state.log.find(y => y.id === id); if(e){ delete e.end; delete e.xu; delete e.xs; delete e.xv; } } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
   return back.length;
 }
+function cam1CrateAfter(p, t, now = Date.now()){   // the first reliable CAM1 sighting of her in the crate after t (or null)
+  if(p !== CAMJ_P) return null; const c = [];
+  try { const r = typeof locRec === 'function' ? locRec(p, now) : null; if(r && r.loc === 'crate' && r.cam === 'cam1' && !r.assumed && !r.model && !r.echo && r.t > t && r.t <= now + 60000) c.push(r.t); } catch(_){}
+  try { const o = typeof obskPic === 'function' ? obskPic() : null; if(o && o.loc === 'crate' && o.ocam === 'cam1' && o.basis === 'camera_access' && !o.ir && o.capture_ts > t && o.capture_ts <= now + 60000) c.push(o.capture_ts); } catch(_){}
+  const cn = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.crate_now;
+  if(cn && typeof cnOcc === 'function' && cnOcc(cn) === 'in' && (cn.basis === 'frames' || cn.basis === 'frames+cam2') && cn.capture_ts > t && cn.capture_ts <= now + 60000) c.push(cn.capture_ts);
+  return c.length ? Math.min(...c) : null;
+}
 function gravelLapse(p, e, log, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || e.t > now) return null;
   // evidence of the gravel: her results there (a pee / poop on the gravel or unmarked, a "לא עשתה") and the CAM3 sightings
@@ -2910,6 +2918,10 @@ function gravelLapse(p, e, log, now = Date.now()){
     const dep = Math.max(last.to, e.t, ...res.filter(x => x.from > last.to).map(x => x.from)), conf = gravelEnclosure(p, dep, now);
     return { why: 'cam3', lo: dep, hi: conf ? Math.max(conf.t, dep) : dep, src: conf ? 'cam3+' + conf.why : 'cam3', vis: last.id };
   }
+  // OWNER 05.12 13:10 (live: she was in the crate, the app went back to the 12:19 automatic outing on refresh): a NEWER RELIABLE CAM1
+  // crate observation — her location record / her own photo by camera access, or an observed positive crate_now — closes an outing the
+  // CAMERA started at once (exit between the last gravel evidence and that observation). Her own manual outings keep the rules above.
+  if(!hit && String(e.id || '').startsWith('gp:')){ const t1 = cam1CrateAfter(p, lo, now); if(t1) return { why: 'cam', lo, hi: t1, src: 'cam1' }; }
   // GAP ENDING (owner 05.12 13:02, live: a camera-started timer ran 40 min after CAM3 last saw her "occluded" while she played out of
   // view): an outing the CAMERA started (gp:) whose chained visits are all closed, with no sighting chained after the last one, ends
   // GRAVEL_DEPART after that last sighting — at it (or her result within the slack after it), the exit "not observed" (src 'gap').
@@ -7401,7 +7413,7 @@ function camsShown(){
 // her newest known PLACE: her location record (camera/loc_kishmish) or an attributed picture of hers, whichever is newer
 function camHerPlace(p, now, ...pics){
   const c = [], r = locRec(p, now); if(r && r.loc) c.push({ loc: r.loc, t: r.t });
-  const j = jPlace(p, now); if(j && (r || pics.some(Boolean))) c.push({ loc: j.loc, t: j.run ? now : j.t, j: true });   // LOGIC 35: her journal's place joins (only beside camera input)
+  const j = jPlace(p, now); if(j && !j.cam && (r || pics.some(Boolean))) c.push({ loc: j.loc, t: j.t, j: true });   // owner 05.12 13:10: by its own time, never "now" for a running timer; a camera-started outing is not her journal   // LOGIC 35: her journal's place joins (only beside camera input)
   for(const d of pics) if(d){ const loc = d.obsk ? d.loc : d.ev ? 'gravel' : camsMeta(d).loc; if(loc) c.push({ loc, t: d.snap ? d.capture_ts : obsT(d) }); }
   return c.sort((a, b) => b.t - a.t)[0] || null;
 }
@@ -7539,7 +7551,9 @@ const CAM_CTX_SLACK = 2*60000;   // she is often logged a little after she got t
 function camContext(p){
   const here = typeof V !== 'undefined' && V[p] ? camCrateNow(p) : null; if(here) return { loc: 'crate', since: here.since };
   const S = (typeof V !== 'undefined' && V[p]) || {};
-  const on = CAM_CTX.filter(([k]) => S[k] && S[k].start).map(([k, loc]) => ({ loc, since: S[k].start })).sort((a, b) => b.since - a.since);
+  // owner 05.12 13:10: an outing the CAMERA started is no context for her photo (a stale one had brought back a gravel frame)
+  const gpRun = k => k === 'gravel' && typeof state !== 'undefined' && state.log.some(e => e.p === p && e.k === 'gravel' && e.end == null && e.t === S[k].start && String(e.id || '').startsWith('gp:'));
+  const on = CAM_CTX.filter(([k]) => S[k] && S[k].start && !gpRun(k)).map(([k, loc]) => ({ loc, since: S[k].start })).sort((a, b) => b.since - a.since);
   return on[0] || null;
 }
 function camRetired(p, loc, t){   // the list says she left that place after the picture
