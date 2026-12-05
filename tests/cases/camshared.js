@@ -14,7 +14,7 @@
     const DOC = (o = {}) => ({ view:'full', w: 800, h: 450, image: BYTES(IMG), image_type:'image/jpeg', bytes: 120, capture_ts: now - 6*MIN, published_at: now - 6*MIN,
       detection:{ status:'positive', confidence: 0.9 }, model_version:'t7', validated:false, experimental:true, sha256_16:'abc', note:'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; experimental, not validated', ...o });
     const subs = {}, names = []; let opened = 0, closed = 0, gets = 0;
-    const NEWDOCS = ['ev_kishmish_latest', 'ev_kochik_latest', 'loc_kishmish', 'obs_kishmish_latest', 'door_state'];   // + Logic 25: door / gate state   // Logic 23: the dog-scoped picture docs + her location record; Logic 24: her observation picture
+    const NEWDOCS = ['ev_kishmish_latest', 'ev_kochik_latest', 'loc_kishmish', 'obs_kishmish_latest', 'door_state', 'sleep_naps'];   // 05.12: SLEEP's nap history (display only)   // + Logic 25: door / gate state   // Logic 23: the dog-scoped picture docs + her location record; Logic 24: her observation picture
     fb = { auth:{ currentUser:{ getIdToken: async () => 'T' } },
       camDoc: (name, onData, onErr) => { opened++; names.push(name); subs[name] = { onData, onErr }; return () => { closed++; delete subs[name]; }; },
       camGet: async name => { gets++; names.push('get:' + name); return DOC({ capture_ts: now - MIN }); } };
