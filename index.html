@@ -3169,7 +3169,7 @@ function scoresHTML(p){
 function openScores(p){
   const s = scores(p); if(!s) return;
   const S = V[p], now = Date.now(), nf = `${pad(s.nightFrom)}:00`, nt = `${pad(s.nightTo)}:00`;
-  const unk = !s.asleep && awakeUnknown(p), doing = s.asleep ? 'ישנה עכשיו' : unk ? 'לא נרשמה שינה' : sleepQuiet(p) ? 'בכלוב · לא ידוע אם ישנה' : S.crate && S.crate.start ? 'ערה בכלוב' : crateHere(p) ? (crateHere(p).fresh ? 'בכלוב · לא ידוע אם ישנה' : 'כנראה בכלוב · לא ידוע אם ישנה') : S.pen && S.pen.start ? 'בגדר' : S.carrier && S.carrier.start ? 'במנשא' : 'ערה, מחוץ לכלוב';
+  const unk = !s.asleep && awakeUnknown(p), doing = s.asleep ? 'ישנה עכשיו' : unk ? 'לא נרשמה שינה' : camSleepEst(p) ? camSleepEstText(camSleepEst(p)).replace(/<[^>]+>/g, '') : sleepQuiet(p) ? 'בכלוב · לא ידוע אם ישנה' : S.crate && S.crate.start ? 'ערה בכלוב' : crateHere(p) ? (crateHere(p).fresh ? 'בכלוב · לא ידוע אם ישנה' : 'כנראה בכלוב · לא ידוע אם ישנה') : S.pen && S.pen.start ? 'בגדר' : S.carrier && S.carrier.start ? 'במנשא' : 'ערה, מחוץ לכלוב';
   sh.innerHTML = `<h3>${PETS[p].name} · איך מחושבים המדדים</h3>
     <div class="help">
       <p><b>שינה מוערכת ${hmm(s.total)}</b> ב־24 השעות האחרונות: <b>נצפה ${hmm(s.marked)}</b> (סומן ביד) · <b>משוער ${hmm(s.est)}</b> (הערכה של האפליקציה בכלוב — פחות בטוחה).<br>
@@ -4438,8 +4438,9 @@ function actualText(cs){
     if(cs.src === 'live' && cs.hi) return `כנראה בכלוב · נכנסה בין ${at(cs.since)} ל־${at(cs.hi)} (ראיית לילה)`;   // incident 05.12: a window, never an exact time
     // owner 05.12 10:47 (v3: observed / inferred / UNKNOWN distinct): a fresh positive CAM1 frame is OBSERVED occupancy — "בכלוב",
     // never hedged; only CAMERA's held (inferred) state is "כנראה"
-    if(cs.src === 'live') return cs.fresh ? `בכלוב מ־${at(cs.since)}` : `כנראה בכלוב · כניסה ב־${at(cs.since)}`;   // owner 03.12: no provenance disclaimers on the main screen
-    return cs.quiet ? `בכלוב מ־${at(cs.since)} · לא ידוע אם ישנה` : `בכלוב מ־${at(cs.since)}`;
+    const se = camSleepEst(CAMJ_P), zz = se ? ' · ' + camSleepEstText(se, true) : '';   // owner 05.12: SLEEP's live estimate, said as such
+    if(cs.src === 'live') return (cs.fresh ? `בכלוב מ־${at(cs.since)}` : `כנראה בכלוב · כניסה ב־${at(cs.since)}`) + zz;   // owner 03.12: no provenance disclaimers on the main screen
+    return cs.quiet && !se ? `בכלוב מ־${at(cs.since)} · לא ידוע אם ישנה` : `בכלוב מ־${at(cs.since)}` + zz;
   }
   if(cs.state === 'out' && cs.what === 'playt') return `משחק מ־${at(cs.since)}`;   // Logic 35: playing — the clock is in the active card only
   if(cs.state === 'out') return cs.awake ? (cs.basis === 'logged' ? 'ערה, מחוץ לכלוב' + listOnlyText(CAMJ_P, cs) : `כנראה ערה מחוץ לכלוב · נראתה ערה מ־${at(cs.since)}`) : `לא בכלוב · ${cam} · לא ידוע אם ערה`;
@@ -4761,7 +4762,7 @@ function sleepSumParts(p, a, b, now = Date.now()){
   const sp = V[p].spans.filter(x => x.t <= now), iv = L => L.map(x => [x.t, x.end == null ? now : x.end]).filter(([x, y]) => x < b && y > a);
   const own = iv(sp.filter(x => !x.assumed)), est = iv(sp.filter(x => x.assumed));
   const W = CAM_SLEEPW.filter(w => now - w.built <= SLEEPW_FRESH && w.a < b && w.b > a);
-  const cam = W.flatMap(w => w.eps.filter(e => e.basis !== 'owner').map(e => [Math.max(e.on0, w.a), Math.min(e.last, w.b)])).filter(([x, y]) => y > x);
+  const cam = W.flatMap(w => w.eps.filter(e => e.basis !== 'owner').map(e => [Math.max(e.on0, w.a), Math.min(e.last, w.b)])).concat(napsAll(p, now).filter(x => !x.own).map(x => [x.a, x.end])).filter(([x, y]) => y > x);
   const aw = awakeIvs(p, a, b).map(x => [x.a, x.b]), inn = (L, m) => L.some(([x, y]) => x <= m && m < y);
   const ax = splitAxis(a, b, m => inn(own, m) ? 'own' : inn(cam, m) ? 'scam' : inn(est, m) ? 'sleepe' : inn(aw, m) ? 'outi' : 'unk')(own.concat(cam, est, aw));
   // sleep runs: consecutive sleep parts, a break under SS_GAP does not split a run
@@ -5204,7 +5205,7 @@ const CAMJ_FEED = { food_seen: 'food', water_seen: 'water' };   // §12c: detect
 //  irContext:         IR / uncertain live events listed as context in the review (never actionable either way)
 //  liveSleepEstimate: live-model sleep_onset / sleep_wake from camera/events as estimated sleep (§12b) — off until validated
 //  foodWaterEvents:   food_seen / water_seen from camera/events (§12c) — off until validated
-let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true };   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
+let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true };   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
 function camjFlag(e){   // may this event exist in the app at all?
   const F = CAM_FEATURES;
   if(e.sug && e.source === 'owner_review') return e.kind === 'food_seen' || e.kind === 'water_seen' || e.kind === 'sleep_onset' || e.kind === 'sleep_wake';   // §18b: her own reviewed + answered footage (incl. her bounded sleep intervals), a separate path
@@ -5866,6 +5867,11 @@ function camjSub(){
     if(camsStateKey(prev) !== camsStateKey(CAMS.status)){ setState(state); camjLast = ''; }
     camsPaint(); camjPaint(); sleepAutoRun();
   }, () => { CAMJ.unsubT = () => {}; });
+  // owner 05.12 (direct): SLEEP's 14-day reconstructed naps (camera/sleep_naps, read only, display only)
+  if(!CAMJ.unsubN && CAM_FEATURES.sleepEstimate) CAMJ.unsubN = fb.camDoc('sleep_naps', (d, cache) => {
+    if(!cache) camsUse(JSON.stringify(d || {}).length);
+    CAM_NAPS = napsValid(d); camjLast = ''; render();
+  }, () => { CAMJ.unsubN = () => {}; });
   // LOGIC 32 (fix of 31's start-up gate): with the persistent cache, an UNCHANGED feedback doc never sent a second (server)
   // snapshot, so the gate stayed shut on her phone — no camera crate / pen time, no camera crate status, no questions. Now the
   // listener also hears the server's confirmation (includeMetadataChanges), and an offline phone takes its cached answers
@@ -5873,8 +5879,8 @@ function camjSub(){
   if(!CAMJ.unsubF && MODE === 'live'){ CAMJ.unsubF = fb.camDoc('feedback', (d, cache) => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; if(!cache) camjAnsReady(); else if(!CAMJ.fbT) CAMJ.fbT = setTimeout(camjAnsReady, CAMJ_FB_WAIT); camjPaint(); }, () => { CAMJ.unsubF = () => {}; camjAnsReady(); }, true); }   // no access yet: decisions stay on this device
 }
 // what in camera/status can change the state (not checked_at alone: the freshness is re-read by the minute tick)
-function camsStateKey(st){ const cn = st && st.crate_now; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value].join('|') : ''; }
-function camjStop(){ if(CAMJ.unsubT){ CAMJ.unsubT(); CAMJ.unsubT = null; } if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } if(CAMJ.unsubF){ CAMJ.unsubF(); CAMJ.unsubF = null; } if(CAMJ.unsubS){ CAMJ.unsubS(); CAMJ.unsubS = null; } }
+function camsStateKey(st){ const cn = st && st.crate_now, se = cn && cn.sleep_estimate; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value, se && se.state, se && se.onset_ms, se && se.confirmed, se && se.current_nap && se.current_nap.id].join('|') : ''; }
+function camjStop(){ if(CAMJ.unsubN){ CAMJ.unsubN(); CAMJ.unsubN = null; } if(CAMJ.unsubT){ CAMJ.unsubT(); CAMJ.unsubT = null; } if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } if(CAMJ.unsubF){ CAMJ.unsubF(); CAMJ.unsubF = null; } if(CAMJ.unsubS){ CAMJ.unsubS(); CAMJ.unsubS = null; } }
 document.addEventListener('visibilitychange', () => { if(document.hidden) camjStop(); else camjSub(); });
 setInterval(() => { if(!document.hidden){ camjSub(); camjApply(); const k = String(camjCamOk()) + '|' + JSON.stringify(V && V[CAMJ_P] ? camCrateNow(CAMJ_P) : null); if(k !== CAMJ.okKey){ CAMJ.okKey = k; setState(state); } } }, CAMJ_SEC);
 // Coverage: was the camera really watching the crate at t? null = no data for that time.
@@ -6966,11 +6972,59 @@ function sleepAutoHers(p, a, b, except){
     (e.t > a && e.t <= b && (OUT_KINDS[e.k] || AWAKE_KINDS[e.k] || e.k === 'gravel' || e.k === 'cry')) ||
     (e.k === 'crate' && e.end != null && e.end > a && e.end <= b)));
 }
+// ---- SLEEP's daytime sleep ESTIMATE and nap history (owner 05.12, direct): DISPLAY ONLY ----
+// camera/status crate_now.sleep_estimate (SLEEP tools/sleep_estimate.py via the publisher; omitted when stale / unknown) and
+// camera/sleep_naps (SLEEP's 14-day reconstruction). Three kinds of sleep, never mixed up: her own journal sleep (owner-confirmed,
+// authoritative — whenever she has one, the estimate is not said), the camera rule's confirmation (`confirmed`, still the camera),
+// and the model's probable sleep. Nothing here writes, asks, feeds a learner, wake-by, an alert or the wake alarms; no V change.
+let CAM_NAPS = null;
+const SE_SLEEP = { probable_sleep: 1, asleep: 1, stirring: 1 }, NAP_KEEP = 15*86400000;
+const numv = x => typeof x === 'number' && isFinite(x);
+function napItem(n, now){
+  if(!n || typeof n.id !== 'string' || !/^rn_\d{12,14}$/.test(n.id) || !numv(n.onset_est) || n.onset_est > now + 60000) return null;
+  const a = n.onset_est, b = numv(n.end_est) && n.end_est >= a ? n.end_est : null;
+  if(b == null && !n.end_open && !n.live) return null;
+  return { id: n.id, a, b, lo: numv(n.onset_lo) ? Math.min(n.onset_lo, a) : a, hi: numv(n.end_hi) && b != null ? Math.max(n.end_hi, b) : b, open: b == null || !!n.end_open,
+    live: !!n.live, conf: n.confirmed === true, own: n.status === 'owner_confirmed', prov: !!n.ongoing_at_run };
+}
+function napsValid(d, now = Date.now()){
+  if(!d || d.schema !== 'sleep-naps-estimated/1' || !Array.isArray(d.naps) || d.used_by_alarm !== false || d.never_training_label !== true || !numv(d.published_at)) return null;
+  return { at: d.published_at, from: numv(d.window_from_ms) ? d.window_from_ms : 0, naps: d.naps.slice(0, 200).map(n => napItem(n, now)).filter(Boolean) };
+}
+function camSleepEstRaw(now = Date.now()){
+  if(!CAM_FEATURES.sleepEstimate || typeof CAMS === 'undefined' || !CAMS.status) return null;
+  const st = CAMS.status, se = st.crate_now && st.crate_now.sleep_estimate, w = numv(st.published_at) ? st.published_at : st.checked_at;
+  if(!se || typeof se !== 'object' || !numv(se.at) || se.at > now + 60000 || !numv(w) || now - w > 6*60000 || w - se.at > 3*60000) return null;   // the publisher's cadence (cnCurrent)
+  return se;
+}
+// the LIVE estimate for now: {kind: 'probable' | 'camera' | 'stirring', since, nap, at} or null; never while her own sleep is on the list
+function camSleepEst(p, now = Date.now()){
+  if(p !== CAMJ_P || sleepSaid(p)) return null;
+  const se = camSleepEstRaw(now); if(!se || !SE_SLEEP[se.state]) return null;
+  const nap = se.current_nap ? napItem({ ...se.current_nap, live: true }, now) : null, since = nap ? nap.a : se.onset_ms;
+  if(!numv(since) || since > now + 60000) return null;
+  return { kind: se.state === 'stirring' ? 'stirring' : se.confirmed === true || se.state === 'asleep' ? 'camera' : 'probable', since, nap, at: se.at };
+}
+const SE_WORD = { probable: 'הערכת מצלמה, לא מאומת', camera: 'לפי כלל השינה של המצלמה, לא נרשם ביומן', stirring: 'הערכת מצלמה, לא מאומת · יש תנועה עכשיו' };
+function camSleepEstText(e, short){ return e ? `${e.kind === 'camera' ? 'ישנה' : 'כנראה ישנה'} מ־<bdi dir="ltr">${clock(e.since)}</bdi>${short ? '' : ' · ' + SE_WORD[e.kind]}` : ''; }
+// all naps for display: live naps (current / closed today) win over the daily reconstruction on the same id or any overlap (SLEEP's
+// merge rule); a nap overlapping her OWN sleep entry is hers — kept only as an annotation (`own`), never counted beside her entry
+function napsAll(p, now = Date.now()){
+  if(p !== CAMJ_P || !CAM_FEATURES.sleepEstimate) return [];
+  const se = camSleepEstRaw(now), live = [];
+  if(se){ for(const n of [se.current_nap, ...(Array.isArray(se.recent_naps) ? se.recent_naps : [])]){ const x = napItem(n ? { ...n, live: n === se.current_nap || n.live } : null, now); if(x && !live.some(y => y.id === x.id)) live.push(x); } }
+  const end = x => x.b != null ? x.b : x.open && x.live ? now : x.a + 60000, ov = (x, y) => x.a < end(y) && y.a < end(x);
+  const daily = ((CAM_NAPS && CAM_NAPS.naps) || []).filter(x => now - end(x) <= NAP_KEEP && !live.some(y => y.id === x.id || ov(x, y)));
+  const mine = state.log.filter(e => e.p === p && e.k === 'sleep' && !e.a && !String(e.id || '').startsWith('cam') && !isAutoSleep(e));
+  return [...daily, ...live].sort((x, y) => x.a - y.a).map(x => ({ ...x, end: end(x), own: x.own || mine.some(e => e.t < end(x) && (e.end == null ? now : e.end) > x.a) }));
+}
 function camSleepLineHTML(p, now = Date.now()){
+  const se = camSleepEst(p, now);
+  if(se) return `<div class="crcam-l camsl" data-csl="est-${se.kind}">${camSleepEstText(se)}</div>`;
   const s = camSleepNow(p, now); if(!s) return '';
   // owner 03.12: an UNKNOWN reading adds nothing and never contradicts the resolved state; with a sleep on the list (hers or
   // the camera model's) the sleep row is the one place it is said
-  if(s.state === 'unknown' || (V[p].sleep || {}).start) return '';
+  if(s.state === 'unknown' || sleepSaid(p)) return '';
   // owner 03.12: the uncertainty in one word ("כנראה"), no provenance disclaimer
   return `<div class="crcam-l camsl" data-csl="${s.state}">${s.state === 'unknown' ? 'מצב שינה לא ידוע' : `כנראה ${s.state === 'asleep' ? 'ישנה' : 'ערה'} מ־<bdi dir="ltr">${clock(s.since)}</bdi>`}</div>`;
 }
@@ -8174,8 +8228,10 @@ function hmWater(p){
 function hmSleep(p, said = {}){
   const d = V[p].sleep || {}, r = durRead(p, 'sleep'), det = [], now = Date.now();
   let lbl = 'שינה', val, acts;
+  const se = camSleepEst(p, now);   // owner 05.12: SLEEP's live estimate when nothing of hers says sleep (display only)
   if(d.quiet){   // being in the crate is not sleep (owner, 30.11): no duration, no wake-by; her sleep button, and an optional "she is awake"
-    val = 'לא ידוע אם ישנה';
+    if(se){ lbl = se.kind === 'camera' ? 'ישנה' : 'כנראה ישנה'; val = `מ־${hmTime(se.since)}`; det.push(`<span class="hmx">${SE_WORD[se.kind]}</span>`); }
+    else val = 'לא ידוע אם ישנה';
     if(d.lastEnd) det.push(`שינה אחרונה ${hmAgo(d.lastEnd)}`);
     det.push(sleepPeeNote(p));
     acts = hmBtn('dur', 'sleep', ITEMS.sleep.start) + `<button class="h-lnk" data-act="notasleep">היא ערה</button>`;
@@ -8193,7 +8249,8 @@ function hmSleep(p, said = {}){
     // owner 02.12: her own "התעוררה" is always a VISIBLE button, whatever the camera says (her observation wins; ground truth for SLEEP)
     acts = hmBtn('dur', 'sleep', ITEMS.sleep.stop) + `<button class="h-lnk h-wake" data-act="dur" data-k="sleep">${ITEMS.sleep.stop}</button><button class="h-lnk" data-act="notasleep">לא נרדמה</button>`;
   } else {
-    if(r.kind === 'unk'){ lbl = r.lbl; val = `ב־${hmTime(awakeSince(p))}`; det.push(r.sub); }
+    if(se){ lbl = se.kind === 'camera' ? 'ישנה' : 'כנראה ישנה'; val = `מ־${hmTime(se.since)}`; det.push(`<span class="hmx">${SE_WORD[se.kind]}</span>`); }
+    else if(r.kind === 'unk'){ lbl = r.lbl; val = `ב־${hmTime(awakeSince(p))}`; det.push(r.sub); }
     else if(d.lastEnd){ val = hmAgo(d.lastEnd); det.push(`ישנה ${words(d.lastEnd - d.lastStart)}`); if(r.kind === 'again') det.push(`<span class="hmx">${r.gap}</span>`); }
     else val = 'עוד לא נרשם';
     acts = hmBtn('dur', 'sleep', ITEMS.sleep.start) + sleepWakeChip(p, 'h-lnk h-wake');
