@@ -99,15 +99,39 @@
     { const A1 = (id, ts, kinds) => EP(id, ts, 'eat_c1_' + id, { evidence: { camera: 'cam1', model_status: 'called', model_kinds: kinds, call_source: 'A1', a1_sha: 'x', z0_score: 0.98 } });
       await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
       await sugs(DOCS([A1('dk', T - 12*MIN, ['drinking'])]));
-      ok('A1 drinking-only card: not asked as eating, no drink question (drinkSuggest off)', !$q('.camjf') && !CAMJ.ev.some(e => e.event_id === 'sug:dk'));
+      ok('A1 drinking-only card: asked as "שתתה?" (drinkSuggest on, owner 05.12), never as eating', !$q('.camjf[data-feed=food]') && !!$q('.camjf[data-feed=water]'));
+      ok('…nothing written before a tap', !state.log.some(e => e.k === 'water' || e.k === 'food'));
+      $q('.camjf[data-feed=water] [data-camf=ok]').click(); await wait(3);
+      ok('…"אישור" writes ONE water entry at the camera time', state.log.filter(e => e.k === 'water').length === 1 && !!byId('cam:sug:dk') && byId('cam:sug:dk').t === T - 12*MIN && !state.log.some(e => e.k === 'food'));
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
+      await sugs(DOCS([A1('dn', T - 12*MIN, ['drinking'])]));
+      $q('.camjf[data-feed=water] [data-camf=no]').click(); await wait(3);
+      ok('…"לא נכון" writes nothing', !state.log.some(e => e.k === 'water') && camjDec('sug:dn') && camjDec('sug:dn').d === 'rejected');
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'water', t: T - 8*MIN }]);
+      await sugs(DOCS([A1('dw', T - 12*MIN, ['drinking'])]));
+      ok('…her own water entry in the window answers a drinking card (no question)', !$q('.camjf'));
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 8*MIN }]);
+      await sugs(DOCS([A1('dx', T - 12*MIN, ['drinking'])]));
+      ok('…but her FOOD entry does not answer a drinking card (behaviour-specific)', !!$q('.camjf[data-feed=water]'));
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
       await sugs(DOCS([A1('de', T - 12*MIN, ['drinking', 'eating'])]));
-      ok('A1 eating + drinking card: the food question, tagged CAM1', !!$q('.camjf[data-feed=food]') && $q('.camjf[data-feed=food]').textContent.includes('בכלוב · CAM1'));
+      ok('A1 eating + drinking card: ONE question — the food question, tagged CAM1', !!$q('.camjf[data-feed=food]') && !$q('.camjf[data-feed=water]') && $q('.camjf[data-feed=food]').textContent.includes('בכלוב · CAM1'));
       await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 10*MIN }]);
       await sugs(DOCS([A1('df', T - 12*MIN, ['drinking', 'eating'])]));
-      ok('…her food entry 2 min after it answers it (no question)', !$q('.camjf'));
+      ok('…her food entry answers the eating part → the same card asks "שתתה?" (one question)', !$q('.camjf[data-feed=food]') && $n('.camjf[data-feed=water]') === 1);
+      $q('.camjf[data-feed=water] [data-camf=ok]').click(); await wait(3);
+      ok('…confirmed: one water entry, her food untouched, no food written', state.log.filter(e => e.k === 'water').length === 1 && !!byId('cam:sug:df') && byId('cam:sug:df').k === 'water' && state.log.filter(e => e.k === 'food').length === 1);
+      render(); await wait(2);
+      ok('…and nothing more is asked', !$q('.camjf'));
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 10*MIN }, { ...K0, k:'water', t: T - 9*MIN }]);
+      await sugs(DOCS([A1('dh', T - 12*MIN, ['drinking', 'eating'])]));
+      ok('…food AND water entries in the window: no question', !$q('.camjf'));
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'water', t: T - 10*MIN }]);
+      await sugs(DOCS([A1('dv', T - 12*MIN, ['drinking', 'eating'])]));
+      ok('…water only: the eating part is still asked', !!$q('.camjf[data-feed=food]') && !$q('.camjf[data-feed=water]'));
       await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 24*MIN }]);
       await sugs(DOCS([A1('dg', T - 12*MIN, ['drinking', 'eating'])]));
-      ok('…a food entry 12 min before it does not (asked)', !!$q('.camjf[data-feed=food]')); }
+      ok('…a food entry 12 min before it does not answer it (asked as eating)', !!$q('.camjf[data-feed=food]')); }
     ok('the only camera write path is camera/feedback', merged.every(([n]) => n === 'feedback'));
     done();
   } catch(e){ crashed(e); }

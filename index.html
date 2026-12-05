@@ -5165,11 +5165,11 @@ const CAMJ_LATE = 30*60000;
 const CAMJ_FEED = { food_seen: 'food', water_seen: 'water' };   // §12c: detection kind -> journal kind
 // CAMERA FEATURE FLAGS (release 26.11 night) — what the camera may show at all. Suggestions (§13) still need a human tap.
 //  sleepSuggest / eatSuggest: daylight sleep / eating suggestions from camera/suggestions
-//  drinkSuggest:      drinking — off: its UI never shows, even if events (water_seen, drinking suggestions) arrive
+//  drinkSuggest:      drinking suggestions (owner 05.12: on) — off: its UI never shows, even if events (water_seen, drinking suggestions) arrive
 //  irContext:         IR / uncertain live events listed as context in the review (never actionable either way)
 //  liveSleepEstimate: live-model sleep_onset / sleep_wake from camera/events as estimated sleep (§12b) — off until validated
 //  foodWaterEvents:   food_seen / water_seen from camera/events (§12c) — off until validated
-let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: false, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true };   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
+let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true };   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
 function camjFlag(e){   // may this event exist in the app at all?
   const F = CAM_FEATURES;
   if(e.sug && e.source === 'owner_review') return e.kind === 'food_seen' || e.kind === 'water_seen' || e.kind === 'sleep_onset' || e.kind === 'sleep_wake';   // §18b: her own reviewed + answered footage (incl. her bounded sleep intervals), a separate path
@@ -5410,6 +5410,14 @@ function camjFeedPlan(L, now, rv, acts){
   // EATING IN PRODUCTION (owner 04.12): candidates of ONE behavioural episode (`ep`, CAMERA's episode_id) are asked once —
   // an episode already answered (a member decided or written) asks nothing more; while open, only its newest member is shown
   const epAns = new Set(CAMJ.ev.filter(e => e.ep && (camjDec(e.event_id) || L.some(x => x.id === 'cam:' + e.event_id))).map(e => e.ep));
+  // BEHAVIOUR-SPECIFIC DEDUP (owner 05.12): a card the model called eating AND drinking is still ONE question (the daily
+  // limit counts cards). Her food entry in its window answers the eating part → if no water entry answers the drinking
+  // part, the card asks "שתתה?" instead; both answered → nothing; otherwise "אכלה?". Once written, the entry's kind holds.
+  const hitK = (e, k2) => L.some(x => x.k === k2 && !isTU(x) && x.t - e.ts <= CAMJ_LATE && e.ts - x.t <= CAMJ_MATCH);
+  for(const e of CAMJ.ev){ if(!e.both) continue;
+    const w = L.find(x => x.id === 'cam:' + e.event_id);
+    if(w) e.kind = w.k === 'water' ? 'water_seen' : 'food_seen';
+    else if(!camjDec(e.event_id)) e.kind = CAM_FEATURES.drinkSuggest && hitK(e, 'food') && !hitK(e, 'water') ? 'water_seen' : 'food_seen'; }
   for(const e of CAMJ.ev){
     const k = CAMJ_FEED[e.kind]; if(!k || e.status !== 'active' || sup.has(e.event_id)) continue;
     const made = L.find(x => x.id === 'cam:' + e.event_id); if(made){ rv.fdone.push({ ev: e, e: made }); continue; }
@@ -5757,14 +5765,15 @@ function camjSugValid(d){
     // camera shape (§18b sleep): ts = lo = her start, end = hi = her end; `interval_basis:'outer_bound'` = the sleep lies
     // somewhere INSIDE [start, end] (kept on the entry, shown as such)
     if(rvw && g.kind === 'sleep_suggestion' && !(num(g.end) && g.end > g.ts && g.end - g.ts <= 12*3600000 && (!num(g.lo) || g.lo <= g.ts) && (!num(g.hi) || g.hi >= g.ts))) continue;
-    if(!rvw && g.kind === 'drinking_suggestion') continue;   // automatic drinking suggestions stay off (drinkSuggest); only her reviewed + answered ones pass
+    // automatic drinking suggestions exist only under drinkSuggest (owner 05.12: on); camjFlag gates them like every water question
     const id = 'sug:' + g.id, base = { source: 'live_model', status: 'active', sug: true, evd: cqLink(g.evidence), cqid: g.id, ecam: g.evidence && typeof g.evidence === 'object' && /^cam[123]$/.test(g.evidence.camera) ? g.evidence.camera : null, ep: typeof g.episode_id === 'string' && /^[\w:.\-]{1,90}$/.test(g.episode_id) ? 'sug:' + g.episode_id : null, confidence: num(g.confidence) ? g.confidence : null, model_version: g.model_version || null,
       image_id: g.image_id, image_ts: g.image_ts, ir: false, uncertain: g.uncertain === true, lo: g.lo, hi: g.hi, ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}), ...(rvw ? { rvw: true, ...(g.interval_basis === 'outer_bound' ? { ob: 1 } : {}) } : {}) };
     // CAMERA 05.12 (A1 calls on CAM1): `evidence.model_kinds` names what the model called; an item whose kinds are drinking
     // only is a DRINK claim, never "אכלה?" (it is a water question, which `drinkSuggest` keeps off) — eating, or eating + drinking, stays food
     const mk = !rvw && g.evidence && Array.isArray(g.evidence.model_kinds) ? g.evidence.model_kinds : null, drinkOnly = !!mk && mk.includes('drinking') && !mk.includes('eating');
-    if(g.kind === 'eating_suggestion') out.push({ ...base, event_id: id, kind: drinkOnly ? 'water_seen' : 'food_seen', ts: g.ts });
-    else if(g.kind === 'drinking_suggestion') out.push({ ...base, event_id: id, kind: 'water_seen', ts: g.ts });   // §18b: reviewed only (above)
+    // eating + drinking (`both`): ONE question per card; which one is decided against her journal per behaviour (camjFeedPlan)
+    if(g.kind === 'eating_suggestion') out.push({ ...base, event_id: id, kind: drinkOnly ? 'water_seen' : 'food_seen', ts: g.ts, ...(mk && mk.includes('drinking') && mk.includes('eating') ? { both: true } : {}) });
+    else if(g.kind === 'drinking_suggestion') out.push({ ...base, event_id: id, kind: 'water_seen', ts: g.ts });
     else if(g.kind === 'sleep_suggestion'){
       out.push({ ...base, event_id: id, kind: 'sleep_onset', ts: g.ts, ...(num(g.end) ? { pair_id: id + ':w' } : {}) });
       if(num(g.end) && g.end >= g.ts) out.push({ ...base, owner_decision: undefined, event_id: id + ':w', kind: 'sleep_wake', ts: g.end, lo: num(g.lo2) ? g.lo2 : g.end, hi: num(g.hi2) ? g.hi2 : g.end, image_id: null, image_ts: null });

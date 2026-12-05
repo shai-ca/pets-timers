@@ -109,7 +109,7 @@
 
     // 5. the release's flags: what is off never shows, even when its events arrive
     await fresh(() => [{ ...K0, k:'pee', t: T - 2*HOUR }]);
-    ok('flags: sleep / eating suggestions on; drinking, live sleep estimates, food / water events off; IR context on', CAM_FEATURES.sleepSuggest && CAM_FEATURES.eatSuggest && !CAM_FEATURES.drinkSuggest && !CAM_FEATURES.liveSleepEstimate && !CAM_FEATURES.foodWaterEvents && CAM_FEATURES.irContext);
+    ok('flags: sleep / eating / drinking suggestions on (drinking: owner 05.12); live sleep estimates, food / water events off; IR context on', CAM_FEATURES.sleepSuggest && CAM_FEATURES.eatSuggest && CAM_FEATURES.drinkSuggest && !CAM_FEATURES.liveSleepEstimate && !CAM_FEATURES.foodWaterEvents && CAM_FEATURES.irContext);
     await send([E('ce_f', 'food_seen', T - 20*MIN, { source: 'live_model' }), E('ce_w', 'water_seen', T - 15*MIN, { source: 'live_model' }), E('ce_fl', 'food_seen', T - 50*MIN), E('ce_wl', 'water_seen', T - 55*MIN),
       E('ce_p', 'sleep_onset', T - 100*MIN, { source: 'live_model', pair_id: 'ce_pw' }), E('ce_pw', 'sleep_wake', T - 70*MIN, { source: 'live_model' })]);
     await sugs({ schema: 'cam-suggestions/1', enabled: true, disabled: false, suggestions: [{ id: 'sug_dr', kind: 'drinking_suggestion', ts: T - 10*MIN, lo: T - 11*MIN, hi: T - 10*MIN, ir: false, status: 'active' }], published_at: Date.now() });

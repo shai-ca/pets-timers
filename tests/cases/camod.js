@@ -165,9 +165,12 @@
     SUG = [RV('rv_cam2_' + (T - 2*HOUR), T - 2*HOUR, 'ok', 'rr9')]; await send();
     ok('another cam: food entry at +8 min: skipped', !state.log.some(e => /^cam:sug:rv_/.test(e.id)));
     // items without her decision, and automatic (unreviewed) drinking suggestions: ignored entirely (drinkSuggest off)
-    await fresh(base);
+    await fresh(base); const FDS = CAM_FEATURES; CAM_FEATURES = { ...FDS, drinkSuggest: false };
     SUG = [RV('rv_cam2_' + (T - 70*MIN), T - 70*MIN, 'ok', 'x', { owner_decision: undefined }), { id: 'd1', kind: 'drinking_suggestion', ts: T - 20*MIN, lo: T - 21*MIN, hi: T - 19*MIN, status: 'active', confidence: .7, needs_app_flag: 'drinkSuggest' }]; await send();
     ok('owner_review without a decision / an automatic drinking suggestion: nothing (no entry, no question, no decision)', !state.log.some(e => /^cam:sug/.test(e.id)) && !$q('.camjf') && !Object.keys(CAMJ.fbLocal).length && !CAMJ.ev.some(e => e.source === 'owner_review' || e.kind === 'water_seen'));
+    CAM_FEATURES = { ...FDS, drinkSuggest: true }; await send();
+    ok('…with drinkSuggest on (owner 05.12): the automatic drinking suggestion is a question, nothing written', !state.log.some(e => /^cam:sug/.test(e.id)) && !!$q('.camjf[data-feed=water]') && !camjDec('sug:d1'));
+    CAM_FEATURES = FDS;
     // research labels alone, an ordinary suggestion without a decision: still a question, nothing written
     SUG = [{ id: 'e9', kind: 'eating_suggestion', ts: T - 15*MIN, lo: T - 16*MIN, hi: T - 14*MIN, status: 'active', confidence: .7, labels: [{ label: 'eating' }] }]; await send();
     ok('a model suggestion with only research labels: still offered, nothing written', !byId('cam:sug:e9') && !!$q('.camjf[data-feed=food]') && !camjDec('sug:e9'));
