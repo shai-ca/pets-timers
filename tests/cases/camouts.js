@@ -145,6 +145,32 @@
       ok(tag + '…decisions taken after the fix are final', !state.log.some(e => e.id === 'gp:g6'));
       window.__locRec = null;
     }
+    // §13 live 14:35 (owner 05.12): her 14:28:56 outing (Shai's tap) was closed at 14:31:00 by CAM2's pen sighting, exit window to
+    // 14:33:01; CAM3's visit 14:28:35 then grew to its departure at 14:32:02, CAM2 had her in the pen from 14:32:34. The stored end
+    // must not precede a valid sighting of the same visit: end → 14:32:02, window [14:32:02, 14:32:34]; never reopened, no new
+    // outing, her start and id untouched; a manual end of hers is never moved.
+    for(const calm of [true, false]){
+      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm;
+      const tag = '13. live 14:35 ' + (calm ? 'calm' : 'full') + (V2 ? ' v2' : ' v1') + ': ';
+      const S0 = now - 364000, V0 = now - 385000, E0 = now - 240000, VH = now - 178000, P0 = now - 146000, X1 = now - 119000;
+      const PEN = (id, lo, hi, open) => ({ event_id: id, kind: 'pen_presence', status: 'active', source: 'live_model', ts: lo, lo, hi, open, dog: 'kishmish', basis: 'camera_access', conf: 0.9, still_from: null, ir: false });
+      seed([...J, { ...K0, id: 'g1428', k: 'gravel', t: S0, end: E0, xu: [E0, X1], xs: 'cam2', by: 'shai' },
+        { ...K0, id: 'gmine', k: 'gravel', t: T(60), end: T(58), by: 'shai' }]);
+      const n0 = state.log.length;
+      const ev = [GP('gp_v3_142835', V0, VH, { end: 'departed', identity_p: 0.18 }), PEN('pp_a', now - 742000, now - 421000, false), PEN('pp_b', P0, now - 116000, false), PEN('pp_c', now - 95000, now - 59000, true)];
+      camSet(ev, 'negative'); await wait(3); camSet(ev, 'negative'); await wait(2);
+      const g = state.log.find(e => e.id === 'g1428'), mine = state.log.find(e => e.id === 'gmine');
+      ok(tag + 'the end follows CAM3\'s last sighting 14:32:02, exit window to the first pen sighting 14:32:34 (' + JSON.stringify(g && { t: clock(g.t), end: g.end && clock(g.end), xu: g.xu && g.xu.map(clock), xs: g.xs }) + ')',
+        !!g && g.t === S0 && g.end === VH && g.xu[0] === VH && g.xu[1] === P0 && g.xs === 'cam2' && !g.xv);
+      ok(tag + '…not reopened, no new or duplicate outing, her own outing untouched', state.log.length === n0 && state.log.filter(e => e.k === 'gravel').length === 2 && !state.log.some(e => e.k === 'gravel' && e.end == null) && mine.end === T(58) && !mine.xu);
+      ok(tag + '…the screen says she left between 14:32 and 14:33, never a running gravel clock', !/בחצץ כבר/.test(screen()));
+      // a visit still open: the end waits (never reopened by this rule)
+      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm;
+      seed([...J, { ...K0, id: 'g1428', k: 'gravel', t: S0, end: E0, xu: [E0, X1], xs: 'cam2', by: 'shai' }]);
+      camSet([GP('gp_v3_142835', V0, VH, { open: true, end: null }), PEN('pp_b', P0, now - 116000, false)], 'negative'); await wait(2);
+      const g2 = state.log.find(e => e.id === 'g1428');
+      ok(tag + '…an open visit moves nothing yet and reopens nothing', g2.end === E0 && g2.xu[0] === E0);
+    }
     CAMS.status = null; CAM_PRES = []; CAM_CPRES = []; LREC.rec = null; window.__locRec = null;
     done();
   } catch(e){ crashed(e); }
