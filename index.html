@@ -4426,7 +4426,9 @@ function actualText(cs){
     if(cs.src === 'now') return 'כנראה בכלוב עכשיו';
     const nn = cs.n > 1 ? ` (${cs.n} זיהויים)` : '';
     if(cs.src === 'live' && cs.hi) return `כנראה בכלוב · נכנסה בין ${at(cs.since)} ל־${at(cs.hi)} (ראיית לילה)`;   // incident 05.12: a window, never an exact time
-    if(cs.src === 'live') return cs.fresh ? `כנראה בכלוב מ־${at(cs.since)}` : `אולי בכלוב · כניסה ב־${at(cs.since)}`;   // owner 03.12: no provenance disclaimers on the main screen
+    // owner 05.12 10:47 (v3: observed / inferred / UNKNOWN distinct): a fresh positive CAM1 frame is OBSERVED occupancy — "בכלוב",
+    // never hedged; only CAMERA's held (inferred) state is "כנראה"
+    if(cs.src === 'live') return cs.fresh ? `בכלוב מ־${at(cs.since)}` : `כנראה בכלוב · כניסה ב־${at(cs.since)}`;   // owner 03.12: no provenance disclaimers on the main screen
     return cs.quiet ? `בכלוב מ־${at(cs.since)} · לא ידוע אם ישנה` : `בכלוב מ־${at(cs.since)}`;
   }
   if(cs.state === 'out' && cs.what === 'playt') return `משחק מ־${at(cs.since)}`;   // Logic 35: playing — the clock is in the active card only
@@ -8197,8 +8199,8 @@ function hmCrate(p){
     det.push(`מ־${hmTime(d.start)}`); if(crateOver(p)) det.push(`<b class="h-warn">יותר מ${words(CRATE_MAX)}</b>`); det.push(crateAwakeNote(p));
   } else if(crateHere(p)){   // LOGIC 32 / 35: the camera has her in the crate and nothing is recorded yet — the same reading as the full card
     const here = crateHere(p);
-    lbl = 'כנראה בכלוב'; val = here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
-    det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">זיהוי מצלמה · לא אושר, לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
+    lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
+    det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">${here.fresh ? 'המצלמה רואה אותה עכשיו · לא נרשם ביומן' : 'זיהוי מצלמה · לא אושר, לא נרשם'}${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
   } else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
   if(!crateHere(p) || d.start){ det.push(camDoorLine(p)); if(camDoorDet(p)) det.push(`<span class="hmx">דלת: ${camDoorDet(p)}</span>`); }
   const extra = d.start ? `<div class="incr"><span>קיבלה בכלוב:</span><button class="btn" data-act="play" data-k="kong">${PLAY.kong}</button><button class="btn" data-act="play" data-k="lick">${PLAY.lick}</button><button class="btn" data-act="crfood">ארוחה</button></div>` : '';
@@ -8346,9 +8348,9 @@ function durRead(pet, k){
   let lbl, big, sub, kind = '', gap = '';
   const here = !live && (k === 'sleep' || k === 'crate') ? crateHere(pet) : null;
     if(here && k === 'crate'){   // not a running timer: nothing is recorded until the question is answered
-      lbl = 'לפי המצלמה: כנראה בכלוב'; kind = 'unk';
+      lbl = here.fresh ? 'לפי המצלמה: בכלוב' : 'לפי המצלמה: כנראה בכלוב'; kind = here.fresh ? '' : 'unk';
       big = `<div class="big txt"><bdi dir="ltr">${clock(here.since)}${here.win ? '–' + clock(here.hi) : ''}</bdi></div>`;
-      sub = `${here.grid ? 'בערך' : 'לא אושר'}<span class="pfx"> · ${here.grid ? 'לפי שחזור המצלמה · ' : here.win ? 'כניסה בראיית לילה, שעה מדויקת לא ידועה · ' : 'כניסה שזוהתה · '}לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>` : ''}</span>`;
+      sub = `${here.fresh ? 'המצלמה רואה אותה עכשיו' : here.grid ? 'בערך' : 'לא אושר'}<span class="pfx"> · ${here.grid ? 'לפי שחזור המצלמה · ' : here.win ? 'כניסה בראיית לילה, שעה מדויקת לא ידועה · ' : 'כניסה שזוהתה · '}לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>` : ''}</span>`;
     } else if(live && k === 'sleep' && sleepSU(pet)){
       lbl = `<span class="dot"></span>${it.live}`; kind = 'unk';
       big = `<div class="big txt">לא ידוע ממתי</div>`;
