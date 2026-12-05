@@ -2743,6 +2743,12 @@ function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("
   // from whose screen is open), so it neither moves her start nor links to her outing
   const gl0 = k === 'gravel' && !running && !at && typeof glOpen === 'function' ? glOpen(p, now) : null, gl = gl0 && glMine(p, gl0, now) ? gl0 : null;
   if(gl && gl.t_start < now){ at = gl.t_start; }
+  // OWNER 05.12 (in this session, twice): "the gravel timer should not count from 0 … once confirmed it should start from when the movement
+  // was detected". Her own tap while the camera clock shows an UNIDENTIFIED dog (not named as the other dog) is her confirmation that
+  // this visit is the outing: it starts at the first sighting (≤ GRAVEL_LINK ago, from GP_ADOPT_FROM). The identity is hers, not the
+  // camera's (idb 'tap'); a visit named as the other dog never moves her start.
+  const gu = !gl && gl0 && gl0.src === 'events' && !gl0.dog && (!gl0.mdog || gl0.mdog === p) && gl0.t_start < now && now - gl0.t_start <= GRAVEL_LINK && gl0.t_start >= GP_ADOPT_FROM ? gl0 : null;
+  if(gu) at = gu.t_start;
   if(k === 'crate' && p === CAMJ_P && !at && !camOk){   // the camera saw it within 10 min: one entry, not two
     const pd = camjNearPending(!running);
     if(pd){ camjAsk(pd, x => { tapDur(p, k, undefined, true); const o = state.log.filter(e => e.p === p && e.k === 'crate').sort((a, b) => a.t - b.t).pop();
@@ -2773,7 +2779,7 @@ function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("
     if((k === 'carrier' || k === 'pen') && PETS[p].cycle) stopDur(p, 'crate', at || now);
     // Going out to the gravel means she is out of the crate and awake: both end at that moment.
     if(k === 'gravel' && PETS[p].cycle){ const t = at || now, open = kk => state.log.filter(e => e.p===p && e.k===kk && e.end == null && e.t < t).sort((x,y) => x.t-y.t)[0]; if(open('crate')) leaveCrate(p, t); else if(open('sleep')) stopDur(p, 'sleep', t); }
-    const ne = newStay(p, k, at || now); if(gl) ne.cam = { src: 'gravel_live', vis: gl.visit_id, it: gl.t_start };   // §18c: linked to the camera's visit
+    const ne = newStay(p, k, at || now); if(gl) ne.cam = { src: 'gravel_live', vis: gl.visit_id, it: gl.t_start }; else if(gu) ne.cam = { src: 'gravel_start', ok: 'adopt', idb: 'tap', vis: gu.id, it: gu.t_start, ilo: gu.t_start, ihi: gu.last_seen, t0: now };   // §18c: linked to the camera's visit
     state.log.push(ne);   // no `end`: it is running
   });
 }
@@ -6426,7 +6432,7 @@ function camjNote(e, long){   // list rows and the entry's sheet
   if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] && clock(e.xu[1]) !== clock(e.xu[0]) ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}`;
   // owner 05.12: an unconfirmed (full-frame) CAM3 visit made hers by HER logged result — the times are the camera's, approximate
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_presence' && e.cam.occ === 'unconfirmed') return ` · זמנים משוערים לפי המצלמה (תמונה מלאה, לא אומת)${long ? ' · שויך אליה לפי מה שרשמת, לא לפי זיהוי' : ''}`;
-  if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_start') return ` · ההתחלה לפי המצלמה (נראתה בחצץ מ־<bdi dir="ltr">${clock(e.cam.it)}</bdi>${long ? `, נרשם ב־<bdi dir="ltr">${clock(e.cam.t0)}</bdi>` : ''})${e.cam.idb === 'model' ? ' · ' + OBS_MODEL : ''}`;
+  if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_start') return ` · ההתחלה לפי המצלמה (${e.cam.idb === 'tap' ? 'CAM3 ראה כלב בחצץ' : 'נראתה בחצץ'} מ־<bdi dir="ltr">${clock(e.cam.it)}</bdi>${long ? `, נרשם ב־<bdi dir="ltr">${clock(e.cam.t0)}</bdi>` : ''})${e.cam.idb === 'model' ? ' · ' + OBS_MODEL : ''}`;
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_live') return ' · טיימר אוטומטי מהמצלמה (כניסה ויציאה)';
   if(e.k === 'gravel' && e.cam && e.cam.prob && !Array.isArray(e.xu)) return ` · טיימר אוטומטי מהמצלמה · ${OBS_MODEL}`;
   if(camjIsVisit(e) && OUT_KINDS[e.k]) return ` · מביקור שהמצלמה זיהתה${e.cam.ok === 'research_ui' ? ' (אושר במחקר)' : ''}${long ? camjWin(e.cam.ilo, e.cam.ihi) : ''}`;   // §18c, both dogs

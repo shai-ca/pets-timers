@@ -1805,7 +1805,8 @@ async function gravelAdoptSuite(){
       camSet([GP()], N - 3*S); await wait(2);
       const tap = Date.now(); tapDur(P, 'gravel'); await wait(2);
       let g = gs();
-      ok(D + nm + ': tapped while the visit is unnamed → starts at the tap (identity never from her screen)', g.length === 1 && g[0].t >= tap && !g[0].cam, JSON.stringify(g));
+      ok(D + nm + ': tapped while the visit is unnamed → her tap confirms it: starts at the first sighting', g.length === 1 && g[0].t === N - 40*S && g[0].cam && g[0].cam.idb === 'tap' && g[0].cam.t0 >= tap, JSON.stringify(g));
+      if(g[0]) { g[0].t = g[0].cam.t0; delete g[0].cam; }   // the rest of this scene: an outing tapped before the camera clock showed
       camSet([GP({ dog: 'kishmish', identity_basis: basis })], N - 2*S); await wait(2); render(); await wait(2);
       g = gs();
       ok(D + nm + ': named hers → the same outing now starts at the first sighting, original time kept', g.length === 1 && g[0].t === N - 40*S && g[0].end == null && g[0].cam && g[0].cam.src === 'gravel_start' && g[0].cam.t0 >= tap && !String(g[0].id).startsWith('gp:'), JSON.stringify(g));
@@ -1817,8 +1818,8 @@ async function gravelAdoptSuite(){
       ok(D + nm + ': idempotent', gs().length === 1 && gs()[0].t === N - 40*S && gs()[0].cam.t0 === g[0].cam.t0);
     }
     // named Kochik → untouched
-    scene(m); camSet([GP()], N - 3*S); await wait(2); tapDur(P, 'gravel'); await wait(2);
-    const t1 = gs()[0].t; camSet([GP({ dog: 'kochik', identity_basis: 'direct_validated' })], N - 2*S); await wait(2); render(); await wait(2);
+    scene(m); camSet([GP({ dog: 'kochik', identity_basis: 'direct_validated' })], N - 3*S); await wait(2); tapDur(P, 'gravel'); await wait(2);
+    const t1 = gs()[0].t; ok(D + 'tapped while the camera names Kochik → starts at the tap', t1 > N - 40*S && !gs()[0].cam); camSet([GP({ dog: 'kochik', identity_basis: 'direct_validated' })], N - 2*S); await wait(2); render(); await wait(2);
     ok(D + 'named Kochik → her outing keeps the tap time', gs().length === 1 && gs()[0].t === t1 && !gs()[0].cam);
     // tapped long after the first sighting (> GRAVEL_LINK) → untouched
     scene(m); camSet([GP({ lo: N - 9*MIN, ts: N - 9*MIN })], N - 3*S); await wait(2); tapDur(P, 'gravel'); await wait(2);
@@ -1848,7 +1849,7 @@ async function gravelGapManSuite(){
     const D = `${m}${V2 ? ' v2' : ' v1'}: `;
     scene(m); camSet([GP()], V1 + 30*S); await wait(2); render(); await wait(2);
     ok(D + 'occluded end, 2 min without a sighting: her outing ends at the last sighting', g().end === V1 && g().xs === 'gap', JSON.stringify(g()));
-    { const t = document.body.textContent.replace(/\s+/g, ' '); ok(D + '…the timer is no longer running on screen' + (/בחצץ כבר/.test(t) ? ' :: ' + (t.match(/.{0,120}בחצץ כבר.{0,120}/) || [''])[0] + ' || ' + JSON.stringify(V[P].gravel) : ''), !/בחצץ כבר/.test(t), (t.match(/.{0,120}בחצץ כבר.{0,120}/) || [''])[0] + ' || ' + JSON.stringify(V[P].gravel)); }
+    { const bb = document.body.cloneNode(true); bb.querySelectorAll('script,style,template,[hidden]').forEach(x => x.remove()); const t = bb.textContent.replace(/\s+/g, ' '); ok(D + '…the timer is no longer running on screen' + (/בחצץ כבר/.test(t) ? ' :: ' + (t.match(/.{0,120}בחצץ כבר.{0,120}/) || [''])[0] + ' || ' + JSON.stringify(V[P].gravel) : ''), !/בחצץ כבר/.test(t), (t.match(/.{0,120}בחצץ כבר.{0,120}/) || [''])[0] + ' || ' + JSON.stringify(V[P].gravel)); }
     scene(m, [{ ...K0, id: 'pe', k: 'pee', t: V0 + 60*S, w: 'gravel', by: 'shai' }]); camSet([GP()], V1 + 30*S); await wait(2); render(); await wait(2);
     ok(D + 'her pee during it: kept, belongs to the outing, outing closed', g().end === V1 && state.log.some(e => e.id === 'pe') && gravelOf(state.log.find(e => e.id === 'pe'))?.id === 'g1', JSON.stringify(g()));
     scene(m); camSet([GP({ hi: N - 60*S })], N - 30*S); await wait(2); render(); await wait(2);
