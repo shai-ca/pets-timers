@@ -18,7 +18,7 @@
     await send([E('ce_1', 'crate_entry', T - 30*MIN)]);
     { const q = $q('.pend-fold .camjt');
       ok('card: exactly the three answers, in order, no door (owner 03.12)', !!q && [...q.querySelectorAll('[data-camans]')].map(b => b.textContent).join('|') === 'הייתה בכלוב|לא הייתה בכלוב|לא זוכרת' && !q.querySelector('[data-camj=start], [data-camj=reject]')); }
-    for(const [a, d, entry] of [['in', 'approved', true], ['closed', 'approved', true], ['open', 'visit', false], ['no', 'rejected', false], ['unsure', 'unsure', false]]){   // owner 05.12 (supersedes 03.12): 'in' CONFIRMS occupancy = a stay, never a visit by itself; closed / open = the research UI's answers
+    for(const [a, d, entry] of [['in', 'approved', false], ['closed', 'approved', true], ['open', 'visit', false], ['no', 'rejected', false], ['unsure', 'unsure', false]]){   // owner 05.12 (supersedes 03.12): 'in' CONFIRMS occupancy, never a visit by itself — a historical label (07:42): no stay until an exit is evidenced (crateyes); closed / open = the research UI's answers
       await fresh(() => [{ ...K0, k:'pee', t: T - 2*HOUR, w:'gravel' }]);
       await send([E('ce_a', 'crate_entry', T - 30*MIN)]);
       if(a === 'closed' || a === 'open') camjAnsBy($q('[data-camans=in]'), a); else $q(`[data-camans=${a}]`).click(); await wait(3);
