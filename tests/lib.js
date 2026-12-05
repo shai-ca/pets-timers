@@ -1656,13 +1656,14 @@ async function gravelLive2Suite(){
     await wait(2);
     ok(D + 'an outing begun after the departure is not closed by it', state.log.find(e => e.k === 'gravel').end == null);
     // 9 a fresh open outing holds back the CAM3-only close (same outing on a return); without it the old rule closes
-    const V0 = N - 3*M, V1 = N - 2*M - 30000;
+    const V0 = N - 7*M, V1 = N - 6*M, G2 = { ...G, t: N - 7*M - 30000 };   // a manual outing: CAM3-only close after GRAVEL_ABSENT (5 min)
     const camSet = () => { const v = camjValid({ schema: 'cam-events/1', events: [{ event_id: 'gpv', kind: 'gravel_presence', status: 'active', lo: V0, hi: V1, ts: V0, open: false, view: 'aligned', roi: 'gravel', occupancy: 'confirmed', short: false, end: 'departed' }], coverage: [{ from: N - 30*HOUR, to: Date.now() }], door_spans: [], published_at: Date.now() - 5000 });
       CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_PRES = v.pres || []; CAMJ.fb = {}; CAMJ.fbLocal = {}; camjMerge(); setState(state); render(); };
-    scene(mode, [...base, G], null); camSet(); await wait(2);
+    scene(mode, [...base, G2], null); camSet(); await wait(2);
     const closedOld = state.log.find(e => e.k === 'gravel').end != null;
-    scene(mode, [...base, G], DOC({ location: { state: 'on', changed_at: N - 20000, transition: 'enter', exit_kind: null, visible: true, n_animals: 1 } })); camSet(); await wait(2);
-    ok(D + 'fresh open v2 outing holds the CAM3-only close (old rule alone closes)', closedOld && state.log.find(e => e.k === 'gravel').end == null);
+    ok(D + 'without v2 the CAM3-only rule closes her outing', closedOld);
+    scene(mode, [...base, G2], DOC({ location: { state: 'on', changed_at: N - 20000, transition: 'enter', exit_kind: null, visible: true, n_animals: 1 }, outing: OUT({ started_at: N - 7*M }) })); camSet(); await wait(2);
+    ok(D + 'a fresh open v2 outing holds the CAM3-only close', state.log.find(e => e.k === 'gravel').end == null, JSON.stringify(state.log.find(e => e.k === 'gravel')));
     CAM_PRES = []; CAMJ.ready = false;
   }
   GV2 = null; CAM_PRES = [];
