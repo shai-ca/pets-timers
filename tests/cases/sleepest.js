@@ -70,6 +70,21 @@
       }
       ok('…nothing written', !state.log.some(e => /^rn_|^cam/.test(e.id || '')) && state.log.length === (C < now ? 1 : 0));
       CAM_NAPS = null; }
+    // 8. LIVE 05.12 ~11:35 replica (times only): status written 268 s ago, capture 13.6 s before the write, the estimate 20.7 s before it;
+    // SLEEP's rule confirmed the nap; current_nap onset 10:39 (56 min ago), onset_ms 10 min later. Phone and desktop must say "ישנה מ־<nap onset>".
+    for(const phone of [true, false]){
+      reset(); FAKE_PHONE = phone; FOLD.clear(); CALM_DETAIL = false; const now = Date.now(), w = now - 268000, on = now - 56*MIN;
+      seed([{ ...K0, k:'pee', t: now - 70*MIN, w:'gravel' }, { ...K0, k:'food', t: now - 80*MIN }]);
+      const v = camjValid({ schema: 'cam-events/1', events: [E('e1', 'crate_entry', now - 58*MIN)], coverage: [{ from: now - 30*HOUR, to: now }], door_spans: [] });
+      CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.doors = v.doors; CAMJ.ready = true; CAMJ.fb = {}; CAMJ.fbLocal = {}; CAMJ.sev = []; CAMJ.sready = false; camjMerge();
+      CAMS.cnD = null; CAMS.status = { checked_at: w, published_at: w, crate_now: { status: 'positive', capture_ts: w - 13561, confidence: 0.9998,
+        sleep_estimate: { state: 'probable_sleep', onset_ms: on + 10*MIN, onset_basis: 'S0', settled_since_ms: on + 10*MIN, stay_since_ms: on + 10*MIN, confirmed: true, basis: 'camera_rule_confirmed', light: 'day', at: w - 20656,
+          current_nap: { id: 'rn_' + on, onset_est: on, onset_lo: on - 30060, onset_hi: on, end_open: true, live: true, state: 'probable_sleep', confirmed: true, minutes_so_far: 45.1 } } } };
+      setState(state); render();
+      const tag = '8. live 11:35 ' + (phone ? 'phone' : 'desktop') + (V2 ? ' v2' : ' v1') + ': ';
+      ok(tag + '"ישנה מ־' + clock(on) + '" from the nap onset, said as the camera\'s rule (' + sleepTxt().slice(0, 120) + ')', sleepTxt().includes('ישנה') && sleepTxt().includes(clock(on)) && !sleepTxt().includes('כנראה ישנה') && screen().includes('לפי כלל השינה של המצלמה, לא נרשם ביומן'));
+      ok(tag + '…never "לא ידוע אם ישנה" / "אולי בכלוב"', !/לא ידוע אם ישנה|אולי בכלוב/.test(screen()));
+    }
     CAMS.status = null;
     done();
   } catch(e){ crashed(e); }
