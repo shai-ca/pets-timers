@@ -1525,7 +1525,7 @@ async function homeConsSuite(W){
     inv(D + 'chain · crate', [[/בכלוב/, 'in the crate']]);
     tapDur(p, 'gravel'); await wait(1); inv(D + 'chain · gravel'); ok(D + '…gravel ended the crate stay', !(V[p].crate || {}).start && !!(V[p].gravel || {}).start);
     tapDur(p, 'playt'); await wait(1); inv(D + 'chain · play (outside camera coverage)'); ok(D + '…play ended the outing', !(V[p].gravel || {}).start && !!playRunning(p));
-    tapDur(p, 'crate'); await wait(1); inv(D + 'chain · crate again', [[/בכלוב/, 'in the crate']]); ok(D + '…the crate entry ended play', !playRunning(p));
+    tapDur(p, 'crate'); await wait(1); inv(D + 'chain · crate again', [[/בכלוב/, 'in the crate']]); ok(D + '…the crate entry ended play ' + JSON.stringify({ play: playRunning(p) && clock(playRunning(p).t), crate: (V[p].crate || {}).start && clock(V[p].crate.start), sheet: !!document.querySelector('.sheet.on, #sheet:not([hidden])') }), !playRunning(p));
     tapDur(p, 'sleep'); await wait(1); inv(D + 'chain · sleep', [[/ישנה/, 'asleep']]);
     tapDur(p, 'sleep'); await wait(1); inv(D + 'chain · wake'); ok(D + '…awake again', currentState(p).state !== 'asleep');
   }

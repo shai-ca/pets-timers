@@ -8537,8 +8537,10 @@ function hmNowBlock(p, cs, bits){
   const plain = s => String(s || '').replace(/<[^>]+>/g, '');
   const rest = bits.slice(1), sw = rest.find(b => /ישנה|ערה/.test(plain(b)));
   let pv = rest.find(b => b !== sw && /לפי|מצלמה|CAM|רישום|נצפתה|זיהוי|תיוג/.test(plain(b)));
-  const more = rest.filter(b => b !== sw && b !== pv);
-  const head = bits[0] + (sw ? ' · ' + sw : ''), hp = plain(head);
+  // genuine uncertainty said once, with what it is about: "לא ידוע · ברשימה בכלוב" stays in the headline, not folded away
+  const PLW = /בכלוב|בגדר הגורים|בחצץ/, pw = !PLW.test(plain(bits[0])) && rest.find(b => b !== sw && b !== pv && PLW.test(plain(b)));
+  const more = rest.filter(b => b !== sw && b !== pv && b !== pw);
+  const head = bits[0] + (pw ? ' · ' + pw : '') + (sw ? ' · ' + sw : ''), hp = plain(head);
   // the place said once (owner 05.12): "בכלוב" in the headline → the provenance reads "נצפתה ב־11:59", not "נצפתה בכלוב ב־11:59"
   if(pv) for(const w of ['בכלוב', 'בגדר הגורים', 'בחצץ']) if(hp.includes(w) && plain(pv).includes(w)) pv = pv.replace(new RegExp('\\s*' + w + '(?=\\s)'), '');
   let loc = '', locDet = [];
