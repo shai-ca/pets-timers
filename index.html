@@ -2954,6 +2954,7 @@ function cam1CrateAfter(p, t, now = Date.now()){   // the first reliable CAM1 si
   if(cn && typeof cnOcc === 'function' && cnOcc(cn) === 'in' && (cn.basis === 'frames' || cn.basis === 'frames+cam2') && cn.capture_ts > t && cn.capture_ts <= now + 60000) c.push(cn.capture_ts);
   return c.length ? Math.min(...c) : null;
 }
+let GP_GAPMAN_FROM = Date.UTC(2026, 11, 5, 16, 30);   // 05.12 18:30 Israel (covers her live 18:50:58 outing); tests move it
 function gravelLapse(p, e, log, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || e.t > now) return null;
   // evidence of the gravel: her results there (a pee / poop on the gravel or unmarked, a "לא עשתה") and the CAM3 sightings
@@ -3007,7 +3008,11 @@ function gravelLapse(p, e, log, now = Date.now()){
   // view): an outing the CAMERA started (gp:) whose chained visits are all closed, with no sighting chained after the last one, ends
   // GRAVEL_DEPART after that last sighting — at it (or her result within the slack after it), the exit "not observed" (src 'gap').
   // No new sighting or entry needed; results long after it are not the outing's. Her own manual outings keep the rules above / below.
-  if(!hit && String(e.id || '').startsWith('gp:') && last && !last.open && last.endk !== 'departed' && last.to + GRAVEL_RES_SLACK >= e.t && now >= last.to + GRAVEL_DEPART
+  // OWNER 05.12 18:57 (live: her "יצאנו לחצץ" 18:50:58, CAM3 saw a dog 18:50:45–18:52:52 and closed it 'occluded'; she had left
+  // minutes before and the timer still ran): her OWN outing that CAM3 watched (a confirmed visit chained to it, none named as the other
+  // dog) ends by the same gap rule — from GP_GAPMAN_FROM; an outing CAM3 never saw keeps the old rules.
+  const camWatched = !String(e.id || '').startsWith('gp:') && e.t >= GP_GAPMAN_FROM && chain.length && !chain.some(g => g.vdog && g.vdog !== p);
+  if(!hit && (String(e.id || '').startsWith('gp:') || camWatched) && last && !last.open && last.endk !== 'departed' && last.to + GRAVEL_RES_SLACK >= e.t && now >= last.to + GRAVEL_DEPART
     && !pres.some(g => g.from > last.to && g.from <= last.to + GRAVEL_LINK && (g.open || presOK(g)))){
     const dep = Math.max(last.to, e.t, ...res.filter(x => x.from > last.to && x.from <= last.to + GRAVEL_RES_SLACK).map(x => x.from));
     return { why: 'cam3', lo: dep, hi: dep, src: 'gap', vis: last.id };

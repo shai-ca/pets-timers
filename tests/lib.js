@@ -33,6 +33,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof GP_AUTO_FROM !== 'undefined') GP_AUTO_FROM = -Infinity;
   if(typeof GP_MODEL_FROM !== 'undefined') GP_MODEL_FROM = Infinity;   // model-probable outings off in older cases; inc1548 turns them on
   if(typeof GP_ADOPT_FROM !== 'undefined') GP_ADOPT_FROM = Infinity;   // adopting the camera's start off in older cases; gravelAdopt turns it on
+  if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
   if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it
   if(typeof CRATE_TREAT_FROM !== 'undefined') CRATE_TREAT_FROM = Infinity;   // no treat delay in the crate (25.11); sleepcrate.js moves it
   if(typeof SLEEP2_FROM !== 'undefined') SLEEP2_FROM = Infinity;   // cases are written against the closed-box rules; crate2.js and sleep2.js move the cut-off
@@ -1827,6 +1828,37 @@ async function gravelAdoptSuite(){
     scene(m, false); camSet([GP()], N - 3*S); await wait(2); tapDur(P, 'gravel'); await wait(2);
     const t3 = gs()[0].t; camSet([GP({ dog: 'kishmish', identity_basis: 'model_probable' })], N - 2*S); await wait(2); render(); await wait(2);
     ok(D + 'before the release → keeps the tap time', gs().length === 1 && gs()[0].t === t3 && !gs()[0].cam);
+  }
+  CAM_PRES = []; CAMJ.ready = false;
+}
+// owner 05.12 18:57 (live: her outing 18:50:58, CAM3 18:50:45–18:52:52 closed 'occluded', the timer ran on): her own outing CAM3 watched
+// ends GRAVEL_DEPART after the last sighting (gap rule), at that sighting; her pee in it is kept; never for an outing CAM3 never saw.
+async function gravelGapManSuite(){
+  const P = 'kishmish', K0 = { p: P }, N = Date.now(), S = 1000, V0 = N - 6*MIN, V1 = V0 + 127*S, T = V0 + 13*S;
+  const GP = (o = {}) => ({ event_id: 'gp_v020', kind: 'gravel_presence', status: 'active', lo: V0, hi: V1, ts: V0, open: false, view: 'aligned', roi: 'gravel', occupancy: 'confirmed', short: false, end: 'occluded', dog: 'kishmish', identity_basis: 'model_probable', ir: false, ...o });
+  const camSet = (ev, pub) => {
+    const v = camjValid({ schema: 'cam-events/1', events: ev, coverage: [{ from: N - 30*HOUR, to: pub }], door_spans: [], published_at: pub });
+    CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || []; CAM_MOVES = v.moves || [];
+    CAMJ.fb = {}; CAMJ.fbLocal = {}; CAMJ.sev = []; camjMerge(); setState(state); render(); };
+  const base = [{ ...K0, k: 'crate', t: N - 90*MIN, end: N - 25*MIN, by: 'shai' }, { ...K0, k: 'pee', t: N - 60*MIN, w: 'gravel', by: 'shai' }];
+  const modes = V2 && CALM ? ['calm', 'full'] : ['full'];
+  const scene = (m, extra = [], on = true) => { CAM_PRES = []; CAMJ.ready = false; CAMJ.fb = {}; CAMJ.fbLocal = {}; reset('shai', P); CAMJ_TEST_OK = true; if(on) GP_GAPMAN_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed([...base, { ...K0, id: 'g1', k: 'gravel', t: T, by: 'shai' }, ...extra]); pet = P; view = 'now'; render(); };
+  const g = () => state.log.find(e => e.id === 'g1');
+  for(const m of modes){
+    const D = `${m}${V2 ? ' v2' : ' v1'}: `;
+    scene(m); camSet([GP()], V1 + 30*S); await wait(2); render(); await wait(2);
+    ok(D + 'occluded end, 2 min without a sighting: her outing ends at the last sighting', g().end === V1 && g().xs === 'gap', JSON.stringify(g()));
+    ok(D + '…the timer is no longer running on screen', !/בחצץ כבר/.test(document.body.textContent));
+    scene(m, [{ ...K0, id: 'pe', k: 'pee', t: V0 + 60*S, w: 'gravel', by: 'shai' }]); camSet([GP()], V1 + 30*S); await wait(2); render(); await wait(2);
+    ok(D + 'her pee during it: kept, belongs to the outing, outing closed', g().end === V1 && state.log.some(e => e.id === 'pe') && gravelOf(state.log.find(e => e.id === 'pe'))?.id === 'g1', JSON.stringify(g()));
+    scene(m); camSet([GP({ hi: N - 60*S })], N - 30*S); await wait(2); render(); await wait(2);
+    ok(D + 'last sighting under 2 min ago: still running', g().end == null);
+    scene(m); camSet([GP({ dog: 'kochik', identity_basis: 'direct_validated' })], V1 + 30*S); await wait(2); render(); await wait(2);
+    ok(D + 'the visit is Kochik\'s: her outing is not closed by it', g().end == null);
+    scene(m); camSet([], N - 30*S); await wait(2); render(); await wait(2);
+    ok(D + 'CAM3 never saw the outing: old rules, still running', g().end == null);
+    scene(m, [], false); camSet([GP()], V1 + 30*S); await wait(2); render(); await wait(2);
+    ok(D + 'before the release: still running (old rule)', g().end == null);
   }
   CAM_PRES = []; CAMJ.ready = false;
 }
