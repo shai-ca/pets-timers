@@ -1749,7 +1749,7 @@ async function inc1548Suite(){
     reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render();
     // 15:48:47 open, no identity (the screen is looked at "now": the visit is still fresh in these writes)
     camSet([GP({ hi: N - 10*S })], N - 8*S); await wait(2);
-    ok(D + 'open visit, no identity: a dog on the gravel is shown with a clock', /כלב בחצץ לפי המצלמה/.test(txt()), txt().slice(0, 400));
+    { const t = txt(), c = (document.querySelector('.card.gravel') || {}).textContent || 'NO CARD'; ok(D + 'open visit, no identity: a dog on the gravel is shown with a clock' + (/כלב בחצץ לפי המצלמה/.test(t) ? '' : ' :: ' + c.replace(/\s+/g, ' ').slice(0, 300)), /כלב בחצץ לפי המצלמה/.test(t)); }
     // 15:49:51 named her (model)
     camSet([GP({ hi: N - 10*S, dog: 'kishmish', identity_basis: 'model_probable' })], N - 8*S); await wait(2);
     let g = state.log.find(e => e.k === 'gravel');
@@ -1761,7 +1761,7 @@ async function inc1548Suite(){
     await wait(2); render(); await wait(2);
     g = state.log.find(e => e.k === 'gravel');
     ok(D + '…departed: closed by itself at the last sighting (no human step)', g && g.end === V1 && g.xs === 'cam3' && state.log.filter(e => e.k === 'gravel').length === 1, JSON.stringify(g));
-    ok(D + '…kept as her latest gravel activity', /ניסיון אחרון: בחצץ/.test(txt()) && /לא נרשם מה יצא/.test(txt()) && !/בחצץ כבר/.test(txt()), txt().slice(0, 600));
+    { const t = txt(), c = (document.querySelector('.card.gravel') || {}).textContent || 'NO CARD', good = /ניסיון אחרון: בחצץ/.test(t) && /לא נרשם מה יצא/.test(t) && !/בחצץ כבר/.test(t); ok(D + '…kept as her latest gravel activity' + (good ? '' : ' :: ' + c.replace(/\s+/g, ' ').slice(0, 300) + ' || ' + (t.match(/.{0,80}בחצץ.{0,80}/g) || []).slice(0, 4).join(' | ')), good); }
     ok(D + '…the list says it is the camera\'s, by the model', /זיהוי מודל/.test(camjNote(g, true)));
     // her poop logged later during such a visit: kept, the outing still closes by the camera alone
     reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render();
