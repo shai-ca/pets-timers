@@ -2850,7 +2850,9 @@ function gravelLapseText(p, short){
 // Nothing else: no pee / poop / "לא עשתה", no crate entry, no sleep change. Live mode only.
 let gcBusy = false;
 function gravelCloseAuto(){
-  if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || !V) return 0;
+  // never before camera/events arrived: its CAM3 sightings decide the end, and an end written early is kept by every phone (patch keeps
+  // the earlier end) — her CAM1 sighting arriving first had closed an outing at her result, before its last sighting (owner 05.12 13:55)
+  if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || !V || typeof CAMJ === 'undefined' || !CAMJ.ready) return 0;
   const todo = []; for(const p of Object.keys(PETS)){ const m = V[p] && V[p].gravel && V[p].gravel.lapsedIds; if(m) for(const [id, L] of m) if((L.why === 'cam' || L.why === 'cam3') && L.hi) todo.push({ p, id, L }); }
   if(!todo.length) return 0;
   gcBusy = true;
@@ -2943,7 +2945,6 @@ function gravelLapse(p, e, log, now = Date.now()){
   // OWNER 05.12 13:10 (live: she was in the crate, the app went back to the 12:19 automatic outing on refresh): a NEWER RELIABLE CAM1
   // crate observation — her location record / her own photo by camera access, or an observed positive crate_now — closes an outing the
   // CAMERA started at once (exit between the last gravel evidence and that observation). Her own manual outings keep the rules above.
-  if(!hit && String(e.id || '').startsWith('gp:')){ const t1 = cam1CrateAfter(p, lo, now); if(t1) return { why: 'cam', lo, hi: t1, src: 'cam1' }; }
   // GAP ENDING (owner 05.12 13:02, live: a camera-started timer ran 40 min after CAM3 last saw her "occluded" while she played out of
   // view): an outing the CAMERA started (gp:) whose chained visits are all closed, with no sighting chained after the last one, ends
   // GRAVEL_DEPART after that last sighting — at it (or her result within the slack after it), the exit "not observed" (src 'gap').
@@ -2953,6 +2954,9 @@ function gravelLapse(p, e, log, now = Date.now()){
     const dep = Math.max(last.to, e.t, ...res.filter(x => x.from > last.to && x.from <= last.to + GRAVEL_RES_SLACK).map(x => x.from));
     return { why: 'cam3', lo: dep, hi: dep, src: 'gap', vis: last.id };
   }
+  // (the CAM1 override, after the gap rule so that both arrival orders of camera/events and her CAM1 sighting give the SAME close —
+  // home-screen invariants, owner 05.12 13:55)
+  if(!hit && String(e.id || '').startsWith('gp:')){ const t1 = cam1CrateAfter(p, lo, now); if(t1) return { why: 'cam', lo, hi: t1, src: 'cam1' }; }
   if(hit){   // a gravel sighting linked to the outing AFTER that enclosure evidence (she, or the other dog, back there within
     // minutes): the exit is only known to lie before the first enclosure evidence after the LAST linked sighting
     let end = e.t; for(const g of [...res, ...pres].sort((a, b) => a.from - b.from)) if(g.from <= end + GRAVEL_LINK) end = Math.max(end, Math.min(g.to, now));

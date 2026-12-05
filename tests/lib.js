@@ -1416,7 +1416,7 @@ async function homeConsSuite(W){
     if(k === 'cn') CAMS.status = v;
     if(k === 'loc') LREC.rec = v;
     setState(state); render(); };
-  const clear = () => { CAMJ.fb = {}; CAMJ.fbLocal = {}; apply('ev', []); apply('cn', null); apply('loc', null); };
+  const clear = () => { CAMJ.fb = {}; CAMJ.fbLocal = {}; apply('ev', []); apply('cn', null); apply('loc', null); CAMJ.ready = false; CAMJ.evAt = 0; render(); };   // events not arrived yet
   const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
   const screen = () => txt((b => { b.querySelectorAll('script,style,template,[hidden]').forEach(x => x.remove()); return b; })(document.body.cloneNode(true)));
   const head = () => txt(document.querySelector('.h-now .h-state') || document.querySelector('.nt-a'));
@@ -1449,7 +1449,7 @@ async function homeConsSuite(W){
   const I37 = () => ({ log: [...J, { ...K0, id: 'gp:g3', k: 'gravel', t: T(78), end: T(73), xu: [T(73), T(28)], xs: 'gap', xv: 'g3', cam: { src: 'gravel_presence', vis: 'g3', it: T(78), ilo: T(78), ihi: T(73), ok: 'result' } },
       { ...K0, k: 'pee', t: T(37) + 47000, by: 'shai' }, { ...K0, k: 'water', t: T(23), by: 'shai' }, { ...K0, k: 'food', t: T(21), m: 'meal', by: 'shai' }],
     ev: [GP('g3', T(78), T(73)), GP('g4', T(37), T(37) + 30000)], cn: CN('positive'), loc: LOC(T(21)) });
-  const run = async (tag, sc, want) => { reset('shai', p); pet = p; view = 'now'; seed(sc.log); clear();
+  const run = async (tag, sc, want) => { reset('shai', p); pet = p; view = 'now'; clear(); seed(sc.log);
     apply('ev', sc.ev || []); apply('cn', sc.cn || null); apply('loc', sc.loc || null); await wait(2); return inv(tag, want); };
   for(const calm of [true, false]){
     CALM_DETAIL = !calm; const D = (calm ? 'calm' : 'full') + (V2 ? ' v2 ' : ' v1 ') + W + ': ';
@@ -1474,7 +1474,7 @@ async function homeConsSuite(W){
     // ASYNCHRONOUS ARRIVAL: every order of the 13:37 documents, invariants after EVERY step, the same final screen; then a refresh
     const finals = [];
     for(const order of [['ev', 'cn', 'loc'], ['loc', 'cn', 'ev'], ['cn', 'ev', 'loc'], ['cn', 'loc', 'ev']]){
-      const sc = I37(); reset('shai', p); pet = p; view = 'now'; seed(sc.log); clear(); await wait(1); inv(D + 'order ' + order.join('→') + ' · journal only');
+      const sc = I37(); reset('shai', p); pet = p; view = 'now'; clear(); seed(sc.log); await wait(1); inv(D + 'order ' + order.join('→') + ' · journal only');
       for(const k of order){ apply(k, sc[k]); await wait(1); r = inv(D + 'order ' + order.join('→') + ' · +' + k); }
       finals.push(r.sc);
     }
@@ -1482,10 +1482,10 @@ async function homeConsSuite(W){
       ok(D + 'every arrival order ends on the same screen' + (dx < 0 ? '' : ' (order ' + dx + ': «' + a.slice(Math.max(0, i - 60), i + 80) + '» vs «' + b.slice(Math.max(0, i - 60), i + 80) + '»)'), dx < 0); }
     r = await run(D + 'refresh with the same documents', I37()); ok(D + '…a refresh shows the same screen', r.sc === finals[0]);
     // delayed publication: the crate reading goes stale (no new write) — never a contradictory screen while it ages
-    reset('shai', p); pet = p; view = 'now'; seed(I37().log); clear(); apply('ev', I37().ev); apply('loc', LOC(T(21))); apply('cn', CN('positive', 9, 8)); await wait(1);
+    reset('shai', p); pet = p; view = 'now'; clear(); seed(I37().log); apply('ev', I37().ev); apply('loc', LOC(T(21))); apply('cn', CN('positive', 9, 8)); await wait(1);
     inv(D + 'delayed: crate reading 8 min without a write');
     // TRANSITIONS (no camera — out of coverage): crate → gravel → play → crate → sleep → wake, through the real buttons' code paths
-    reset('shai', p); pet = p; view = 'now'; seed([...J, { ...K0, k: 'crate', t: T(40), by: 'shai' }]); clear(); await wait(1);
+    reset('shai', p); pet = p; view = 'now'; clear(); seed([...J, { ...K0, k: 'crate', t: T(40), by: 'shai' }]); await wait(1);
     inv(D + 'chain · crate', [[/בכלוב/, 'in the crate']]);
     tapDur(p, 'gravel'); await wait(1); inv(D + 'chain · gravel'); ok(D + '…gravel ended the crate stay', !(V[p].crate || {}).start && !!(V[p].gravel || {}).start);
     tapDur(p, 'playt'); await wait(1); inv(D + 'chain · play (outside camera coverage)'); ok(D + '…play ended the outing', !(V[p].gravel || {}).start && !!playRunning(p));
