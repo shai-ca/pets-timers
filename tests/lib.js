@@ -1476,7 +1476,7 @@ async function homeConsSuite(W){
       ev: [GP('s2', T(12), T(11), { end: 'feed_gap' })], cn: CN('positive'), loc: LOC(T(3)) }, [[/בכלוב/, 'in the crate']]);
     // inc 14:09 (owner's screen): CAM2 pen stay open 14:05:54–14:09:15, CAM3 had a short probable visit 14:06:45, the identity model's
     // location said gravel 14:07:05, the crate reading uncertain / empty, nothing logged since 13:16 → in the pen, awake / asleep unknown
-    { const N = now, J9 = [...J, { ...K0, k: 'pee', t: N - 8*MIN - 15000, by: 'shai' }, { ...K0, k: 'food', t: N - 53*MIN, m: 'meal', by: 'shai' }];
+    { const N = now, J9 = [...J, { ...K0, k: 'pee', t: N - 68*MIN - 15000, by: 'shai' }, { ...K0, k: 'food', t: N - 53*MIN, m: 'meal', by: 'shai' }];
       r = await run(D + 'inc 14:09 (CAM2 pen stay, nothing logged)', { log: J9,
         ev: [PEN(N - 215000, N - 15000), GP('g6', N - 165000, N - 156000, { short: true, identity_live: true }), { event_id: 'ca_a', kind: 'crate_activity', status: 'active', lo: N - 383000, hi: N - 241000, ts: N - 383000 }],
         cn: CN('uncertain', 3, 2.3, { occupancy: 'empty', basis: 'cam2' }), loc: { ...LOC(N - 145000), loc: 'gravel', cam: 'cam3', model: true, assumed: true, src: 'cam3_model' } }, [[/בגדר/, 'in the pen']]);
