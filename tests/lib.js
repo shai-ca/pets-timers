@@ -1605,6 +1605,7 @@ async function gravelLive2Suite(){
   const base = [{ ...K0, k: 'crate', t: N - 200*M, end: N - 30*M }, { ...K0, k: 'pee', t: N - 100*M, w: 'gravel' }];
   const scene = (mode, log, doc) => { reset('shai', P); CAMJ_TEST_OK = true; CALM_DETAIL = mode === 'full'; DUP_MS = 0; seed(log); pet = P; view = 'now'; GV2 = doc ? gv2Valid(doc) : null; setState(state); render(); };
   // validator mirrors the rules
+  ok('the v2 listener is off until CAMERA switches production on (CAM_FEATURES.gravelLive2)', CAM_FEATURES.gravelLive2 === false);
   ok('valid doc accepted', !!gv2Valid(DOC()));
   ok('extra top key refused', !gv2Valid({ ...DOC(), extra: 1 }));
   ok('wrong schema refused', !gv2Valid(DOC({ schema: 'cam3-gravel-live/1' })));

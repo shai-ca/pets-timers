@@ -5387,7 +5387,7 @@ const CAMJ_FEED = { food_seen: 'food', water_seen: 'water' };   // §12c: detect
 //  irContext:         IR / uncertain live events listed as context in the review (never actionable either way)
 //  liveSleepEstimate: live-model sleep_onset / sleep_wake from camera/events as estimated sleep (§12b) — off until validated
 //  foodWaterEvents:   food_seen / water_seen from camera/events (§12c) — off until validated
-let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true };   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
+let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true, gravelLive2: false };   // gravelLive2: owner-approved v2 reader (05.12), off until CAMERA switches production camera/gravel_live on   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
 function camjFlag(e){   // may this event exist in the app at all?
   const F = CAM_FEATURES;
   if(e.sug && e.source === 'owner_review') return e.kind === 'food_seen' || e.kind === 'water_seen' || e.kind === 'sleep_onset' || e.kind === 'sleep_wake';   // §18b: her own reviewed + answered footage (incl. her bounded sleep intervals), a separate path
@@ -6050,7 +6050,7 @@ function camjSub(){
     camsPaint(); camjPaint(); sleepAutoRun();
   }, () => { CAMJ.unsubT = () => {}; });
   // owner 05.12 ~16:00 (direct): CAM3's live location + outing lifecycle (camera/gravel_live v2), display + closing her existing outing
-  if(!CAMJ.unsubG) CAMJ.unsubG = fb.camDoc(MODE === 'live' ? 'gravel_live' : 'gravel_live_preview', (d, cache) => {
+  if(!CAMJ.unsubG && CAM_FEATURES.gravelLive2) CAMJ.unsubG = fb.camDoc(MODE === 'live' ? 'gravel_live' : 'gravel_live_preview', (d, cache) => {
     if(!cache) camsUse(JSON.stringify(d || {}).length);
     GV2 = gv2Valid(d); setState(state); camjLast = ''; render();
   }, () => { CAMJ.unsubG = () => {}; });
