@@ -1324,7 +1324,11 @@ async function gravel1204Suite(){
   srv5 = fresh(Q0); camSet([GP('u3', B0, B1)], null, null, B1 + 6*m); await wait(2);
   ok('a visit that ended (departure established) with nothing logged: no clock, nothing written', !glOpen(p) && srv5.writes === 0);
   srv5 = fresh(Q0); camSet([{ ...GP('u4', now - 6*m, now - 2*m), end: null }], null, null, now - 30000); await wait(2);
-  ok('closed with NO stated end (a detection gap is not a departure, owner 04.12): the clock still runs', glOpen(p) && glOpen(p).src === 'events' && srv5.writes === 0);
+  // owner 05.12 (supersedes 04.12): a visit CAM3 closed without a stated departure (gap / occluded) stops the shared clock 2 min after its
+  // last sighting — "exit unseen", never "still on the gravel"; within those 2 min it still runs; nothing is written either way
+  ok('closed with NO stated end, last sighting 2 min ago or more: the clock has stopped (exit unseen, owner 05.12), nothing written', !glOpen(p) && srv5.writes === 0);
+  srv5 = fresh(Q0); camSet([{ ...GP('u4b', now - 3*m, now - 60000), end: 'feed_gap' }], null, null, now - 30000); await wait(2);
+  ok('…closed by a feed gap only a minute ago: the clock still runs (within GRAVEL_DEPART)', glOpen(p) && glOpen(p).src === 'events' && srv5.writes === 0);
   // 04.12 20:55 (owner: "why is the gravel timer still running though she is not on CAM3"): the camera's own "departed" stops the clock at once
   srv5 = fresh(Q0); camSet([{ ...GP('u5', now - 3*m, now - 40000), end: 'departed', occupancy: 'confirmed' }], null, null, now - 20000); await wait(2);
   ok('a visit the camera closed as "departed": the clock stops at once, nothing written', !glOpen(p) && !presClock(p) && srv5.writes === 0);
