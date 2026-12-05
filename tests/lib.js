@@ -1448,14 +1448,18 @@ async function homeConsSuite(W){
   const J = [{ ...K0, k: 'crate', t: T(190), end: T(105), by: 'shai' }, { ...K0, k: 'pee', t: T(200), w: 'gravel', by: 'shai' }];
   const I37 = () => ({ log: [...J, { ...K0, id: 'gp:g3', k: 'gravel', t: T(78), end: T(73), xu: [T(73), T(28)], xs: 'gap', xv: 'g3', cam: { src: 'gravel_presence', vis: 'g3', it: T(78), ilo: T(78), ihi: T(73), ok: 'result' } },
       { ...K0, k: 'pee', t: T(37) + 47000, by: 'shai' }, { ...K0, k: 'water', t: T(23), by: 'shai' }, { ...K0, k: 'food', t: T(21), m: 'meal', by: 'shai' }],
-    ev: [GP('g3', T(78), T(73)), GP('g4', T(37), T(37) + 30000)], cn: CN('positive'), loc: LOC(T(21)) });
+    ev: [GP('g3', T(78), T(73)), GP('g4', T(37), T(37) + 30000), { event_id: 'ca1', kind: 'crate_activity', status: 'active', lo: T(28), hi: T(20), ts: T(28) }], cn: CN('positive'), loc: LOC(T(21)) });
   const run = async (tag, sc, want) => { reset('shai', p); pet = p; view = 'now'; clear(); seed(sc.log);
     apply('ev', sc.ev || []); apply('cn', sc.cn || null); apply('loc', sc.loc || null); await wait(2); return inv(tag, want); };
   for(const calm of [true, false]){
     CALM_DETAIL = !calm; const D = (calm ? 'calm' : 'full') + (V2 ? ' v2 ' : ' v1 ') + W + ': ';
     // TODAY'S INCIDENTS
     let r = await run(D + 'inc 13:37 (CAM1 sighting 21 min old, crate still occupied)', I37(), [[/בכלוב/, 'in the crate']]);
-    ok(D + '…13:37 resolves to the CAM1 sighting time', r.cs.state === 'in_crate' && r.cs.since === T(21));
+    ok(D + '…13:37: in the crate from about the first crate movement after her last "out" (' + clock(r.cs.since) + ')', r.cs.state === 'in_crate' && r.cs.since === T(28) && r.cs.approx === true && /בערך/.test(head()));
+    { const sc = I37(); sc.loc = LOC(T(1)); r = await run(D + 'inc 13:45 (a newer CAM1 sighting after CAMERA\'s photo fix)', sc, [[/בכלוב/, 'in the crate']]);
+      ok(D + '…13:45: a newer sighting never moves the start (' + clock(r.cs.since) + ')', r.cs.since === T(28) && !new RegExp('מ־' + clock(T(1))).test(screen())); }
+    { const sc = I37(); sc.ev = sc.ev.filter(x => x.kind !== 'crate_activity'); sc.loc = LOC(T(1)); r = await run(D + 'sighting only, no movement: "seen at", never "from"', sc);
+      ok(D + '…the sighting time is said as seen, not as the start', r.cs.seen === true && !new RegExp('מ־' + clock(T(1))).test(screen()) && /נצפתה/.test(screen())); }
     await run(D + 'inc 13:15 (CAM1 sighting 2 min, crate reading uncertain)', { log: [...J, { ...K0, k: 'pee', t: T(12), by: 'shai' }], cn: CN('uncertain'), loc: LOC(T(2)) });
     r = await run(D + 'inc 13:02 (automatic outing, CAM3 lost her 40 min ago)', { log: [...J, { ...K0, id: 'gp:s1', k: 'gravel', t: T(45), cam: { src: 'gravel_presence', vis: 's1', it: T(45), ilo: T(45), ihi: T(40), ok: 'result' } }, { ...K0, k: 'pee', t: T(43), w: 'gravel', by: 'shai' }],
       ev: [GP('s1', T(45), T(40))] });

@@ -4416,7 +4416,7 @@ function crateHere(p){
   const cs = currentState(p);
   // owner 05.12 13:37 (home-screen invariants): occupancy without a known start is still occupancy — `since: 0` means "now, start
   // unknown"; every reader says so instead of treating her as outside
-  return cs.state === 'in_crate' && cs.occ === 'in' && cs.basis !== 'logged' ? { since: cs.since || 0, fresh: !!cs.fresh, cs: true, ...(cs.since ? {} : { nots: true }) } : null;
+  return cs.state === 'in_crate' && cs.occ === 'in' && cs.basis !== 'logged' ? { since: cs.since || 0, fresh: !!cs.fresh, cs: true, ...(cs.since ? {} : { nots: true }), ...(cs.approx ? { grid: true } : {}), ...(cs.seen ? { seen: true } : {}) } : null;
 }
 function currentState(p){
   const mk = (state, basis, since, x) => ({state, basis, since: since || 0, conflicts: [], occ: null, awake: null, ...(x || {})});
@@ -4458,8 +4458,12 @@ function currentState(p){
   // sighting in the crate after the list's last "out" places her there with ITS time, and it HOLDS while the crate camera still reads
   // occupied with no exit since (continuity, never a new sighting); without the camera reading it lasts OBS_FRESH_MS as before
   const t1c = cam && !lab && !pe && typeof cam1CrateAfter === 'function' ? cam1CrateAfter(p, Math.max(listOutsideAt(p) || 0, S.gravel && S.gravel.start || 0)) : null;
+  // the START is never a sighting's time (SLEEP / owner 05.12 13:45: "בכלוב מ־13:45" — her newest sighting, not when she went in): the first
+  // crate movement after the list's last "out" with no camera exit between it and the sighting, said "בערך"; else only "seen at"
+  const lo1 = Math.max(listOutsideAt(p) || 0, S.gravel && S.gravel.start || 0);
+  const mv1 = t1c ? camMoves(p).filter(m => m.from > lo1 && m.from <= t1c).sort((a, b) => a.from - b.from).find(m => { const x = camExitAfter(m.from); return !(x && x.ts < t1c); }) : null;
   const locIn = t1c && !(rd && rd.occ === 'out' && rd.t > t1c) && !camExitAfter(t1c) && (Date.now() - t1c <= OBS_FRESH_MS || (rd && rd.occ === 'in'))
-    ? {t: t1c, basis:'camera-unconfirmed', src:'loc', fresh: !!(rd && rd.occ === 'in')} : null;   // LOGIC 31: a CAM2-led entry (never asked) with no exit / "out" since
+    ? {t: mv1 ? mv1.from : t1c, basis:'camera-unconfirmed', src:'loc', fresh: !!(rd && rd.occ === 'in'), ...(mv1 ? {approx: true} : {seen: true})} : null;   // LOGIC 31: a CAM2-led entry (never asked) with no exit / "out" since
   const camIn = lab ? {t: lab, basis:'camera-confirmed', src:'label', fresh: !!(rd && rd.occ === 'in')}
     : pe && !peNeg ? {t: peT, basis:'camera-unconfirmed', src:'live', fresh: !!(rd && rd.occ === 'in'), n: pe.epN || 1}
     : c2 && !(rd && rd.occ === 'out' && rd.t > c2) ? {t: c2, basis:'camera-unconfirmed', src:'live', fresh: !!(rd && rd.occ === 'in')}
@@ -4473,7 +4477,7 @@ function currentState(p){
   const here = camCrateNow(p);   // newer camera evidence than the list's: she is PROBABLY in the crate (not recorded)
   if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(here.win ? {hi: here.hi} : {}), awake: awakeNow(p, here.since) || wokeIn(p, here.since) || null, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
   if(run && camIn) return mk('unknown', 'logged', Math.max(run.t, camIn.t), {occ: camIn.fresh ? 'in' : null, conflicts: [{src:'journal', state:'out', what: run.k, t: run.t}, {src:'camera', state:'in_crate', t: camIn.t, conf: camIn.basis === 'camera-confirmed'}]});
-  if(camIn) return mk('in_crate', camIn.basis, camIn.t, {occ:'in', src: camIn.src, fresh: camIn.fresh, awake: camIn.t ? awakeNow(p, camIn.t) || wokeIn(p, camIn.t) || null : null, ...(camIn.n > 1 ? {n: camIn.n} : {})});
+  if(camIn) return mk('in_crate', camIn.basis, camIn.t, {occ:'in', src: camIn.src, fresh: camIn.fresh, ...(camIn.approx ? {approx: true} : {}), ...(camIn.seen ? {seen: true} : {}), awake: camIn.t ? awakeNow(p, camIn.t) || wokeIn(p, camIn.t) || null : null, ...(camIn.n > 1 ? {n: camIn.n} : {})});
   if(peNeg && !run) return mk('unknown', 'camera-unconfirmed', peT, {occ: null, conflicts: [{src:'camera', state:'in_crate', t: peT, what:'entry'}, {src:'camera', state:'out', t: rd.t, what:'now'}]});
   if(run) return mk('out', 'logged', run.t, {occ:'out', awake:true, what: run.k});
   const af = awakeFrom(p), aw = awakeSince(p);
@@ -4522,7 +4526,8 @@ function actualText(cs){
     // never hedged; only CAMERA's held (inferred) state is "כנראה"
     const se = camSleepEst(CAMJ_P), zz = se ? ' · ' + camSleepEstText(se, true) : '';   // owner 05.12: SLEEP's live estimate, said as such
     if(cs.src === 'live') return (cs.fresh ? `בכלוב מ־${at(cs.since)}` : `כנראה בכלוב · כניסה ב־${at(cs.since)}`) + zz;   // owner 03.12: no provenance disclaimers on the main screen
-    return cs.quiet && !se ? `בכלוב מ־${at(cs.since)} · לא ידוע אם ישנה` : `בכלוב מ־${at(cs.since)}` + zz;
+    const fromT = cs.seen ? ` · נצפתה בכלוב ב־${at(cs.since)}` : ` מ־${cs.approx ? 'בערך ' : ''}${at(cs.since)}`;   // a sighting is never the start
+    return cs.quiet && !se ? `בכלוב${fromT} · לא ידוע אם ישנה` : `בכלוב${fromT}` + zz;
   }
   if(cs.state === 'out' && cs.what === 'playt') return `משחק מ־${at(cs.since)}`;   // Logic 35: playing — the clock is in the active card only
   if(cs.state === 'out') return cs.awake ? (cs.basis === 'logged' ? 'ערה, מחוץ לכלוב' + listOnlyText(CAMJ_P, cs) : `כנראה ערה מחוץ לכלוב · נראתה ערה מ־${at(cs.since)}`) : `לא בכלוב · ${cam} · לא ידוע אם ערה`;
@@ -8395,7 +8400,7 @@ function hmCrate(p){
     det.push(`מ־${hmTime(d.start)}`); if(crateOver(p)) det.push(`<b class="h-warn">יותר מ${words(CRATE_MAX)}</b>`); det.push(crateAwakeNote(p));
   } else if(crateHere(p)){   // LOGIC 32 / 35: the camera has her in the crate and nothing is recorded yet — the same reading as the full card
     const here = crateHere(p);
-    lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = !here.since ? 'עכשיו · לא ידוע ממתי' : here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
+    lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = !here.since ? 'עכשיו · לא ידוע ממתי' : here.seen ? `נצפתה ב־${hmTime(here.since)} · לא ידוע ממתי` : here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
     det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">${here.fresh ? 'המצלמה רואה אותה עכשיו · לא נרשם ביומן' : 'זיהוי מצלמה · לא אושר, לא נרשם'}${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
   } else if(camStayLast(p)){ const c = camStayLast(p); val = `יצאה ${hmAgo(c.to)}`; det.push(camStayText(c)); det.push(crateMealHint(p).replace(/^ · /, '')); }
   else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
@@ -8546,7 +8551,7 @@ function durRead(pet, k){
   const here = !live && (k === 'sleep' || k === 'crate') ? crateHere(pet) : null;
     if(here && k === 'crate'){   // not a running timer: nothing is recorded until the question is answered
       lbl = here.fresh ? 'לפי המצלמה: בכלוב' : 'לפי המצלמה: כנראה בכלוב'; kind = here.fresh ? '' : 'unk';
-      big = here.since ? `<div class="big txt"><bdi dir="ltr">${clock(here.since)}${here.win ? '–' + clock(here.hi) : ''}</bdi></div>` : `<div class="big txt">עכשיו · לא ידוע ממתי</div>`;
+      big = here.seen ? `<div class="big txt">נצפתה <bdi dir="ltr">${clock(here.since)}</bdi></div>` : here.since ? `<div class="big txt"><bdi dir="ltr">${clock(here.since)}${here.win ? '–' + clock(here.hi) : ''}</bdi></div>` : `<div class="big txt">עכשיו · לא ידוע ממתי</div>`;
       sub = `${here.fresh ? 'המצלמה רואה אותה עכשיו' : here.grid ? 'בערך' : 'לא אושר'}<span class="pfx"> · ${here.grid ? 'לפי שחזור המצלמה · ' : here.win ? 'כניסה בראיית לילה, שעה מדויקת לא ידועה · ' : 'כניסה שזוהתה · '}לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>` : ''}</span>`;
     } else if(live && k === 'sleep' && sleepSU(pet)){
       lbl = `<span class="dot"></span>${it.live}`; kind = 'unk';
