@@ -2890,6 +2890,28 @@ function gravelRepairAuto(){
 // visit — the end moves forward to the latest presOK sighting of the visits chained to the outing that began before the first
 // reliable observation elsewhere (the same visit only), and the exit window becomes [that sighting, the first reliable crate / pen observation after
 // it]. Only end / xu (and xv for an outing the camera wrote); never reopened, never a new entry, never her own start or end.
+// INCIDENT 05.12 15:40 (owner: "prevent duplicate potty suggestions"; one trip had two camera-written outings, 15:32:40 written at
+// 15:38:44 with her poop and 15:30:57 written at 15:40:38 over the same span): two CAMERA-WRITTEN (gp:) outings of hers that overlap
+// are one trip — the first written stays (its decision time; else the earlier start), its end becomes the later end when both are
+// ended, the other is removed. Never her own outings, never a result; the removed id keeps its decision, so it is never written again.
+function gravelDedupAuto(){
+  if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me) return 0;
+  const now = Date.now(), gp = state.log.filter(e => e.k === 'gravel' && String(e.id || '').startsWith('gp:'));
+  const wt = e => { const d = camjDec(e.id); return d && typeof d.at === 'number' ? d.at : Infinity; };
+  const drop = new Set(), ext = new Map();
+  for(const p of Object.keys(PETS)){
+    const xs = gp.filter(e => e.p === p).sort((a, b) => wt(a) - wt(b) || a.t - b.t);
+    for(let i = 0; i < xs.length; i++){ const a = xs[i]; if(drop.has(a.id)) continue;
+      for(let j = i + 1; j < xs.length; j++){ const b = xs[j]; if(drop.has(b.id)) continue;
+        if(!(a.t <= (b.end == null ? now : b.end) && b.t <= (a.end == null ? now : a.end))) continue;
+        drop.add(b.id);
+        if(a.end != null && b.end != null && b.end > a.end) ext.set(a.id, b); } } }
+  if(!drop.size) return 0;
+  gcBusy = true;
+  try { commit('', () => { for(const [id, b] of ext){ const a = state.log.find(e => e.id === id); if(a){ a.end = b.end; if(b.xu) a.xu = b.xu.slice(); if(b.xs) a.xs = b.xs; if(b.xv) a.xv = b.xv; } }
+    state.log = state.log.filter(e => !drop.has(e.id)); }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+  return drop.size;
+}
 function gravelExtendAuto(){
   if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || typeof CAM_PRES === 'undefined' || !CAM_PRES.length) return 0;
   const fix = [], now = Date.now();
@@ -2960,7 +2982,13 @@ function gravelLapse(p, e, log, now = Date.now()){
   // CAMERA 04.12 schema: a visit that says how it ended closes only if it was a clean 'departed' (feed_gap / occluded / unknown are not
   // a departure), and never while CAM3 is stale / down; any later item (short or unconfirmed too) still blocks it
   const blind = typeof CAMJ !== 'undefined' && (CAMJ.cam3 === 'stale' || CAMJ.cam3 === 'down');
-  if(last && !last.open && last.endk === 'departed' && !blind && last.to + GRAVEL_RES_SLACK >= e.t && evAt >= last.to + GRAVEL_DEPART && now >= last.to + GRAVEL_DEPART && !res.some(x => x.from > last.to + GRAVEL_RES_SLACK) && !pres.some(g => g.from > last.to)){
+  // INCIDENT 05.12 15:36 (owner: "the existing production fallback must work reliably on its own"): the departure was published at
+  // 15:36:49 (29 s after she left) but the next writes came at 15:37:50 and 15:39:56 — the old rule waited for a PUBLICATION 2 min
+  // after the departure, so the outing (written running at 15:38:44 with her poop) stayed open until 15:39:56, and up to the
+  // publisher's 10-minute routine cadence on a quiet day. Now: the departure is PUBLISHED (evAt ≥ the last sighting), GRAVEL_DEPART
+  // has passed on the clock, CAM3 is not stale / down, and no later sighting is known (a new visit is published at once, not as a
+  // routine change) → closed at the departure.
+  if(last && !last.open && last.endk === 'departed' && !blind && last.to + GRAVEL_RES_SLACK >= e.t && evAt >= last.to && now >= last.to + GRAVEL_DEPART && !res.some(x => x.from > last.to + GRAVEL_RES_SLACK) && !pres.some(g => g.from > last.to)){
     // the end: her departure, or the last of her results logged within the slack after it (they stay inside the outing)
     const dep = Math.max(last.to, e.t, ...res.filter(x => x.from > last.to).map(x => x.from)), conf = gravelEnclosure(p, dep, now);
     return { why: 'cam3', lo: dep, hi: conf ? Math.max(conf.t, dep) : dep, src: conf ? 'cam3+' + conf.why : 'cam3', vis: last.id };
@@ -4090,21 +4118,27 @@ function gravelPresAuto(){
     const unc = !presOK(x);
     if(x.from < GP_AUTO_FROM || now - x.from > GL_AUTO_MAX || x.from > now + 60000 || (unc && x.open) || (x.vdog && x.vdog !== p)) continue;
     const id = 'gp:' + x.id, dk = camjDec(id); if(L.some(e => e.id === id) || (dk && !gpLostDec(p, id, dk, x, L))) continue;
-    if(L.some(e => e.p === p && e.k === 'gravel' && e.t <= (x.open ? now : x.to) + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;   // her own outing covers it
+    // INCIDENT 05.12 15:40 (owner): a result window may not reach into a LATER visit — her 15:35:49 poop inside the 15:32:40 visit was
+    // also read as a result of the 15:30:57 visit (its departure chained to 15:36:20), and that visit was written as a second outing
+    // over the same trip. A result belongs to the visit it falls in (or follows within the slack).
+    const nxt = CAM_PRES.filter(g => g !== x && g.from > x.from && presOK(g)).reduce((m, g) => Math.min(m, g.from), Infinity);
     if((unc || x.vdog !== p) && (presInCrate(x) || presKochik(p, x))) continue;   // camera / Kochik's list say it was not her (her list's crate state alone never)
-    const dep = x.open || unc ? null : presDeparted(p, x, now), hiW = unc || (!x.open && !dep) ? x.to + GRAVEL_RES_SLACK : dep ? dep.lo + 60000 : Math.min(now, x.from + GRAVEL_MAX);   // owner 05.12: a closed visit owns no result long after its last sighting
+    const dep = x.open || unc ? null : presDeparted(p, x, now), hiW = Math.min(nxt - 1, unc || (!x.open && !dep) ? x.to + GRAVEL_RES_SLACK : dep ? dep.lo + 60000 : Math.min(now, x.from + GRAVEL_MAX));   // owner 05.12: a closed visit owns no result long after its last sighting
+    // the span the new outing would cover (to its departure when known): any outing of hers over it is the same trip
+    const spanTo = x.open ? now : dep ? Math.max(dep.lo, x.to) : x.to;
+    if(L.some(e => e.p === p && e.k === 'gravel' && e.t <= spanTo + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;   // her own outing covers it
     const R = e => e.p === p && !isTU(e) && e.t >= x.from - 60000 && e.t <= hiW && (e.k === 'none' || ((e.k === 'pee' || e.k === 'poop') && (!e.w || e.w === 'gravel')));
     if(unc){ const rs = L.filter(R); if(rs.length) todo.push({ x, id, dep: null, why: 'res', uend: Math.max(x.to, ...rs.map(e => e.t), x.from + 1000) }); continue; }
     const res = x.vdog === p ? null : L.find(e => e.p === p && !isTU(e) && e.t >= x.from - 60000 && e.t <= hiW && (e.k === 'none' || ((e.k === 'pee' || e.k === 'poop') && (!e.w || e.w === 'gravel'))));
     if(x.vdog !== p && !res) continue;
-    todo.push({ x, id, dep, why: x.vdog === p ? 'id' : 'res' });
+    todo.push({ x, id, dep, why: x.vdog === p ? 'id' : 'res', spanTo });
   }
   if(!todo.length) return 0;
   gcBusy = true; const wrote = [];
-  try { commit(`${PETS[p].name} · יציאה לחצץ (מהמצלמה)`, () => { for(const { x, id, dep, why, uend } of todo){ if(state.log.some(e => e.id === id)) continue;
+  try { commit(`${PETS[p].name} · יציאה לחצץ (מהמצלמה)`, () => { for(const { x, id, dep, why, uend, spanTo } of todo){ if(state.log.some(e => e.id === id)) continue;
     // owner 05.12: never a second outing over one already written — two items of one real visit (a recorder restart / CAM3
     // re-calibration republishing it under a new id) become ONE outing, the first written
-    if(state.log.some(e => e.p === p && e.k === 'gravel' && e.t <= x.to + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;
+    if(state.log.some(e => e.p === p && e.k === 'gravel' && e.t <= Math.max(x.to, uend || 0, spanTo || 0) + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;
     wrote.push(id);
     state.log.push({ id, p, k: 'gravel', t: x.from, ...(uend ? { end: uend } : dep ? { end: Math.max(dep.lo, x.from + 1000), xu: [dep.lo, dep.hi], xs: dep.src, xv: x.id } : {}),
       cam: { src: 'gravel_presence', vis: x.id, it: x.from, ilo: x.from, ihi: x.to, ok: why === 'id' ? 'camera' : 'result', ...(uend ? { occ: 'unconfirmed', unc: 1 } : {}) } }); } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
@@ -6021,7 +6055,7 @@ function camjSub(){
 function camsStateKey(st){ const cn = st && st.crate_now, se = cn && cn.sleep_estimate; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value, se && se.state, se && se.onset_ms, se && se.confirmed, se && se.current_nap && se.current_nap.id].join('|') : ''; }
 function camjStop(){ if(CAMJ.unsubG){ CAMJ.unsubG(); CAMJ.unsubG = null; } if(CAMJ.unsubN){ CAMJ.unsubN(); CAMJ.unsubN = null; } if(CAMJ.unsubT){ CAMJ.unsubT(); CAMJ.unsubT = null; } if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } if(CAMJ.unsubF){ CAMJ.unsubF(); CAMJ.unsubF = null; } if(CAMJ.unsubS){ CAMJ.unsubS(); CAMJ.unsubS = null; } }
 document.addEventListener('visibilitychange', () => { if(document.hidden) camjStop(); else camjSub(); });
-setInterval(() => { if(!document.hidden){ camjSub(); camjApply(); const k = String(camjCamOk()) + '|' + JSON.stringify(V && V[CAMJ_P] ? camCrateNow(CAMJ_P) : null); if(k !== CAMJ.okKey){ CAMJ.okKey = k; setState(state); } } }, CAMJ_SEC);
+setInterval(() => { if(!document.hidden){ camjSub(); camjApply(); const gOpenNow = state.log.some(e => e.p === CAMJ_P && e.k === 'gravel' && e.end == null); const k = String(camjCamOk()) + '|' + JSON.stringify(V && V[CAMJ_P] ? camCrateNow(CAMJ_P) : null) + (gOpenNow ? '|g' + Math.floor(Date.now() / 30000) : ''); if(k !== CAMJ.okKey){ CAMJ.okKey = k; setState(state); } } }, CAMJ_SEC);
 // Coverage: was the camera really watching the crate at t? null = no data for that time.
 function camjCov(t){
   if(!CAMJ.ready || !CAMJ.cov.length || t < Math.min(...CAMJ.cov.map(r => r[0]))) return null;
@@ -8437,7 +8471,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelPresAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelPresAuto(); gravelDedupAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} } }
 // THE FULL SCREEN, LESS PROSE (owner 03.12: "an engineering dashboard rather than a personal pet-care app"; the full view
 // offers more functionality, not more prose). Presentation only, after every render of the new design's tracking view:
 // each tile keeps its title, value, first line, warnings, forecast bar and every button; its other lines move, unchanged,

@@ -1175,9 +1175,12 @@ async function gravel1204Suite(){
   const S2 = now - 40*m, OUT2 = { ...K0, k: 'gravel', t: S2, by: 'yonatan' }, V0 = S2 - 16000, V1 = S2 + 154000;   // the 10:48:16–10:51:06 visit, shifted
   let srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, now - 20000, true)], null, null, now - 10000); await wait(2);
   ok('CAM3 sees her now (open visit, fresh): the timer runs', run() && srv3.writes === 0);
-  camSet([GP('v', V0, V1)], null, null, V1 + 90000); await wait(2);
-  ok('…the visit closed as departed but CAM3 has watched the empty gravel only 90 seconds (under GRAVEL_DEPART): still running, nothing written', run() && srv3.writes === 0);
-  camSet([GP('v', V0, V1), GP('v2', V1 + 4*m, V1 + 5*m)], null, null, V1 + 8*m); await wait(2);
+  // (incident 05.12 15:36: the 2 minutes are counted on the clock from the published departure, not from a later publication)
+  { const R0 = now - 90000; srv3 = fresh([...HIS, { ...OUT2, t: R0 - 60000 }]); camSet([GP('v', R0 - 70000, R0)], null, null, R0 + 30000); await wait(2);
+    ok('…the visit closed as departed only 90 seconds ago (under GRAVEL_DEPART): still running, nothing written', run() && srv3.writes === 0); }
+  srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1)], null, null, V1 + 90000); await wait(3);
+  ok('…the departure published 90 s after it, no write since, and the clock is past GRAVEL_DEPART: closed at the departure', !run() && G(S2).end === V1 && G(S2).xs === 'cam3');
+  srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1), GP('v2', V1 + 4*m, V1 + 5*m)], null, null, V1 + 8*m); await wait(2);
   ok('…she was seen again 4 minutes later (a linked visit): the outing goes on to the newer visit', run() || G(S2).end === V1 + 5*m);
   srv3 = fresh([...HIS, OUT2]); camSet([GP('v', V0, V1)], null, null, V1 + 5*m + 1000); await wait(3);
   const c3 = G(S2);
@@ -1295,8 +1298,10 @@ async function gravel1204Suite(){
   // 8b. OWNER 04.12 22:0x — a RELIABLE departure closes after GRAVEL_DEPART; her results up to GRAVEL_RES_SLACK after it belong to the outing
   { const W0 = now - 10*m, W1 = W0 + 35000, ST = W1 + 11000, PE = W1 + 13000;   // 21:42:28 dog, 21:43:03 last sighting, "יצאנו" 21:43:14, pee 21:43:16
     const OUT = { ...K0, id: 'o21', k: 'gravel', t: ST, by: 'shai' }, PEE = { ...K0, id: 'p21', k: 'pee', t: PE, w: 'gravel', by: 'shai' };
-    let sv = fresh([...HIS, OUT, PEE]); camSet([GP('w', W0, W1)], null, null, W1 + 57000); await wait(2);
-    ok('21:43 replica: published departed 1 min after she left: still running (2 min not reached)', run() && sv.writes === 0);
+    { const X1 = now - 60000, XO = { ...OUT, id: 'o21x', t: X1 + 11000 }; const sx = fresh([...HIS, XO, { ...PEE, id: 'p21x', t: X1 + 13000 }]); camSet([GP('wx', X1 - 35000, X1)], null, null, X1 + 30000); await wait(2);
+      ok('21:43 replica: departed 1 min ago, published: still running (2 min not reached)', state.log.some(e => e.id === 'o21x' && e.end == null) && sx.writes === 0); }
+    let sv = fresh([...HIS, OUT, PEE]); camSet([GP('w', W0, W1)], null, null, W1 + 57000); await wait(3);
+    ok('…published 1 min after she left and nothing since, the clock past 2 min: closed (no wait for another publication)', state.log.find(e => e.id === 'o21').end === PE);
     sv = fresh([...HIS, OUT, PEE]); camSet([GP('w', W0, W1)], null, null, W1 + 2*m + 5000); await wait(3);
     const o = state.log.find(e => e.id === 'o21');
     ok('…2 min after the departure: closed by itself; the pee logged 13 s after the last sighting stays inside the outing', o && o.end === PE && o.xs === 'cam3' && sv.writes === 1 && gravelOf(state.log.find(e => e.id === 'p21')) === o);
@@ -1662,9 +1667,64 @@ async function gravelLive2Suite(){
     scene(mode, [...base, G2], null); camSet(); await wait(2);
     const closedOld = state.log.find(e => e.k === 'gravel').end != null;
     ok(D + 'without v2 the CAM3-only rule closes her outing', closedOld);
+    CAM_PRES = []; CAMJ.ready = false;   // seed renders: the previous scene's CAM3 visit must not close the next one before GV2 is set
     scene(mode, [...base, G2], DOC({ location: { state: 'on', changed_at: N - 20000, transition: 'enter', exit_kind: null, visible: true, n_animals: 1 }, outing: OUT({ started_at: N - 7*M }) })); camSet(); await wait(2);
     { const g9 = state.log.find(e => e.k === 'gravel'); ok(D + 'a fresh open v2 outing holds the CAM3-only close' + (g9.end == null ? '' : ' ' + JSON.stringify({ g9, fresh: gv2Fresh(), live: !!gv2Live(P), L: gravelLapse(P, { ...g9, end: undefined }, state.log) })), g9.end == null); }
     CAM_PRES = []; CAMJ.ready = false;
   }
   GV2 = null; CAM_PRES = [];
+}
+
+// INCIDENT 05.12 15:30–15:45 (owner): one gravel trip, two CAM3 visits (15:30:57–15:31:26 departed, 15:32:40–15:36:20 departed),
+// her poop 15:35:49 (gravel) logged during the second. The app wrote the second visit's outing with her poop (15:38:44) and then a
+// DUPLICATE outing for the first visit (15:40:38): the poop was read as a result of the first visit through its departure chained
+// to 15:36:20. Times-only replica: one outing, closed at the departure by CAM3 evidence alone, her poop kept, both visits covered,
+// every arrival order; an existing duplicate is reconciled to one.
+async function inc1530Suite(){
+  const P = 'kishmish', K0 = { p: P }, N = Date.now(), S = 1000;
+  const A0 = N - 15*MIN, A1 = A0 + 29*S, B0 = A0 + 103*S, B1 = A0 + 323*S, PO = A0 + 292*S;   // 15:30:57 / 15:31:26 / 15:32:40 / 15:36:20 / 15:35:49
+  const GP = (id, lo, hi, o = {}) => ({ event_id: id, kind: 'gravel_presence', status: 'active', lo, hi, ts: lo, open: false, view: 'aligned', roi: 'gravel', occupancy: 'confirmed', short: false, end: 'departed', dog: 'kishmish', identity_basis: 'model_probable', ir: false, ...o });
+  const camSet = (ev, pub, dec) => {
+    const v = camjValid({ schema: 'cam-events/1', events: ev, coverage: [{ from: N - 30*HOUR, to: pub }], door_spans: [], published_at: pub });
+    CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || []; CAM_MOVES = v.moves || [];
+    if(dec !== undefined){ CAMJ.fb = { ...dec }; CAMJ.fbLocal = { ...dec }; } CAMJ.sev = []; camjMerge(); setState(state); render(); };
+  const base = [{ ...K0, k: 'crate', t: N - 70*MIN, end: A0 - 30*S, by: 'shai' }];
+  const POOP = { ...K0, id: 'mxpoop', k: 'poop', t: PO, w: 'gravel', by: 'shai' };
+  const outs = () => state.log.filter(e => e.p === P && e.k === 'gravel');
+  const mode = V2 && CALM ? ['calm', 'full'] : ['full'];
+  for(const m of mode){
+    const D = `${m}${V2 ? ' v2' : ' v1'}: `;
+    const start = log => { reset('shai', P); CAMJ_TEST_OK = true; CALM_DETAIL = m === 'full'; DUP_MS = 0; CAM_PRES = []; CAMJ.ready = false; seed(log); pet = P; view = 'now'; render(); };
+    // 1 the doc already says both departed, published well after: one outing, closed at the departure, poop kept
+    start([...base, POOP]); camSet([GP('gp_a', A0, A1), GP('gp_b', B0, B1)], B1 + 215*S, {}); await wait(2); render(); await wait(2);
+    let o = outs();
+    ok(D + 'one outing for the trip', o.length === 1, JSON.stringify(o));
+    ok(D + '…closed at CAM3\'s departure', o[0] && o[0].end === B1);
+    ok(D + '…her poop kept, unchanged', state.log.filter(e => e.k === 'poop').length === 1 && state.log.find(e => e.k === 'poop').t === PO && state.log.find(e => e.k === 'poop').w === 'gravel');
+    ok(D + '…both visits covered: no potty question', pvCovered({ t_start: A0, t_end: A1 }, P) && pvCovered({ t_start: B0, t_end: B1 }, P));
+    ok(D + '…no running gravel clock on screen', !/בחצץ כבר/.test((document.querySelector('.card.gravel') || {}).textContent || ''));
+    // 2 arrival order: the poop is logged while the second visit is still open, then CAM3 closes it, then 2+ min of publication
+    start([...base]); camSet([GP('gp_a', A0, A1), GP('gp_b', B0, PO + 5*S, { open: true, end: null })], PO + 10*S, {});
+    seed([...base, POOP]); render(); camSet([GP('gp_a', A0, A1), GP('gp_b', B0, PO + 5*S, { open: true, end: null })], PO + 15*S); await wait(2);
+    camSet([GP('gp_a', A0, A1), GP('gp_b', B0, B1)], B1 + 40*S); await wait(2);
+    camSet([GP('gp_a', A0, A1), GP('gp_b', B0, B1)], B1 + 130*S); await wait(2); render(); await wait(2);
+    o = outs();
+    ok(D + 'arrival order: one outing, closed at the departure', o.length === 1 && o[0].end === B1, JSON.stringify(o));
+    ok(D + '…poop kept', state.log.some(e => e.k === 'poop' && e.t === PO));
+    // 3 the production state of 15:45: both written (b at 15:38:44, a at 15:40:38) → reconciled to one, the first written
+    const W1 = B1 + 144*S, W2 = B1 + 258*S;
+    start([...base, POOP,
+      { ...K0, id: 'gp:gp_b', k: 'gravel', t: B0, end: B1, xu: [B1, B1], xs: 'cam3', xv: 'gp_b', cam: { src: 'gravel_presence', vis: 'gp_b', it: B0, ilo: B0, ihi: B1, ok: 'result' } },
+      { ...K0, id: 'gp:gp_a', k: 'gravel', t: A0, end: B1, xu: [B1, B1], xs: 'cam3', xv: 'gp_a', cam: { src: 'gravel_presence', vis: 'gp_a', it: A0, ilo: A0, ihi: B1, ok: 'result' } }]);
+    camSet([GP('gp_a', A0, A1), GP('gp_b', B0, B1)], B1 + 300*S, { 'gp:gp_b': { d: 'auto_timer', at: W1, dog: P }, 'gp:gp_a': { d: 'auto_timer', at: W2, dog: P } }); await wait(2); render(); await wait(2);
+    o = outs();
+    ok(D + 'existing duplicate reconciled to one (the first written)', o.length === 1 && o[0].id === 'gp:gp_b' && o[0].end === B1, JSON.stringify(o));
+    ok(D + '…poop kept, and the removed one is not written again', state.log.some(e => e.k === 'poop' && e.t === PO) && (render(), outs().length === 1));
+    // 4 her own manual outing is never removed by the dedup
+    start([...base, POOP, { ...K0, id: 'mine', k: 'gravel', t: A0 - 20*S, by: 'shai' },
+      { ...K0, id: 'gp:gp_b', k: 'gravel', t: B0, end: B1, xu: [B1, B1], xs: 'cam3', xv: 'gp_b', cam: { src: 'gravel_presence', vis: 'gp_b', it: B0, ilo: B0, ihi: B1, ok: 'result' } }]);
+    camSet([GP('gp_a', A0, A1), GP('gp_b', B0, B1)], B1 + 300*S, { 'gp:gp_b': { d: 'auto_timer', at: W1, dog: P } }); await wait(2);
+    ok(D + 'her manual outing kept', state.log.some(e => e.id === 'mine'));
+  }
+  CAM_PRES = []; CAMJ.ready = false;
 }
