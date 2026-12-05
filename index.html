@@ -4410,7 +4410,9 @@ function wokeIn(p, since, now = Date.now()){
 function crateHere(p){
   const h = camCrateNow(p); if(h || !PETS[p] || !PETS[p].cycle || !V || !V[p] || (V[p].crate || {}).start) return h;
   const cs = currentState(p);
-  return cs.state === 'in_crate' && cs.occ === 'in' && cs.basis !== 'logged' && cs.since ? { since: cs.since, fresh: !!cs.fresh, cs: true } : null;
+  // owner 05.12 13:37 (home-screen invariants): occupancy without a known start is still occupancy — `since: 0` means "now, start
+  // unknown"; every reader says so instead of treating her as outside
+  return cs.state === 'in_crate' && cs.occ === 'in' && cs.basis !== 'logged' ? { since: cs.since || 0, fresh: !!cs.fresh, cs: true, ...(cs.since ? {} : { nots: true }) } : null;
 }
 function currentState(p){
   const mk = (state, basis, since, x) => ({state, basis, since: since || 0, conflicts: [], occ: null, awake: null, ...(x || {})});
@@ -4467,7 +4469,7 @@ function currentState(p){
   const here = camCrateNow(p);   // newer camera evidence than the list's: she is PROBABLY in the crate (not recorded)
   if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(here.win ? {hi: here.hi} : {}), awake: awakeNow(p, here.since) || wokeIn(p, here.since) || null, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
   if(run && camIn) return mk('unknown', 'logged', Math.max(run.t, camIn.t), {occ: camIn.fresh ? 'in' : null, conflicts: [{src:'journal', state:'out', what: run.k, t: run.t}, {src:'camera', state:'in_crate', t: camIn.t, conf: camIn.basis === 'camera-confirmed'}]});
-  if(camIn) return mk('in_crate', camIn.basis, camIn.t, {occ:'in', src: camIn.src, fresh: camIn.fresh, awake: awakeNow(p, camIn.t) || wokeIn(p, camIn.t) || null, ...(camIn.n > 1 ? {n: camIn.n} : {})});
+  if(camIn) return mk('in_crate', camIn.basis, camIn.t, {occ:'in', src: camIn.src, fresh: camIn.fresh, awake: camIn.t ? awakeNow(p, camIn.t) || wokeIn(p, camIn.t) || null : null, ...(camIn.n > 1 ? {n: camIn.n} : {})});
   if(peNeg && !run) return mk('unknown', 'camera-unconfirmed', peT, {occ: null, conflicts: [{src:'camera', state:'in_crate', t: peT, what:'entry'}, {src:'camera', state:'out', t: rd.t, what:'now'}]});
   if(run) return mk('out', 'logged', run.t, {occ:'out', awake:true, what: run.k});
   const af = awakeFrom(p), aw = awakeSince(p);
@@ -6003,7 +6005,7 @@ function pvItemValid(g, now){
   const c = g.clip; if(!c || c.cam !== 'cam3' || !pvNum(c.t) || !pvNum(c.before) || !pvNum(c.after) || c.before < 0 || c.after < 0) return null;
   if(g.visit_id != null && (typeof g.visit_id !== 'string' || !/^[\w:.\-]{1,100}$/.test(g.visit_id))) return null;
   const on = pvNum(g.onset_ts) && g.onset_ts >= g.t_start && g.onset_ts <= g.t_end ? g.onset_ts : null;
-  return { id: g.id, dog, ask: g.identity_confidence === 'ask', t_start: g.t_start, t_end: g.t_end, duration_s: g.duration_s, onset_ts: on, visit_id: g.visit_id || null,
+  return { id: g.id, dog, ask: g.identity_confidence === 'ask', ...(g.identity_basis === 'model_probable' && g.identity_confidence === 'reliable' ? { prob: true } : {}), t_start: g.t_start, t_end: g.t_end, duration_s: g.duration_s, onset_ts: on, visit_id: g.visit_id || null,
     clip: { cam: 'cam3', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) }, ir: g.ir, uncertain: g.uncertain || g.ir, lighting: g.lighting,
     published_at: null, evd: cqLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
 }
@@ -6062,7 +6064,7 @@ const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a 
 function pvRowHTML(p){
   const rows = pvRows(p); if(!rows.length) return '';
   const x = rows[0], more = rows.length - 1, f = pvFlags(x);
-  return `<div class="card slim pvq" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?</b><small>${x.ask ? `${PETS[p].name}? ` : ''}${f ? f + ' · ' : ''}לא נרשם עד שעונים</small>${cqHTML(x)}${pvClip(x)}</span>
+  return `<div class="card slim pvq" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?</b><small>${x.ask ? `${PETS[p].name}? ` : x.prob ? `${PETS[p].name} · ${OBS_MODEL} · ` : ''}${f ? f + ' · ' : ''}לא נרשם עד שעונים</small>${cqHTML(x)}${pvClip(x)}</span>
     ${pvBtns(x, p)}${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} ביקורים לשאלה</button>` : ''}</div>`;
 }
 // "מה עושים עכשיו?" / the red pee or poop card: a CONDITIONAL line only (never a stage that happened, never a timer).
@@ -8389,7 +8391,7 @@ function hmCrate(p){
     det.push(`מ־${hmTime(d.start)}`); if(crateOver(p)) det.push(`<b class="h-warn">יותר מ${words(CRATE_MAX)}</b>`); det.push(crateAwakeNote(p));
   } else if(crateHere(p)){   // LOGIC 32 / 35: the camera has her in the crate and nothing is recorded yet — the same reading as the full card
     const here = crateHere(p);
-    lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
+    lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = !here.since ? 'עכשיו · לא ידוע ממתי' : here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
     det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">${here.fresh ? 'המצלמה רואה אותה עכשיו · לא נרשם ביומן' : 'זיהוי מצלמה · לא אושר, לא נרשם'}${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
   } else if(camStayLast(p)){ const c = camStayLast(p); val = `יצאה ${hmAgo(c.to)}`; det.push(camStayText(c)); det.push(crateMealHint(p).replace(/^ · /, '')); }
   else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
@@ -8540,7 +8542,7 @@ function durRead(pet, k){
   const here = !live && (k === 'sleep' || k === 'crate') ? crateHere(pet) : null;
     if(here && k === 'crate'){   // not a running timer: nothing is recorded until the question is answered
       lbl = here.fresh ? 'לפי המצלמה: בכלוב' : 'לפי המצלמה: כנראה בכלוב'; kind = here.fresh ? '' : 'unk';
-      big = `<div class="big txt"><bdi dir="ltr">${clock(here.since)}${here.win ? '–' + clock(here.hi) : ''}</bdi></div>`;
+      big = here.since ? `<div class="big txt"><bdi dir="ltr">${clock(here.since)}${here.win ? '–' + clock(here.hi) : ''}</bdi></div>` : `<div class="big txt">עכשיו · לא ידוע ממתי</div>`;
       sub = `${here.fresh ? 'המצלמה רואה אותה עכשיו' : here.grid ? 'בערך' : 'לא אושר'}<span class="pfx"> · ${here.grid ? 'לפי שחזור המצלמה · ' : here.win ? 'כניסה בראיית לילה, שעה מדויקת לא ידועה · ' : 'כניסה שזוהתה · '}לא נרשם${d.lastEnd ? ` · ברשימה: יציאה אחרונה לפני <span data-words="${d.lastEnd}">${words(Date.now()-d.lastEnd)}</span>` : ''}</span>`;
     } else if(live && k === 'sleep' && sleepSU(pet)){
       lbl = `<span class="dot"></span>${it.live}`; kind = 'unk';
@@ -8551,13 +8553,13 @@ function durRead(pet, k){
       big = `<div class="big" data-since="${d.start}">${dur(Date.now()-d.start)}</div>`;
       sub = `מ־${clock(d.start)}` + (d.assumed ? (d.cam ? ' · הערכת מצלמה, לא מאומת' : ' · לפי הנחה') : k === 'sleep' && sleepAutoOpen(pet) ? (V2 ? `<span class="pfx"> · ${SLEEP_AUTO_TXT}</span>` : ` <details class="fold pfo"><summary>פרטים</summary>${SLEEP_AUTO_TXT}</details>`) : '') + (k === 'sleep' && !d.assumed && sinceCrate(pet, d.start) != null ? ` · ${sinceCrate(pet, d.start) < 60000 ? 'מיד' : words(sinceCrate(pet, d.start))} אחרי הכניסה לכלוב` : '');
 
-    } else if(k === 'sleep' && here && aw && P.cycle && currentState(pet).awake === true && wokeIn(pet, here.since)){   // LOGIC 35: her own waking mark inside the camera-seen stay
+    } else if(k === 'sleep' && here && aw && P.cycle && here.since && currentState(pet).awake === true && wokeIn(pet, here.since)){   // LOGIC 35: her own waking mark inside the camera-seen stay
       lbl = 'ערה כבר';
       big = `<div class="big" data-since="${aw}">${dur(Date.now()-aw)}</div>`;
       sub = `התעוררה ב־<bdi dir="ltr">${clock(aw)}</bdi> · בכלוב לפי המצלמה` + (d.lastEnd ? ` · ישנה ${words(d.lastEnd-d.lastStart)}` : '');
     } else if(k === 'sleep' && here && aw && P.cycle){   // LOGIC 35 / owner 05.12 13:37: in the crate by the camera and no waking of hers inside the stay — no awake timer
       // carried in from before the stay (unknown sleep is not continuous wakefulness); her last sign inside the stay is said as such
-      const sn = awakeSeen(pet), inS = sn && sn >= here.since - 10*60000 ? sn : 0;
+      const sn = awakeSeen(pet), inS = sn && here.since && sn >= here.since - 10*60000 ? sn : 0;
       lbl = 'שינה אחרונה שנרשמה'; kind = 'unk';
       big = `<div class="big txt"><bdi dir="ltr">${clock(aw)}</bdi></div>`;
       sub = `${dayLabel(aw) === 'היום' ? '' : dayLabel(aw) + ' · '}בכלוב לפי המצלמה${inS ? ` · נראתה ערה לאחרונה ב־<bdi dir="ltr">${clock(inS)}</bdi>` : ''} · לא ידוע אם ערה או ישנה עכשיו`;

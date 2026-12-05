@@ -1396,3 +1396,101 @@ async function gravel1204Suite(){
   srv5 = fresh([...Q0, { ...K0, k: 'gravel', t: A0 + 10000, by: 'shai' }]); camSet([GP('man', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
   ok('her own running outing: no camera clock and nothing written (hers wins)', !glOpen(p) && !gp('man') && srv5.writes === 0);
 }
+
+// ===== HOME-SCREEN CONSISTENCY (owner 05.12 13:37 / 13:55, mandatory deploy gate) =====
+// The whole rendered home screen as ONE system: every component (headline, location, crate / sleep rows, recommendation, routine,
+// timers) must say the same resolved state. Run by homecons.js (390) and homeconsw.js (1280); build.py makes both designs; each
+// scenario runs calm and full. Times-only replicas of today's incidents; observed / inferred / unknown / stale / missing / conflicting
+// evidence; arrival orders, refresh, delayed publication; the crate → gravel → play → crate → sleep → wake chain.
+async function homeConsSuite(W){
+  const p = 'kishmish', K0 = { p }, now = Date.now(), T = m => now - m*MIN;
+  const GP = (id, lo, hi, o = {}) => ({ event_id: id, kind: 'gravel_presence', status: 'active', lo, hi, ts: lo, open: false, view: 'aligned', roi: 'gravel', occupancy: 'confirmed', short: false, end: 'occluded', dog: 'kishmish', identity_basis: 'model_probable', ...o });
+  const LOC = t => ({ loc: 'crate', cam: 'cam1', t, assumed: false, model: false, echo: false, src: 'crate_state', idc: 0.95, lc: 0.9 });
+  const CN = (status, ago = 0.5, pubAgo = 0.3, o = {}) => ({ checked_at: now - pubAgo*MIN, published_at: now - pubAgo*MIN, crate_now: { status, capture_ts: now - ago*MIN, confidence: 0.99,
+    occupancy: status === 'positive' ? 'occupied' : status === 'negative' ? 'empty' : 'unknown', basis: status === 'uncertain' ? 'unknown' : 'frames', ...o } });
+  const parts = { ev: [], cn: null, loc: null };
+  const apply = (k, v) => { parts[k] = v;
+    if(k === 'ev'){ const d = camjValid({ schema: 'cam-events/1', events: v, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], published_at: Date.now() - 20000 });
+      CAMJ.ev0 = d.ev; CAMJ.cov = d.cov; CAMJ.evAt = d.pub || 0; CAMJ.cam3 = d.cam3 || null; CAMJ.doors = d.doors; CAMJ.ready = true; CAM_MOVES = d.moves || []; CAM_PRES = d.pres || []; CAM_PEN = d.pen || []; CAM_CPRES = d.cpres || [];
+      CAMJ.sev = []; CAMJ.sready = false; camjMerge(); }
+    if(k === 'cn') CAMS.status = v;
+    if(k === 'loc') LREC.rec = v;
+    setState(state); render(); };
+  const clear = () => { CAMJ.fb = {}; CAMJ.fbLocal = {}; apply('ev', []); apply('cn', null); apply('loc', null); };
+  const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+  const screen = () => txt((b => { b.querySelectorAll('script,style,template,[hidden]').forEach(x => x.remove()); return b; })(document.body.cloneNode(true)));
+  const head = () => txt(document.querySelector('.h-now .h-state') || document.querySelector('.nt-a'));
+  const locT = () => txt(document.querySelector('.h-loc') || document.querySelector('.nt-l:not([hidden])'));
+  // THE INVARIANTS — checked on the rendered screen after every step
+  const inv = (tag, want) => {
+    const cs = currentState(p), here = crateHere(p), sc = screen(), h = head(), l = locT(), nw = nowWhat(p), S = V[p];
+    const inCrate = cs.state === 'in_crate' || !!(S.crate && S.crate.start) || !!here, asleep = cs.state === 'asleep';
+    const bad = [];
+    if(/NaN|undefined|Invalid Date|\bnull\b/.test(sc)) bad.push('broken value on screen');
+    if(inCrate && /ערה, מחוץ לכלוב/.test(sc)) bad.push('in the crate but "awake, outside the crate"');
+    if(inCrate && nw.t === 'לכלוב') bad.push('in the crate but recommends "to the crate"');
+    if(inCrate && /לנוח, בכלוב או בגדר|לכלוב לישון/.test(sc)) bad.push('in the crate but tells to put her in the crate');
+    if(here && !(S.crate && S.crate.start) && /יצאה לפני/.test(sc)) bad.push('camera has her in the crate but the crate row says she left');
+    if(here && /מיקום לא ידוע/.test(l)) bad.push('camera has her in the crate but location unknown');
+    if(inCrate && !/כלוב/.test(h)) bad.push('in the crate but the headline does not say so (' + h + ')');
+    if(!inCrate && cs.state !== 'unknown' && /^בכלוב|כנראה בכלוב/.test(h)) bad.push('headline in the crate but the state is ' + cs.state);
+    if((inCrate && !(cs.state === 'out' && cs.awake && cs.basis === 'logged')) && /ערה כבר/.test(sc) && !(here && here.since && wokeIn(p, here.since))) bad.push('awake clock carried into a crate stay');
+    if(asleep && /ערה כבר|ערה, מחוץ לכלוב/.test(sc)) bad.push('asleep but an awake clock / awake headline');
+    if(asleep && !/ישנה/.test(h)) bad.push('asleep but the headline does not say so (' + h + ')');
+    if(cs.state === 'unknown' && /^ערה|^בכלוב מ/.test(h)) bad.push('unknown state but a definite headline (' + h + ')');
+    if(/בחצץ כבר/.test(sc) && !(S.gravel && S.gravel.start) && !glOpen(p)) bad.push('a gravel clock with no running outing');
+    if((S.gravel && S.gravel.start) && cs.state === 'in_crate' && !cs.listed) bad.push('a running outing and in the crate with no conflict said');
+    if(/^.?בחצץ/.test(l) && inCrate && !(S.gravel && S.gravel.start)) bad.push('location gravel while in the crate');
+    for(const [re, why] of (want || [])) if(!re.test(sc)) bad.push('missing: ' + why);
+    ok(tag + ' · ' + cs.state + '/' + (cs.src || cs.basis) + ' · "' + h.slice(0, 50) + '"' + (bad.length ? ' ✗ ' + bad.join(' | ') : ''), !bad.length);
+    return { sc: sc.replace(/\d+:\d\d(:\d\d)?/g, 'T').replace(/\d+/g, '#'), cs };
+  };
+  const J = [{ ...K0, k: 'crate', t: T(190), end: T(105), by: 'shai' }, { ...K0, k: 'pee', t: T(200), w: 'gravel', by: 'shai' }];
+  const I37 = () => ({ log: [...J, { ...K0, id: 'gp:g3', k: 'gravel', t: T(78), end: T(73), xu: [T(73), T(28)], xs: 'gap', xv: 'g3', cam: { src: 'gravel_presence', vis: 'g3', it: T(78), ilo: T(78), ihi: T(73), ok: 'result' } },
+      { ...K0, k: 'pee', t: T(37) + 47000, by: 'shai' }, { ...K0, k: 'water', t: T(23), by: 'shai' }, { ...K0, k: 'food', t: T(21), m: 'meal', by: 'shai' }],
+    ev: [GP('g3', T(78), T(73)), GP('g4', T(37), T(37) + 30000)], cn: CN('positive'), loc: LOC(T(21)) });
+  const run = async (tag, sc, want) => { reset('shai', p); pet = p; view = 'now'; seed(sc.log); clear();
+    apply('ev', sc.ev || []); apply('cn', sc.cn || null); apply('loc', sc.loc || null); await wait(2); return inv(tag, want); };
+  for(const calm of [true, false]){
+    CALM_DETAIL = !calm; const D = (calm ? 'calm' : 'full') + (V2 ? ' v2 ' : ' v1 ') + W + ': ';
+    // TODAY'S INCIDENTS
+    let r = await run(D + 'inc 13:37 (CAM1 sighting 21 min old, crate still occupied)', I37(), [[/בכלוב/, 'in the crate']]);
+    ok(D + '…13:37 resolves to the CAM1 sighting time', r.cs.state === 'in_crate' && r.cs.since === T(21));
+    await run(D + 'inc 13:15 (CAM1 sighting 2 min, crate reading uncertain)', { log: [...J, { ...K0, k: 'pee', t: T(12), by: 'shai' }], cn: CN('uncertain'), loc: LOC(T(2)) });
+    r = await run(D + 'inc 13:02 (automatic outing, CAM3 lost her 40 min ago)', { log: [...J, { ...K0, id: 'gp:s1', k: 'gravel', t: T(45), cam: { src: 'gravel_presence', vis: 's1', it: T(45), ilo: T(45), ihi: T(40), ok: 'result' } }, { ...K0, k: 'pee', t: T(43), w: 'gravel', by: 'shai' }],
+      ev: [GP('s1', T(45), T(40))] });
+    ok(D + '…13:02: the stuck automatic outing is closed at the last sighting, no gravel clock', (state.log.find(e => e.id === 'gp:s1') || {}).end === T(40) && !/בחצץ כבר/.test(r.sc));
+    r = await run(D + 'inc 13:10 (automatic outing running, newer CAM1 crate sighting)', { log: [...J, { ...K0, id: 'gp:s2', k: 'gravel', t: T(12), cam: { src: 'gravel_presence', vis: 's2', it: T(12), ilo: T(12), ihi: T(11), ok: 'result' } }, { ...K0, k: 'pee', t: T(11.5), w: 'gravel', by: 'shai' }],
+      ev: [GP('s2', T(12), T(11), { end: 'feed_gap' })], cn: CN('positive'), loc: LOC(T(3)) }, [[/בכלוב/, 'in the crate']]);
+    // EVIDENCE KINDS
+    await run(D + 'observed: crate reading positive, no sighting, start unknown (missing timestamp)', { log: J, cn: CN('positive') }, [[/בכלוב/, 'in the crate']]);
+    await run(D + 'inferred: CAMERA holding her (uncertain + occupied + inferred)', { log: J, cn: CN('uncertain', 0.5, 0.3, { occupancy: 'occupied', basis: 'inferred' }) });
+    await run(D + 'unknown: crate reading unknown, nothing logged for 3 h', { log: J, cn: CN('uncertain') });
+    await run(D + 'stale: publication 12 min old and a 40-min-old sighting', { log: J, cn: CN('positive', 12, 12), loc: LOC(T(40)) });
+    await run(D + 'missing: no camera documents at all', { log: J });
+    await run(D + 'conflicting: logged crate stay, fresh empty reading', { log: [...J, { ...K0, k: 'crate', t: T(30), by: 'shai' }], cn: CN('negative') });
+    await run(D + 'logged sleep in a logged stay', { log: [...J, { ...K0, k: 'crate', t: T(50), by: 'shai' }, { ...K0, k: 'sleep', t: T(40), by: 'shai' }], cn: CN('positive') }, [[/ישנה/, 'asleep']]);
+    await run(D + 'logged sleep, camera stay unlogged', { log: [...J, { ...K0, k: 'sleep', t: T(30), by: 'shai' }], cn: CN('positive'), loc: LOC(T(31)) }, [[/ישנה/, 'asleep']]);
+    // ASYNCHRONOUS ARRIVAL: every order of the 13:37 documents, invariants after EVERY step, the same final screen; then a refresh
+    const finals = [];
+    for(const order of [['ev', 'cn', 'loc'], ['loc', 'cn', 'ev'], ['cn', 'ev', 'loc'], ['cn', 'loc', 'ev']]){
+      const sc = I37(); reset('shai', p); pet = p; view = 'now'; seed(sc.log); clear(); await wait(1); inv(D + 'order ' + order.join('→') + ' · journal only');
+      for(const k of order){ apply(k, sc[k]); await wait(1); r = inv(D + 'order ' + order.join('→') + ' · +' + k); }
+      finals.push(r.sc);
+    }
+    ok(D + 'every arrival order ends on the same screen', finals.every(x => x === finals[0]));
+    r = await run(D + 'refresh with the same documents', I37()); ok(D + '…a refresh shows the same screen', r.sc === finals[0]);
+    // delayed publication: the crate reading goes stale (no new write) — never a contradictory screen while it ages
+    reset('shai', p); pet = p; view = 'now'; seed(I37().log); clear(); apply('ev', I37().ev); apply('loc', LOC(T(21))); apply('cn', CN('positive', 9, 8)); await wait(1);
+    inv(D + 'delayed: crate reading 8 min without a write');
+    // TRANSITIONS (no camera — out of coverage): crate → gravel → play → crate → sleep → wake, through the real buttons' code paths
+    reset('shai', p); pet = p; view = 'now'; seed([...J, { ...K0, k: 'crate', t: T(40), by: 'shai' }]); clear(); await wait(1);
+    inv(D + 'chain · crate', [[/בכלוב/, 'in the crate']]);
+    tapDur(p, 'gravel'); await wait(1); inv(D + 'chain · gravel'); ok(D + '…gravel ended the crate stay', !(V[p].crate || {}).start && !!(V[p].gravel || {}).start);
+    tapDur(p, 'playt'); await wait(1); inv(D + 'chain · play (outside camera coverage)'); ok(D + '…play ended the outing', !(V[p].gravel || {}).start && !!playRunning(p));
+    tapDur(p, 'crate'); await wait(1); inv(D + 'chain · crate again', [[/בכלוב/, 'in the crate']]); ok(D + '…the crate entry ended play', !playRunning(p));
+    tapDur(p, 'sleep'); await wait(1); inv(D + 'chain · sleep', [[/ישנה/, 'asleep']]);
+    tapDur(p, 'sleep'); await wait(1); inv(D + 'chain · wake'); ok(D + '…awake again', currentState(p).state !== 'asleep');
+  }
+  CALM_DETAIL = false; clear();
+}
