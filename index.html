@@ -4419,7 +4419,12 @@ function currentState(p){
   const camIn = lab ? {t: lab, basis:'camera-confirmed', src:'label', fresh: !!(rd && rd.occ === 'in')}
     : pe && !peNeg ? {t: peT, basis:'camera-unconfirmed', src:'live', fresh: !!(rd && rd.occ === 'in'), n: pe.epN || 1}
     : c2 && !(rd && rd.occ === 'out' && rd.t > c2) ? {t: c2, basis:'camera-unconfirmed', src:'live', fresh: !!(rd && rd.occ === 'in')}
-    : rd && rd.occ === 'in' ? {t: 0, basis:'camera-unconfirmed', src:'now', fresh: true} : null;
+    : rd && rd.occ === 'in' ? {t: 0, basis:'camera-unconfirmed', src:'now', fresh: true}
+    // owner 05.12 13:15 (her screen: "ערה, מחוץ לכלוב" under "כנראה בכלוב · לפי CAM1"): ONE resolved state — a reliable CAM1 sighting
+    // of her in the crate (her location record / her photo by camera access / an observed crate_now) after the list's last "out",
+    // still fresh and not contradicted by a newer "out" reading, has her in the crate
+    : (() => { const t1 = cam && typeof cam1CrateAfter === 'function' ? cam1CrateAfter(p, Math.max(listOutsideAt(p) || 0, S.gravel && S.gravel.start || 0)) : null;
+        return t1 && Date.now() - t1 <= OBS_FRESH_MS && !(rd && rd.occ === 'out' && rd.t > t1) ? {t: t1, basis:'camera-unconfirmed', src:'loc', fresh: false} : null; })();
   const here = camCrateNow(p);   // newer camera evidence than the list's: she is PROBABLY in the crate (not recorded)
   if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(here.win ? {hi: here.hi} : {}), awake: awakeNow(p, here.since) || wokeIn(p, here.since) || null, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
   if(run && camIn) return mk('unknown', 'logged', Math.max(run.t, camIn.t), {occ: camIn.fresh ? 'in' : null, conflicts: [{src:'journal', state:'out', what: run.k, t: run.t}, {src:'camera', state:'in_crate', t: camIn.t, conf: camIn.basis === 'camera-confirmed'}]});

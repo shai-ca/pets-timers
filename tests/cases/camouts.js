@@ -88,6 +88,23 @@
       ok(tag + 'her own manual outing is not closed by it', state.log.find(e => e.id === 'mine1').end == null);
       window.__locRec = null;
     }
+    // 10. LIVE 05.12 13:15 (owner's screen): CAM1's location record has her in the crate 2 min ago, no crate entry in the journal,
+    // crate_now not observed-positive: the headline said "ערה, מחוץ לכלוב" under "כנראה בכלוב · לפי CAM1" and the crate row "יצאה לפני…".
+    // One resolved state now: in the crate (camera, not recorded), the rows say so, nothing written.
+    for(const calm of [true, false]){
+      reset('shai', p); CAMJ_TEST_OK = true; pet = p; view = 'now'; CALM_DETAIL = !calm;
+      const tag = '10. live 13:15 ' + (calm ? 'calm' : 'full') + (V2 ? ' v2' : ' v1') + ': ';
+      window.__locRec = { loc: 'crate', cam: 'cam1', t: T(2), assumed: false, model: false, echo: false, src: 'crate_state', idc: 0.95, lc: 0.9 };
+      seed([...J, { ...K0, k: 'pee', t: T(12), by: 'shai' }]); const n0 = state.log.length;
+      camSet([], null); CAMS.status = { checked_at: now - 20000, published_at: now - 20000, crate_now: { status: 'uncertain', capture_ts: now - 30000, occupancy: 'unknown', basis: 'unknown' } }; render(); await wait(2);
+      const cs = currentState(p), sc = screen();
+      ok(tag + 'the resolved state is in the crate (' + cs.state + ' / ' + cs.basis + ')', cs.state === 'in_crate' && cs.occ === 'in' && cs.basis === 'camera-unconfirmed');
+      ok(tag + '…never "ערה, מחוץ לכלוב"; the crate row says she is in the crate (camera), nothing written', !/ערה, מחוץ לכלוב/.test(sc) && !!crateHere(p) && /בכלוב/.test(sc) && state.log.length === n0);
+      // a newer list "out" (her gravel pee after it) wins over the older CAM1 record
+      seed([...J, { ...K0, k: 'gravel', t: T(1), end: now - 20000, by: 'shai' }]); render(); await wait(1);
+      ok(tag + '…a newer "out" in her list wins over the older CAM1 record', currentState(p).state !== 'in_crate');
+      window.__locRec = null;
+    }
     CAMS.status = null; CAM_PRES = []; CAM_CPRES = []; LREC.rec = null; window.__locRec = null;
     done();
   } catch(e){ crashed(e); }
