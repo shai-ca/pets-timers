@@ -4279,6 +4279,12 @@ function cnOcc(cn){
   if(cn.status === 'positive' && cn.occupancy === 'empty') return 'unknown';   // one raw positive while the state is out: not a state (CAMERA semantics §3)
   return cn.status === 'positive' ? 'in' : cn.status === 'negative' ? 'out' : 'unknown';
 }
+// temporal continuity (owner 05.12: "determine current occupancy … using subsequent camera observations … and temporal continuity"):
+// a camera crate entry with no contrary reading stays "probably in" for CRATE_HOLD after its last support (the entry, a positive
+// frame) — CAMERA's own decay (crate_state, 05.12 semantics §7b); past it, UNKNOWN. A reading that says exit_pending / unknown /
+// empty, or rests on the list, never holds her in.
+const CRATE_HOLD = 20*60000;
+const cnHolds = cn => !!cn && cn.status === 'uncertain' && !['unknown', 'exit_pending', 'empty'].includes(cn.occupancy) && cn.basis !== 'list' && cn.basis !== 'unknown';
 function camCrateNow(p){
   if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
   // LOGIC 32 (owner 02.12, 12:04 screen): a sleep says nothing about WHERE she is — a running sleep no longer hides the camera's
@@ -4290,7 +4296,8 @@ function camCrateNow(p){
     const unrej = e => !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected');
     const tr = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs);
     const last = tr.filter(e => !camjCtx(e)).pop();
-    if(last && last.kind === 'crate_entry' && unrej(last) && last.ts > out && cnOcc(cn) === 'in') return { since: last.ts, fresh: true };   // V8: an 'uncertain' reading never holds her in
+    const sup = Math.max(last ? last.ts : 0, CAMS.cnD && CAMS.cnD.status === 'positive' ? CAMS.cnD.capture_ts : 0);
+    if(last && last.kind === 'crate_entry' && unrej(last) && last.ts > out && (cnOcc(cn) === 'in' || (cnHolds(cn) && now - sup <= CRATE_HOLD))) return { since: last.ts, fresh: cnOcc(cn) === 'in' };   // V8: 'uncertain' alone is never occupancy — only continuity from a recent entry / positive
     // INCIDENT 05.12 01:35 (she was in the closed crate; the screen said "awake, out of the crate · exited 3:52 ago"): at night CAM1's
     // entry is IR / uncertain, so it is context only, and the newest ADMITTED transition was a CAM2 exit — while CAMERA's own
     // location record (camera access) had her in the crate. A night entry that is the NEWEST transition of all, unrejected, after

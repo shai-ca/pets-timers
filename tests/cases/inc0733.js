@@ -38,21 +38,26 @@
     // 4. V8 / rule 8 — UNKNOWN stays unknown: the 07:39–07:46 'uncertain' (negatives held by the 600 s rule) never holds her in;
     // CAMERA's in-map fields: exit_pending = out, occupancy 'unknown' / basis 'list' = no camera evidence (the journal returning, V1)
     await fresh(() => [PEE]); await send([E('ce_u', 'crate_entry', T - 10*MIN)]);
-    const ST = o => { CAMS.status = { checked_at: Date.now() - 20000, crate_now: { capture_ts: Date.now() - 30000, confidence: 0.98, ...o } }; setState(state); render(); };
+    const ST = o => { CAMS.cnD = null; CAMS.status = { checked_at: Date.now() - 20000, crate_now: { capture_ts: Date.now() - 30000, confidence: 0.98, ...o } }; setState(state); render(); };
     ST({ status: 'positive' });
-    ok('positive (frames): in the crate from the camera entry', !!camCrateNow('kishmish') && camCrateNow('kishmish').since === T - 10*MIN);
+    ok('positive (frames): in the crate from the camera entry', !!camCrateNow('kishmish') && camCrateNow('kishmish').since === T - 10*MIN && camCrateNow('kishmish').fresh);
     ST({ status: 'uncertain' });
-    ok('uncertain (07:39:46 replica): NOT occupied — no camera crate reading, no "in" claimed ' + JSON.stringify(camCrateNow('kishmish')), !camCrateNow('kishmish') && !camjInferNow());
+    ok('uncertain, entry 10 min ago: temporal continuity — "probably in" (not fresh), never certain ' + JSON.stringify(camCrateNow('kishmish')), !!camCrateNow('kishmish') && !camCrateNow('kishmish').fresh && !camjInferNow());
     ST({ status: 'negative', occupancy: 'exit_pending', exit_ts: Date.now() - 6*MIN, basis: 'frames' });
-    ok('negative + exit_pending: out now (a fresh empty reading), never in', !camCrateNow('kishmish') && camNowReading() && camNowReading().occ === 'out');
+    ok('07:39 replica under the new semantics — negative + exit_pending: out now, never in', !camCrateNow('kishmish') && camNowReading() && camNowReading().occ === 'out');
+    ST({ status: 'uncertain', occupancy: 'exit_pending', basis: 'frames' });
+    ok('…exit_pending never holds her in, whatever the status', !camCrateNow('kishmish'));
     ST({ status: 'positive', basis: 'list' });
     ok('positive with basis "list": not camera evidence (the journal coming back) — no camera occupancy', !camCrateNow('kishmish') && !camjInferNow());
-    ST({ status: 'uncertain', occupancy: 'unknown', basis: 'unknown', reason: 'ir_cam3_visit' });
+    ST({ status: 'uncertain', occupancy: 'unknown', basis: 'unknown', reason: 'cam3_unconfirmed' });
     ok('occupancy unknown: UNKNOWN — no camera occupancy, no carried-over interval', !camCrateNow('kishmish') && !camjInferNow());
     ST({ status: 'positive', occupancy: 'empty', basis: 'frames' });
     ok('one raw positive while CAMERA\'s state is out (occupancy empty): unknown, not in', !camCrateNow('kishmish') && cnOcc(CAMS.status.crate_now) === 'unknown');
     ST({ status: 'positive', occupancy: 'occupied', basis: 'frames+cam2' });
     ok('positive, occupied, basis frames+cam2: in', !!camCrateNow('kishmish') && cnOcc(CAMS.status.crate_now) === 'in');
+    await fresh(() => [PEE]); await send([E('ce_o', 'crate_entry', T - 25*MIN)]);
+    ST({ status: 'uncertain' });
+    ok('uncertain, last support 25 min ago (past the 20-min hold): UNKNOWN, not occupied', !camCrateNow('kishmish'));
     CAMS.status = null;
     done();
   } catch(e){ crashed(e); }
