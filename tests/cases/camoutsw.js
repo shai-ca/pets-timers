@@ -56,8 +56,8 @@
       seed([...J, { ...K0, id: 'gp:gp_live', k: 'gravel', t: G0, cam: { src: 'gravel_presence', vis: 'gp_live', it: G0, ilo: G0, ihi: G1, ok: 'result' } }, { ...K0, k: 'pee', t: PEE, by: 'shai' }]);
       CALM_DETAIL = !calm; camSet([GP('gp_live', G0, G1, { end: 'occluded' }), GP('gp_new', T(2), T(2) + 30000, { end: 'occluded', dog: null, identity_basis: null })], 'negative'); await wait(3);
       const o = state.log.find(e => e.id === 'gp:gp_live'), tag = '8. live 13:02 ' + (calm ? 'calm' : 'full') + (V2 ? ' v2' : ' v1') + ': ', sc = screen(), loc = T0(dogLocParts(p).main.replace(/<[^>]+>/g, ''));
-      ok(tag + 'the stuck camera timer is closed at the last sighting (' + (o && o.end ? clock(o.end) : 'running') + '), exit not observed', !!o && o.end === G1 && o.xs === 'gap' && sc.includes('היציאה לא נצפתה'));
-      ok(tag + '…no running gravel clock ("בחצץ כבר" / "קישמיש בחצץ לפי המצלמה")', !(V[p].gravel || {}).start && !/בחצץ כבר|קישמיש בחצץ לפי המצלמה/.test(sc));
+      ok(tag + 'the stuck camera timer is closed at the last sighting (' + (o && o.end ? clock(o.end) : 'running') + '), exit not observed [' + JSON.stringify(o && { e: o.end === G1, xs: o.xs, xu: o.xu && o.xu.map(clock) }) + ' / ' + (sc.match(/.{0,50}לא נצפתה.{0,30}/) || ['no text'])[0] + ']', !!o && o.end === G1 && o.xs === 'gap' && sc.includes('היציאה לא נצפתה'));
+      ok(tag + '…no running gravel clock ("בחצץ כבר" / "קישמיש בחצץ לפי המצלמה") [' + (sc.match(/.{0,60}(בחצץ כבר|קישמיש בחצץ לפי המצלמה).{0,40}/) || ['-'])[0] + ']', !(V[p].gravel || {}).start && !/בחצץ כבר|קישמיש בחצץ לפי המצלמה/.test(sc));
       ok(tag + '…the pee 37 min later is not the outing\'s', gravelOf(state.log.find(e => e.k === 'pee' && e.t === PEE)) !== o);
       ok(tag + '…location is not "on the gravel now" (' + loc.slice(0, 90) + ')', !/^(כנראה )?בחצץ( |$)/.test(loc) || /לאחרונה|לא ידוע/.test(loc));
       // a new occluded visit, and her pee long after it: no outing written

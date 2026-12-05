@@ -109,7 +109,9 @@
       ok('D1: her last pee and poop timers unchanged by presence alone', JSON.stringify(V.kishmish.pee) === P0 && JSON.stringify(V.kishmish.poop) === Q0 && +V.kishmish.pee === T - 2*HOUR);
       ok('D1: nothing for Kochik from her visit', !state.log.some(e => e.p === 'kochik')); }
     { await fresh(); GLD = GDOC([GV({ status: 'closed', t_end: T - MIN, uncertain: true })]); await send();
-      ok('an uncertain exit: no end invented (her reliable outing runs on)', gl().length <= 1 && gl().every(e => e.end == null)); }
+      // owner 05.12 13:02 (supersedes): a visit CAM3 closed without a seen departure ends the camera-started outing at the LAST SIGHTING
+      // 2 min after it — never a later invented time, the exit said as not observed (xs 'gap')
+      ok('an uncertain exit: the outing ends at the last sighting, exit not observed (owner 05.12)', gl().length <= 1 && gl().every(e => e.end === T - MIN - SH && e.xs === 'gap')); }
     { await fresh(); GLD = GDOC([GV({ status: 'closed', t_end: T - MIN, ir: true, identity_confidence: 'ask' })]); await send();
       ok('an IR close: nothing written', !gl().length); }
     { await fresh(); GLD = GDOC([GV()]); await send(); GLD = GDOC([]); await send();
