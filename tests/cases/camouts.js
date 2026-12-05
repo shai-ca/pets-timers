@@ -136,13 +136,13 @@
       ok(tag + '…no "to the crate" recommendation (' + nw.t + ')', nw.t !== 'לכלוב' && !/לנוח, בכלוב או בגדר/.test(sc) && !/לכלוב לישון/.test(sc));
       ok(tag + '…no awake clock carried in from before the stay, location is the crate', !/ערה כבר|ערה, מחוץ לכלוב/.test(sc) && !/מיקום לא ידוע/.test(sc) && /בכלוב/.test(sc));
       // her deletion stays final: a decision with no sibling of the same time is never re-written; nor one taken after the fix
-      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; CAMJ_TEST_OK = false; GP_DECFIX = Date.now() + HOUR; seed([...J, { ...K0, k: 'pee', t: PE, by: 'shai' }]); camSet([GP('g4', V0, V1, { end: 'occluded' })], 'positive');
-      CAMJ.fb = { 'gp:g4': { d: 'auto_timer', at: A, by: 'shai' } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
-      ok(tag + '…a deleted automatic outing (no sibling decision) is not written again', !state.log.some(e => e.id === 'gp:g4'));
-      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; CAMJ_TEST_OK = false; GP_DECFIX = A - 1; seed([...J, { ...K0, id: 'gp:g3', k: 'gravel', t: G0, end: G1, xs: 'gap', cam: { src: 'gravel_presence', vis: 'g3' } }, { ...K0, k: 'pee', t: PE, by: 'shai' }]);
-      camSet([GP('g3', G0, G1, { end: 'occluded' }), GP('g4', V0, V1, { end: 'occluded' })], 'positive');
-      CAMJ.fb = { 'gp:g3': { d: 'auto_timer', at: A }, 'gp:g4': { d: 'auto_timer', at: A } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
-      ok(tag + '…decisions taken after the fix are final', !state.log.some(e => e.id === 'gp:g4'));
+      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; CAMJ_TEST_OK = false; GP_DECFIX = Date.now() + HOUR; seed([...J, { ...K0, k: 'pee', t: PE, by: 'shai' }]); camSet([GP('g5', V0, V1, { end: 'occluded' })], 'positive');
+      CAMJ.fb = { 'gp:g5': { d: 'auto_timer', at: A, by: 'shai' } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
+      ok(tag + '…a deleted automatic outing (no sibling decision) is not written again', !state.log.some(e => e.id === 'gp:g5'));
+      reset('shai', p); pet = p; view = 'now'; CALM_DETAIL = !calm; CAMJ_TEST_OK = false; GP_DECFIX = A - 1; seed([...J, { ...K0, id: 'gp:g7', k: 'gravel', t: G0, end: G1, xs: 'gap', cam: { src: 'gravel_presence', vis: 'g7' } }, { ...K0, k: 'pee', t: PE, by: 'shai' }]);
+      camSet([GP('g7', G0, G1, { end: 'occluded' }), GP('g6', V0, V1, { end: 'occluded' })], 'positive');
+      CAMJ.fb = { 'gp:g7': { d: 'auto_timer', at: A }, 'gp:g6': { d: 'auto_timer', at: A } }; CAMJ.fbLocal = { ...CAMJ.fb }; CAMJ_TEST_OK = true; setState(state); render(); await wait(2);
+      ok(tag + '…decisions taken after the fix are final', !state.log.some(e => e.id === 'gp:g6'));
       window.__locRec = null;
     }
     CAMS.status = null; CAM_PRES = []; CAM_CPRES = []; LREC.rec = null; window.__locRec = null;
