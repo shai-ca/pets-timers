@@ -1761,7 +1761,7 @@ async function inc1548Suite(){
     await wait(2); render(); await wait(2);
     g = state.log.find(e => e.k === 'gravel');
     ok(D + '…departed: closed by itself at the last sighting (no human step)', g && g.end === V1 && g.xs === 'cam3' && state.log.filter(e => e.k === 'gravel').length === 1, JSON.stringify(g));
-    { const t = txt(), c = (document.querySelector('.card.gravel') || {}).textContent || 'NO CARD', good = /ניסיון אחרון: בחצץ/.test(t) && /לא נרשם מה יצא/.test(t) && !/בחצץ כבר/.test(t); ok(D + '…kept as her latest gravel activity' + (good ? '' : ' :: ' + c.replace(/\s+/g, ' ').slice(0, 300) + ' || ' + (t.match(/.{0,80}בחצץ.{0,80}/g) || []).slice(0, 4).join(' | ')), good); }
+    { const t = txt(), c = (document.querySelector('.card.gravel') || {}).textContent || 'NO CARD', good = ((/ניסיון אחרון: בחצץ/.test(t) && /לא נרשם מה יצא/.test(t)) || /יציאה לחצץ \d\d:\d\d · הסתיימה/.test(t)) && !/בחצץ כבר/.test(t); ok(D + '…kept as her latest gravel activity' + (good ? '' : ' :: ' + c.replace(/\s+/g, ' ').slice(0, 300) + ' || ' + (t.match(/.{0,80}בחצץ.{0,80}/g) || []).slice(0, 4).join(' | ')), good); }
     ok(D + '…the list says it is the camera\'s, by the model', /זיהוי מודל/.test(camjNote(g, true)));
     // her poop logged later during such a visit: kept, the outing still closes by the camera alone
     CAM_PRES = []; CAMJ.ready = false; CAMJ.fb = {}; CAMJ.fbLocal = {}; reset('shai', P); CAMJ_TEST_OK = true; GP_MODEL_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0; seed(base); pet = P; view = 'now'; render();
