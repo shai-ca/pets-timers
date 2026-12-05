@@ -151,6 +151,17 @@ def gate(c):
     stop = c.get('stop_file'); start = float(c.get('start_load', 5.5))
     r = ssh(c, f"test -e {shlex.quote(stop)} && echo STOP; sysctl -n vm.loadavg" if stop else "sysctl -n vm.loadavg", check=False).stdout
     if 'STOP' in r: return 'STOP file present'
+    # CAMERA 05.12 ~16:05 (owner's request): every session shares ONE jonmac scheduler — admission as class "light" (2 threads)
+    # through ~/pets-camera/tools/jonmac_run.preflight; the old 1-min load rule only when that module is not there
+    jr = os.path.expanduser('~/pets-camera/tools')
+    if os.path.exists(os.path.join(jr, 'jonmac_run.py')):
+        sys.path.insert(0, jr)
+        try:
+            import jonmac_run
+            st, why = jonmac_run.preflight(cls='light', threads=2)
+            return None if st == 'ok' else f'scheduler: {st} ({why})'
+        except Exception as e: return f'scheduler error: {type(e).__name__}'
+        finally: sys.path.remove(jr)
     l1 = float(r.replace('{', ' ').split()[-3]) if r.strip() else 99.0
     return None if l1 < start else f'load {l1:.1f} >= {start}'
 
