@@ -33,7 +33,7 @@
     ok('place counts: a miss for pee and for poop today', /פספוסים 1/.test(todayWhere(p, 'pee')) && /פספוסים 1/.test(todayWhere(p, 'poop')));
     ok('the exact gap sample is unchanged', JSON.stringify(usualPeeGap(p, N)) === JSON.stringify(gap0));
     setSimple(true); render(); await wait(2);
-    ok('מסך יונתן: the pee clock is the range with the unknown time, not 22:27', $q('.smp-since').textContent.includes('זמן לא ידוע') && !$q('.smp-since').textContent.includes('פיפי אחרון שנרשם') && !!$q('.smp-since [data-since="' + at(6, 44) + '"]'));
+    ok('מסך יונתן: the pee clock is the range with the unknown time, not 22:27', $q('.smp-since').textContent.includes('זמן לא ידוע') && !$q('.smp-since').textContent.includes('פיפי אחרון שנרשם') && !!$q('.smp-since [data-words="' + at(6, 44) + '"]') && !/\d+:\d\d:\d\d/.test($q('.smp-since').textContent));   // owner 05.12: hours, no seconds
     setSimple(false); render(); close();
     unknownSheet(p, 'pee'); await wait(2);
     ok('the entry dialog describes the range, not "the clock continues from the last exact time"', sh.textContent.includes('טווח') && !sh.textContent.includes('השעון ממשיך מהפעם האחרונה')); close();
