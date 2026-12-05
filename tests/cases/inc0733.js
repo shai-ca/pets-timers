@@ -58,6 +58,10 @@
     await fresh(() => [PEE]); await send([E('ce_o', 'crate_entry', T - 25*MIN)]);
     ST({ status: 'uncertain' });
     ok('uncertain, last support 25 min ago (past the 20-min hold): UNKNOWN, not occupied', !camCrateNow('kishmish'));
+    CAMS.doc = { capture_ts: Date.now() - 4*MIN, detection: { status: 'positive', capture_ts: Date.now() - 4*MIN }, note: 'cam=cam1|loc=crate|dog=kishmish|src=cam1_live; t' };
+    ST({ status: 'uncertain' });
+    ok('…but a crate sighting 4 min ago is later support: probably in (not fresh)', !!camCrateNow('kishmish') && !camCrateNow('kishmish').fresh);
+    CAMS.doc = null;
     CAMS.status = null;
     done();
   } catch(e){ crashed(e); }

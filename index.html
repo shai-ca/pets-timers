@@ -4296,7 +4296,8 @@ function camCrateNow(p){
     const unrej = e => !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected');
     const tr = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs);
     const last = tr.filter(e => !camjCtx(e)).pop();
-    const sup = Math.max(last ? last.ts : 0, CAMS.cnD && CAMS.cnD.status === 'positive' ? CAMS.cnD.capture_ts : 0);
+    const lm = CAMS.doc && camsMeta(CAMS.doc), ld = lm && lm.loc === 'crate' && lm.dog !== 'kochik' && CAMS.doc.detection;   // a later crate sighting (camera/latest) is support too
+    const sup = Math.max(last ? last.ts : 0, CAMS.cnD && CAMS.cnD.status === 'positive' ? CAMS.cnD.capture_ts : 0, ld && ld.status === 'positive' && typeof ld.capture_ts === 'number' && ld.capture_ts <= now ? ld.capture_ts : 0);
     if(last && last.kind === 'crate_entry' && unrej(last) && last.ts > out && (cnOcc(cn) === 'in' || (cnHolds(cn) && now - sup <= CRATE_HOLD))) return { since: last.ts, fresh: cnOcc(cn) === 'in' };   // V8: 'uncertain' alone is never occupancy — only continuity from a recent entry / positive
     // INCIDENT 05.12 01:35 (she was in the closed crate; the screen said "awake, out of the crate · exited 3:52 ago"): at night CAM1's
     // entry is IR / uncertain, so it is context only, and the newest ADMITTED transition was a CAM2 exit — while CAMERA's own
