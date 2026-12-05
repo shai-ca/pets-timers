@@ -2940,6 +2940,7 @@ function waitOf(e){
   if(typeof e.g === 'number' && e.g > 0) return e.g * 60000;
   if(e.cam && e.cam.src === 'camera_visit' && !e.cam.on) return null;   // §18c: the camera knows the visit, not when inside it she went — not "N minutes on the gravel"
   const g = gravelOf(e);
+  if(g && g.cam && g.cam.occ === 'unconfirmed') return null;   // owner 05.12: an unconfirmed (full-frame) visit's first sighting is not when she went out — no "N minutes on the gravel"
   return g ? e.t - g.t : null;
 }
 const waitTag = e => { const w = waitOf(e); return w == null ? '' : ` · אחרי ${words(w)} בחצץ`; };
@@ -4020,8 +4021,11 @@ function gravelPresAuto(){
   if(!todo.length) return 0;
   gcBusy = true;
   try { commit(`${PETS[p].name} · יציאה לחצץ (מהמצלמה)`, () => { for(const { x, id, dep, why, uend } of todo){ if(state.log.some(e => e.id === id)) continue;
+    // owner 05.12: never a second outing over one already written — two items of one real visit (a recorder restart / CAM3
+    // re-calibration republishing it under a new id) become ONE outing, the first written
+    if(state.log.some(e => e.p === p && e.k === 'gravel' && e.t <= x.to + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;
     state.log.push({ id, p, k: 'gravel', t: x.from, ...(uend ? { end: uend } : dep ? { end: Math.max(dep.lo, x.from + 1000), xu: [dep.lo, dep.hi], xs: dep.src, xv: x.id } : {}),
-      cam: { src: 'gravel_presence', vis: x.id, it: x.from, ilo: x.from, ihi: x.to, ok: why === 'id' ? 'camera' : 'result', ...(uend ? { occ: 'unconfirmed' } : {}) } }); } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+      cam: { src: 'gravel_presence', vis: x.id, it: x.from, ilo: x.from, ihi: x.to, ok: why === 'id' ? 'camera' : 'result', ...(uend ? { occ: 'unconfirmed', unc: 1 } : {}) } }); } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
   camjDecide(todo.map(t => t.id), 'auto_timer', { dog: p });
   return todo.length;
 }
@@ -6023,6 +6027,8 @@ function glHeadHTML(p){
 const camjWin = (lo, hi) => hi - lo >= 60000 ? ` (בין <bdi dir="ltr">${clock(lo)}</bdi> ל־<bdi dir="ltr">${clock(hi)}</bdi>)` : '';
 function camjNote(e, long){   // list rows and the entry's sheet
   if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)`;
+  // owner 05.12: an unconfirmed (full-frame) CAM3 visit made hers by HER logged result — the times are the camera's, approximate
+  if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_presence' && e.cam.occ === 'unconfirmed') return ` · זמנים משוערים לפי המצלמה (תמונה מלאה, לא אומת)${long ? ' · שויך אליה לפי מה שרשמת, לא לפי זיהוי' : ''}`;
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_live') return ' · טיימר אוטומטי מהמצלמה (כניסה ויציאה)';
   if(camjIsVisit(e) && OUT_KINDS[e.k]) return ` · מביקור שהמצלמה זיהתה${e.cam.ok === 'research_ui' ? ' (אושר במחקר)' : ''}${long ? camjWin(e.cam.ilo, e.cam.ihi) : ''}`;   // §18c, both dogs
   if((e.k !== 'crate' && !((e.k === 'sleep' || e.k === 'food' || e.k === 'water') && e.cam)) || e.p !== CAMJ_P) return '';
