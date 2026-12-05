@@ -2906,6 +2906,13 @@ function gravelDedupAuto(){
         if(!(a.t <= (b.end == null ? now : b.end) && b.t <= (a.end == null ? now : a.end))) continue;
         drop.add(b.id);
         if(a.end != null && b.end != null && b.end > a.end) ext.set(a.id, b); } } }
+  // a MODEL outing (cam.prob) contradicted afterwards — the camera now names another dog (verified or model), or Kochik's journal falls
+  // on the visit — is removed, unless a result of hers lies in it (then it is hers by her own word)
+  for(const e of gp){ if(!e.cam || !e.cam.prob || drop.has(e.id)) continue;
+    const x = typeof CAM_PRES !== 'undefined' ? CAM_PRES.find(g => g.id === e.cam.vis) : null; if(!x) continue;
+    const other = (x.vdog && x.vdog !== e.p) || (!x.vdog && x.mdog && x.mdog !== e.p) || presKochik(e.p, x) || presInCrate(x);
+    const mine = state.log.some(r => r.p === e.p && !isTU(r) && (r.k === 'pee' || r.k === 'poop' || r.k === 'none') && r.t >= e.t - 60000 && r.t <= (e.end == null ? now : e.end) + GRAVEL_RES_SLACK);
+    if(other && !mine) drop.add(e.id); }
   if(!drop.size) return 0;
   gcBusy = true;
   try { commit('', () => { for(const [id, b] of ext){ const a = state.log.find(e => e.id === id); if(a){ a.end = b.end; if(b.xu) a.xu = b.xu.slice(); if(b.xs) a.xs = b.xs; if(b.xv) a.xv = b.xv; } }
@@ -4130,8 +4137,13 @@ function gravelPresAuto(){
     const R = e => e.p === p && !isTU(e) && e.t >= x.from - 60000 && e.t <= hiW && (e.k === 'none' || ((e.k === 'pee' || e.k === 'poop') && (!e.w || e.w === 'gravel')));
     if(unc){ const rs = L.filter(R); if(rs.length) todo.push({ x, id, dep: null, why: 'res', uend: Math.max(x.to, ...rs.map(e => e.t), x.from + 1000) }); continue; }
     const res = x.vdog === p ? null : L.find(e => e.p === p && !isTU(e) && e.t >= x.from - 60000 && e.t <= hiW && (e.k === 'none' || ((e.k === 'pee' || e.k === 'poop') && (!e.w || e.w === 'gravel'))));
-    if(x.vdog !== p && !res) continue;
-    todo.push({ x, id, dep, why: x.vdog === p ? 'id' : 'res', spanTo });
+    // OWNER 05.12 ~16:00 (direct, after 15:48–15:50: "I want automatic tracking, not just a camera clock that disappears"): a visit the
+    // identity MODEL names as her (model_probable), qualifying like a camera outing (`camOutQual`: confirmed, ≥ 20 s, not short, no
+    // Kochik entry on it, no CAM1 crate evidence during it, CAM3 not blind) starts her outing at once — camera-attributed, marked as
+    // the model's (`cam.prob`), never as verified; closed by the same camera rules; SLEEP excludes these from wake-alarm inputs.
+    const model = !x.vdog && !res && x.mdog === p && x.from >= GP_MODEL_FROM && camOutQual(p, x, now);
+    if(x.vdog !== p && !res && !model) continue;
+    todo.push({ x, id, dep, why: x.vdog === p ? 'id' : res ? 'res' : 'model', spanTo });
   }
   if(!todo.length) return 0;
   gcBusy = true; const wrote = [];
@@ -4141,7 +4153,7 @@ function gravelPresAuto(){
     if(state.log.some(e => e.p === p && e.k === 'gravel' && e.t <= Math.max(x.to, uend || 0, spanTo || 0) + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;
     wrote.push(id);
     state.log.push({ id, p, k: 'gravel', t: x.from, ...(uend ? { end: uend } : dep ? { end: Math.max(dep.lo, x.from + 1000), xu: [dep.lo, dep.hi], xs: dep.src, xv: x.id } : {}),
-      cam: { src: 'gravel_presence', vis: x.id, it: x.from, ilo: x.from, ihi: x.to, ok: why === 'id' ? 'camera' : 'result', ...(uend ? { occ: 'unconfirmed', unc: 1 } : {}) } }); } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+      cam: { src: 'gravel_presence', vis: x.id, it: x.from, ilo: x.from, ihi: x.to, ok: why === 'id' ? 'camera' : why === 'model' ? 'model' : 'result', ...(why === 'model' ? { prob: 1 } : {}), ...(uend ? { occ: 'unconfirmed', unc: 1 } : {}) } }); } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
   // owner 05.12 13:37: "done" only for what was written — a visit skipped because another outing covered it then stays open, so it
   // is written once that outing is corrected (the 13:00 visit and her 13:01 pee had been marked done and never written)
   if(wrote.length) camjDecide(wrote, 'auto_timer', { dog: p });
@@ -4150,7 +4162,9 @@ function gravelPresAuto(){
 // A pre-fix "auto_timer" decision for a visit that was never written: the old build decided every visit of one commit, also one it
 // skipped because an earlier outing written in THAT commit (same decision time) covered it. Only decisions from before the fix;
 // a deletion of hers (her own outing gone after it existed) has no such sibling and stays final.
-let GP_DECFIX = Date.UTC(2026, 11, 5, 12, 30);   // 05.12.2026 14:30 in Israel; tests move it
+let GP_DECFIX = Date.UTC(2026, 11, 5, 12, 30);
+// model-probable automatic outings (owner 05.12 ~16:00) only for visits that begin after the release — no back-filling; tests pin -Infinity
+let GP_MODEL_FROM = Date.UTC(2026, 11, 5, 14, 30);   // 05.12.2026 14:30 in Israel; tests move it
 function gpLostDec(p, id, dk, x, L){
   return !!(dk && dk.d === 'auto_timer' && dk.at < GP_DECFIX && L.some(e => e.id !== id && String(e.id).startsWith('gp:') && e.p === p && e.k === 'gravel' && e.t < x.from && (camjDec(e.id) || {}).at === dk.at));
 }
@@ -6379,11 +6393,12 @@ function glHeadHTML(p){
 // ---------- end §18c ----------
 const camjWin = (lo, hi) => hi - lo >= 60000 ? ` (בין <bdi dir="ltr">${clock(lo)}</bdi> ל־<bdi dir="ltr">${clock(hi)}</bdi>)` : '';
 function camjNote(e, long){   // list rows and the entry's sheet
-  if(e.k === 'gravel' && Array.isArray(e.xu) && e.xs === 'gap') return ` · נצפתה בחצץ לאחרונה ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> · היציאה לא נצפתה (נסגר לפי המצלמה)`;
-  if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] && clock(e.xu[1]) !== clock(e.xu[0]) ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)`;
+  if(e.k === 'gravel' && Array.isArray(e.xu) && e.xs === 'gap') return ` · נצפתה בחצץ לאחרונה ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> · היציאה לא נצפתה (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}`;
+  if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] && clock(e.xu[1]) !== clock(e.xu[0]) ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}`;
   // owner 05.12: an unconfirmed (full-frame) CAM3 visit made hers by HER logged result — the times are the camera's, approximate
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_presence' && e.cam.occ === 'unconfirmed') return ` · זמנים משוערים לפי המצלמה (תמונה מלאה, לא אומת)${long ? ' · שויך אליה לפי מה שרשמת, לא לפי זיהוי' : ''}`;
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_live') return ' · טיימר אוטומטי מהמצלמה (כניסה ויציאה)';
+  if(e.k === 'gravel' && e.cam && e.cam.prob && !Array.isArray(e.xu)) return ` · טיימר אוטומטי מהמצלמה · ${OBS_MODEL}`;
   if(camjIsVisit(e) && OUT_KINDS[e.k]) return ` · מביקור שהמצלמה זיהתה${e.cam.ok === 'research_ui' ? ' (אושר במחקר)' : ''}${long ? camjWin(e.cam.ilo, e.cam.ihi) : ''}`;   // §18c, both dogs
   if((e.k !== 'crate' && !((e.k === 'sleep' || e.k === 'food' || e.k === 'water') && e.cam)) || e.p !== CAMJ_P) return '';
   const c = e.cam || {};
