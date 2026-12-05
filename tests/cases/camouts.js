@@ -15,6 +15,7 @@
       const v = camjValid({ schema: 'cam-events/1', events: ev, coverage: [{ from: now - 30*HOUR, to: Date.now() }], door_spans: [], published_at: Date.now() - 20000 });
       CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_CPRES = v.cpres || [];
       CAMJ.fb = {}; CAMJ.fbLocal = {}; CAMJ.sev = []; CAMJ.sready = false; camjMerge();
+      LREC.rec = window.__locRec || null;
       CAMS.status = cn ? { checked_at: Date.now() - 20000, published_at: Date.now() - 20000, crate_now: { status: cn, capture_ts: Date.now() - 30000, confidence: 0.95, occupancy: cn === 'positive' ? 'occupied' : 'empty', basis: 'frames' } } : null;
       setState(state); render(); };
     const T0 = s => (s || '').replace(/\s+/g, ' ');
@@ -52,6 +53,7 @@
     // observed, no running clock, the late pee is not the outing's; a NEW such visit + a late pee writes no outing at all.
     for(const calm of [true, false]){
       reset('shai', p); CAMJ_TEST_OK = true; pet = p; view = 'now';
+      window.__locRec = { loc: 'crate', cam: 'cam1', t: T(70), assumed: false, model: false, echo: false, src: 'crate_state', idc: 0.95, lc: 0.9 };   // production: her last CAM1 location record, older than the outing
       const G0 = T(43), G1 = G0 + 274000, PEE = T(1);
       seed([...J, { ...K0, id: 'gp:gp_live', k: 'gravel', t: G0, cam: { src: 'gravel_presence', vis: 'gp_live', it: G0, ilo: G0, ihi: G1, ok: 'result' } }, { ...K0, k: 'pee', t: PEE, by: 'shai' }]);
       CALM_DETAIL = !calm; camSet([GP('gp_live', G0, G1, { end: 'occluded' })], 'negative'); await wait(3);
@@ -67,7 +69,7 @@
       seed([...J, { ...K0, k: 'pee', t: PEE, by: 'shai' }]); camSet([GP('gp_n2', G0, G1, { end: 'occluded' })], 'negative'); await wait(3);
       ok(tag + 'a closed visit owns no result 37 min after its last sighting: no outing written', !state.log.some(e => e.id === 'gp:gp_n2'));
     }
-    CAMS.status = null; CAM_PRES = []; CAM_CPRES = [];
+    CAMS.status = null; CAM_PRES = []; CAM_CPRES = []; LREC.rec = null; window.__locRec = null;
     done();
   } catch(e){ crashed(e); }
 })();
