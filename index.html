@@ -2954,7 +2954,7 @@ function lastOuting(p){
   const j = lastOutingJ(p), v = PETS[p].cycle && typeof pvRows === 'function' && typeof CAMJ !== 'undefined' && CAMJ.pv ? pvRows(p)[0] : null;
   const jt = j ? (j.g ? Math.max(j.g.t, j.g.end || 0) : j.t) : 0;
   const co = PETS[p].cycle && typeof camOuts === 'function' ? camOuts(p).filter(o => !o.open).pop() : null;
-  if(co && co.t > jt && !(v && v.t_start > co.t)) return { g: null, t: co.t, out: null, cam: true, text: `ניסיון אחרון: בחצץ <bdi dir="ltr">${clock(co.t)}–${clock(co.to)}</bdi>${dayLabel(co.t) === 'היום' ? '' : ' ' + dayLabel(co.t)} לפי המצלמה${co.model ? ' · ' + OBS_MODEL : ''} · לא נרשם מה יצא` };
+  if(co && co.t > jt && !(v && v.t_start > co.t)) return { g: null, t: co.t, out: null, cam: true, text: `ניסיון אחרון: בחצץ <bdi dir="ltr">${clock(co.t)}–${clock(co.to)}</bdi>${dayLabel(co.t) === 'היום' ? '' : ' ' + dayLabel(co.t)} לפי המצלמה${co.model ? ' · ' + OBS_MODEL : ''}${co.endk && co.endk !== 'departed' ? ' · היציאה מהחצץ לא נצפתה' : ''} · לא נרשם מה יצא` };
   if(v && v.t_start > jt) return { g: null, t: v.t_start, out: null, cam: true, text: `בחצץ לפי המצלמה · <bdi dir="ltr">${clock(v.t_start)}</bdi>${dayLabel(v.t_start) === 'היום' ? '' : ' ' + dayLabel(v.t_start)}` };
   return j;
 }
@@ -3997,6 +3997,9 @@ function presClock(p, now = Date.now()){
     // outing, not to a clock nobody started; and a visit already turned into her outing (any gravel entry of hers on it,
     // running or ended) is hers, so the clock never shows beside / after it
     if(!x.open && x.endk === 'departed') continue;
+    // owner 05.12 12:12 ("auto-end"): CAM3 closed the visit (no sighting for its 20 s) — whatever the end kind, the shared clock stops
+    // GRAVEL_DEPART after the last sighting; a new sighting opens a new item. Her journal outing's closing rules are unchanged.
+    if(!x.open && now - x.to > GRAVEL_DEPART) continue;
     if(state.log.some(e => e.p === p && e.k === 'gravel' && e.t <= x.to + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;
     if(presInCrate(x) || presKochik(p, x)) return null;
     return { visit_id: 'gp:' + x.id, id: x.id, status: 'open', t_start: x.from, last_seen: x.to, dog: x.vdog || null, mdog: x.mdog, src: 'events' };
@@ -6107,8 +6110,8 @@ function camOuts(p, now = Date.now()){
   const out = [];
   for(const x of CAM_PRES){ if(x.from > now + 60000 || !camOutQual(p, x, now)) continue;
     const last = out[out.length - 1], to = x.open ? now : x.to;
-    if(last && x.from - last.to <= GRAVEL_LINK){ last.to = Math.max(last.to, to); last.open = x.open; last.ids.push(x.id); last.model = last.model && !x.vdog; }
-    else out.push({ t: x.from, to, open: x.open, ids: [x.id], model: !x.vdog }); }
+    if(last && x.from - last.to <= GRAVEL_LINK){ last.to = Math.max(last.to, to); last.open = x.open; last.endk = x.endk; last.ids.push(x.id); last.model = last.model && !x.vdog; }
+    else out.push({ t: x.from, to, open: x.open, endk: x.endk, ids: [x.id], model: !x.vdog }); }
   // her own outing (gp: / manual) over the same time is the journal's — the camera's is not said twice
   return out.filter(o => !state.log.some(e => e.p === p && e.k === 'gravel' && e.t <= o.to + 60000 && (e.end == null ? now : e.end) >= o.t - 60000));
 }
