@@ -1402,6 +1402,8 @@ async function gravel1204Suite(){
 // timers) must say the same resolved state. Run by homecons.js (390) and homeconsw.js (1280); build.py makes both designs; each
 // scenario runs calm and full. Times-only replicas of today's incidents; observed / inferred / unknown / stale / missing / conflicting
 // evidence; arrival orders, refresh, delayed publication; the crate → gravel → play → crate → sleep → wake chain.
+// Every production incident goes in here (13:02, 13:10, 13:15, 13:37, 13:45, 14:09, 14:10 on 05.12); an invariant that a real screen
+// broke and no scenario caught is a missing INVARIANT, not only a missing fixture — add both.
 async function homeConsSuite(W){
   const p = 'kishmish', K0 = { p }, now = Date.now(), T = m => now - m*MIN;
   const GP = (id, lo, hi, o = {}) => ({ event_id: id, kind: 'gravel_presence', status: 'active', lo, hi, ts: lo, open: false, view: 'aligned', roi: 'gravel', occupancy: 'confirmed', short: false, end: 'occluded', dog: 'kishmish', identity_basis: 'model_probable', ...o });
