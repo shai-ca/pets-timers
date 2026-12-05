@@ -30,7 +30,8 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof stillUntil !== 'undefined') stillUntil = 0;
   if(typeof RETRY2_FROM !== 'undefined') RETRY2_FROM = -Infinity;   // the two-hour rule everywhere; retry.js also checks entries from before it
   if(typeof RETRY3_FROM !== 'undefined') RETRY3_FROM = Infinity;   // …not yet her own rhythm (25.11); rhythm.js moves it
-  if(typeof GP_AUTO_FROM !== 'undefined') GP_AUTO_FROM = -Infinity;   // automatic gravel outings for any visit; gravel1204's §9 moves it
+  if(typeof GP_AUTO_FROM !== 'undefined') GP_AUTO_FROM = -Infinity;
+  if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it
   if(typeof CRATE_TREAT_FROM !== 'undefined') CRATE_TREAT_FROM = Infinity;   // no treat delay in the crate (25.11); sleepcrate.js moves it
   if(typeof SLEEP2_FROM !== 'undefined') SLEEP2_FROM = Infinity;   // cases are written against the closed-box rules; crate2.js and sleep2.js move the cut-off
   if(typeof SIMPLE !== 'undefined') SIMPLE = false;   // the full screen; simple.js switches "מסך יונתן" on
@@ -1583,4 +1584,86 @@ async function homeConsSuite(W){
     }
   }
   CALM_DETAIL = false; clear();
+}
+
+// camera/gravel_live v2 (owner 05.12 ~16:00, direct): live location separate from the outing lifecycle. Display + closing her
+// EXISTING outing at departure_at (never finalized_at); never a new outing or result; a stale doc = unknown (the older reading).
+async function gravelLive2Suite(){
+  const P = 'kishmish', K0 = { p: P }, N = Date.now(), M = MIN;
+  const card = () => document.querySelector('.card.gravel');
+  const ct = () => (card() ? card().textContent : '').replace(/\s+/g, ' ');
+  const OUT = (o = {}) => { const st = o.started_at || N - 3*M; return { outing_id: 'go_' + st, status: 'open', started_at: st, departure_at: null, grace_until: null, finalized_at: null, finalized_by: null, visit_ids: ['v1'], dog: null, identity_basis: null, ...o }; };
+  const DOC = (o = {}) => ({ schema: 'cam3-gravel-live/2', published_at: Date.now() - 5000, coverage: { recorder_ok: true, live_age_s: 2, reason: null },
+    location: { state: 'on', changed_at: N - 3*M, transition: 'enter', exit_kind: null, visible: true, n_animals: 1 }, outing: OUT(), recent: [], ...o });
+  const modes = V2 && CALM ? ['calm', 'full'] : ['full'];
+  const base = [{ ...K0, k: 'crate', t: N - 200*M, end: N - 30*M }, { ...K0, k: 'pee', t: N - 100*M, w: 'gravel' }];
+  const scene = (mode, log, doc) => { reset('shai', P); CAMJ_TEST_OK = true; CALM_DETAIL = mode === 'full'; DUP_MS = 0; seed(log); pet = P; view = 'now'; GV2 = doc ? gv2Valid(doc) : null; setState(state); render(); };
+  // validator mirrors the rules
+  ok('valid doc accepted', !!gv2Valid(DOC()));
+  ok('extra top key refused', !gv2Valid({ ...DOC(), extra: 1 }));
+  ok('wrong schema refused', !gv2Valid(DOC({ schema: 'cam3-gravel-live/1' })));
+  ok('exit_kind without exit refused', !gv2Valid(DOC({ location: { state: 'off', changed_at: N, transition: 'enter', exit_kind: 'visible_crossing', visible: false, n_animals: 0 } })));
+  ok('unknown location state refused', !gv2Valid(DOC({ location: { state: 'on_gravel', changed_at: N, transition: null, exit_kind: null, visible: true, n_animals: 1 } })));
+  ok('grace_until outside 30–180 s refused', !gv2Valid(DOC({ outing: OUT({ status: 'grace', departure_at: N - M, grace_until: N - M + 200000 }) })));
+  ok('outing_id must be go_<started_at>', !gv2Valid(DOC({ outing: { ...OUT(), outing_id: 'go_1' } })));
+  ok('closed needs finalized_by', !gv2Valid(DOC({ outing: OUT({ status: 'closed', departure_at: N - 2*M, finalized_at: N - M }) })));
+  ok('an open outing in recent refused', !gv2Valid(DOC({ recent: [OUT()] })));
+  for(const mode of modes){
+    const D = `${mode}${V2 ? ' v2' : ' v1'}: `;
+    // 1 open, unknown dog: a camera clock from started_at, nothing written
+    scene(mode, base, DOC()); let n0 = state.log.length;
+    ok(D + 'open outing shows the camera clock', /כלב בחצץ לפי המצלמה/.test(ct()) && !!card().querySelector(`[data-since="${N - 3*M}"]`), ct());
+    ok(D + '…nothing written', state.log.length === n0 && !state.log.some(e => e.k === 'gravel'));
+    // 2 reliably hers
+    scene(mode, base, DOC({ outing: OUT({ dog: 'kishmish', identity_basis: 'direct_validated' }) }));
+    ok(D + 'her reliable outing names her', /קישמיש בחצץ לפי המצלמה/.test(ct()), ct());
+    // 3 grace: still open, the approximate exit said
+    scene(mode, base, DOC({ location: { state: 'off', changed_at: N - 40000, transition: 'exit', exit_kind: 'visible_crossing', visible: false, n_animals: 0 }, outing: OUT({ status: 'grace', departure_at: N - 40000, grace_until: N + 50000 }) }));
+    ok(D + 'grace: exit said, outing still open', /יצאה מהחצץ בערך ב/.test(ct()) && /היציאה עוד פתוחה/.test(ct()) && !/הסתיים/.test(ct()), ct());
+    // 4 stale doc: the older reading applies (no presence here → the idle card)
+    scene(mode, base, DOC({ published_at: Date.now() - 3*M }));
+    ok(D + 'stale doc: no camera clock', !/בחצץ לפי המצלמה/.test(ct()), ct());
+    scene(mode, base, DOC({ coverage: { recorder_ok: false, live_age_s: null, reason: 'restart' } }));
+    ok(D + 'recorder down: no camera clock', !/בחצץ לפי המצלמה/.test(ct()), ct());
+    // 5 her journal outing running: the location line (on / edge = בחצץ, off = לא בחצץ, unknown = nothing)
+    const G = { ...K0, k: 'gravel', t: N - 3*M - 30000, by: 'shai' };
+    for(const [st, re, no] of [['on', /לפי המצלמה: בחצץ/, null], ['edge', /לפי המצלמה: בחצץ/, /יצאה/], ['off', /לפי המצלמה: לא בחצץ/, null], ['unknown', null, /לפי המצלמה/]]){
+      scene(mode, [...base, G], DOC({ location: { state: st, changed_at: N - M, transition: null, exit_kind: null, visible: st !== 'off', n_animals: st === 'off' ? 0 : 1 } }));
+      const t = ct();
+      ok(D + `running outing, location ${st}`, /בחצץ כבר/.test(t) && (!re || re.test(t)) && (!no || !no.test(t)) && state.log.find(e => e.k === 'gravel').end == null, t);
+    }
+    scene(mode, [...base, G], DOC({ location: { state: 'off', changed_at: N - 40000, transition: 'exit', exit_kind: 'unseen_edge', visible: false, n_animals: 0 }, outing: OUT({ status: 'grace', departure_at: N - 40000, grace_until: N + 50000 }) }));
+    ok(D + 'grace with her outing: exit said, not closed', /יצאה מהחצץ בערך ב/.test(ct()) && state.log.find(e => e.k === 'gravel').end == null, ct());
+    // 6 closed: her outing ends at departure_at (never finalized_at); start untouched; no new entries
+    const DEP = N - 2*M, FIN = DEP + 90000;
+    scene(mode, [...base, G], DOC({ location: { state: 'off', changed_at: DEP, transition: 'exit', exit_kind: 'visible_crossing', visible: false, n_animals: 0 }, outing: null,
+      recent: [OUT({ status: 'closed', departure_at: DEP, grace_until: FIN, finalized_at: FIN, finalized_by: 'grace' })] }));
+    await wait(2);
+    let g = state.log.find(e => e.k === 'gravel');
+    ok(D + 'closed: end = departure_at, not finalized_at', g.end === DEP && g.xs === 'cam3live' && g.xv === 'go_' + (N - 3*M) && g.xu[0] === DEP, JSON.stringify(g));
+    ok(D + '…her start untouched, nothing added', g.t === G.t && state.log.length === base.length + 1 && !state.log.some(e => e.k === 'pee' && e.t > N - 10*M));
+    render(); await wait(1);
+    ok(D + '…stays closed on the next render', state.log.find(e => e.k === 'gravel').end === DEP);
+    // 7 CAM1 finalize: same rule (departure stored)
+    scene(mode, [...base, G], DOC({ outing: OUT({ status: 'closed', departure_at: DEP, grace_until: null, finalized_at: DEP + 20000, finalized_by: 'cam1' }) }));
+    await wait(2);
+    ok(D + 'finalized by CAM1: end = departure_at', state.log.find(e => e.k === 'gravel').end === DEP);
+    // 8 Kochik's outing never closes hers; an outing that began after the departure is another one
+    scene(mode, [...base, G], DOC({ recent: [OUT({ status: 'closed', departure_at: DEP, grace_until: FIN, finalized_at: FIN, finalized_by: 'grace', dog: 'kochik', identity_basis: 'direct_validated' })] }));
+    await wait(2);
+    ok(D + 'a Kochik outing does not close hers', state.log.find(e => e.k === 'gravel').end == null);
+    scene(mode, [...base, { ...G, t: DEP + 10000 }], DOC({ recent: [OUT({ status: 'closed', departure_at: DEP, grace_until: FIN, finalized_at: FIN, finalized_by: 'grace' })] }));
+    await wait(2);
+    ok(D + 'an outing begun after the departure is not closed by it', state.log.find(e => e.k === 'gravel').end == null);
+    // 9 a fresh open outing holds back the CAM3-only close (same outing on a return); without it the old rule closes
+    const V0 = N - 3*M, V1 = N - 2*M - 30000;
+    const camSet = () => { const v = camjValid({ schema: 'cam-events/1', events: [{ event_id: 'gpv', kind: 'gravel_presence', status: 'active', lo: V0, hi: V1, ts: V0, open: false, view: 'aligned', roi: 'gravel', occupancy: 'confirmed', short: false, end: 'departed' }], coverage: [{ from: N - 30*HOUR, to: Date.now() }], door_spans: [], published_at: Date.now() - 5000 });
+      CAMJ.ev0 = v.ev; CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.doors = v.doors; CAMJ.ready = true; CAM_PRES = v.pres || []; CAMJ.fb = {}; CAMJ.fbLocal = {}; camjMerge(); setState(state); render(); };
+    scene(mode, [...base, G], null); camSet(); await wait(2);
+    const closedOld = state.log.find(e => e.k === 'gravel').end != null;
+    scene(mode, [...base, G], DOC({ location: { state: 'on', changed_at: N - 20000, transition: 'enter', exit_kind: null, visible: true, n_animals: 1 } })); camSet(); await wait(2);
+    ok(D + 'fresh open v2 outing holds the CAM3-only close (old rule alone closes)', closedOld && state.log.find(e => e.k === 'gravel').end == null);
+    CAM_PRES = []; CAMJ.ready = false;
+  }
+  GV2 = null; CAM_PRES = [];
 }
