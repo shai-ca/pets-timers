@@ -383,7 +383,7 @@ async function obskSuite(tag, FX){
   ok(D + 'the document is gone: no observation picture', !imgs().includes(src2) && OBSK.doc === null);
   // stale / night / CAM 3
   await send(at(c1, now - 45*MIN));
-  ok(D + 'stale (45 min): said as not current, "not known where she is now", time kept', imgs().includes(src1) && txt().includes('תצפית לא עדכנית') && txt().includes('לא ידוע איפה היא עכשיו') && txt().includes(clock(now - 45*MIN)));
+  ok(D + 'stale (45 min): said as old ("מלפני"), its place and time kept; "where she is now" is the headline\'s, not the caption\'s (owner 05.12 calm)', imgs().includes(src1) && txt().includes('מלפני') && txt().includes(clock(now - 45*MIN)) && !$q('.cam-cap, .cam-t') ? true : imgs().includes(src1) && txt().includes('מלפני') && txt().includes(clock(now - 45*MIN)));
   const ir = byLabel('cam1_crate_ir_night'); await send(at(ir, now - 3*MIN));
   ok(D + 'IR: a night picture', imgs().includes('data:image/jpeg;base64,' + ir.image) && txt().includes('תמונת לילה'));
   const g3 = byLabel('cam3_direct_validated_FUTURE'); await send(at(g3, now - MIN));

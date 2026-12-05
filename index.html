@@ -4541,7 +4541,7 @@ function actualText(cs){
     const se = camSleepEst(CAMJ_P), zz = se ? ' · ' + camSleepEstText(se, true) : '';   // owner 05.12: SLEEP's live estimate, said as such
     if(cs.src === 'live') return (cs.fresh ? `בכלוב מ־${at(cs.since)}` : `כנראה בכלוב · כניסה ב־${at(cs.since)}`) + zz;   // owner 03.12: no provenance disclaimers on the main screen
     const fromT = cs.seen ? ` · נצפתה בכלוב ב־${at(cs.since)}` : ` מ־${cs.approx ? 'בערך ' : ''}${at(cs.since)}`;   // a sighting is never the start
-    return cs.quiet && !se ? `בכלוב${fromT} · לא ידוע אם ישנה` : `בכלוב${fromT}` + zz;
+    return (cs.quiet || !cs.awake) && !se ? `בכלוב${fromT} · לא ידוע אם ישנה` : `בכלוב${fromT}` + zz;
   }
   if(cs.state === 'out' && cs.what === 'playt') return `משחק מ־${at(cs.since)}`;
   if(cs.state === 'out' && cs.place) return `${OBS_LOC[cs.place] || 'מחוץ לכלוב'} מ־${at(cs.since)} · לפי המצלמה${cs.awake ? ' · ערה' : ' · לא ידוע אם ערה או ישנה'}`;   // owner 05.12 14:09   // Logic 35: playing — the clock is in the active card only
@@ -7234,7 +7234,7 @@ function nowAssess(p, noAlerts){
   else if(S.gravel && S.gravel.start) todo = 'בחצץ: לסמן מה יצא, ואז ״סיום״';
   else if(HOME_POTTY_ADVICE && retry(p) && !asleep){ todo = 'ניסיון חוזר: לחצץ'; btn = B('dur', 'gravel', ITEMS.gravel.start); }
   else if(G.mode === 'rest') todo = sleepQuiet(p) ? 'אין צורך לעשות דבר כרגע. אם היא ישנה, לא להעיר' : `${cs.basis === 'logged' || cs.basis === 'camera-confirmed' ? 'לתת לה לישון' : 'אם היא ישנה, לתת לה לישון'}${wb ? ` (עד <bdi dir="ltr">${clock(wb.t)}</bdi> לכל המאוחר)` : ''}`;
-  else if(G.mode === 'crate') todo = G.cs.awake ? (pottyDue(p) ? `להוציא אותה מהכלוב לחצץ (${pottyDue(p).why})` : 'היא ערה בכלוב · כשהיא יוצאת, ממשיכים בשגרה') : 'אם היא בכלוב ונרדמה, אפשר להשאיר אותה';   // LOGIC 35: the same one recommendation as the wheel's box   // the question itself is in this card — the pointer to it is said once, in the wheel's box
+  else if(G.mode === 'crate') todo = G.cs.awake ? (HOME_POTTY_ADVICE && pottyDue(p) ? `להוציא אותה מהכלוב לחצץ (${pottyDue(p).why})` : 'היא ערה בכלוב · כשהיא יוצאת, ממשיכים בשגרה') : 'אם היא בכלוב ונרדמה, אפשר להשאיר אותה';   // LOGIC 35: the same one recommendation as the wheel's box   // the question itself is in this card — the pointer to it is said once, in the wheel's box
   else if(G.mode === 'stale') todo = HOME_POTTY_ADVICE ? 'לבדוק מה היא עושה. אם היא ערה: קודם לחצץ. אם היא ישנה, לא מעירים' : '';
   else if(G.mode === 'unknown'){ const w = nowWhat(p); todo = `לבדוק מה היא עושה${w.t ? `. אם היא ערה ומחוץ לכלוב: ${esc(w.t)}` : ''}`; }
   else { const w = nowWhat(p); if(w.t){ todo = esc(w.t) + (w.x ? dueXBtn : ''); btn = w.b; } }
@@ -7846,9 +7846,10 @@ function obskWhen(d, now = Date.now()){
   // LOGIC 35: older than where she is now known to be (her journal or a newer sighting elsewhere) → history, never now; checked
   // FIRST, so a stale photo never says "לא ידוע איפה היא עכשיו" while the location line knows (owner 02.12, one resolved state)
   const r = dogLoc(OBSK_P, now), past = jLeft(OBSK_P, d.loc, d.capture_ts, now) || (r.t > d.capture_ts + 60000 && (r.loc || r.last) && (r.loc || r.last) !== d.loc);
-  if(!past && now - d.capture_ts > CAMS_SNAP_STALE_MS) return `<span class="cam-old">תצפית לא עדכנית (לפני ${ago})</span> · נצפתה ${src} · ${at} · לא ידוע איפה היא עכשיו${ir}`;
-  return past ? `<span class="cam-old">תמונה אחרונה שלה, מלפני ${r.basis === 'journal' ? 'הרישום האחרון' : 'התצפית האחרונה'}</span> · נצפתה ${src} · ${at} · לפני ${ago}${ir}`
-    : `תמונה אחרונה שלה · ${OBS_LOC[d.loc]}${d.basis === 'model_probable' ? ` · כנראה ${PETS[OBSK_P].name} · ${OBS_MODEL}` : ''} · ${at}${ir}`;   // owner 03.12: the place and the time once (the location line says the rest)
+  // owner 05.12 (calm): ONE caption — her photo's place and capture time; "old" said once; where she is NOW is the headline's job
+  // (no "not known where she is now", no camera id here)
+  const old = past || now - d.capture_ts > CAMS_SNAP_STALE_MS;
+  return `תמונה אחרונה שלה · ${OBS_LOC[d.loc]}${d.basis === 'model_probable' ? ` · כנראה ${PETS[OBSK_P].name} · ${OBS_MODEL}` : ''} · ${at}${old ? ` · <span class="cam-old">מלפני ${ago}</span>` : ''}${ir}`;
 }
 // status: seen (fresh, one place) · stale · conflict (cameras disagree) · left (the crate camera stopped seeing her after
 // a crate sighting) · unknown (the newest sighting names no place) · none. `loc` is claimed only under 'seen'.
@@ -8507,6 +8508,22 @@ const onMacDesk = () => !isPhone() && /Macintosh/.test(navigator.userAgent) && !
 const hmLive = () => onMacDesk() ? '<a class="h-live" href="http://127.0.0.1:8787/" target="_blank" rel="noopener">שידור חי דרך לוח המצלמות · רק במק של המצלמות ›</a>' : '';
 // The two columns of the home; on a narrow screen they simply follow each other.
 const hmCol = (c, html) => `<div class="h-col ${c}">${html}</div>`;
+// owner 05.12 (calm, "not a monitoring console"): ONE headline = where + asleep / awake; ONE provenance line; everything else (the
+// location line when the headline already names the place, camera / tracker details, conflicts) under one "פרטים"
+function hmNowBlock(p, cs, bits){
+  const plain = s => String(s || '').replace(/<[^>]+>/g, '');
+  const rest = bits.slice(1), sw = rest.find(b => /ישנה|ערה/.test(plain(b))), pv = rest.find(b => b !== sw && /לפי|מצלמה|CAM|רישום|נצפתה|זיהוי|תיוג/.test(plain(b)));
+  const more = rest.filter(b => b !== sw && b !== pv);
+  const head = bits[0] + (sw ? ' · ' + sw : ''), hp = plain(head);
+  let loc = '', locDet = [];
+  if(PETS[p].cycle && (dogLoc(p).status !== 'none' || gravelSeen(p))){
+    const P = dogLocParts(p), m = plain(P.main), pl = (/(בכלוב|בגדר הגורים|בחצץ)/.exec(m) || [])[1];
+    if(pl && hp.includes(pl)) locDet = P.det.filter(Boolean); else loc = dogLocText(p);   // the headline already names the place
+  }
+  const det = [...more, ...locDet];
+  return `<p class="h-state">${head}</p>${pv ? `<p class="h-sub">${pv}</p>` : ''}${loc ? `<div class="h-sub h-loc">${loc}</div>` : ''}`
+    + (det.length ? `<details class="fold h-nowd" data-f="nowd-${p}"${FOLD.has('nowd-' + p) ? ' open' : ''}><summary>פרטים</summary><div class="fold-b">${det.join('<br>')}</div></details>` : '');
+}
 function homeHTML(p, parts){
   const P = PETS[p];
   const list = rows => `<ul class="h-list">${rows.filter(Boolean).join('')}</ul>`;
@@ -8530,7 +8547,7 @@ function homeHTML(p, parts){
     qPlayOn(p) ? hmPlay(p) : '',
     hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p, true) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small><p class="h-state">${bits[0]}</p>${bits.length > 1 ? `<p class="h-sub">${bits.slice(1).join(' · ')}</p>` : ''}${(() => { const lt = (PETS[p].cycle && dogLoc(p).status !== 'none' || gravelSeen(p)) && !(cs.state === 'in_crate' && /^<b>בכלוב<\/b>/.test(dogLocParts(p).main)) ? dogLocText(p) : '';   /* calm (owner 05.12): the state already says she is in the crate */ return lt ? `<div class="h-sub h-loc">${lt}</div>` : ''; })()}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}"><small class="h-eyebrow">עכשיו</small>${hmNowBlock(p, cs, bits)}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : ''}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
@@ -8591,7 +8608,7 @@ function durRead(pet, k){
       const sn = awakeSeen(pet), inS = sn && here.since && sn >= here.since - 10*60000 ? sn : 0;
       lbl = 'שינה אחרונה שנרשמה'; kind = 'unk';
       big = `<div class="big txt"><bdi dir="ltr">${clock(aw)}</bdi></div>`;
-      sub = `${dayLabel(aw) === 'היום' ? '' : dayLabel(aw) + ' · '}בכלוב לפי המצלמה${inS ? ` · נראתה ערה לאחרונה ב־<bdi dir="ltr">${clock(inS)}</bdi>` : ''} · לא ידוע אם ערה או ישנה עכשיו`;
+      sub = `${dayLabel(aw) === 'היום' ? '' : dayLabel(aw) + ' · '}לא ידוע אם ערה או ישנה עכשיו<span class="pfx"> · בכלוב לפי המצלמה${inS ? ` · נראתה ערה לאחרונה ב־<bdi dir="ltr">${clock(inS)}</bdi>` : ''}</span>`;   // owner 05.12: the fact once, provenance in the details
     } else if(k === 'sleep' && aw && Date.now() - aw < 6*3600000 && P.cycle && awakeUnknown(pet)){   // nothing shows her awake lately: no awake timer (reduced logging)
       const seen = awakeSeen(pet);
       lbl = 'שינה אחרונה שנרשמה';
