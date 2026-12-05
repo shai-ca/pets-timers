@@ -94,12 +94,14 @@
       const n1 = on - 235*MIN, n2 = on - 81*MIN;
       CAM_NAPS = napsValid({ schema: 'sleep-naps-estimated/1', published_at: now - 9*MIN, window_from_ms: now - 14*86400000, s0_to_ms: now - 9*MIN, used_by_alarm: false, never_training_label: true,
         naps: [nap(n1, n1 + 16*MIN), nap(n2, n2 + 15*MIN, { status: 'owner_confirmed' }), nap(on, on + 14*MIN, { ongoing_at_run: true })] });
-      seed([{ ...K0, k:'pee', t: now - 70*MIN, w:'gravel' }]);
+      seed([{ ...K0, k:'pee', t: now - 70*MIN, w:'gravel' }, { ...K0, k:'sleep', t: n2, end: n2 + 15*MIN }]);   // owner_confirmed = SLEEP matched her own entry
       setCam(now, SE(now, { confirmed: true, basis: 'camera_rule_confirmed', current_nap: { id: 'rn_' + on, onset_est: on, onset_lo: on - 30060, onset_hi: on, end_open: true, live: true, state: 'probable_sleep', confirmed: true } }));
       const all = napsAll(p, now), tag = '9. nap doc ' + (phone ? 'phone' : 'desktop') + (V2 ? ' v2' : ' v1') + ': ';
       ok(tag + 'three naps today, the 10:39 one once and live (running)', all.filter(x => x.a >= d0).length === 3 && all.filter(x => x.id === 'rn_' + on).length === 1 && all.find(x => x.id === 'rn_' + on).live);
       const P = sleepSumParts(p, d0, now, now), m = (a, b) => P.ax.segs.filter(g => g.k === 'scam' && g.a < b && g.b > a).reduce((s, g) => s + Math.min(g.b, b) - Math.max(g.a, a), 0);
-      ok(tag + 'summary: 16 + 15 min of camera sleep and the live nap to now, each minute once', Math.abs(m(n1, n1 + 16*MIN) - 16*MIN) < 2000 && Math.abs(m(n2, n2 + 15*MIN) - 15*MIN) < 2000 && m(on, now) > 50*MIN && m(d0, now) <= 16*MIN + 15*MIN + 56*MIN + 2000);
+      const o = (a, b) => P.ax.segs.filter(g => g.k === 'own' && g.a < b && g.b > a).reduce((s, g) => s + Math.min(g.b, b) - Math.max(g.a, a), 0);
+      ok(tag + 'summary: 16 min of camera sleep, the owner-confirmed 15 min as HER sleep (never also the camera\'s), the live nap to now, each minute once',
+        Math.abs(m(n1, n1 + 16*MIN) - 16*MIN) < 2000 && m(n2, n2 + 15*MIN) === 0 && Math.abs(o(n2, n2 + 15*MIN) - 15*MIN) < 2000 && m(on, now) > 50*MIN && m(d0, now) <= 16*MIN + 56*MIN + 2000);
       CAM_NAPS = null;
     }
     CAMS.status = null;
