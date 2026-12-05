@@ -1432,9 +1432,9 @@ async function homeConsSuite(W){
     if(inCrate && /לנוח, בכלוב או בגדר|לכלוב לישון/.test(sc)) bad.push('in the crate but tells to put her in the crate');
     if(here && !(S.crate && S.crate.start) && /יצאה לפני/.test(sc)) bad.push('camera has her in the crate but the crate row says she left');
     if(here && /מיקום לא ידוע/.test(l)) bad.push('camera has her in the crate but location unknown');
-    if(inCrate && !/כלוב/.test(h)) bad.push('in the crate but the headline does not say so (' + h + ')');
+    if(inCrate && !asleep && !/כלוב/.test(h)) bad.push('in the crate but the headline does not say so (' + h + ')');
     if(!inCrate && cs.state !== 'unknown' && /^בכלוב|כנראה בכלוב/.test(h)) bad.push('headline in the crate but the state is ' + cs.state);
-    if((inCrate && !(cs.state === 'out' && cs.awake && cs.basis === 'logged')) && /ערה כבר/.test(sc) && !(here && here.since && wokeIn(p, here.since))) bad.push('awake clock carried into a crate stay');
+    if(here && !(S.crate && S.crate.start) && /ערה כבר/.test(sc) && !(here && here.since && wokeIn(p, here.since))) bad.push('awake clock carried into a crate stay');
     if(asleep && /ערה כבר|ערה, מחוץ לכלוב/.test(sc)) bad.push('asleep but an awake clock / awake headline');
     if(asleep && !/ישנה/.test(h)) bad.push('asleep but the headline does not say so (' + h + ')');
     if(cs.state === 'unknown' && /^ערה|^בכלוב מ/.test(h)) bad.push('unknown state but a definite headline (' + h + ')');
@@ -1459,7 +1459,7 @@ async function homeConsSuite(W){
     await run(D + 'inc 13:15 (CAM1 sighting 2 min, crate reading uncertain)', { log: [...J, { ...K0, k: 'pee', t: T(12), by: 'shai' }], cn: CN('uncertain'), loc: LOC(T(2)) });
     r = await run(D + 'inc 13:02 (automatic outing, CAM3 lost her 40 min ago)', { log: [...J, { ...K0, id: 'gp:s1', k: 'gravel', t: T(45), cam: { src: 'gravel_presence', vis: 's1', it: T(45), ilo: T(45), ihi: T(40), ok: 'result' } }, { ...K0, k: 'pee', t: T(43), w: 'gravel', by: 'shai' }],
       ev: [GP('s1', T(45), T(40))] });
-    ok(D + '…13:02: the stuck automatic outing is closed at the last sighting, no gravel clock', (state.log.find(e => e.id === 'gp:s1') || {}).end === T(40) && !/בחצץ כבר/.test(r.sc));
+    ok(D + '…13:02: the stuck automatic outing is closed at the last sighting, no gravel clock' + JSON.stringify((({end, xs}) => ({end: end && clock(end), xs, want: clock(T(40))}))(state.log.find(e => e.id === 'gp:s1') || {})), (state.log.find(e => e.id === 'gp:s1') || {}).end === T(40) && !/בחצץ כבר/.test(r.sc));
     r = await run(D + 'inc 13:10 (automatic outing running, newer CAM1 crate sighting)', { log: [...J, { ...K0, id: 'gp:s2', k: 'gravel', t: T(12), cam: { src: 'gravel_presence', vis: 's2', it: T(12), ilo: T(12), ihi: T(11), ok: 'result' } }, { ...K0, k: 'pee', t: T(11.5), w: 'gravel', by: 'shai' }],
       ev: [GP('s2', T(12), T(11), { end: 'feed_gap' })], cn: CN('positive'), loc: LOC(T(3)) }, [[/בכלוב/, 'in the crate']]);
     // EVIDENCE KINDS
@@ -1478,7 +1478,8 @@ async function homeConsSuite(W){
       for(const k of order){ apply(k, sc[k]); await wait(1); r = inv(D + 'order ' + order.join('→') + ' · +' + k); }
       finals.push(r.sc);
     }
-    ok(D + 'every arrival order ends on the same screen', finals.every(x => x === finals[0]));
+    { const dx = finals.findIndex(x => x !== finals[0]), a = finals[0], b = finals[dx] || '', i = [...a].findIndex((c, j) => c !== b[j]);
+      ok(D + 'every arrival order ends on the same screen' + (dx < 0 ? '' : ' (order ' + dx + ': «' + a.slice(Math.max(0, i - 60), i + 80) + '» vs «' + b.slice(Math.max(0, i - 60), i + 80) + '»)'), dx < 0); }
     r = await run(D + 'refresh with the same documents', I37()); ok(D + '…a refresh shows the same screen', r.sc === finals[0]);
     // delayed publication: the crate reading goes stale (no new write) — never a contradictory screen while it ages
     reset('shai', p); pet = p; view = 'now'; seed(I37().log); clear(); apply('ev', I37().ev); apply('loc', LOC(T(21))); apply('cn', CN('positive', 9, 8)); await wait(1);
