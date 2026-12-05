@@ -68,6 +68,14 @@
     ST({ status: 'uncertain' });
     ok('…but a crate sighting 4 min ago is later support: probably in (not fresh)', !!camCrateNow('kishmish') && !camCrateNow('kishmish').fresh);
     CAMS.doc = null;
+    // 5. LIVE 05.12 10:47 (owner: "she is in the crate, sleeping; I can see her"): a CAM1 entry 10 min ago (labelled basis 'cam2'),
+    // crate_now positive 0.9998 captured 30 s ago, no occupancy field yet, an open certain crate_presence → OBSERVED: "בכלוב", never hedged
+    await fresh(() => [PEE]); await send([E('ce_1047', 'crate_entry', T - 10*MIN, { basis: 'cam2', uncertain: false, ir: false }),
+      { event_id: 'cp_1047', kind: 'crate_presence', ts: T - 10*MIN, lo: T - 10*MIN, hi: T - 5*MIN, status: 'active', source: 'camera_reconstruction', open: true, basis: 'cam1_cam2_tracker', conf: 'high', uncertain: false, ir: false }]);
+    CAMS.cnD = null; CAMS.status = { checked_at: Date.now() - 20000, published_at: Date.now() - 20000, crate_now: { status: 'positive', capture_ts: Date.now() - 30000, confidence: 0.9998 } }; setState(state); render(); await wait(2);
+    { const cs = currentState('kishmish'), tx = document.body.textContent.replace(/\s+/g, ' ');
+      ok('10:47 replica: in the crate, observed (fresh), from the camera entry ' + JSON.stringify({ st: cs.state, f: cs.fresh }), cs.state === 'in_crate' && cs.fresh && cs.since === T - 10*MIN);
+      ok('…the screen says "בכלוב" and never "כנראה / אולי בכלוב"', /בכלוב/.test(tx) && !/כנראה בכלוב|אולי בכלוב/.test(tx)); }
     CAMS.status = null;
     done();
   } catch(e){ crashed(e); }
