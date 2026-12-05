@@ -1460,7 +1460,7 @@ async function homeConsSuite(W){
         if(/לא ידוע איפה היא עכשיו/.test(txt(document.querySelector('.h-cam')))) bad.push('calm: the photo caption says where she is now');
         if(document.querySelectorAll('.h-next').length > 1) bad.push('calm: more than one recommendation'); } }
     // owner 05.12: no proactive potty / gravel recommendation on the home screen (wake-by keeps its own words)
-    { const wb = (S.sleep || {}).start ? wakeBy(p) : null, PR = wb && wb.past ? /זמן להוציא לצרכים|ניסיון חוזר: לחצץ|ישר לחצץ|זה זמן טוב ל|זמן החופש נגמר|כדאי לנסות חצץ|קודם לחצץ/ : /לצאת לחצץ|זמן להוציא לצרכים|ניסיון חוזר: לחצץ|ישר לחצץ|זה זמן טוב ל|זמן החופש נגמר|כדאי לנסות חצץ|קודם לחצץ|להוציא אותה לחצץ|להוציא לחצץ/;
+    { const wb = (S.sleep || {}).start ? wakeBy(p) : null, PR = wb && wb.past ? /זמן להוציא לצרכים|ניסיון חוזר: לחצץ|ישר לחצץ|זה זמן טוב ל|זמן החופש נגמר|זמן לסיים|כדאי לנסות חצץ|קודם לחצץ|קקי אפשרי ב|לבדוק אם צריכה קקי/ : /לצאת לחצץ|זמן להוציא לצרכים|ניסיון חוזר: לחצץ|ישר לחצץ|זה זמן טוב ל|זמן החופש נגמר|זמן לסיים|כדאי לנסות חצץ|קודם לחצץ|להוציא אותה לחצץ|להוציא לחצץ|קקי אפשרי ב|לבדוק אם צריכה קקי/;
       const m = PR.exec(sc); if(m) bad.push('proactive potty advice on the home screen: "' + m[0] + '"'); }
     for(const [re, why] of (want || [])) if(!re.test(sc)) bad.push('missing: ' + why);
     ok(tag + ' · ' + cs.state + '/' + (cs.src || cs.basis) + ' · "' + h.slice(0, 50) + '"' + (bad.length ? ' ✗ ' + bad.join(' | ') : ''), !bad.length);
@@ -1528,6 +1528,27 @@ async function homeConsSuite(W){
     tapDur(p, 'crate'); await wait(1); inv(D + 'chain · crate again', [[/בכלוב/, 'in the crate']]); ok(D + '…the crate entry ended play ' + JSON.stringify({ play: playRunning(p) && clock(playRunning(p)), crate: (V[p].crate || {}).start && clock(V[p].crate.start), sheet: !!document.querySelector('.sheet.on, #sheet:not([hidden])') }), !playRunning(p));
     tapDur(p, 'sleep'); await wait(1); inv(D + 'chain · sleep', [[/ישנה/, 'asleep']]);
     tapDur(p, 'sleep'); await wait(1); inv(D + 'chain · wake'); ok(D + '…awake again', currentState(p).state !== 'asleep');
+    // NO PROACTIVE POTTY / GRAVEL ADVICE (owner 05.12): the situations that used to push it — after a meal, after a long nap,
+    // free time ending / over, three hours since a pee, a retry after "לא עשתה" — each says nothing of the kind on the home
+    // screen; the manual buttons stay; Planning still lists the reminder
+    const PUSH = [
+      ['after a meal', () => [{ ...K0, k: 'pee', t: T(130), w: 'gravel', by: 'shai' }, { ...K0, k: 'crate', t: T(120), end: T(20), by: 'shai' }, { ...K0, k: 'food', t: T(6), m: 'meal', by: 'shai' }], true],
+      ['woke from a long nap', () => [{ ...K0, k: 'pee', t: T(110), w: 'gravel', by: 'shai' }, { ...K0, k: 'crate', t: T(100), end: T(4), by: 'shai' }, { ...K0, k: 'sleep', t: T(95), end: T(4), by: 'shai' }], true],
+      ['free time ending', () => [{ ...K0, k: 'pee', t: T(17), w: 'gravel', by: 'shai' }]],
+      ['free time over', () => [{ ...K0, k: 'pee', t: T(26), w: 'gravel', by: 'shai' }, { ...K0, k: 'water', t: T(3), by: 'shai' }]],
+      ['three hours since a pee, awake', () => [{ ...K0, k: 'pee', t: T(190), w: 'gravel', by: 'shai' }, { ...K0, k: 'food', t: T(100), m: 'meal', by: 'shai' }, { ...K0, k: 'water', t: T(8), by: 'shai' }], true],
+      ['retry after "לא עשתה"', () => [{ ...K0, k: 'pee', t: T(200), w: 'gravel', by: 'shai' }, { ...K0, k: 'none', t: T(4), by: 'shai' }]]];
+    for(const [lbl, L, plan] of PUSH){
+      reset('shai', p); HOME_POTTY_ADVICE = false; pet = p; view = 'now'; clear(); seed(L()); await wait(1);
+      inv(D + 'no push · ' + lbl);
+      const sc = screen(), btn = q => !!document.querySelector(q);
+      ok(D + 'no push · ' + lbl + ': no potty / free-time instruction anywhere on the screen [' + ((sc.match(/.{0,40}(?:זמן לסיים|זמן החופש נגמר|קקי אפשרי ב|זה זמן טוב ל|זמן להוציא|לצאת לחצץ|ישר לחצץ|כדאי לנסות חצץ).{0,30}/) || [''])[0] + ']',
+        !/זמן לסיים|זמן החופש נגמר|קקי אפשרי ב|זה זמן טוב ל|זמן להוציא לצרכים|לצאת לחצץ|ישר לחצץ|כדאי לנסות חצץ|ניסיון חוזר: לחצץ|לחצץ בעוד|לנסות שוב בעוד/.test(sc));
+      ok(D + 'no push · ' + lbl + ': the manual buttons stay (pee, poop, food, gravel)', btn('[data-act="pt"][data-k="pee"]') && btn('[data-act="pt"][data-k="poop"]') && btn('[data-act="pt"][data-k="food"]') && btn('[data-act="dur"][data-k="gravel"], [data-act="spl"][data-k="gravel"]'));
+      if(plan){ view = 'plan'; render(); await wait(1);
+        ok(D + 'no push · ' + lbl + ': Planning lists the reminder (' + txt(document.querySelector('.pl-rem')).slice(0, 90) + ')', /תזכורות שגרה/.test(screen()) && !/אין תזכורת פעילה/.test(txt(document.querySelector('.pl-rem'))));
+        view = 'now'; render(); }
+    }
   }
   CALM_DETAIL = false; clear();
 }

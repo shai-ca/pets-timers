@@ -4191,6 +4191,7 @@ function retryStats(p, from, to){
 function freeCardHTML(p){
   if(retry(p)) return `<div class="card slim locked"><span><b>חופש</b><small>אחרי פיפי</small></span>${ico('none','s')}</div>`;
   const f = freeTime(p); if(!f || (f.phase !== 'run' && currentState(p).state === 'asleep')) return '';   // owner 03.12: no expired free time over a sleep
+  if(!HOME_POTTY_ADVICE && f.phase !== 'run') return '';   // owner 05.12: no expired free-time warning on the home screen (Planning lists it)
   const a = f.t + FREE.min*60000, b = f.t + FREE.max*60000, span = `<bdi dir="ltr">${clock(a)}–${clock(b)}</bdi>`;
   const txt = f.phase === 'run' ? `עוד <span data-until="${a}">${mmss(a - Date.now())}</span> לפחות · עד ${span}`
     : f.phase === 'end' ? `זמן לסיים · עד <bdi dir="ltr">${clock(b)}</bdi>` : `זמן החופש נגמר · חזרה לשגרה`;
