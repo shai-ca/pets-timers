@@ -8535,9 +8535,12 @@ const hmCol = (c, html) => `<div class="h-col ${c}">${html}</div>`;
 // location line when the headline already names the place, camera / tracker details, conflicts) under one "פרטים"
 function hmNowBlock(p, cs, bits){
   const plain = s => String(s || '').replace(/<[^>]+>/g, '');
-  const rest = bits.slice(1), sw = rest.find(b => /ישנה|ערה/.test(plain(b))), pv = rest.find(b => b !== sw && /לפי|מצלמה|CAM|רישום|נצפתה|זיהוי|תיוג/.test(plain(b)));
+  const rest = bits.slice(1), sw = rest.find(b => /ישנה|ערה/.test(plain(b)));
+  let pv = rest.find(b => b !== sw && /לפי|מצלמה|CAM|רישום|נצפתה|זיהוי|תיוג/.test(plain(b)));
   const more = rest.filter(b => b !== sw && b !== pv);
   const head = bits[0] + (sw ? ' · ' + sw : ''), hp = plain(head);
+  // the place said once (owner 05.12): "בכלוב" in the headline → the provenance reads "נצפתה ב־11:59", not "נצפתה בכלוב ב־11:59"
+  if(pv) for(const w of ['בכלוב', 'בגדר הגורים', 'בחצץ']) if(hp.includes(w) && plain(pv).includes(w)) pv = pv.replace(new RegExp('\\s*' + w + '(?=\\s)'), '');
   let loc = '', locDet = [];
   if(PETS[p].cycle && (dogLoc(p).status !== 'none' || gravelSeen(p))){
     const P = dogLocParts(p), m = plain(P.main), pl = (/(בכלוב|בגדר הגורים|בחצץ)/.exec(m) || [])[1];
