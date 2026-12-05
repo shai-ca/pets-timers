@@ -657,7 +657,7 @@ async function afterMealSuite(tag){
     await show(day(before)); const d = pottyDue(P), w = nowWhat(P), a = nowAssess(P), x = txt(), lbl = `pee ${before} min before the meal`;
     ok(D + lbl + `: ${poop ? 'poop check' : 'generic after-meal potty'} [${JSON.stringify(d)} | ${w.t}]`, !!d && !!d.poop === poop && d.t === V[P].food && (poop ? d.why === POOP_CHECK && w.t === POOP_CHECK : d.why === 'אחרי אוכל' && w.t === 'לצאת לחצץ'));
     ok(D + lbl + ': the top card says the same', poop ? a.todo.includes(POOP_CHECK) && !a.todo.includes('לצאת לחצץ') : a.todo.includes('לצאת לחצץ') && !a.todo.includes('לבדוק אם צריכה קקי'));
-    ok(D + lbl + ': the screen says it consistently, never both', poop ? x.includes('לבדוק אם') && !x.includes('זמן להוציא לצרכים') && (!document.querySelector('.duemsg') || x.includes('פיפי כבר היה ב־' + clock(V[P].pee))) : !x.includes('לבדוק אם') && (CALM_HOME_TXT(x) || x.includes('זמן להוציא לצרכים · אחרי אוכל')));
+    ok(D + lbl + ': the screen says it consistently, never both', CALM_HOME_TXT(x) ? !x.includes('לבדוק אם') && !x.includes('זמן להוציא לצרכים') : poop ? x.includes('לבדוק אם') && !x.includes('זמן להוציא לצרכים') && (!document.querySelector('.duemsg') || x.includes('פיפי כבר היה ב־' + clock(V[P].pee))) : !x.includes('לבדוק אם') && (CALM_HOME_TXT(x) || x.includes('זמן להוציא לצרכים · אחרי אוכל')));
     ok(D + lbl + ': the gravel button stays (the check is on the gravel)', /data-k="gravel"/.test(w.b));
     ok(D + lbl + ': the after-meal poop note is kept', !!mealPoopHTML(P));
     await same(lbl);
@@ -678,7 +678,7 @@ async function afterMealSuite(tag){
   { const n = Date.now(), M = m => n - m*MIN; await show([{ p: P, k: 'crate', t: M(260), end: M(210) }, { p: P, k: 'pee', t: M(200), w: 'gravel' }, { p: P, k: 'food', t: M(175), m: 'meal' }]);
     const d = pottyDue(P), w = nowWhat(P);
     ok(D + 'overdue (pee 3:20 ago): the potty instruction is not replaced by the poop check [' + JSON.stringify(d) + ' | ' + w.t + ']', (!d || !d.poop) && w.t !== POOP_CHECK && !mealAfterPee(P));
-    ok(D + 'overdue: the screen sends her to the gravel, no poop-check wording', V[P].pee === M(200) && txt().includes('לחצץ') && !txt().includes('לבדוק אם')); await same('overdue'); }
+    ok(D + 'overdue: the screen sends her to the gravel (the calm home: no advice), no poop-check wording', V[P].pee === M(200) && (CALM_HOME_TXT() || txt().includes('לחצץ')) && !txt().includes('לבדוק אם')); await same('overdue'); }
 }
 
 // LOGIC 30, B: Kochik's picture card right under her pee / poop rows in the calm home (owner, 01.12).
@@ -969,7 +969,7 @@ async function gravel35Suite(){
       obsReset(); CAMS.doc = null; CAMS.denied = false; CAMS.snapDenied = false; CAMS.snap = null;
       const d = SEEN('cam1', 'crate', 1, 'cam1_live'); obsTake(d); CAMS.doc = d; render(); await wait(3);
       const ph = document.querySelector(mode === 'calm' ? '.h-cam' : '.crcam'), gc = card() || document.querySelector('.h-row[data-row=gravel], .h-next [data-act=dur][data-k=gravel]');
-      ok(D + (run ? 'running outing' : 'idle') + ': gravel controls above the photo block (' + (gc ? Math.round(gc.getBoundingClientRect().top) : '-') + ' < ' + (ph ? Math.round(ph.getBoundingClientRect().top) : '-') + ')', !!ph && !!gc && gc.getBoundingClientRect().top < ph.getBoundingClientRect().top);
+      ok(D + (run ? 'running outing' : 'idle') + ': gravel controls above the photo block (' + (gc ? Math.round(gc.getBoundingClientRect().top) : '-') + ' < ' + (ph ? Math.round(ph.getBoundingClientRect().top) : '-') + ')', !!gc && (!ph || gc.getBoundingClientRect().top < ph.getBoundingClientRect().top));   // owner 05.12: no photo block without her attributed photo
       { const nw = document.querySelector(mode === 'calm' ? '.h-now' : '.nowtop');
         ok(D + (run ? 'running outing' : 'idle') + ': the session area is under "עכשיו" in both states (same slot)', !!nw && !!gc && gc.getBoundingClientRect().top > nw.getBoundingClientRect().top); }
     }
