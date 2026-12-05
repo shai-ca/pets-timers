@@ -8,6 +8,8 @@ cd "$(dirname "$0")"
 if [ -n "$(git status --porcelain)" ]; then echo "Commit your changes first (git status is not clean)."; exit 1; fi
 # A full-suite pass is reused only if one is on record for EXACTLY the current index.html + tests/ (content hash,
 # tests/prun.py --check); otherwise the full suite runs here.
+# owner 05.12: the home-screen consistency suite is a MANDATORY gate for every APP release (phone and desktop, both designs)
+for c in homecons homeconsw; do [ -f "tests/cases/$c.js" ] || { echo "REFUSED: tests/cases/$c.js (home-screen consistency gate) is missing"; exit 1; }; done
 if python3 tests/prun.py --check; then echo "== tests: reusing the recorded full pass for these exact sources"
 else echo "== tests"; tests/run.sh; fi
 mark=$(git rev-parse --short HEAD)
