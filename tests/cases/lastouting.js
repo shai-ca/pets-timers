@@ -19,7 +19,8 @@
 
     // the latest outing has nothing recorded; an older one had "לא עשתה", and a pee was logged later outside any outing
     reset(); seed([{ ...K0, k:'gravel', t: at(8, 0), end: at(8, 3) }, { ...K0, k:'none', t: at(8, 3) }, { ...K0, k:'gravel', t: at(10, 0), end: at(10, 10) }, { ...K0, k:'pee', t: at(10, 30), w:'pad' }]); render(); await wait(2);
-    ok('an outing with no result: no line — never "לא עשתה", not the older outing, not the later pee', !row().includes('ניסיון אחרון') && !row().includes('לא עשתה לאחרונה') && lastOuting('kishmish') === null);
+    // owner 05.12 (supersedes "no line"): the newest outing is the latest attempt even with nothing recorded — said as such
+    ok('an outing with no result: "ניסיון אחרון: בחצץ 10:00 · לא נרשם מה יצא" — never "לא עשתה", not the older outing, not the later pee', row().includes('ניסיון אחרון: בחצץ ' + clock(at(10, 0))) && row().includes('לא נרשם מה יצא') && !row().includes('ניסיון אחרון: לא עשתה') && !row().includes('לא עשתה לאחרונה') && lastOuting('kishmish').out === null);
 
     reset(); const t0 = Date.now() - 4*MIN; seed([{ ...K0, k:'gravel', t: at(9, 0), end: at(9, 5) }, { ...K0, k:'pee', t: at(9, 2), w:'gravel' }, { ...K0, k:'gravel', t: t0 }]); render(); await wait(2);
     ok('a running outing: its own clock, no "last attempt" line', row().includes('בחצץ כבר') && !!$q('.card.slim.gravel.on [data-since="' + t0 + '"]') && !row().includes('ניסיון אחרון'));

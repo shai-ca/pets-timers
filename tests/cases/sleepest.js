@@ -27,7 +27,7 @@
       setCam(now, SE(now));
       const at = clock(now - 8*MIN);
       ok(tag + '1. probable sleep: "כנראה ישנה מ־HH:MM" + "הערכת מצלמה, לא מאומת" (' + sleepTxt().slice(0, 160) + ')', sleepTxt().includes('כנראה ישנה') && sleepTxt().includes(at) && screen().includes('הערכת מצלמה, לא מאומת'));
-      ok(tag + '…the "now" line says it too, never "לא ידוע אם ישנה"', screen().includes('כנראה ישנה מ־' + at) && !/לא ידוע אם ישנה/.test(screen()));
+      ok(tag + '…the "now" line says it too, never "לא ידוע אם ישנה"', screen().includes('כנראה ישנה כבר') && screen().includes('נרדמה בסביבות ' + at) && !/לא ידוע אם ישנה/.test(screen()));   // owner 05.12: elapsed from the onset
       ok(tag + '…display only: list, state, sleep spans and wake-by unchanged', JSON.stringify(state.log) === L0 && JSON.stringify(currentState(p)) === cs0 && JSON.stringify(V[p].spans) === sp0 && JSON.stringify(wakeBy(p)) === wb0);
       ok(tag + '…no question added (the pending section is exactly as without the estimate)', T((document.querySelector('.pend-fold') || {}).textContent) === pend0);
       // 2. the camera's own rule confirmed it: "ישנה", still the camera's

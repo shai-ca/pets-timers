@@ -48,7 +48,8 @@
     const t = plain(H());
     ok(`${name}: every alert, word for word, once, in one place`, al.every(([a, b]) => t.includes(a) && t.includes(b)) && $n('#main .card.alertc') === al.length && $n('#main .h-attn') === (al.length ? 1 : 0));
     const peeAl = alerts(P).some(a => a.k === 'pee');
-    ok(`${name}: the routine's warnings are there (except one that repeats the pee alert)`, warns.every(w => t.includes(w) || (peeAl && w.includes('פיפי'))));
+    // owner 05.12: the home shows what she is doing and has done — the routine's reminders stay on the full screen, never here
+    ok(`${name}: the routine's reminders are not on the home (${warns.length} on the full screen)`, warns.every(w => !t.includes(w) || (peeAl && w.includes('פיפי'))));
     ok(`${name}: every question and countdown is there (${asks.join(' ') || 'none'})`, asks.every(s => [...H().querySelectorAll(s)].some(vis)));
     ok(`${name}: never "see the card above"`, !/ההתראה למעלה|בכרטיס למעלה/.test(t));
   };
@@ -66,7 +67,7 @@
     base([...hist, ...normal, ['crate', 35, null, { c:'mesh' }]]); parity('quiet in the crate');
     const row = H().querySelector('.h-row[data-row=sleep]'), t = plain(H());
     ok('quiet: the home really is in a quiet stretch', V[P].sleep.quiet === true);
-    ok('quiet: the sleep row says it is not known, with no duration clock and no wake-by', plain(row).includes('לא ידוע אם ישנה') && !row.querySelector('.h-v [data-words], .h-v [data-since]') && !/לכל המאוחר|לתת לה לישון|ישנה כנראה|כנראה ישנה/.test(t));
+    ok('quiet: the sleep row says it is not known, with no duration clock and no wake-by', (plain(row).includes('לא ידוע אם ישנה') || /לא ידוע אם (ערה או )?ישנה/.test(plain(H().querySelector('.h-now')))) && !row.querySelector('.h-v [data-words], .h-v [data-since]') && !/לכל המאוחר|לתת לה לישון|ישנה כנראה|כנראה ישנה/.test(t));
     ok('quiet: her own sleep button (the row\'s icon, 31b), and an optional "she is awake"', (sb => !!sb && sb.classList.contains('h-icb') && sb.title === ITEMS.sleep.start && sb.getAttribute('aria-label').includes(ITEMS.sleep.start))(row.querySelector('[data-act=dur][data-k=sleep]')) && plain(row.querySelector('[data-act=notasleep]')) === 'היא ערה' && $n('#main .h [data-act=notasleep]') === 1);
     ok('quiet: no sleep question is added', !H().querySelector('.sleepq')); }
   base([...normal, ['gravel', 3]]);
