@@ -2837,10 +2837,10 @@ function gravelEnclosure(p, after, now){   // the earliest reliable observation 
 function gravelLapseText(p, short){
   const c = t => `<bdi dir="ltr">${clock(t)}</bdi>`, G = V && V[p] && V[p].gravel; if(!G) return '';
   const left = (a, b) => b > a ? `יצאה מהחצץ בין ${c(a)} ל־${c(b)} (לפי המצלמה)` : `יצאה מהחצץ ב־${c(a)} (לפי המצלמה)`;
-  const L = G.lapsed; if(L && !(G.lastEnd >= L.t)) return `יציאה לחצץ מ־${c(L.t)} · ${left(L.lo, L.hi)}`;   // until its end is written
+  const L = G.lapsed; if(L && !(G.lastEnd >= L.t)) return `יציאה לחצץ מ־${c(L.t)} · ${L.src === 'gap' ? `נצפתה בחצץ לאחרונה ב־${c(L.lo)} · היציאה לא נצפתה` : left(L.lo, L.hi)}`;   // until its end is written
   const x = state.log.filter(e => e.p === p && e.k === 'gravel' && e.end != null && Array.isArray(e.xu)).sort((a, b) => b.end - a.end)[0];
   // owner 05.12: a CLOSED outing reads as finished — when it began, "הסתיימה", and the approximate exit (a window, never a minute)
-  const fin = (a, b) => `הסתיימה · יצאה בערך ${b > a ? `${c(a)}–${c(b)}` : `ב־${c(a)}`}`;
+  const fin = (a, b) => x && x.xs === 'gap' ? `הסתיימה · נצפתה בחצץ לאחרונה ב־${c(a)} · היציאה לא נצפתה` : `הסתיימה · יצאה בערך ${b > a ? `${c(a)}–${c(b)}` : `ב־${c(a)}`}`;
   return x && x.end === G.lastEnd && Date.now() - x.end < 12*3600000 ? (short ? fin(x.xu[0], x.xu[1]) + ' (לפי המצלמה)' : `יציאה לחצץ ${c(x.t)} · ${fin(x.xu[0], x.xu[1])} (לפי המצלמה)`) : '';
 }
 // CLOSING IT (owner 04.12: "it should find out when she's no longer on the gravel and close the timer"): an outing the camera
@@ -2909,6 +2909,15 @@ function gravelLapse(p, e, log, now = Date.now()){
     // the end: her departure, or the last of her results logged within the slack after it (they stay inside the outing)
     const dep = Math.max(last.to, e.t, ...res.filter(x => x.from > last.to).map(x => x.from)), conf = gravelEnclosure(p, dep, now);
     return { why: 'cam3', lo: dep, hi: conf ? Math.max(conf.t, dep) : dep, src: conf ? 'cam3+' + conf.why : 'cam3', vis: last.id };
+  }
+  // GAP ENDING (owner 05.12 13:02, live: a camera-started timer ran 40 min after CAM3 last saw her "occluded" while she played out of
+  // view): an outing the CAMERA started (gp:) whose chained visits are all closed, with no sighting chained after the last one, ends
+  // GRAVEL_DEPART after that last sighting — at it (or her result within the slack after it), the exit "not observed" (src 'gap').
+  // No new sighting or entry needed; results long after it are not the outing's. Her own manual outings keep the rules above / below.
+  if(!hit && String(e.id || '').startsWith('gp:') && last && !last.open && last.endk !== 'departed' && last.to + GRAVEL_RES_SLACK >= e.t && now >= last.to + GRAVEL_DEPART
+    && !pres.some(g => g.from > last.to && g.from <= last.to + GRAVEL_LINK && (g.open || presOK(g)))){
+    const dep = Math.max(last.to, e.t, ...res.filter(x => x.from > last.to && x.from <= last.to + GRAVEL_RES_SLACK).map(x => x.from));
+    return { why: 'cam3', lo: dep, hi: dep, src: 'gap', vis: last.id };
   }
   if(hit){   // a gravel sighting linked to the outing AFTER that enclosure evidence (she, or the other dog, back there within
     // minutes): the exit is only known to lie before the first enclosure evidence after the LAST linked sighting
@@ -4019,7 +4028,7 @@ function gravelPresAuto(){
     const id = 'gp:' + x.id; if(L.some(e => e.id === id) || camjDec(id)) continue;
     if(L.some(e => e.p === p && e.k === 'gravel' && e.t <= (x.open ? now : x.to) + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;   // her own outing covers it
     if((unc || x.vdog !== p) && (presInCrate(x) || presKochik(p, x))) continue;   // camera / Kochik's list say it was not her (her list's crate state alone never)
-    const dep = x.open || unc ? null : presDeparted(p, x, now), hiW = unc ? x.to + GRAVEL_RES_SLACK : dep ? dep.lo + 60000 : Math.min(now, x.from + GRAVEL_MAX);
+    const dep = x.open || unc ? null : presDeparted(p, x, now), hiW = unc || (!x.open && !dep) ? x.to + GRAVEL_RES_SLACK : dep ? dep.lo + 60000 : Math.min(now, x.from + GRAVEL_MAX);   // owner 05.12: a closed visit owns no result long after its last sighting
     const R = e => e.p === p && !isTU(e) && e.t >= x.from - 60000 && e.t <= hiW && (e.k === 'none' || ((e.k === 'pee' || e.k === 'poop') && (!e.w || e.w === 'gravel')));
     if(unc){ const rs = L.filter(R); if(rs.length) todo.push({ x, id, dep: null, why: 'res', uend: Math.max(x.to, ...rs.map(e => e.t), x.from + 1000) }); continue; }
     const res = x.vdog === p ? null : L.find(e => e.p === p && !isTU(e) && e.t >= x.from - 60000 && e.t <= hiW && (e.k === 'none' || ((e.k === 'pee' || e.k === 'poop') && (!e.w || e.w === 'gravel'))));
@@ -6134,6 +6143,7 @@ function glHeadHTML(p){
 // ---------- end §18c ----------
 const camjWin = (lo, hi) => hi - lo >= 60000 ? ` (בין <bdi dir="ltr">${clock(lo)}</bdi> ל־<bdi dir="ltr">${clock(hi)}</bdi>)` : '';
 function camjNote(e, long){   // list rows and the entry's sheet
+  if(e.k === 'gravel' && Array.isArray(e.xu) && e.xs === 'gap') return ` · נצפתה בחצץ לאחרונה ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> · היציאה לא נצפתה (נסגר לפי המצלמה)`;
   if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)`;
   // owner 05.12: an unconfirmed (full-frame) CAM3 visit made hers by HER logged result — the times are the camera's, approximate
   if(e.k === 'gravel' && e.cam && e.cam.src === 'gravel_presence' && e.cam.occ === 'unconfirmed') return ` · זמנים משוערים לפי המצלמה (תמונה מלאה, לא אומת)${long ? ' · שויך אליה לפי מה שרשמת, לא לפי זיהוי' : ''}`;

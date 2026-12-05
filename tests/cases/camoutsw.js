@@ -47,6 +47,23 @@
       seed([...J, { ...K0, k: 'crate', t: T(10), end: T(5), by: 'shai' }]); camSet([...STAY], 'negative'); await wait(1);
       ok(tag + '7. a newer journal stay wins: no camera stay line', camStayLast(p) === null && !screen().includes('לפי המצלמה, לא נרשם ביומן'));
     }
+    // 8. LIVE 05.12 13:02 (owner): a camera-started outing gp:… ran 40 min after CAM3 last saw her ("occluded", 4.5 min visit) while she
+    // played out of view; a pee 37 min after it (place unmarked) had been attached to it. Now: closed at the last sighting, exit not
+    // observed, no running clock, the late pee is not the outing's; a NEW such visit + a late pee writes no outing at all.
+    for(const calm of [true, false]){
+      reset('shai', p); CAMJ_TEST_OK = true; pet = p; view = 'now';
+      const G0 = T(43), G1 = G0 + 274000, PEE = T(1);
+      seed([...J, { ...K0, id: 'gp:gp_live', k: 'gravel', t: G0, cam: { src: 'gravel_presence', vis: 'gp_live', it: G0, ilo: G0, ihi: G1, ok: 'result' } }, { ...K0, k: 'pee', t: PEE, by: 'shai' }]);
+      CALM_DETAIL = !calm; camSet([GP('gp_live', G0, G1, { end: 'occluded' }), GP('gp_new', T(2), T(2) + 30000, { end: 'occluded', dog: null, identity_basis: null })], 'negative'); await wait(3);
+      const o = state.log.find(e => e.id === 'gp:gp_live'), tag = '8. live 13:02 ' + (calm ? 'calm' : 'full') + (V2 ? ' v2' : ' v1') + ': ', sc = screen(), loc = T0(dogLocParts(p).main.replace(/<[^>]+>/g, ''));
+      ok(tag + 'the stuck camera timer is closed at the last sighting (' + (o && o.end ? clock(o.end) : 'running') + '), exit not observed', !!o && o.end === G1 && o.xs === 'gap' && sc.includes('היציאה לא נצפתה'));
+      ok(tag + '…no running gravel clock ("בחצץ כבר" / "קישמיש בחצץ לפי המצלמה")', !(V[p].gravel || {}).start && !/בחצץ כבר|קישמיש בחצץ לפי המצלמה/.test(sc));
+      ok(tag + '…the pee 37 min later is not the outing\'s', gravelOf(state.log.find(e => e.k === 'pee' && e.t === PEE)) !== o);
+      ok(tag + '…location is not "on the gravel now" (' + loc.slice(0, 90) + ')', !/^(כנראה )?בחצץ( |$)/.test(loc) || /לאחרונה|לא ידוע/.test(loc));
+      // a new occluded visit, and her pee long after it: no outing written
+      seed([...J, { ...K0, k: 'pee', t: PEE, by: 'shai' }]); camSet([GP('gp_n2', G0, G1, { end: 'occluded' })], 'negative'); await wait(3);
+      ok(tag + 'a closed visit owns no result 37 min after its last sighting: no outing written', !state.log.some(e => e.id === 'gp:gp_n2'));
+    }
     CAMS.status = null; CAM_PRES = []; CAM_CPRES = [];
     done();
   } catch(e){ crashed(e); }
