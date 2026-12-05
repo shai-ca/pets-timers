@@ -4246,12 +4246,15 @@ function listOutsideAt(p){
 const J_PLACE = {gravel:'gravel', pen:'puppy_pen', crate:'crate'};
 function jPlace(p, now = Date.now()){
   if(!V || !V[p]) return null;
-  let best = null; const put = (loc, t, what, run) => { if(t <= now + 60000 && (!best || t > best.t || (t === best.t && run))) best = {loc, t, what, run: !!run}; };
-  for(const k of Object.keys(J_PLACE)){ const x = V[p][k]; if(x && x.start) put(J_PLACE[k], x.start, k, true); }
+  // owner 05.12 13:04: an outing the CAMERA started (gp:) is the camera's, never "her journal"; one closed without a seen exit
+  // ('gap') is only the last place she was SEEN — never her place now
+  let best = null; const put = (loc, t, what, run, cam, gap) => { if(t <= now + 60000 && (!best || t > best.t || (t === best.t && run))) best = {loc, t, what, run: !!run, cam: !!cam, gap: !!gap}; };
+  const gpCam = e => !!e && String(e.id || '').startsWith('gp:');
+  for(const k of Object.keys(J_PLACE)){ const x = V[p][k]; if(x && x.start) put(J_PLACE[k], x.start, k, true, k === 'gravel' && gpCam(state.log.find(e => e.p === p && e.k === 'gravel' && e.end == null && e.t === x.start))); }
   for(const e of state.log){
     if(e.p !== p || isTU(e) || e.t > now) continue;
     if((e.k === 'pee' || e.k === 'poop' || e.k === 'none') && e.w === 'gravel') put('gravel', e.t, e.k);
-    else if(e.k === 'gravel' && e.end != null && e.end <= now) put('gravel', e.end, 'gravel');
+    else if(e.k === 'gravel' && e.end != null && e.end <= now) put('gravel', e.end, 'gravel', false, gpCam(e), e.xs === 'gap');
   }
   return best;
 }
@@ -4472,6 +4475,7 @@ function listOnlyText(p, cs){
   const camOn = !!(fb && fb.camDoc) && typeof camjCamOk === 'function';
   const lastCrateEnd = state.log.filter(e => e.p === p && e.k === 'crate' && e.end != null && e.end <= now && !isTU(e)).reduce((m, e) => Math.max(m, e.end), 0);
   const place = cs.what === 'gravel' ? 'בחצץ' : cs.what === 'pen' ? 'בגדר' : cs.what === 'carrier' ? 'במנשא' : '';
+  if(cs.what === 'gravel' && state.log.some(e => e.p === p && e.k === 'gravel' && e.end == null && String(e.id || '').startsWith('gp:'))) return ` · לפי המצלמה: בחצץ מ־${at(cs.since)} (טיימר אוטומטי)`;   // owner 05.12: the camera's, not the list's
   const src = cs.since && lastCrateEnd > cs.since ? `לפי הרשימה: יצאה מהכלוב ב־${at(lastCrateEnd)}` : place ? `לפי הרשימה: ${place} מ־${at(cs.since)}` : 'לפי הרשימה';
   return ` · ${src}${camOn && !camjCamOk() ? ' · אין עכשיו תמונת מצב מהמצלמה' : ''}`;
 }
@@ -7781,8 +7785,8 @@ function dogLoc(p, now = Date.now()){
     const relRec = [rc, okr].filter(x => x && (x.rel != null ? x.rel : !x.assumed && !x.model)).sort((a, b) => b.t - a.t)[0] || null;
     const relL = L.filter(d => { const m = camsMeta(d); return m.dog === p && m.src && m.src !== 'cam1_live_unattributed' && !d.ir; });
     const relT = Math.max(relRec ? relRec.t : -Infinity, relL.length ? obsT(relL[0]) : -Infinity);
-    const base = { basis: 'journal', t: jx.t, what: jx.what, run: jx.run, last: jx.loc, loc: null };
-    const jr = () => jx.run || now - jx.t <= OBS_FRESH_MS ? { ...base, status: 'seen', loc: jx.loc } : { ...base, status: 'stale' };
+    const base = { basis: 'journal', t: jx.t, what: jx.what, run: jx.run, last: jx.loc, loc: null, jcam: jx.cam };
+    const jr = () => !jx.gap && (jx.run || now - jx.t <= OBS_FRESH_MS) ? { ...base, status: 'seen', loc: jx.loc } : { ...base, status: 'stale' };
     if(jx.t >= relT) return jr();
     const r = dogLocCam(p, now, relL, relRec);
     return jx.run && r.status === 'stale' ? jr() : { ...r, jh: jx };
@@ -7844,7 +7848,8 @@ function dogLocBase(p, now){
   const open = V && V[p] && V[p].crate && V[p].crate.start;   // what the LIST says is said next to it, never merged with it
   if(r.basis === 'journal'){   // LOGIC 35: her own list places her — never worded as the camera's
     const w = r.what === 'echo' ? '' : r.run ? ` מ־${at(r.t)}` : ` (${(ITEMS[r.what] || {}).log || ''} ${at(r.t)})`.replace('( ', '(');
-    return r.status === 'seen' ? `<b>${OBS_LOC[r.loc]}</b> · לפי הרישום שלך${w}` : `<b>מיקום לא ידוע</b> · לאחרונה ${OBS_LOC[r.last]} לפי הרישום שלך, ${at(r.t)}`;
+    const by = r.jcam ? 'לפי המצלמה' : 'לפי הרישום שלך', w2 = r.jcam ? (r.run ? ` מ־${at(r.t)}` : '') : w;
+    return r.status === 'seen' ? `<b>${OBS_LOC[r.loc]}</b> · ${by}${w2}` : `<b>מיקום לא ידוע</b> · ${r.jcam ? 'נצפתה' : ''}לאחרונה ${OBS_LOC[r.last]} ${by}, ${at(r.t)}`.replace('נצפתהלאחרונה', 'נצפתה לאחרונה');
   }
   if(r.status === 'seen') return `${r.assumed ? 'כנראה ' : ''}<b>${OBS_LOC[r.loc]}</b> · לפי ${String(r.cam).toUpperCase()}${r.model ? ' · ' + OBS_MODEL : ''}, לפני ${ago(r.t)}`;
   const why = r.jl ? 'אחר כך נרשם שיצאה משם' : r.jc ? `ברישום ${OBS_LOC[r.jc.loc]} מ־${at(r.jc.t)}, והמצלמה לא מסכימה` : r.status === 'conflict' ? 'המצלמות לא מסכימות' : r.status === 'left' ? `מאז ${at(r.since)} מצלמת הכלוב כבר לא מזהה אותה` : r.status === 'stale' ? 'אין תצפית עדכנית' : '';

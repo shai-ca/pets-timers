@@ -59,7 +59,10 @@
       ok(tag + 'the stuck camera timer is closed at the last sighting (' + (o && o.end ? clock(o.end) : 'running') + '), exit not observed [' + JSON.stringify(o && { e: o.end === G1, xs: o.xs, xu: o.xu && o.xu.map(clock) }) + ' / ' + (sc.match(/.{0,50}לא נצפתה.{0,30}/) || ['no text'])[0] + ']', !!o && o.end === G1 && o.xs === 'gap' && sc.includes('היציאה לא נצפתה'));
       ok(tag + '…no running gravel clock ("בחצץ כבר" / "קישמיש בחצץ לפי המצלמה") [' + (sc.match(/.{0,60}(בחצץ כבר|קישמיש בחצץ לפי המצלמה).{0,40}/) || ['-'])[0] + ']', !(V[p].gravel || {}).start && !/בחצץ כבר|קישמיש בחצץ לפי המצלמה/.test(sc));
       ok(tag + '…the pee 37 min later is not the outing\'s', gravelOf(state.log.find(e => e.k === 'pee' && e.t === PEE)) !== o);
-      ok(tag + '…location is not "on the gravel now" (' + loc.slice(0, 90) + ')', !/^(כנראה )?בחצץ( |$)/.test(loc) || /לאחרונה|לא ידוע/.test(loc));
+      ok(tag + '…location UNKNOWN, gravel the last place SEEN, said as the camera\'s — never her journal (' + loc.slice(0, 90) + ')', /^מיקום לא ידוע · נצפתה לאחרונה בחצץ לפי המצלמה/.test(loc) && !/לפי הרישום שלך|לפי הרשימה: בחצץ/.test(sc));
+      // while such a camera-started outing RUNS (within 2 min of the last sighting) it is the camera's too, not "her journal"
+      seed([...J, { ...K0, id: 'gp:gp_run', k: 'gravel', t: T(3), cam: { src: 'gravel_presence', vis: 'gp_run', it: T(3), ilo: T(3), ihi: T(1), ok: 'result' } }]); camSet([GP('gp_run', T(3), now - 30000, { end: 'occluded' })], 'negative'); await wait(2);
+      ok(tag + '…a running camera-started outing is attributed to the camera (' + T0(dogLocParts(p).main.replace(/<[^>]+>/g, '')).slice(0, 60) + ')', /לפי המצלמה/.test(T0(dogLocParts(p).main.replace(/<[^>]+>/g, ''))) && !/לפי הרישום שלך|לפי הרשימה: בחצץ/.test(screen()));
       // a new occluded visit, and her pee long after it: no outing written
       seed([...J, { ...K0, k: 'pee', t: PEE, by: 'shai' }]); camSet([GP('gp_n2', G0, G1, { end: 'occluded' })], 'negative'); await wait(3);
       ok(tag + 'a closed visit owns no result 37 min after its last sighting: no outing written', !state.log.some(e => e.id === 'gp:gp_n2'));
