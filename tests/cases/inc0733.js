@@ -35,6 +35,21 @@
     camjSetAnswer('ce_a', 'in'); await wait(3);
     { const s = byId('cam:ce_a');
       ok('short absence + re-entry: the confirmed stay ends at the exit — the absence is kept, the return not absorbed ' + JSON.stringify(s && { t: s.t - T, end: s.end && s.end - T }), !!s && s.t === T - 20*MIN && s.end === T - 13*MIN && crates().length === 1 && camjDec('ce_b') == null); }
+    // 4. V8 / rule 8 — UNKNOWN stays unknown: the 07:39–07:46 'uncertain' (negatives held by the 600 s rule) never holds her in;
+    // CAMERA's in-map fields: exit_pending = out, occupancy 'unknown' / basis 'list' = no camera evidence (the journal returning, V1)
+    await fresh(() => [PEE]); await send([E('ce_u', 'crate_entry', T - 10*MIN)]);
+    const ST = o => { CAMS.status = { checked_at: Date.now() - 20000, crate_now: { capture_ts: Date.now() - 30000, confidence: 0.98, ...o } }; setState(state); render(); };
+    ST({ status: 'positive' });
+    ok('positive (frames): in the crate from the camera entry', !!camCrateNow('kishmish') && camCrateNow('kishmish').since === T - 10*MIN);
+    ST({ status: 'uncertain' });
+    ok('uncertain (07:39:46 replica): NOT occupied — no camera crate reading, no "in" claimed ' + JSON.stringify(camCrateNow('kishmish')), !camCrateNow('kishmish') && !camjInferNow());
+    ST({ status: 'negative', occupancy: 'exit_pending', exit_ts: Date.now() - 6*MIN, basis: 'frames' });
+    ok('negative + exit_pending: out now (a fresh empty reading), never in', !camCrateNow('kishmish') && camNowReading() && camNowReading().occ === 'out');
+    ST({ status: 'positive', basis: 'list' });
+    ok('positive with basis "list": not camera evidence (the journal coming back) — no camera occupancy', !camCrateNow('kishmish') && !camjInferNow());
+    ST({ status: 'uncertain', occupancy: 'unknown', basis: 'unknown', reason: 'ir_cam3_visit' });
+    ok('occupancy unknown: UNKNOWN — no camera occupancy, no carried-over interval', !camCrateNow('kishmish') && !camjInferNow());
+    CAMS.status = null;
     done();
   } catch(e){ crashed(e); }
 })();

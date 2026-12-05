@@ -4269,6 +4269,15 @@ function camDoorLine(p, now = Date.now()){
   const l = r && r.last && now - r.last.t <= DOOR_KEEP ? r.last : null;
   return `<span class="cdoor">דלת: לא ידוע${l ? ` · ידוע לאחרונה ${DOOR_WORD[l.state]} ב־<bdi dir="ltr">${clock(l.t)}</bdi>` : ''}</span>`;
 }
+// PROVENANCE INVARIANT (owner 05.12, V8 / rules 5, 7, 8): what a crate_now reading says about occupancy. 'uncertain' is never
+// occupied; CAMERA's in-map fields (occupancy, basis; 05.12 semantics) are read when present — occupancy 'unknown' = UNKNOWN,
+// 'exit_pending' (raw negative while the exit is unconfirmed) = out, basis 'list' / 'unknown' = not camera evidence (it may be
+// the journal returning, V1). Older docs without these fields read exactly by status.
+function cnOcc(cn){
+  if(!cn) return 'unknown';
+  if(cn.basis === 'list' || cn.basis === 'unknown' || cn.occupancy === 'unknown') return 'unknown';
+  return cn.status === 'positive' ? 'in' : cn.status === 'negative' ? 'out' : 'unknown';
+}
 function camCrateNow(p){
   if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
   // LOGIC 32 (owner 02.12, 12:04 screen): a sleep says nothing about WHERE she is — a running sleep no longer hides the camera's
@@ -4280,19 +4289,19 @@ function camCrateNow(p){
     const unrej = e => !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected');
     const tr = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs);
     const last = tr.filter(e => !camjCtx(e)).pop();
-    if(last && last.kind === 'crate_entry' && unrej(last) && last.ts > out) return { since: last.ts, fresh: cn.status === 'positive' };
+    if(last && last.kind === 'crate_entry' && unrej(last) && last.ts > out && cnOcc(cn) === 'in') return { since: last.ts, fresh: true };   // V8: an 'uncertain' reading never holds her in
     // INCIDENT 05.12 01:35 (she was in the closed crate; the screen said "awake, out of the crate · exited 3:52 ago"): at night CAM1's
     // entry is IR / uncertain, so it is context only, and the newest ADMITTED transition was a CAM2 exit — while CAMERA's own
     // location record (camera access) had her in the crate. A night entry that is the NEWEST transition of all, unrejected, after
     // the list's last "outside", and confirmed by that reliable record (CAM1, crate, observed at the entry) is occupancy:
     // display only (never offered, never written), its time a WINDOW (lo–ts), never an exact entry time
     const ir = tr[tr.length - 1], lr = typeof locRec === 'function' ? locRec(p, now) : null;
-    if(ir && ir.kind === 'crate_entry' && camjCtx(ir) && !camjModelFlag(ir) && unrej(ir) && ir.ts > out && (!last || ir.ts > last.ts)
+    if(ir && ir.kind === 'crate_entry' && camjCtx(ir) && !camjModelFlag(ir) && unrej(ir) && ir.ts > out && (!last || ir.ts > last.ts) && cn.basis !== 'list' && cn.basis !== 'unknown' && cn.occupancy !== 'unknown' && cn.occupancy !== 'exit_pending'
       && lr && !lr.assumed && !lr.echo && lr.loc === 'crate' && lr.cam === 'cam1' && lr.t >= ir.ts - 60000)
       return { since: typeof ir.lo === 'number' && ir.lo <= ir.ts && ir.lo > out ? ir.lo : ir.ts, hi: ir.ts, fresh: false, win: true };
   }
   // LOGIC 32: CAMERA's open crate interval (minute grid, certain, fresh) when no live entry qualifies — never against a fresh empty reading
-  if(cnFresh && cn.status === 'negative') return null;
+  if(cnFresh && (cn.status === 'negative' || cn.occupancy === 'unknown')) return null;   // a fresh empty or UNKNOWN reading: no carried-over interval
   const iv = CAM_CPRES.filter(x => x.open && !x.unc && now - x.to <= CPRES_FRESH && x.from > out).pop();
   return iv ? { since: iv.from, fresh: !!(cnFresh && cn.status === 'positive'), grid: true } : null;
 }
@@ -6097,7 +6106,7 @@ function camCN(){
   if(typeof CAMJ !== 'undefined' && CAMJ.ready && CAMJ.ev.some(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' ? best.status === 'negative' : e.kind === 'crate_exit' && best.status === 'positive') && !camjCtx(e) && e.ts > best.capture_ts && e.ts <= Date.now() && !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected'))) return null;
   return best;
 }
-function camjInferNow(){ const st = CAMS.status, cn = camCN(); return camjCamOk() && !!cn && typeof cn.capture_ts === 'number' && Date.now() - cn.capture_ts <= 5*60000 && (cn.status === 'positive' || cn.status === 'negative'); }
+function camjInferNow(){ const st = CAMS.status, cn = camCN(); return camjCamOk() && !!cn && typeof cn.capture_ts === 'number' && Date.now() - cn.capture_ts <= 5*60000 && (cn.status === 'positive' || cn.status === 'negative') && cnOcc(cn) !== 'unknown'; }   // a list-based / unknown reading is no camera evidence (provenance invariant)
 function camjNowLine(){
   const st = CAMS.status, now = Date.now();
   if(!st) return '';
