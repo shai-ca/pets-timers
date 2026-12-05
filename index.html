@@ -3971,8 +3971,11 @@ const PV_RELIABLE = ['direct_validated'];
 function presOK(x){ return x.occ !== 'unconfirmed' && !(x.short && x.occ !== 'confirmed'); }
 // CAMERA sees her in the crate during the visit: CAM1 now, or a certain crate-presence interval overlapping it (the JOURNAL's
 // crate / sleep state alone never vetoes — owner 04.12: a stale journal must not suppress a genuine visit)
+// CAMERA 05.12 (her 09:53 / 08:03 visits, outings written 6–8 min late): the CURRENT CAM1 reading speaks for the visit only while it is
+// OPEN, or when that reading was itself taken inside it (a minute of margin each side) — once she is back in the crate, a closed visit
+// is not "she was in the crate"
 function presInCrate(x){ const cn = typeof camNowReading === 'function' ? camNowReading() : null;
-  return !!(cn && cn.occ === 'in' && cn.t >= x.from) || (typeof CAM_CPRES !== 'undefined' && CAM_CPRES.some(c => !c.unc && c.from + 60000 <= x.to && (c.open ? Date.now() : c.to) - 60000 >= x.from)); }   // minute grid: a full minute of margin each side
+  return !!(cn && cn.occ === 'in' && cn.t >= x.from + (x.open ? 0 : 60000) && (x.open || cn.t <= x.to - 60000)) || (typeof CAM_CPRES !== 'undefined' && CAM_CPRES.some(c => !c.unc && c.from + 60000 <= x.to && (c.open ? Date.now() : c.to) - 60000 >= x.from)); }   // minute grid: a full minute of margin each side
 function presDeparted(p, x, now){ let L = null; try { L = gravelLapse(p, { id: 'pv:' + x.id, p, k: 'gravel', t: x.from }, state.log, now); } catch(e){} return L && (L.why === 'cam3' || L.why === 'cam') ? L : null; }
 // the OTHER dog's journal falls on the visit (the day view's rule, `camOn`: Kochik's gravel or balcony pee / poop): it may be
 // hers — no clock, and her own result there does not make the visit her outing (her entry stands alone, as before)

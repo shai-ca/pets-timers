@@ -1372,6 +1372,12 @@ async function gravel1204Suite(){
   ok('…and her pee logged then makes it her outing from the camera\'s start', gp('sj2') && gp('sj2').t === A0 && run());
   srv5 = fresh(Q0); camSet([GP('cv', A0, now - 10000, true), { event_id: 'cp1', kind: 'crate_presence', status: 'active', dog: 'kishmish', lo: now - 30*m, hi: now, open: true, conf: 'high' }], null, null, now - 5000); await wait(2);
   ok('the CAMERA sees her in the crate during the visit: not her, no clock', !glOpen(p) && srv5.writes === 0);
+  // CAMERA 05.12 (her 09:53 visit: gravel pee 09:54:21, back in the crate 09:55:10, the outing written only ~10:02): a CLOSED visit with
+  // her result is her outing at once, even while CAM1 now sees her in the crate again; an OPEN visit while CAM1 sees her in the crate is not hers
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 25000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('bk', A0, A0 + 31000), end: 'occluded' }], { s: 'positive', t: now - 20000 }, null, now - 5000); await wait(3);
+  ok('a closed visit with her gravel pee, CAM1 now sees her back in the crate: her outing is written at once', !!gp('bk') && gp('bk').t === A0);
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 25000, w: 'gravel', by: 'shai' }]); camSet([GP('bo', A0, now - 10000, true)], { s: 'positive', t: now - 20000 }, null, now - 5000); await wait(2);
+  ok('…an OPEN visit while CAM1 sees her in the crate now: no clock, no outing (the veto stands)', !glOpen(p) && !gp('bo') && srv5.writes === 0);
   srv5 = fresh(Q0); camSet([GP('st', A0, now - 10000, true)], null, null, now - 5000, { camera_validity: { cam3: { state: 'stale', at: now - m } } }); await wait(2);
   ok('CAM3 stale: no clock', !glOpen(p) && srv5.writes === 0);
   srv5 = fresh([...Q0, { ...K0, p: 'kochik', k: 'pee', t: A0 + 20000, w: 'gravel', by: 'shai' }]); camSet([GP('kj', A0, now - 10000, true)], null, null, now - 5000); await wait(2);
