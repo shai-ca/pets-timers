@@ -115,6 +115,36 @@
       const o = state.log.find(e => e.id === 'gp:gp_old'), m = state.log.find(e => e.id === 'mine2');
       ok('11. an already-closed, over-stretched camera outing is corrected to the last sighting (' + JSON.stringify(o && { end: clock(o.end), xs: o.xs }) + ')', o.end === G1 && o.xs === 'gap' && gravelOf(state.log.find(e => e.k === 'pee' && e.t === PE)) !== o);
       ok('…her own outing of the same shape is untouched', m.end === PE && m.xs === 'cam1'); }
+    // 12. LIVE 05.12 13:37 (owner's screen after the 13:20 build): CAM1 saw her in the crate 21 min ago, the crate still reads occupied, no
+    // exit since; she ate in the crate; her 13:01 pee fell 17 s after a 13:00 visit that the old build had marked "done" in the same
+    // commit as the 12:19 outing (then stretched over it) and never written. One resolved state: in the crate everywhere, no "to the
+    // crate", no awake clock carried in from before the stay; the 13:00 visit becomes her outing with the pee.
+    for(const calm of [true, false]){
+      reset('shai', p); CAMJ_TEST_OK = true; pet = p; view = 'now'; CALM_DETAIL = !calm; GP_DECFIX = Date.now() + HOUR;
+      const tag = '12. live 13:37 ' + (calm ? 'calm' : 'full') + (V2 ? ' v2' : ' v1') + ': ';
+      const G0 = T(78), G1 = T(73), V0 = T(37), V1 = V0 + 30000, PE = V1 + 17000, A = PE + 1000;
+      window.__locRec = { loc: 'crate', cam: 'cam1', t: T(21), assumed: false, model: false, echo: false, src: 'crate_state', idc: 0.95, lc: 0.9 };
+      seed([...J, { ...K0, k: 'crate', t: T(190), end: T(105), by: 'shai' },
+        { ...K0, id: 'gp:g3', k: 'gravel', t: G0, end: G1, xu: [G1, T(28)], xs: 'gap', xv: 'g3', cam: { src: 'gravel_presence', vis: 'g3', it: G0, ilo: G0, ihi: G1, ok: 'result' } },
+        { ...K0, k: 'pee', t: PE, by: 'shai' }, { ...K0, k: 'water', t: T(23), by: 'shai' }, { ...K0, k: 'food', t: T(21), m: 'meal', by: 'shai' }]);
+      camSet([GP('g3', G0, G1, { end: 'occluded' }), GP('g4', V0, V1, { end: 'occluded' })], 'positive');
+      CAMJ.fb = { 'gp:g3': { d: 'auto_timer', at: A, by: 'shai' }, 'gp:g4': { d: 'auto_timer', at: A, by: 'shai' } }; setState(state); render(); await wait(3);
+      const g4 = state.log.find(e => e.id === 'gp:g4'), pee = state.log.find(e => e.k === 'pee' && e.t === PE);
+      ok(tag + 'the 13:00 visit is written as her outing and owns the 13:01 pee (' + JSON.stringify(g4 && { t: clock(g4.t), end: clock(g4.end), xs: g4.xs }) + ')', !!g4 && gravelOf(pee) && gravelOf(pee).id === 'gp:g4' && /פיפי/.test(lastOuting(p).text || ''));
+      const cs = currentState(p), sc = screen(), nw = nowWhat(p);
+      ok(tag + 'one resolved state: in the crate since her CAM1 sighting (' + cs.state + ' / ' + cs.src + ' / ' + clock(cs.since) + ')', cs.state === 'in_crate' && cs.src === 'loc' && cs.since === T(21) && !!crateHere(p));
+      ok(tag + '…no "to the crate" recommendation (' + nw.t + ')', nw.t !== 'לכלוב' && !/לנוח, בכלוב או בגדר/.test(sc) && !/לכלוב לישון/.test(sc));
+      ok(tag + '…no awake clock carried in from before the stay, location is the crate', !/ערה כבר|ערה, מחוץ לכלוב/.test(sc) && !/מיקום לא ידוע/.test(sc) && /בכלוב/.test(sc));
+      // her deletion stays final: a decision with no sibling of the same time is never re-written; nor one taken after the fix
+      seed([...J, { ...K0, k: 'pee', t: PE, by: 'shai' }]); camSet([GP('g4', V0, V1, { end: 'occluded' })], 'positive');
+      CAMJ.fb = { 'gp:g4': { d: 'auto_timer', at: A, by: 'shai' } }; setState(state); render(); await wait(2);
+      ok(tag + '…a deleted automatic outing (no sibling decision) is not written again', !state.log.some(e => e.id === 'gp:g4'));
+      GP_DECFIX = A - 1; seed([...J, { ...K0, id: 'gp:g3', k: 'gravel', t: G0, end: G1, xs: 'gap', cam: { src: 'gravel_presence', vis: 'g3' } }, { ...K0, k: 'pee', t: PE, by: 'shai' }]);
+      camSet([GP('g3', G0, G1, { end: 'occluded' }), GP('g4', V0, V1, { end: 'occluded' })], 'positive');
+      CAMJ.fb = { 'gp:g3': { d: 'auto_timer', at: A }, 'gp:g4': { d: 'auto_timer', at: A } }; setState(state); render(); await wait(2);
+      ok(tag + '…decisions taken after the fix are final', !state.log.some(e => e.id === 'gp:g4'));
+      window.__locRec = null;
+    }
     CAMS.status = null; CAM_PRES = []; CAM_CPRES = []; LREC.rec = null; window.__locRec = null;
     done();
   } catch(e){ crashed(e); }
