@@ -77,6 +77,11 @@
       ok('10:47 replica: in the crate, observed (fresh), from the camera entry ' + JSON.stringify({ st: cs.state, f: cs.fresh }), cs.state === 'in_crate' && cs.fresh && cs.since === T - 10*MIN);
       const hh = tx.match(/.{0,80}(?:כנראה בכלוב|אולי בכלוב).{0,60}/);
       ok('…the screen says "בכלוב" and never "כנראה / אולי בכלוב"' + (hh ? ' >>' + hh[0] + '<<' : ''), /בכלוב/.test(tx) && !hh); }
+    // …the publisher's cadence (CAMERA 05.12): an unchanged status rewritten every 300 s carries a capture up to ~5:40 old — still current
+    CAMS.cnD = null; CAMS.status = { checked_at: Date.now() - 280000, published_at: Date.now() - 280000, crate_now: { status: 'positive', capture_ts: Date.now() - 320000, confidence: 0.9998 } }; setState(state); render(); await wait(2);
+    ok('…a steady stay at the end of a 300-s write cycle (capture 5:20 old, written 4:40 ago): still "בכלוב", observed', !!camCrateNow('kishmish') && camCrateNow('kishmish').fresh && !/כנראה בכלוב|אולי בכלוב/.test((b => { b.querySelectorAll('script,style,template,pre,[hidden],.test-out,#t-out').forEach(x => x.remove()); return b.textContent; })(document.body.cloneNode(true))));
+    CAMS.cnD = null; CAMS.status = { checked_at: Date.now() - 7*MIN, published_at: Date.now() - 7*MIN, crate_now: { status: 'positive', capture_ts: Date.now() - 7*MIN - 30000, confidence: 0.9998 } }; setState(state); render(); await wait(2);
+    ok('…a silent publisher (last write 7 min ago): no longer observed', !(camCrateNow('kishmish') || {}).fresh);
     CAMS.status = null;
     done();
   } catch(e){ crashed(e); }

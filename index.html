@@ -4290,13 +4290,23 @@ const CRATE_HOLD = 20*60000;
 // Only a reading WITHOUT `occupancy` (today's publisher) falls back to the APP's own 20-min continuity cap.
 const cnCamHeld = cn => !!cn && cn.status === 'uncertain' && cn.occupancy === 'occupied' && cn.basis === 'inferred';
 const cnHolds = cn => !!cn && cn.status === 'uncertain' && !['unknown', 'exit_pending', 'empty'].includes(cn.occupancy) && cn.basis !== 'list' && cn.basis !== 'unknown';
+// IS A crate_now READING STILL CURRENT? (CAMERA 05.12: an unchanged status is rewritten every 300 s, its capture is the newest
+// 30-s sample, ≤ ~40 s old at write time.) Captured within 5 min, or carried by the CURRENT status write while that write is
+// itself ≤ 6 min old and its capture was current when written. Not a new threshold on her evidence: the publisher's own cadence,
+// so a steady stay no longer flips to "probably" for the last ~40 s of every cycle; a silent publisher (> 6 min) is still stale.
+function cnCurrent(cn, now = Date.now()){
+  if(!cn || typeof cn.capture_ts !== 'number' || cn.capture_ts > now) return false;
+  if(now - cn.capture_ts <= 5*60000) return true;
+  const st = typeof CAMS !== 'undefined' ? CAMS.status : null, w = st && (typeof st.published_at === 'number' ? st.published_at : st.checked_at);
+  return !!st && st.crate_now === cn && typeof w === 'number' && w <= now + 60000 && now - w <= 6*60000 && w - cn.capture_ts <= 90000;
+}
 function camCrateNow(p){
   if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
   // LOGIC 32 (owner 02.12, 12:04 screen): a sleep says nothing about WHERE she is — a running sleep no longer hides the camera's
   // crate occupancy (it did, so her logged 10:23 sleep left the crate row at "exited 7 h ago" while CAM1 saw her inside)
   const S = V[p], now = Date.now(); if((S.crate || {}).start) return null;
   const st = CAMS.status, cn = st && st.crate_now, out = listOutsideAt(p);
-  const cnFresh = !!cn && camjCamOk() && typeof cn.capture_ts === 'number' && cn.capture_ts <= now && now - cn.capture_ts <= 5*60000;
+  const cnFresh = !!cn && camjCamOk() && cnCurrent(cn, now);
   if(cnFresh && (cn.status === 'positive' || cn.status === 'uncertain')){
     const unrej = e => !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected');
     const tr = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs);
@@ -6122,7 +6132,7 @@ function camCN(){
   if(typeof CAMJ !== 'undefined' && CAMJ.ready && CAMJ.ev.some(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' ? best.status === 'negative' : e.kind === 'crate_exit' && best.status === 'positive') && !camjCtx(e) && e.ts > best.capture_ts && e.ts <= Date.now() && !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected'))) return null;
   return best;
 }
-function camjInferNow(){ const st = CAMS.status, cn = camCN(); return camjCamOk() && !!cn && typeof cn.capture_ts === 'number' && Date.now() - cn.capture_ts <= 5*60000 && (cn.status === 'positive' || cn.status === 'negative') && cnOcc(cn) !== 'unknown'; }   // a list-based / unknown reading is no camera evidence (provenance invariant)
+function camjInferNow(){ const st = CAMS.status, cn = camCN(); return camjCamOk() && !!cn && cnCurrent(cn) && (cn.status === 'positive' || cn.status === 'negative') && cnOcc(cn) !== 'unknown'; }   // a list-based / unknown reading is no camera evidence (provenance invariant)
 function camjNowLine(){
   const st = CAMS.status, now = Date.now();
   if(!st) return '';
@@ -6777,8 +6787,8 @@ function nowCamHTML(p){
   const shot = priv ? CAM.data && CAM.data.ls && CAM.data.ls.capture_ts : camsCrateShot();
   let line;
   if(st && !camjCamOk()) line = `המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi>`;
-  else if(cn && cn.status === 'negative' && camjOccNow(p) && typeof cn.capture_ts === 'number' && now - cn.capture_ts <= 5*60000) line = 'המצלמה לא רואה אותה · לפי הרישום: בכלוב';
-  else if(cn && typeof cn.capture_ts === 'number' && now - cn.capture_ts <= 5*60000 && (cn.status === 'positive' || cn.status === 'negative')) line = `עכשיו: ${cn.status === 'positive' ? 'בכלוב' : 'לא בכלוב'}`;
+  else if(cn && cn.status === 'negative' && camjOccNow(p) && cnCurrent(cn, now)) line = 'המצלמה לא רואה אותה · לפי הרישום: בכלוב';
+  else if(cn && cnCurrent(cn, now) && (cn.status === 'positive' || cn.status === 'negative')) line = `עכשיו: ${cn.status === 'positive' ? 'בכלוב' : 'לא בכלוב'}`;
   else line = '';
   const seen = shot ? `נראתה בכלוב <bdi dir="ltr">${clock(shot)}</bdi>` : '';
   return `<div class="nowcam">${card}<div class="nowcam-l"><span>${[line, seen].filter(Boolean).join(' · ')}</span><button class="icob" data-act="camrefresh" aria-label="רענון">${ico('clock', 's')}</button></div></div>`;
@@ -6978,7 +6988,7 @@ function crateCamRowHTML(p, part){
   const sn = !priv && camsShown(), snap = sn && sn.snap ? sn : null;   // a snapshot on the card: its own line, no occupancy words
   const shot = snap ? null : priv ? CAM.data && CAM.data.ls && CAM.data.ls.capture_ts : CAMS.doc && CAMS.doc.capture_ts;
   const seenBlock = priv || (snap && snap.camera === 'cam3' && obsLast(p, now) && !camFits(p, obsLast(p, now))) || (snap && camsCrateFrame(snap, now)) ? '' : obsHTML(p, now);   // the crate frame's card carries the one sighting line itself
-  const fresh = cn && typeof cn.capture_ts === 'number' && now - cn.capture_ts <= 5*60000;
+  const fresh = cn && cnCurrent(cn, now);
   const pe = camjPlan(state.log, now).rv.live[0], older = pe && shot && shot < pe.ev.ts - 60000;
   const line = st && !camjCamOk() ? `המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi>` : older ? `התמונה מ־<bdi dir="ltr">${clock(shot)}</bdi>, לפני הזיהוי ב־<bdi dir="ltr">${clock(pe.ev.ts)}</bdi>`
     : fresh && cn.status === 'negative' && camjOccNow(p) ? 'המצלמה לא רואה אותה · לפי הרישום: בכלוב' : '';
