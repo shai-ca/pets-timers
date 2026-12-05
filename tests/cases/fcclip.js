@@ -54,7 +54,7 @@
     await fresh(); put();
     await sugs(SDOC([SUG('sug_b', T - 5*MIN, { episode_id: 'eat_3' })]));
     const sc = document.body.textContent;
-    ok('a suggestion with no clip: no play button, "אין סרטון לאימות" said once (' + JSON.stringify({ n: (sc.match(/אין סרטון לאימות/g) || []).length, clip: [...document.querySelectorAll('[data-clip]')].map(b => b.dataset.clip), q: /אכלה ב/.test(sc) }) + ')', !document.querySelector('[data-clip]') && (sc.match(/אין סרטון לאימות/g) || []).length === 1 && clipGets() === 0);
+    ok('a suggestion with no clip: no play button, "אין סרטון לאימות" said once (' + JSON.stringify({ n: (sc.match(/אין סרטון לאימות/g) || []).length, clip: [...document.querySelectorAll('[data-clip]')].map(b => b.dataset.clip), q: /אכלה ב/.test(sc), where: [...document.querySelectorAll('.fc-none')].map(n => { const out = []; for(let e = n.parentElement; e && e !== document.body && out.length < 4; e = e.parentElement) out.push((e.id ? '#' + e.id : '') + '.' + String(e.className || '').split(' ').slice(0, 2).join('.')); return out.join('<'); }), hidden: [...document.querySelectorAll('.fc-none')].map(n => !!n.closest('[hidden],template')) }) + ')', !document.querySelector('[data-clip]') && (sc.match(/אין סרטון לאימות/g) || []).length === 1 && clipGets() === 0);
     done();
   } catch(e){ crashed(e); }
 })();
