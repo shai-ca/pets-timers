@@ -1848,7 +1848,7 @@ async function gravelGapManSuite(){
     const D = `${m}${V2 ? ' v2' : ' v1'}: `;
     scene(m); camSet([GP()], V1 + 30*S); await wait(2); render(); await wait(2);
     ok(D + 'occluded end, 2 min without a sighting: her outing ends at the last sighting', g().end === V1 && g().xs === 'gap', JSON.stringify(g()));
-    { const t = document.body.textContent.replace(/\s+/g, ' '); ok(D + '…the timer is no longer running on screen', !/בחצץ כבר/.test(t), (t.match(/.{0,120}בחצץ כבר.{0,120}/) || [''])[0] + ' || ' + JSON.stringify(V[P].gravel)); }
+    { const t = document.body.textContent.replace(/\s+/g, ' '); ok(D + '…the timer is no longer running on screen' + (/בחצץ כבר/.test(t) ? ' :: ' + (t.match(/.{0,120}בחצץ כבר.{0,120}/) || [''])[0] + ' || ' + JSON.stringify(V[P].gravel) : ''), !/בחצץ כבר/.test(t), (t.match(/.{0,120}בחצץ כבר.{0,120}/) || [''])[0] + ' || ' + JSON.stringify(V[P].gravel)); }
     scene(m, [{ ...K0, id: 'pe', k: 'pee', t: V0 + 60*S, w: 'gravel', by: 'shai' }]); camSet([GP()], V1 + 30*S); await wait(2); render(); await wait(2);
     ok(D + 'her pee during it: kept, belongs to the outing, outing closed', g().end === V1 && state.log.some(e => e.id === 'pe') && gravelOf(state.log.find(e => e.id === 'pe'))?.id === 'g1', JSON.stringify(g()));
     scene(m); camSet([GP({ hi: N - 60*S })], N - 30*S); await wait(2); render(); await wait(2);
