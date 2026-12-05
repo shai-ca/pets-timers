@@ -4633,8 +4633,11 @@ const quietAwakeIvs = () => [];   // no evidence source yet
 const CAM_LEAD = 60000;
 function camOn(e, x, now = Date.now()){
   if(isTU(e)) return false;
-  if(e.k === 'gravel') return e.t <= x.to + CAM_MATCH && (e.end == null ? now : e.end) >= x.from;
-  return (e.k === 'pee' || e.k === 'poop') && (e.w === 'gravel' || (e.p === 'kochik' && e.w === 'balcony')) && !gravelOf(e) && e.t >= x.from - CAM_LEAD && e.t <= x.to + CAM_MATCH;
+  // owner 05.12 13:04: an outing the CAMERA wrote (gp:) is no journal evidence of who it was (circular) — only her own outings and
+  // results are; a result inside a camera-written outing still counts as hers
+  const gpw = g => !!g && String(g.id || '').startsWith('gp:');
+  if(e.k === 'gravel') return !gpw(e) && e.t <= x.to + CAM_MATCH && (e.end == null ? now : e.end) >= x.from;
+  return (e.k === 'pee' || e.k === 'poop') && (e.w === 'gravel' || (e.p === 'kochik' && e.w === 'balcony')) && (!gravelOf(e) || gpw(gravelOf(e))) && e.t >= x.from - CAM_LEAD && e.t <= x.to + CAM_MATCH;
 }
 function camOwner(x, now = Date.now()){   // 'kishmish' | 'kochik' | null (not identified)
   const by = PV_DOGS.filter(d => state.log.some(e => e.p === d && camOn(e, x, now)));
