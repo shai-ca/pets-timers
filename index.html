@@ -4001,20 +4001,27 @@ function gravelPresAuto(){
   if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || !V || typeof CAM_PRES === 'undefined' || presBlind()) return 0;
   const p = CAMJ_P, now = Date.now(), L = state.log, todo = [];
   for(const x of CAM_PRES){
-    if(x.from < GP_AUTO_FROM || now - x.from > GL_AUTO_MAX || x.from > now + 60000 || !presOK(x) || (x.vdog && x.vdog !== p)) continue;
+    // owner 05.12 07:31 (the camera's aim drifted, so a real visit was full-frame / UNCONFIRMED and her gravel pee there made no
+    // outing): an unconfirmed visit becomes her outing ONLY through her own logged result in it, once CAM3 has closed it — from
+    // its first to its last sighting (or her later result). Never a clock (presClock), never closed / extended / reopened by the
+    // camera (no xu / xs / xv), never from the camera's identity alone.
+    const unc = !presOK(x);
+    if(x.from < GP_AUTO_FROM || now - x.from > GL_AUTO_MAX || x.from > now + 60000 || (unc && x.open) || (x.vdog && x.vdog !== p)) continue;
     const id = 'gp:' + x.id; if(L.some(e => e.id === id) || camjDec(id)) continue;
     if(L.some(e => e.p === p && e.k === 'gravel' && e.t <= (x.open ? now : x.to) + 60000 && (e.end == null ? now : e.end) >= x.from - 60000)) continue;   // her own outing covers it
-    if(x.vdog !== p && (presInCrate(x) || presKochik(p, x))) continue;   // camera / Kochik's list say it was not her (her list's crate state alone never)
-    const dep = x.open ? null : presDeparted(p, x, now), hiW = dep ? dep.lo + 60000 : Math.min(now, x.from + GRAVEL_MAX);
+    if((unc || x.vdog !== p) && (presInCrate(x) || presKochik(p, x))) continue;   // camera / Kochik's list say it was not her (her list's crate state alone never)
+    const dep = x.open || unc ? null : presDeparted(p, x, now), hiW = unc ? x.to + GRAVEL_RES_SLACK : dep ? dep.lo + 60000 : Math.min(now, x.from + GRAVEL_MAX);
+    const R = e => e.p === p && !isTU(e) && e.t >= x.from - 60000 && e.t <= hiW && (e.k === 'none' || ((e.k === 'pee' || e.k === 'poop') && (!e.w || e.w === 'gravel')));
+    if(unc){ const rs = L.filter(R); if(rs.length) todo.push({ x, id, dep: null, why: 'res', uend: Math.max(x.to, ...rs.map(e => e.t), x.from + 1000) }); continue; }
     const res = x.vdog === p ? null : L.find(e => e.p === p && !isTU(e) && e.t >= x.from - 60000 && e.t <= hiW && (e.k === 'none' || ((e.k === 'pee' || e.k === 'poop') && (!e.w || e.w === 'gravel'))));
     if(x.vdog !== p && !res) continue;
     todo.push({ x, id, dep, why: x.vdog === p ? 'id' : 'res' });
   }
   if(!todo.length) return 0;
   gcBusy = true;
-  try { commit(`${PETS[p].name} · יציאה לחצץ (מהמצלמה)`, () => { for(const { x, id, dep, why } of todo){ if(state.log.some(e => e.id === id)) continue;
-    state.log.push({ id, p, k: 'gravel', t: x.from, ...(dep ? { end: Math.max(dep.lo, x.from + 1000), xu: [dep.lo, dep.hi], xs: dep.src, xv: x.id } : {}),
-      cam: { src: 'gravel_presence', vis: x.id, it: x.from, ilo: x.from, ihi: x.to, ok: why === 'id' ? 'camera' : 'result' } }); } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+  try { commit(`${PETS[p].name} · יציאה לחצץ (מהמצלמה)`, () => { for(const { x, id, dep, why, uend } of todo){ if(state.log.some(e => e.id === id)) continue;
+    state.log.push({ id, p, k: 'gravel', t: x.from, ...(uend ? { end: uend } : dep ? { end: Math.max(dep.lo, x.from + 1000), xu: [dep.lo, dep.hi], xs: dep.src, xv: x.id } : {}),
+      cam: { src: 'gravel_presence', vis: x.id, it: x.from, ilo: x.from, ihi: x.to, ok: why === 'id' ? 'camera' : 'result', ...(uend ? { occ: 'unconfirmed' } : {}) } }); } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
   camjDecide(todo.map(t => t.id), 'auto_timer', { dog: p });
   return todo.length;
 }

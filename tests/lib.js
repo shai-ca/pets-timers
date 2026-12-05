@@ -1345,6 +1345,20 @@ async function gravel1204Suite(){
   ok('the model only PROBABLY names Kochik: uncertain → the clock, with the model\'s guess said as such, nothing written', glOpen(p) && /כנראה קוצ/.test(head()) && srv5.writes === 0);
   for(const [lab, o] of [['short', { short: true }], ['full-frame', { roi: 'full_frame', occupancy: 'unconfirmed' }]]){ srv5 = fresh([...Q0, { ...K0, k: 'pee', t: A0 + 5000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('x' + lab, A0, now - 10000, true), ...o }], null, null, now - 5000); await wait(2);
     ok(`a ${lab} item: no clock and no outing, even with her pee`, !glOpen(p) && srv5.writes === 0); }
+  // owner 05.12 07:31 (CAM3's aim drifted: a real visit came out full-frame / unconfirmed, her gravel pee in it made no outing):
+  // a CLOSED unconfirmed visit + HER OWN gravel result in it → her outing, first to last sighting (or her later result); never a
+  // clock, never camera-closed / reopened (no xu / xs / xv); without her result, or with Kochik's on it, nothing
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 72000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('fu', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 2*m); await wait(3);
+  ok('05.12: a closed full-frame visit with her gravel pee in it: her outing, from the first to the last sighting, not camera-closed ' + JSON.stringify(gp('fu') && { t: gp('fu').t - B0, end: gp('fu').end - B0, xu: gp('fu').xu, xv: gp('fu').xv }), gp('fu') && gp('fu').t === B0 && gp('fu').end === B0 + 81000 && !gp('fu').xu && !gp('fu').xv && gp('fu').cam.occ === 'unconfirmed' && !glOpen(p) && srv5.writes === 1);
+  ok('…and her pee belongs to that outing', (() => { const e = state.log.find(x => x.k === 'pee' && x.t === B0 + 72000); const g = e && gravelOf(e); return !!g && g.id === 'gp:fu'; })());
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 140000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('fu2', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 3*m); await wait(3);
+  ok('…her result logged within a minute after the last sighting: the outing ends at her result', gp('fu2') && gp('fu2').end === B0 + 140000);
+  srv5 = fresh(Q0); camSet([{ ...GP('fu3', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 2*m); await wait(2);
+  ok('…without her result: nothing written, no clock', !gp('fu3') && !glOpen(p) && srv5.writes === 0);
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 5*m, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('fu4', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 6*m); await wait(2);
+  ok('…her pee well after the visit: not hers, nothing written', !gp('fu4') && srv5.writes === 0);
+  srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 30000, w: 'gravel', by: 'shai' }, { ...K0, p: 'kochik', k: 'pee', t: B0 + 40000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('fu5', B0, B0 + 81000), roi: 'full_frame', occupancy: 'unconfirmed', end: 'occluded' }], null, null, B0 + 2*m); await wait(2);
+  ok('…Kochik\'s gravel pee on it too: nothing written', !gp('fu5') && srv5.writes === 0);
   srv5 = fresh([...Q0, { ...K0, k: 'pee', t: B0 + 3000, w: 'gravel', by: 'shai' }]); camSet([{ ...GP('sc', B0, B0 + 7000), short: true, occupancy: 'confirmed', end: 'departed' }], null, null, B0 + 6*m); await wait(3);
   ok('a SHORT visit the camera confirmed, with her gravel pee: her outing, closed at its last sighting', gp('sc') && gp('sc').t === B0 && gp('sc').end === B0 + 7000);
   // owner 04.12 evening: a STALE journal must not suppress a genuine visit — her list still says crate / asleep from hours ago
