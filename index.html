@@ -4164,7 +4164,7 @@ function gravelPresAuto(){
 // a deletion of hers (her own outing gone after it existed) has no such sibling and stays final.
 let GP_DECFIX = Date.UTC(2026, 11, 5, 12, 30);
 // model-probable automatic outings (owner 05.12 ~16:00) only for visits that begin after the release — no back-filling; tests pin -Infinity
-let GP_MODEL_FROM = Date.UTC(2026, 11, 5, 14, 30);   // 05.12.2026 14:30 in Israel; tests move it
+let GP_MODEL_FROM = Date.UTC(2026, 11, 5, 14, 0);   // 05.12 16:00 Israel (after the 15:48 visit)   // 05.12.2026 14:30 in Israel; tests move it
 function gpLostDec(p, id, dk, x, L){
   return !!(dk && dk.d === 'auto_timer' && dk.at < GP_DECFIX && L.some(e => e.id !== id && String(e.id).startsWith('gp:') && e.p === p && e.k === 'gravel' && e.t < x.from && (camjDec(e.id) || {}).at === dk.at));
 }
