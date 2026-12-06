@@ -122,6 +122,55 @@ service cloud.firestore {
             && request.resource.data.roi[0] is number && request.resource.data.roi[1] is number
             && request.resource.data.roi[2] is number && request.resource.data.roi[3] is number));
 
+      // =====================================================
+      // DRAFT, NOT DEPLOYED (owner 06.12: per-dog latest cropped photo; needs her approval before any rules change).
+      // camera/obs_<dog>_latest_v2: one dog's newest clear photo, cropped (cam-obs-latest/2), and camera/obs_<dog>_full: the
+      // full frame that crop came from (cam-obs-full/1, fetched on a tap). Caregivers GET; only the camera publisher writes.
+      // =====================================================
+      allow get: if d.matches('obs_(kishmish|kochik)_(latest_v2|full)') && caregiver();
+
+      allow create, update: if d.matches('obs_(kishmish|kochik)_latest_v2')
+        && request.auth != null && request.auth.uid == '<CAMERA_UID>'
+        && request.resource.data.keys().hasOnly(['schema','dog','cam','epoch','capture_ts','latest_seen_at','published_at','identity_basis','identity_confidence','validated','preview_reason','bbox','ir','orientation','quality','image','image_type','bytes','w','h','sha256_16','full_sha256_16'])
+        && request.resource.data.keys().hasAll(['schema','dog','cam','epoch','capture_ts','latest_seen_at','published_at','identity_basis','identity_confidence','validated','preview_reason','bbox','ir','orientation','quality','image','image_type','bytes','w','h','sha256_16','full_sha256_16'])
+        && request.resource.data.schema == 'cam-obs-latest/2'
+        && d == 'obs_' + request.resource.data.dog + '_latest_v2'
+        && request.resource.data.cam in ['cam1','cam2','cam3']
+        && request.resource.data.epoch is string && request.resource.data.epoch.size() <= 40
+        && request.resource.data.capture_ts is int && request.resource.data.latest_seen_at is int && request.resource.data.published_at is int
+        && request.resource.data.capture_ts <= request.resource.data.latest_seen_at
+        && request.resource.data.published_at < request.time.toMillis() + 300000
+        && (resource == null || request.resource.data.capture_ts >= resource.data.capture_ts)
+        && request.resource.data.identity_basis in ['direct_validated','id_model_crop','cam3_track_model','cam3_visit_model','closed_crate']
+        && request.resource.data.identity_confidence is number && request.resource.data.identity_confidence >= 0 && request.resource.data.identity_confidence <= 1
+        && request.resource.data.validated is bool
+        && (request.resource.data.preview_reason == null || (request.resource.data.preview_reason is string && request.resource.data.preview_reason.size() <= 60))
+        && request.resource.data.bbox is list && request.resource.data.bbox.size() == 4
+        && request.resource.data.ir is bool && request.resource.data.orientation == 'upright'
+        && request.resource.data.quality is map && request.resource.data.quality.keys().hasOnly(['score','sharp','occl','face'])
+        && request.resource.data.image is bytes && request.resource.data.image.size() <= 61440
+        && request.resource.data.image_type == 'image/jpeg'
+        && request.resource.data.bytes == request.resource.data.image.size()
+        && request.resource.data.w is int && request.resource.data.w > 0 && request.resource.data.w <= 1280
+        && request.resource.data.h is int && request.resource.data.h > 0 && request.resource.data.h <= 1280
+        && request.resource.data.sha256_16 is string && request.resource.data.sha256_16.size() == 16
+        && (request.resource.data.full_sha256_16 == null || (request.resource.data.full_sha256_16 is string && request.resource.data.full_sha256_16.size() == 16));
+
+      allow create, update: if d.matches('obs_(kishmish|kochik)_full')
+        && request.auth != null && request.auth.uid == '<CAMERA_UID>'
+        && request.resource.data.keys().hasOnly(['schema','dog','crop_sha256_16','capture_ts','published_at','image','image_type','bytes','w','h','sha256_16'])
+        && request.resource.data.keys().hasAll(['schema','dog','crop_sha256_16','capture_ts','published_at','image','image_type','bytes','w','h','sha256_16'])
+        && request.resource.data.schema == 'cam-obs-full/1'
+        && d == 'obs_' + request.resource.data.dog + '_full'
+        && request.resource.data.crop_sha256_16 is string && request.resource.data.crop_sha256_16.size() == 16
+        && request.resource.data.capture_ts is int && request.resource.data.published_at is int
+        && request.resource.data.image is bytes && request.resource.data.image.size() <= 204800
+        && request.resource.data.image_type == 'image/jpeg'
+        && request.resource.data.bytes == request.resource.data.image.size()
+        && request.resource.data.w is int && request.resource.data.w > 0 && request.resource.data.w <= 1920
+        && request.resource.data.h is int && request.resource.data.h > 0 && request.resource.data.h <= 1920
+        && request.resource.data.sha256_16 is string && request.resource.data.sha256_16.size() == 16;
+
       allow delete: if false;
     }
   }
