@@ -4664,7 +4664,7 @@ function actualText(cs){
   const at = t => `<bdi dir="ltr">${clock(t)}</bdi>`, cam = cs.basis === 'camera-unconfirmed' ? 'לפי המצלמה, לא אושר' : '';
   if(cs.state === 'unknown'){
     if(cs.blind){ const cn = CAMS.status && CAMS.status.crate_now, dogIn = cnAnyDog(cn) && cn.status === 'positive' && cnCurrent(cn);
-      return dogIn ? `לא ידוע אם ${PETS[CAMJ_P].name} בכלוב · CAM2 רואה כלבה בכלוב, לא אומת מי · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}` : `לא ידוע · מצלמת הכלוב לא זמינה כרגע · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}`; }   // incident 06.12: place and sleep unknown; only the journal's last sign, as a time
+      return dogIn ? `לא ידוע אם ${PETS[CAMJ_P].name} בכלוב · CAM2 רואה שם כלבה, לא אומת מי · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}` : `לא ידוע · מצלמת הכלוב לא זמינה כרגע · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}`; }   // incident 06.12: place and sleep unknown; only the journal's last sign, as a time
     if(!cs.conflicts.length) return (cs.since ? `לא ידוע · לא נרשם כלום בשעה ידועה מאז ${at(cs.since)}${tuSinceText(CAMJ_P, cs.since)}` : 'לא ידוע') + camGapText();
     const J = cs.conflicts.find(c => c.src === 'journal'), C = cs.conflicts.find(c => c.src === 'camera');
     if(!J){ const E = cs.conflicts.find(c => c.what === 'entry'), N = cs.conflicts.find(c => c.what === 'now');   // the camera against itself

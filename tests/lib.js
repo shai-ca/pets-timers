@@ -1510,7 +1510,7 @@ async function homeConsSuite(W){
       const AD = st => ({ checked_at: now - 0.3*MIN, published_at: now - 0.3*MIN, crate_now: { status: st, capture_ts: now - 0.3*MIN, confidence: 0.99, basis: 'cam2_any_dog', occupancy: st === 'positive' ? 'occupied' : 'empty', reason: null,
         camera_validity: { cam1: { state: 'suspended' }, cam2: { state: 'valid', occupant: 'unknown', roi: 'E1v2', occupancy: st === 'positive' ? 'occupied' : 'empty' } } } });
       const r8 = await run(D + 'CAM2 sees a dog in the crate (any dog)', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: AD('positive') });
-      ok(D + '…any dog: not "Kishmish in the crate", not awake, said as a dog [' + head() + ']', r8.cs.state === 'unknown' && !r8.cs.awake && !/^בכלוב|כנראה בכלוב|ערה/.test(head()) && /לא אומת מי/.test(head()) && !crateHere(p));
+      ok(D + '…any dog: not "Kishmish in the crate", not awake, said as a dog [' + head() + ']', r8.cs.state === 'unknown' && !r8.cs.awake && !/^בכלוב|כנראה בכלוב|ערה/.test(head()) && /לא אומת מי/.test(txt(document.querySelector('.h-now') || document.querySelector('.nt-a'))) && !crateHere(p));
       const r9 = await run(D + 'CAM2: the crate is empty', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: AD('negative') });
       ok(D + '…empty crate: out of the crate', r9.cs.state === 'out' && r9.cs.occ === 'out');
       const r7 = await run(D + 'control: a fresh empty-crate reading still says out', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: CN('negative') });
