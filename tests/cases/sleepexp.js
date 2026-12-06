@@ -15,7 +15,8 @@
         return { line: document.querySelector('[data-sx]'), cs: JSON.stringify(currentState(p)), spans: JSON.stringify(V[p].spans), log: JSON.stringify(state.log) }; };
       const base = await show(null);
       const a = await show(SX());
-      ok(D + 'asleep: one plain line with elapsed [' + (a.line ? a.line.textContent : '-') + ']', !!a.line && /כנראה ישנה מ/.test(a.line.textContent) && /25 דק/.test(a.line.textContent) && !/ניסיוני|לא מאומת|לילה/.test(a.line.textContent) && a.line.getAttribute('data-sxsrc') === 'cam2-experimental-night' && document.querySelectorAll('[data-sx]').length === 1);
+      if(calm) ok(D + 'asleep: the sleep card carries it (headline, elapsed, today) [' + ((document.querySelector('.h-now') || {}).textContent || '').replace(/\s+/g, ' ').slice(0, 140) + ']', !!document.querySelector('.h-now .sc-dur') && /כנראה ישנה/.test(document.querySelector('.h-now').textContent) && /שינה היום/.test(document.querySelector('.h-now').textContent) && !a.line);
+      else       ok(D + 'asleep: one plain line with elapsed [' + (a.line ? a.line.textContent : '-') + ']', !!a.line && /כנראה ישנה מ/.test(a.line.textContent) && /25 דק/.test(a.line.textContent) && !/ניסיוני|לא מאומת|לילה/.test(a.line.textContent) && a.line.getAttribute('data-sxsrc') === 'cam2-experimental-night' && document.querySelectorAll('[data-sx]').length === 1);
       ok(D + 'display only: state, derived sleep and the list unchanged', a.cs === base.cs && a.spans === base.spans && a.log === base.log);
       const u = await show(SX({ state: 'unknown', since: null }));
       ok(D + 'unknown is said as unknown', !!u.line && /לא ידוע/.test(u.line.textContent) && !/כנראה/.test(u.line.textContent));

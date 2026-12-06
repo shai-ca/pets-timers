@@ -7568,9 +7568,9 @@ function sleepExpText(x, now = Date.now()){
   const sl = x.state === 'asleep' || x.state === 'stirring';
   return SX_STATE[x.state] + (sl && x.since ? ` מ־<bdi dir="ltr">${clock(x.since)}</bdi> · <span data-words="${x.since}">${words(now - x.since)}</span>` : '') + (x.cont ? ' · לפי המשכיות' : '');   // owner 06.12: inferred by continuity is marked
 }
-function sleepExpHTML(p, now = Date.now(), lbl = true){
+function sleepExpHTML(p, now = Date.now(), lbl = true, card = false){
   const x = sleepExp(p, now); if(!x) return '';
-  { const e = typeof camSleepEst === 'function' ? camSleepEst(p, now) : null; if(e && e.e1) return ''; }   // said once: the headline / sleep card carry it
+  if(card){ const e = typeof camSleepEst === 'function' ? camSleepEst(p, now) : null; if(e && e.e1) return ''; }   // calm: said once, the sleep card carries it
   return `<div class="crcam-l sxl" data-sx="${x.state}" data-sxsrc="cam2-experimental${x.night ? '-night' : ''}" data-sxrule="${esc(x.rule)}">${lbl ? '<small>שינה:</small> ' : ''}${sleepExpText(x, now)}</div>`;
 }
 function camSleepLineHTML(p, now = Date.now()){
@@ -7688,7 +7688,7 @@ document.addEventListener('click', e => { if(e.target.closest && e.target.closes
 function nowTopHTML(p){
   if(!PETS[p].cycle) return '';
   const n = nowAssess(p);
-  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>${sleepExpHTML(p) ? `<div class="nt-r nt-sx"><i>שינה</i><span>${sleepExpHTML(p, Date.now(), false)}</span></div>` : ''}
+  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>${sleepExp(p) ? `<div class="nt-r nt-sx"><i>שינה</i><span>${sleepExpHTML(p, Date.now(), false)}</span></div>` : ''}
     <div class="nt-r nt-l"${dogLocText(p) ? '' : ' hidden'}><i>איפה</i><span data-dloc="${p}">${dogLocText(p)}</span></div>
     <div class="nt-r nt-b"><i>מה לעשות</i><span>${n.todo}</span>${n.btn}</div>${quickPlayRowHTML(p)}</div>`;   // logic 22: the play tap in the first screen, inside the top card (nothing may sit between it and the camera block)
 }
@@ -9201,7 +9201,7 @@ function homeHTML(p, parts){
     qPlayOn(p) ? hmPlay(p) : '',
     sc ? '' : hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake, state: saidState })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p, true) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}${sleepExpHTML(p)}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}${sleepExpHTML(p, Date.now(), true, !!sc)}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
