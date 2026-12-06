@@ -2082,9 +2082,9 @@ async function dogCropSuite(){
     CAMS.status = null; DC_EPOCHS = E0; CAM_PIC_EPOCH = P0;
     await setup(); CALM_DETAIL = full; render(); await wait(3);
     await send('kishmish', doc('kishmish', { validated: false, preview_reason: 'cam3_identity_unvalidated' }));
-    ok(Dm + 'a preview-only photo is never shown live', !card());
+    ok(Dm + 'an unverified photo is shown live, marked "זיהוי לא מאומת" (owner 06.12 ~16:40) [' + txt(card()) + ']', !!card() && txt(card()).includes('זיהוי לא מאומת') && !txt(card()).includes('תצוגה מקדימה'));
     MODE = 'preview'; render(); await pause(30); await wait(3);
-    ok(Dm + '…in preview mode it is shown, marked "תצוגה מקדימה · לא מאומת"', !!card() && txt(card()).includes('תצוגה מקדימה · לא מאומת'));
+    ok(Dm + '…the same in preview mode', !!card() && txt(card()).includes('זיהוי לא מאומת'));
     MODE = 'live';
     // tap → full frame
     await setup(); CALM_DETAIL = full; render(); await wait(3);
