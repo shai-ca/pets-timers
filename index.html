@@ -9127,7 +9127,7 @@ function sleepCardHTML(p, fold = [], word = null){
   const above = on >= 0 && near ? `<div class="sc-up">${lab(on, M.since, 'הירדמות', on < 50 ? 'st' : 'en')}</div>` : '';
   const used = [...new Set(M.seg.map(x => x.c))], leg = ['conf', 'est', 'awake', 'unk'].filter(c => used.includes(c))
     .map(c => `<span class="sc-lg"><i class="sc-p ${c}"></i>${c === 'awake' && M.awakeOnlyBefore ? 'לפני ההירדמות' : SC_LEG[c]}</span>`).join('');
-  const how = M.kind === 'own' ? 'נרשם ביומן' : M.kind === 'auto' ? 'לפי מודל השינה' : M.kind === 'assumed' ? 'לפי הנחה' : M.kind === 'camrule' ? 'לפי כלל השינה של המצלמה' : 'הערכת מצלמה';
+  const how = M.kind === 'own' ? 'נרשם ביומן' : M.kind === 'auto' ? 'לפי מודל השינה' : M.kind === 'assumed' ? 'לפי הנחה' : M.kind === 'camrule' ? 'לפי כלל השינה של המצלמה' : M.se && M.se.cont ? 'הערכת מצלמה · לפי המשכיות' : 'הערכת מצלמה';   // e1-prov-5: held through a blocked view
   const door = M.stay && p === CAMJ_P ? camDoorLine(p).replace(/<[^>]+>/g, '').replace(/ · ידוע לאחרונה.*$/, '') : '';
   const small = [how, M.stir ? 'יש תנועה עכשיו' : '', door].filter(Boolean).join(' · ');
   const d = V[p].sleep || {}, wb = wakeBy(p), det = [M.se ? SE_WORD[M.se.kind] : d.assumed ? (d.cam ? 'הערכת מצלמה, לא מאומת' : 'לפי הנחה') : sleepAutoOpen(p) ? SLEEP_AUTO_TXT : '',
