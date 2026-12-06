@@ -6101,11 +6101,11 @@ function camjMerge(){ CAMJ.ev = CAMJ.ev0.concat(CAMJ.sev).filter(camjFlag); }   
 function camjSub(){
   if(document.hidden || Date.now() < CAMJ.retryAt || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser) return;
   if(!CAMJ.unsubS) CAMJ.unsubS = fb.camDoc(camjSugDoc(), (d, cache) => {
-    if(!cache) camsUse(JSON.stringify(d || {}).length);
+    if(!cache) camsUseState(JSON.stringify(d || {}).length);
     CAMJ.rawS = d; camjTakeS();
   }, () => { CAMJ.unsubS = () => {}; });   // no access / no doc: nothing (tonight's state)
   if(!CAMJ.unsub) CAMJ.unsub = fb.camDoc(camjDoc(), (d, cache) => {
-    if(!cache) camsUse(JSON.stringify(d || {}).length);
+    if(!cache) camsUseState(JSON.stringify(d || {}).length);
     CAMJ.rawE = d; if(!camjAnsIn()) return;
     const v = camjValid(d); CAM_MOVES = v.moves || []; CAM_PRES = v.pres || []; CAM_PEN = v.pen || []; CAM_BOWL = v.bowl || []; CAM_CPRES = v.cpres || []; CAM_DOORNOW = v.door || null; CAM_SLEEPW = v.sleepw || []; CAMJ.ev0 = v.ev; camjMerge(); CAMJ.cov = v.cov; CAMJ.evAt = v.pub || 0; CAMJ.cam3 = v.cam3 || null; CAMJ.hist = v.hist || null; CAMJ.doors = v.doors; CAMJ.ready = !!d; setState(state); camjApply(); camjLast = ''; camjPaint();   // re-derive: probable sleep (§12b) reads the observations
   }, e => { CAMJ.retryAt = Date.now() + (e && e.code === 'permission-denied' ? 3600000 : 60000); if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } });
@@ -6113,19 +6113,19 @@ function camjSub(){
   // routine and timers kept the list's "out"): its own listener whenever signed in and visible — not tied to the picture
   // card being on screen and not stopped by the picture byte cap — and every change re-derives the state like camera/events.
   if(!CAMJ.unsubT) CAMJ.unsubT = fb.camDoc('status', (d, cache) => {
-    if(!cache) camsUse(400);
+    if(!cache) camsUseState(400);
     const prev = CAMS.status; CAMS.status = d && typeof d.checked_at === 'number' ? d : null;
     if(camsStateKey(prev) !== camsStateKey(CAMS.status)){ setState(state); camjLast = ''; }
     camsPaint(); camjPaint(); sleepAutoRun();
   }, () => { CAMJ.unsubT = () => {}; });
   // owner 05.12 ~16:00 (direct): CAM3's live location + outing lifecycle (camera/gravel_live v2), display + closing her existing outing
   if(!CAMJ.unsubG && CAM_FEATURES.gravelLive2) CAMJ.unsubG = fb.camDoc(MODE === 'live' ? 'gravel_live' : 'gravel_live_preview', (d, cache) => {
-    if(!cache) camsUse(JSON.stringify(d || {}).length);
+    if(!cache) camsUseState(JSON.stringify(d || {}).length);
     GV2 = gv2Valid(d); setState(state); camjLast = ''; render();
   }, () => { CAMJ.unsubG = () => {}; });
   // owner 05.12 (direct): SLEEP's 14-day reconstructed naps (camera/sleep_naps, read only, display only)
   if(!CAMJ.unsubN && CAM_FEATURES.sleepEstimate) CAMJ.unsubN = fb.camDoc('sleep_naps', (d, cache) => {
-    if(!cache) camsUse(JSON.stringify(d || {}).length);
+    if(!cache) camsUseState(JSON.stringify(d || {}).length);
     CAM_NAPS = napsValid(d); camjLast = ''; render();
   }, () => { CAMJ.unsubN = () => {}; });
   // LOGIC 32 (fix of 31's start-up gate): with the persistent cache, an UNCHANGED feedback doc never sent a second (server)
@@ -7634,14 +7634,18 @@ let CAMS_DAY_BYTES = 50e6, CAMS_HARD_BYTES = 60e6, CAMS_IDLE_MS = 60000; const C
 const CAMS = { retryAt: 0, doc: null, status: null, cnD: null, denied: false, unsub: null, unsubS: null, idle: null, io: null, stopped: false,
   snap: null, unsubN: null, snapDenied: false, snapRetry: 0, req: { at: 0, st: '' }, reqT: null };   // camera/snapshot (§16), below
 const camsDay = () => new Date().toDateString();
-function camsRec(){ try { const u = JSON.parse(localStorage.getItem(CAMS_KEY) || 'null'); return u && u.day === camsDay() ? u : { day: camsDay(), bytes: 0 }; } catch(e){ return { day: camsDay(), bytes: 0 }; } }
+function camsRec(){ try { const u = JSON.parse(localStorage.getItem(CAMS_KEY) || 'null'); return u && u.day === camsDay() && u.v === 2 ? u : { day: camsDay(), bytes: 0, v: 2 }; } catch(e){ return { day: camsDay(), bytes: 0, v: 2 }; } }   // v2 (06.12): pictures only; an older record mixed in state documents, so it starts again
 function camsUsed(){ return camsRec().bytes || 0; }
+// STATE documents (camera/events ~150–250 KB a version, suggestions, status, location, door, naps) are counted APART (owner 06.12: "the
+// latest camera photo is still not updating"): they flow whatever the picture budget says, and on a phone open all day they alone
+// filled the 50 MB PICTURE budget by mid-afternoon, which then stopped the picture listeners ("עדכון אוטומטי נעצר להיום").
+function camsUseState(n){ const u = camsRec(); try { localStorage.setItem(CAMS_KEY, JSON.stringify({ ...u, v: 2, sbytes: (u.sbytes || 0) + n })); } catch(e){} }
 function camsUse(n, name, d){   // LOGIC 20 (owner 01.12, the frozen card): a document version already counted today (the same
   // sha256_16 / capture_ts, re-sent on every foreground resubscribe) costs only its 600-byte overhead, not its image again
   const u = camsRec(), key = d && (d.sha256_16 || d.capture_ts) ? String(d.sha256_16 || '') + '|' + String(d.capture_ts || '') : '';
   const seen = u.seen && typeof u.seen === 'object' ? u.seen : {}, again = !!(name && key && seen[name] === key);
   const b = (u.bytes || 0) + (again ? Math.min(n, 600) : n); if(name && key) seen[name] = key;
-  try { localStorage.setItem(CAMS_KEY, JSON.stringify({ day: u.day, bytes: b, seen })); } catch(e){} return b; }
+  try { localStorage.setItem(CAMS_KEY, JSON.stringify({ day: u.day, v: 2, bytes: b, seen, sbytes: u.sbytes || 0 })); } catch(e){} return b; }
 function camsValid(d){   // only a well-formed positive crate crop is ever shown (camera side's shape, CAMERA-API §10b)
   if(!d || d.image_type !== 'image/jpeg' || typeof d.capture_ts !== 'number' || !d.detection || d.detection.status !== 'positive') return null;
   const im = d.image, b64 = im && typeof im.toBase64 === 'function' ? im.toBase64() : typeof im === 'string' ? im : '';   // Firestore Bytes
@@ -8000,7 +8004,7 @@ function locStop(){ if(LREC.unsub){ try { LREC.unsub(); } catch(e){} LREC.unsub 
 function locLoad(){   // after every render: one listener while the page is visible
   if(LREC.unsub || LREC.denied || document.hidden || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser || Date.now() < LREC.retryAt) return;
   LREC.unsub = fb.camDoc(LOC_DOC, (d, cache) => {
-    if(d && !cache) camsUse(JSON.stringify(d).length);
+    if(d && !cache) camsUseState(JSON.stringify(d).length);
     const x = locValid(d); if(x && LREC.rec && LREC.rec.t > x.t) return;   // never an older reading over a newer one on this device
     const was = JSON.stringify(LREC.rec); if(x) LREC.rec = x;
     if(JSON.stringify(LREC.rec) !== was){ if(V && V[LOC_P] && V[LOC_P].gravel && (V[LOC_P].gravel.start || V[LOC_P].gravel.lapsed)){ setState(state); render(); } else dogLocPatch(); }   // INCIDENT 04.12: a newer place can end a running outing
@@ -8060,7 +8064,7 @@ function doorStop(){ if(DOORS.unsub){ try { DOORS.unsub(); } catch(e){} DOORS.un
 function doorLoad(){
   if(DOORS.unsub || DOORS.denied || document.hidden || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser || CAMS.denied || Date.now() < DOORS.retryAt) return;
   DOORS.unsub = fb.camDoc(DOOR_DOC, (d, cache) => {
-    if(d && !cache) camsUse(JSON.stringify(d).length);
+    if(d && !cache) camsUseState(JSON.stringify(d).length);
     const x = doorValid(d), o = DOORS.doc; if(x && o && o.pub > x.pub) return;   // never an older document over a newer one
     const was = JSON.stringify(o); if(x) DOORS.doc = x; else if(d === null) DOORS.doc = null;
     if(JSON.stringify(DOORS.doc) !== was) render();

@@ -27,11 +27,11 @@
     t += 10*MIN - 60000; doc = SNAP(t); subs.snapshot(doc, false); render(); await wait(3);
     ok('a new version advances the shown time to ' + clock(t), txt().includes(clock(t)) && card().classList.contains('cams-snap'));
     // the budget is spent: the card says it is paused, with the picture's time — never a fresh-looking picture
-    localStorage.setItem('pets-timers-v1-camb', JSON.stringify({ day: new Date().toDateString(), bytes: CAMS_DAY_BYTES - 10 }));
+    localStorage.setItem('pets-timers-v1-camb', JSON.stringify({ day: new Date().toDateString(), v: 2, bytes: CAMS_DAY_BYTES - 10 }));
     subs.snapshot(SNAP(t + 1000), false); render(); await wait(3);
     ok('over the daily cap: paused, said plainly with the picture time', CAMS.stopped && txt().includes('עדכון אוטומטי נעצר להיום') && txt().includes(clock(t + 1000)));
     // midnight: yesterday's spent budget does not keep the card frozen
-    localStorage.setItem('pets-timers-v1-camb', JSON.stringify({ day: 'Thu Jan 01 1970', bytes: CAMS_DAY_BYTES + 5 }));
+    localStorage.setItem('pets-timers-v1-camb', JSON.stringify({ day: 'Thu Jan 01 1970', v: 2, bytes: CAMS_DAY_BYTES + 5 }));
     camsSnapSub(); await wait(2);
     ok('a new day (app left open) clears the pause in the subscribe path itself', !CAMS.stopped);
     camsSub(); await wait(2);
@@ -48,6 +48,12 @@
     ok('the retry reopens the snapshot listener ONCE, however often it is triggered (' + (opened - o0) + ')', !!subs.snapshot && opened - o0 === 1);
     const t3 = t2 + 10*MIN; subs.snapshot(SNAP(t3), false); render(); await wait(3);
     ok('after recovery the time advances to ' + clock(t3), txt().includes(clock(t3)));
+    // owner 06.12 ("the latest camera photo is still not updating"): state documents (camera/events ~200 KB a version, all day) never
+    // spend the PICTURE budget — on a phone open since morning they had stopped the picture listeners by mid-afternoon
+    { const b0 = camsUsed(); for(let i = 0; i < 400; i++) camsUseState(200000);
+      ok('80 MB of state documents leave the picture budget untouched (' + camsUsed() + ' vs ' + b0 + ')', camsUsed() === b0 && camsUsed() < CAMS_DAY_BYTES);
+      localStorage.setItem('pets-timers-v1-camb', JSON.stringify({ day: new Date().toDateString(), bytes: CAMS_DAY_BYTES + 5 }));
+      ok('a pre-06.12 record (pictures + state mixed) starts again', camsUsed() === 0); }
     CAMS.snap = null; CAMS.doc = null; CAMS.status = null; camsUnsub(); fb = null;
     done();
   } catch(e){ crashed(e); }
