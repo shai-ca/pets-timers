@@ -23,6 +23,8 @@
       ok(D + 'daytime awake: plain', !!d.line && /כנראה ערה/.test(d.line.textContent) && !/לילה|ניסיוני/.test(d.line.textContent) && d.line.getAttribute('data-sxsrc') === 'cam2-experimental');
       ok(D + 'stale (> 180 s, no recent status write) → nothing', !(await show(SX({ at: now - 250000 }))).line);
       ok(D + 'validated / used by an alarm → not this reader', !(await show(SX({ validated: true }))).line && !(await show(SX({ used_by_alarm: true }))).line);
+      const cc = await show(SX({ continuity: true, why: 'occluded_continuity', confidence: 0.4, blind_min: 2 }));
+      ok(D + 'held through a blocked view: still asleep, marked by continuity [' + (cc.line ? cc.line.textContent : '-') + ']', !!cc.line && /כנראה ישנה מ/.test(cc.line.textContent) && /לפי המשכיות/.test(cc.line.textContent));
       ok(D + 'bad state → nothing', !(await show(SX({ state: 'dozing' }))).line);
     }
     { reset('shai', p); seed(LOG); const st = cn(SX({ at: now - 240000 })); st.checked_at = st.published_at = now - 200000; CAMS.status = st; render(); await wait(3);

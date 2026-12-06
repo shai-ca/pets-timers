@@ -7539,12 +7539,12 @@ function sleepExp(p, now = Date.now()){
   const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);   // like cnCurrent: an unchanged status is rewritten every ~300 s
   if(now - x.at > 180000 && !(w && now - w <= 360000 && w - x.at <= 180000)) return null;
   if(x.validated === true || x.used_by_alarm === true) return null;   // this reader is for the unvalidated estimate only
-  return { state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '' };
+  return { state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '', cont: x.continuity === true && x.state !== 'unknown' };   // e1-prov-5: held through a blocked view
 }
 const sxKey = st => { const x = st && st.crate_now && st.crate_now.sleep_cam2_experimental; return x && typeof x === 'object' ? [x.state, x.since].join('/') : ''; };
 function sleepExpText(x, now = Date.now()){
   const sl = x.state === 'asleep' || x.state === 'stirring';
-  return SX_STATE[x.state] + (sl && x.since ? ` מ־<bdi dir="ltr">${clock(x.since)}</bdi> · <span data-words="${x.since}">${words(now - x.since)}</span>` : '');
+  return SX_STATE[x.state] + (sl && x.since ? ` מ־<bdi dir="ltr">${clock(x.since)}</bdi> · <span data-words="${x.since}">${words(now - x.since)}</span>` : '') + (x.cont ? ' · לפי המשכיות' : '');   // owner 06.12: inferred by continuity is marked
 }
 function sleepExpHTML(p, now = Date.now(), lbl = true){
   const x = sleepExp(p, now); if(!x) return '';
