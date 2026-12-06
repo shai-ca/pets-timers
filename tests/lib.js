@@ -1536,6 +1536,9 @@ async function homeConsSuite(W){
       const NI = OC('positive', 'kishmish', 'anchor_continuity'); Object.assign(NI.crate_now, { confidence: null, reason: 'night (IR): in the crate by continuity since the evening name' });
       const r19 = await run(D + 'occupant Kishmish at night (IR continuity)', { log: W3, cn: NI, occ: true });
       ok(D + '…night continuity: in the crate, said as assumed by continuity at night [' + nowTxt() + ']', r19.cs.state === 'in_crate' && /בלילה: לפי רצף, לא מאומת/.test(document.getElementById('shell').textContent));
+      const CO = OC('positive', 'kishmish', 'identity_model'); Object.assign(CO.crate_now, { continuity: { since_blind_ms: now - 2*MIN, last_seen_ms: now - 2*MIN - 5000, why: 'occluded' }, reason: 'by continuity: not seen since … ; no exit seen' });
+      const r20 = await run(D + 'occupant Kishmish held through an occlusion (CAMERA 20:25 continuity)', { log: W3, cn: CO, occ: true });
+      ok(D + '…continuity: still in the crate, said as inferred [' + nowTxt() + ']', r20.cs.state === 'in_crate' && /לפי המשכיות/.test(document.getElementById('shell').textContent));
       const r14 = await run(D + 'occupant: Kochik', { log: W3, cn: OC('positive', 'kochik', 'anchor_continuity'), occ: true });
       ok(D + '…occupant Kochik: Kishmish UNKNOWN (never out), Kochik named [' + nowTxt() + ']', r14.cs.state === 'unknown' && r14.cs.occ !== 'out' && !r14.cs.awake && !crateHere(p) && /קוצ׳יק בכלוב/.test(nowTxt()));
       const r15 = await run(D + 'occupant: unassigned', { log: W3, cn: OC('positive', 'unassigned', 'none'), occ: true });

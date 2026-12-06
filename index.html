@@ -4540,7 +4540,7 @@ function camCrateNow(p){
   if(cnFresh && cn.status === 'positive' && cnWho(cn) === p){
     const w = Array.isArray(cn.identity_window) && typeof cn.identity_window[0] === 'number' ? cn.identity_window[0] : null, is = typeof cn.identity_since === 'number' ? cn.identity_since : w;
     const night = cn.night_continuity === true || /^night \(IR\)/.test(String(cn.reason || ''));   // CAMERA 06.12 18:18: at night the evening's name is carried by continuity (IR never names a dog)
-    return { since: is && is <= now + 60000 ? is : 0, fresh: true, ident: cn.identity_basis || 'none', ...(night ? { night: true } : {}) };
+    return { since: is && is <= now + 60000 ? is : 0, fresh: true, ident: cn.identity_basis || 'none', ...(night ? { night: true } : {}), ...(cn.continuity && typeof cn.continuity === 'object' && numv(cn.continuity.last_seen_ms) ? { cont: cn.continuity.last_seen_ms } : {}) };   // CAMERA 06.12 20:25: held through a blind gap — inferred
   }
   if(cnFresh && (cn.status === 'positive' || cn.status === 'uncertain')){
     const unrej = e => !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected');
@@ -4650,7 +4650,7 @@ function currentState(p){
     const af0 = awakeFrom(p), up = !!(af0 && awakeIvs(p, af0, now).some(x => x.b >= now - 1000));
     return mk('out', 'camera-unconfirmed', dl.from || dl.t, {occ: 'out', place: dl.loc, placeT: dl.t, cam: dl.cam, awake: up || null}); }
   const here = camCrateNow(p);   // newer camera evidence than the list's: she is PROBABLY in the crate (not recorded)
-  if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(here.ident ? {ident: here.ident} : {}), ...(here.night ? {night: true} : {}), ...(here.win ? {hi: here.hi} : {}), awake: awakeNow(p, here.since) || wokeIn(p, here.since) || null, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
+  if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(here.ident ? {ident: here.ident} : {}), ...(here.night ? {night: true} : {}), ...(here.cont ? {cont: here.cont} : {}), ...(here.win ? {hi: here.hi} : {}), awake: awakeNow(p, here.since) || wokeIn(p, here.since) || null, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
   if(run && camIn) return mk('unknown', 'logged', Math.max(run.t, camIn.t), {occ: camIn.fresh ? 'in' : null, conflicts: [{src:'journal', state:'out', what: run.k, t: run.t}, {src:'camera', state:'in_crate', t: camIn.t, conf: camIn.basis === 'camera-confirmed'}]});
   if(camIn) return mk('in_crate', camIn.basis, camIn.t, {occ:'in', src: camIn.src, fresh: camIn.fresh, ...(camIn.approx ? {approx: true} : {}), ...(camIn.seen ? {seen: true} : {}), awake: camIn.t ? awakeNow(p, camIn.t) || wokeIn(p, camIn.t) || null : null, ...(camIn.n > 1 ? {n: camIn.n} : {})});
   if(peNeg && !run) return mk('unknown', 'camera-unconfirmed', peT, {occ: null, conflicts: [{src:'camera', state:'in_crate', t: peT, what:'entry'}, {src:'camera', state:'out', t: rd.t, what:'now'}]});
@@ -4703,7 +4703,7 @@ function actualText(cs){
   if(cs.state === 'in_crate'){
     if(cs.listed) return `כנראה בכלוב${cs.src === 'live' ? ` מ־${at(cs.since)}` : ''} · ${cam} · ברשימה עדיין רשום: ${cs.listed.k === 'gravel' ? 'בחצץ' : cs.listed.k === 'playt' ? 'משחק' : cs.listed.k === 'pen' ? 'בגדר' : 'במנשא'} מ־${at(cs.listed.t)}`;
     if(cs.src === 'label') return `בכלוב מ־${at(cs.since)} · לפי התיוג שלך במצלמה · לא ידוע אם ישנה`;
-    if(cs.ident) return `בכלוב · ${CN_IDW[cs.ident] || 'זיהוי לפי המצלמה'}${cs.since ? ` מאז ${at(cs.since)}` : ''}${cs.night ? ' · בלילה: לפי רצף, לא מאומת' : ''}`;   // owner 06.12: the identity's own time, never the occupancy run's start
+    if(cs.ident) return `בכלוב · ${CN_IDW[cs.ident] || 'זיהוי לפי המצלמה'}${cs.since ? ` מאז ${at(cs.since)}` : ''}${cs.night ? ' · בלילה: לפי רצף, לא מאומת' : ''}${cs.cont ? ` · לפי המשכיות, לא נראתה מאז ${at(cs.cont)}` : ''}`;   // owner 06.12: the identity's own time, never the occupancy run's start
     if(cs.src === 'now') return 'כנראה בכלוב עכשיו';
     const nn = cs.n > 1 ? ` (${cs.n} זיהויים)` : '';
     if(cs.src === 'live' && cs.hi) return `כנראה בכלוב · נכנסה בין ${at(cs.since)} ל־${at(cs.hi)} (ראיית לילה)`;   // incident 05.12: a window, never an exact time
@@ -8949,7 +8949,7 @@ function hmCrate(p){
     det.push(`מ־${hmTime(d.start)}`); if(crateOver(p)) det.push(`<b class="h-warn">יותר מ${words(CRATE_MAX)}</b>`); det.push(crateAwakeNote(p));
   } else if(crateHere(p)){   // LOGIC 32 / 35: the camera has her in the crate and nothing is recorded yet — the same reading as the full card
     const here = crateHere(p);
-    lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = here.ident ? (here.since ? `זוהתה ב־${hmTime(here.since)}` : 'עכשיו') : !here.since ? 'עכשיו · לא ידוע ממתי' : here.seen ? `נצפתה ב־${hmTime(here.since)} · לא ידוע ממתי` : here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
+    lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = here.ident ? (here.since ? `זוהתה ב־${hmTime(here.since)}` : 'עכשיו') + (here.cont ? ` · לפי המשכיות` : '') : !here.since ? 'עכשיו · לא ידוע ממתי' : here.seen ? `נצפתה ב־${hmTime(here.since)} · לא ידוע ממתי` : here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
     det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">${here.ident ? `${CN_IDW[here.ident] || 'זיהוי לפי המצלמה'}${here.night ? ' · בלילה: לפי רצף, לא מאומת' : ''} · לא נרשם ביומן` : here.fresh ? 'המצלמה רואה אותה עכשיו · לא נרשם ביומן' : 'זיהוי מצלמה · לא אושר, לא נרשם'}${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
   } else if(crateUnk(p)){ const c = camStayLast(p); val = 'לא ידוע אם היא בכלוב'; det.push(crateUnkText()); if(!c && d.lastEnd) det.push(`<span class="hmx">יציאה אחרונה שנרשמה ${hmAgo(d.lastEnd)}</span>`); if(c) det.push(`<span class="hmx">${camStayText(c)}</span>`);   // owner 06.12 16:00: never "she left" while a dog is in the crate
   } else if(camStayLast(p)){ const c = camStayLast(p); val = `יצאה ${hmAgo(c.to)}`; det.push(camStayText(c)); det.push(crateMealHint(p).replace(/^ · /, '')); }
