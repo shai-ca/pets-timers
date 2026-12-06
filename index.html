@@ -4693,7 +4693,9 @@ function actualText(cs){
   }
   if(cs.state === 'out' && cs.what === 'playt') return `משחק מ־${at(cs.since)}`;
   if(cs.state === 'out' && cs.place) return `${OBS_LOC[cs.place] || 'מחוץ לכלוב'} מ־${at(cs.since)} · לפי המצלמה${cs.awake ? ' · ערה' : ' · לא ידוע אם ערה או ישנה'}`;   // owner 05.12 14:09   // Logic 35: playing — the clock is in the active card only
-  if(cs.state === 'out') return cs.awake ? (cs.basis === 'logged' ? 'ערה, מחוץ לכלוב' + listOnlyText(CAMJ_P, cs) : `כנראה ערה מחוץ לכלוב · נראתה ערה מ־${at(cs.since)}`) : `לא בכלוב · ${cam} · לא ידוע אם ערה`;
+  // CAM2's any-dog "empty" = no dog VISIBLE in the crate (one under a blanket can read empty; CAMERA 06.12): said as not seen there
+  const cn2 = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.crate_now, unseen = !cs.what && cnAnyDog(cn2) && cn2.status === 'negative';
+  if(cs.state === 'out') return cs.awake ? (cs.basis === 'logged' && !unseen ? 'ערה, מחוץ לכלוב' + listOnlyText(CAMJ_P, cs) : unseen ? `${cs.basis === 'logged' ? 'ערה' : 'כנראה ערה'} · לא נראית בכלוב · נראתה ערה מ־${at(cs.since)}` : `כנראה ערה מחוץ לכלוב · נראתה ערה מ־${at(cs.since)}`) : unseen ? `לא נראית בכלוב · ${cam} · לא ידוע אם ערה` : `לא בכלוב · ${cam} · לא ידוע אם ערה`;
   return 'לא ידוע';
 }
 // PROVENANCE OF A LIST-ONLY STATE (owner, 30.11 20:30): with the camera feature on and no fresh camera reading, "awake,
@@ -6556,7 +6558,7 @@ function camjNowLine(){
   const cn = camCN() || st.crate_now;
   if(!camjCamOk()) return `<span class="cam-t cam-err">המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi> · רישום ידני למטה</span>`;
   if(!cn || typeof cn.capture_ts !== 'number' || now - cn.capture_ts > 5*60000 || cn.status === 'unavailable') return `<span class="cam-t cam-dim">עכשיו: אין תמונה עדכנית</span>`;
-  const w = { positive: 'בכלוב', negative: 'לא בכלוב', uncertain: 'לא ברור' }[cn.status]; if(!w) return '';
+  const w = { positive: cnAnyDog(cn) ? 'כלבה בכלוב, לא אומת מי' : 'בכלוב', negative: cnAnyDog(cn) ? 'לא נראתה כלבה בכלוב' : 'לא בכלוב', uncertain: 'לא ברור' }[cn.status]; if(!w) return '';
   return `<span class="cam-t">עכשיו לפי המצלמה: <b>${w}</b> <small class="cam-dim">(לא מאומת)</small></span>`;
 }
 function camjDoorLine(){
