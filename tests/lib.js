@@ -1992,7 +1992,7 @@ async function dogCropSuite(){
     ok(Dm + '…camera and model provenance [' + txt(c && c.querySelector('.dc-src')) + ']', !!c && txt(c.querySelector('.dc-src')) === 'CAM3 · כנראה קישמיש · זיהוי מודל, לא מאומת');
     ok(Dm + '…fresh: not marked old', !!c && !c.classList.contains('cam-old'));
     pet = 'kochik'; render(); await pause(30); await wait(3);
-    ok(Dm + 'Kochik\'s screen: never her photo', !imgs().includes(src(IMG)) && !document.querySelector('[data-dc="kishmish"]'));
+    ok(Dm + 'Kochik\'s screen: never her photo', !imgs().includes(src(IMG)) && !document.querySelector('[data-dc="kishmish"]'), [...document.querySelectorAll('img')].filter(i => i.getAttribute('src') === src(IMG)).map(i => (i.closest('[class]') || {}).className + ' < ' + ((i.closest('.card, .sheet, section, #side, #main') || {}).className || (i.closest('[id]') || {}).id)).join(' ; '));
     await send('kochik', doc('kochik', { img: IMG2, sha256_16: 'bbbbbbbbbbbbbbb2', latest_seen_at: N - 30*M + 5000, identity_basis: 'direct_validated' }));
     c = card();
     ok(Dm + 'Kochik\'s own photo on his screen, validated wording, no separate photo time', !!c && c.dataset.dc === 'kochik' && imgs().includes(src(IMG2)) && txt(c.querySelector('.dc-src')) === 'CAM3 · קוצ׳יק · זוהתה במצלמה' && !txt(c.querySelector('.dc-when')).includes('התמונה מ־'));
@@ -2014,7 +2014,7 @@ async function dogCropSuite(){
     c = card(); ok(Dm + 'sighting 45 min ago: said old, "not the state now"', !!c && c.classList.contains('cam-old') && txt(c).includes('לא המצב עכשיו'));
     await setup(); CALM_DETAIL = full; render(); await wait(3);
     await send('kishmish', doc('kishmish', { capture_ts: N - 25*3600000, latest_seen_at: N - 25*3600000 }));
-    ok(Dm + 'a photo over 24 h old is not shown', !card() && !imgs().includes(src(IMG)));
+    ok(Dm + 'a photo over 24 h old is not shown', !card() && !imgs().includes(src(IMG)), [...document.querySelectorAll('img')].filter(i => i.getAttribute('src') === src(IMG)).map(i => (i.parentElement || {}).className + ' < ' + ((i.closest('[id]') || {}).id)).join(' ; ') + ' card=' + !!card());
     // CAM1 / CAM2 epochs, gate, preview
     await setup(); CALM_DETAIL = full; render(); await wait(3);
     await send('kishmish', doc('kishmish', { cam: 'cam2', epoch: 'cam2:E1' }));
