@@ -1966,7 +1966,7 @@ async function dogCropSuite(){
   const fullDoc = (dog, o = {}) => ({ schema: 'cam-obs-full/1', dog, crop_sha256_16: 'aaaaaaaaaaaaaaa1', capture_ts: N - 30*M, published_at: N - 2*M, image: BYTES(FULL), image_type: 'image/jpeg', bytes: atob(FULL).length, w: 1280, h: 720, sha256_16: 'ffffffffffffff01', ...o });
   const subs = {}, names = [], gets = [];
   let fulls = {};
-  const setup = async (p = 'kishmish', on = true) => { reset('shai', p); CAM_FEATURES.dogCrop = on; DC.doc = {}; DC.full = {}; DC.denied = false; DC.retryAt = 0; dcStop();
+  const setup = async (p = 'kishmish', on = true) => { reset('shai', p); try { close(); } catch(e){} sh.innerHTML = ''; CAM_FEATURES.dogCrop = on; DC.doc = {}; DC.full = {}; DC.denied = false; DC.retryAt = 0; dcStop();
     obskStop(); OBSK.doc = null; CAMS.snap = null; CAMS.doc = null; CAMS.denied = false; CAMS.status = null;
     for(const k of Object.keys(subs)) delete subs[k]; names.length = 0; gets.length = 0; fulls = {};
     fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'T' } }, camDoc: (n, on2, er) => { names.push(n); subs[n] = { on: on2, er }; return () => { delete subs[n]; }; },
