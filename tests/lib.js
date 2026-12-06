@@ -1526,12 +1526,12 @@ async function homeConsSuite(W){
       // said "יצאה לפני שעה ו־24 דק׳" and the headline "המצלמה לא יכולה לקבוע עכשיו" — never "she left" while a dog is in the crate
       const r17 = await run(D + 'inc 06.12 16:00, a dog in the crate, nothing recent', { log: [...J, { ...K0, k: 'water', t: T(55), by: 'shai' }], cn: AD('positive') });
       const all17 = (document.getElementById('shell').textContent || '').replace(/\s+/g, ' ');
-      ok(D + '…16:00: no "she left", crate row unknown, headline names the dog in the crate [' + nowTxt0() + ' | left:' + ((all17.match(/.{0,60}יצאה לפני.{0,40}/) || [''])[0]) + ' | unk:' + /לא ידוע אם היא בכלוב/.test(all17) + ']', r17.cs.state === 'unknown' && !/יצאה לפני/.test(all17) && /לא ידוע אם היא בכלוב/.test(all17) && !/לא יכולה לקבוע/.test(nowTxt0()) && /כלבה בכלוב/.test(nowTxt0()));
+      ok(D + '…16:00: no "she left", crate row unknown, headline names the dog in the crate [' + nowTxt0() + ' | left:' + ((all17.match(/.{0,60}יצאה לפני.{0,40}/) || [''])[0]) + ' | unk:' + /לא ידוע אם היא בכלוב/.test(all17) + ']', r17.cs.state === 'unknown' && !/יצאה לפני/.test(all17) && /לא ידוע אם היא בכלוב/.test(all17) && !/לא יכולה לקבוע/.test(nowTxt0()) && /כלבה בכלוב/.test(nowTxt0()) && (all17.match(/דלת:/g) || []).length <= 1);
       // owner 06.12 (camera-independent): crate_now.occupant names the dog (CAMERA's crate_occupant); the basis string is provenance only
       const OC = (st, who, b) => { const x = AD(st); Object.assign(x.crate_now, { basis: 'cam2_occupant', occupant: who, identity_basis: b, identity_since: now - 30*MIN }); return x; };
       const W3 = [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], nowTxt = () => txt(document.querySelector('.h-now') || document.querySelector('.nt-a'));
       const r13 = await run(D + 'occupant: Kishmish (anchor continuity)', { log: W3, cn: OC('positive', 'kishmish', 'anchor_continuity'), occ: true });
-      ok(D + '…occupant Kishmish: in the crate by the camera [' + head() + ']', r13.cs.state === 'in_crate' && r13.cs.occ === 'in' && /בכלוב/.test(head()) && !/לא ידוע אם קישמיש בכלוב/.test(head()) && !!crateHere(p));
+      ok(D + '…occupant Kishmish: in the crate by the camera [' + head() + ']', r13.cs.state === 'in_crate' && r13.cs.occ === 'in' && /בכלוב/.test(head()) && /זיהוי לפי רצף/.test(head()) && head().includes(clock(now - 30*MIN)) && (document.getElementById('shell').textContent.match(/דלת:/g) || []).length <= 1 && !/לא ידוע אם קישמיש בכלוב/.test(head()) && !!crateHere(p));
       const r14 = await run(D + 'occupant: Kochik', { log: W3, cn: OC('positive', 'kochik', 'anchor_continuity'), occ: true });
       ok(D + '…occupant Kochik: Kishmish UNKNOWN (never out), Kochik named [' + nowTxt() + ']', r14.cs.state === 'unknown' && r14.cs.occ !== 'out' && !r14.cs.awake && !crateHere(p) && /קוצ׳יק בכלוב/.test(nowTxt()));
       const r15 = await run(D + 'occupant: unassigned', { log: W3, cn: OC('positive', 'unassigned', 'none'), occ: true });

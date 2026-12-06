@@ -4486,6 +4486,7 @@ function camDoorLine(p, now = Date.now()){
 const cnWho = cn => !cn ? null : cn.occupant !== undefined ? (CAM_FEATURES.crateOccupant && typeof cn.occupant === 'string' && cn.occupant ? cn.occupant : 'unassigned') : cn.basis === 'cam2_any_dog' ? 'unassigned' : null;   // a reading that carries an occupant key comes from a shared camera: never hers unless the reader is on and it names her
 const cnAnyDog = cn => { const w = cnWho(cn); return w !== null && w !== CAMJ_P; };
 // a dog the camera sees in the crate RIGHT NOW that is not (known to be) her: her place is unknown, never "she left"
+const CN_IDW = { anchor_continuity: 'זיהוי לפי רצף מתצפית', identity_model: 'זיהוי מודל, לא מאומת' };
 const crateDogUnk = (now = Date.now()) => { const cn = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.crate_now; return !!(cn && cnAnyDog(cn) && cn.status === 'positive' && cnCurrent(cn, now)) ? cn : null; };
 const crateDogText = cn => { const w = cnWho(cn); return w && PETS[w] ? `לפי המצלמה ${PETS[w].name} בכלוב` : 'המצלמה רואה כלבה בכלוב, לא אומת מי'; };
 const cnIdText = cn => { const b = cn && cnWho(cn) === CAMJ_P ? cn.identity_basis : null; return b === 'anchor_continuity' ? ' · זוהתה לפי רצף מאז שזוהתה' : b === 'model_probable' || b === 'identity_model' ? ' · ' + OBS_MODEL : ''; };
@@ -4531,6 +4532,12 @@ function camCrateNow(p){
   const S = V[p], now = Date.now(); if((S.crate || {}).start) return null;
   const st = CAMS.status, cn = st && st.crate_now, out = listOutsideAt(p);
   const cnFresh = !!cn && camjCamOk() && cnCurrent(cn, now) && !cnAnyDog(cn);   // an any-dog reading never places HER in the crate
+  // owner 06.12 (approved ~16:15 / ~16:30): CAMERA names the occupant (crate_occupant tracker, its own safeguards). Her place is the
+  // crate from the IDENTITY time (identity_since / identity_window — never the occupancy run's start), worded with its basis
+  if(cnFresh && cn.status === 'positive' && cnWho(cn) === p){
+    const w = Array.isArray(cn.identity_window) && typeof cn.identity_window[0] === 'number' ? cn.identity_window[0] : null, is = typeof cn.identity_since === 'number' ? cn.identity_since : w;
+    return { since: is && is <= now + 60000 ? is : 0, fresh: true, ident: cn.identity_basis || 'none' };
+  }
   if(cnFresh && (cn.status === 'positive' || cn.status === 'uncertain')){
     const unrej = e => !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected');
     const tr = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs);
@@ -4639,7 +4646,7 @@ function currentState(p){
     const af0 = awakeFrom(p), up = !!(af0 && awakeIvs(p, af0, now).some(x => x.b >= now - 1000));
     return mk('out', 'camera-unconfirmed', dl.from || dl.t, {occ: 'out', place: dl.loc, placeT: dl.t, cam: dl.cam, awake: up || null}); }
   const here = camCrateNow(p);   // newer camera evidence than the list's: she is PROBABLY in the crate (not recorded)
-  if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(here.win ? {hi: here.hi} : {}), awake: awakeNow(p, here.since) || wokeIn(p, here.since) || null, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
+  if(here) return mk('in_crate', 'camera-unconfirmed', here.since, {occ:'in', src: 'live', fresh: here.fresh, ...(here.ident ? {ident: here.ident} : {}), ...(here.win ? {hi: here.hi} : {}), awake: awakeNow(p, here.since) || wokeIn(p, here.since) || null, ...(run ? {listed: {k: run.k, t: run.t}} : {})});
   if(run && camIn) return mk('unknown', 'logged', Math.max(run.t, camIn.t), {occ: camIn.fresh ? 'in' : null, conflicts: [{src:'journal', state:'out', what: run.k, t: run.t}, {src:'camera', state:'in_crate', t: camIn.t, conf: camIn.basis === 'camera-confirmed'}]});
   if(camIn) return mk('in_crate', camIn.basis, camIn.t, {occ:'in', src: camIn.src, fresh: camIn.fresh, ...(camIn.approx ? {approx: true} : {}), ...(camIn.seen ? {seen: true} : {}), awake: camIn.t ? awakeNow(p, camIn.t) || wokeIn(p, camIn.t) || null : null, ...(camIn.n > 1 ? {n: camIn.n} : {})});
   if(peNeg && !run) return mk('unknown', 'camera-unconfirmed', peT, {occ: null, conflicts: [{src:'camera', state:'in_crate', t: peT, what:'entry'}, {src:'camera', state:'out', t: rd.t, what:'now'}]});
@@ -4692,6 +4699,7 @@ function actualText(cs){
   if(cs.state === 'in_crate'){
     if(cs.listed) return `כנראה בכלוב${cs.src === 'live' ? ` מ־${at(cs.since)}` : ''} · ${cam} · ברשימה עדיין רשום: ${cs.listed.k === 'gravel' ? 'בחצץ' : cs.listed.k === 'playt' ? 'משחק' : cs.listed.k === 'pen' ? 'בגדר' : 'במנשא'} מ־${at(cs.listed.t)}`;
     if(cs.src === 'label') return `בכלוב מ־${at(cs.since)} · לפי התיוג שלך במצלמה · לא ידוע אם ישנה`;
+    if(cs.ident) return `בכלוב · ${CN_IDW[cs.ident] || 'זיהוי לפי המצלמה'}${cs.since ? ` מאז ${at(cs.since)}` : ''}`;   // owner 06.12: the identity's own time, never the occupancy run's start
     if(cs.src === 'now') return 'כנראה בכלוב עכשיו';
     const nn = cs.n > 1 ? ` (${cs.n} זיהויים)` : '';
     if(cs.src === 'live' && cs.hi) return `כנראה בכלוב · נכנסה בין ${at(cs.since)} ל־${at(cs.hi)} (ראיית לילה)`;   // incident 05.12: a window, never an exact time
@@ -8875,9 +8883,9 @@ function hmCrate(p){
     det.push(`מ־${hmTime(d.start)}`); if(crateOver(p)) det.push(`<b class="h-warn">יותר מ${words(CRATE_MAX)}</b>`); det.push(crateAwakeNote(p));
   } else if(crateHere(p)){   // LOGIC 32 / 35: the camera has her in the crate and nothing is recorded yet — the same reading as the full card
     const here = crateHere(p);
-    lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = !here.since ? 'עכשיו · לא ידוע ממתי' : here.seen ? `נצפתה ב־${hmTime(here.since)} · לא ידוע ממתי` : here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
-    det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">${here.fresh ? 'המצלמה רואה אותה עכשיו · לא נרשם ביומן' : 'זיהוי מצלמה · לא אושר, לא נרשם'}${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
-  } else if(crateDogUnk()){ const c = camStayLast(p); val = 'לא ידוע אם היא בכלוב'; det.push(crateDogText(crateDogUnk()), camDoorLine(p)); if(c) det.push(`<span class="hmx">${camStayText(c)}</span>`);   // owner 06.12 16:00: never "she left" while a dog is in the crate
+    lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = here.ident ? (here.since ? `זוהתה ב־${hmTime(here.since)}` : 'עכשיו') : !here.since ? 'עכשיו · לא ידוע ממתי' : here.seen ? `נצפתה ב־${hmTime(here.since)} · לא ידוע ממתי` : here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
+    det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">${here.ident ? `${CN_IDW[here.ident] || 'זיהוי לפי המצלמה'} · לא נרשם ביומן` : here.fresh ? 'המצלמה רואה אותה עכשיו · לא נרשם ביומן' : 'זיהוי מצלמה · לא אושר, לא נרשם'}${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
+  } else if(crateDogUnk()){ const c = camStayLast(p); val = 'לא ידוע אם היא בכלוב'; det.push(crateDogText(crateDogUnk())); if(c) det.push(`<span class="hmx">${camStayText(c)}</span>`);   // owner 06.12 16:00: never "she left" while a dog is in the crate
   } else if(camStayLast(p)){ const c = camStayLast(p); val = `יצאה ${hmAgo(c.to)}`; det.push(camStayText(c)); det.push(crateMealHint(p).replace(/^ · /, '')); }
   else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
   if(!crateHere(p) || d.start){ det.push(camDoorLine(p)); if(camDoorDet(p)) det.push(`<span class="hmx">דלת: ${camDoorDet(p)}</span>`); }
