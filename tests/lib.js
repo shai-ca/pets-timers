@@ -1510,6 +1510,7 @@ async function homeConsSuite(W){
       // owner 06.12 ~15:18: CAM2 crate occupancy is ANY DOG (Kochik may go in) — never Kishmish by itself; an empty crate is empty
       const AD = st => ({ checked_at: now - 0.3*MIN, published_at: now - 0.3*MIN, crate_now: { status: st, capture_ts: now - 0.3*MIN, confidence: 0.99, basis: 'cam2_any_dog', occupancy: st === 'positive' ? 'occupied' : 'empty', reason: null,
         camera_validity: { cam1: { state: 'suspended' }, cam2: { state: 'valid', occupant: 'unknown', roi: 'E1v2', occupancy: st === 'positive' ? 'occupied' : 'empty' } } } });
+      const nowTxt0 = () => txt(document.querySelector('.h-now') || document.querySelector('.nt-a'));
       const r8 = await run(D + 'CAM2 sees a dog in the crate (any dog)', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: AD('positive') });
       ok(D + '…any dog: not "Kishmish in the crate", not awake, said as a dog [' + head() + ']', r8.cs.state === 'unknown' && !r8.cs.awake && !/^בכלוב|כנראה בכלוב|ערה/.test(head()) && /לא אומת מי/.test(txt(document.querySelector('.h-now') || document.querySelector('.nt-a'))) && !crateHere(p));
       const r9 = await run(D + 'CAM2: the crate is empty', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: AD('negative') });
@@ -1521,6 +1522,11 @@ async function homeConsSuite(W){
       // owner 15:40: she is in the crate — her own one-tap crate entry ("נכנסה לכלוב") is the identity; CAM2's any-dog reading never contradicts it
       const r12 = await run(D + 'her crate entry + CAM2 dog in the crate', { log: [...J, { ...K0, k: 'crate', t: T(4), by: 'shai' }], cn: AD('positive') });
       ok(D + '…logged crate + any-dog positive: in the crate [' + head() + ']', r12.cs.state === 'in_crate' && /בכלוב/.test(head()) && !/לא ידוע אם קישמיש בכלוב/.test(head()));
+      // owner 06.12 16:00 (her screen): a dog in the crate, her last sign 55 min ago, the list's / camera's last stay long over → the crate row
+      // said "יצאה לפני שעה ו־24 דק׳" and the headline "המצלמה לא יכולה לקבוע עכשיו" — never "she left" while a dog is in the crate
+      const r17 = await run(D + 'inc 06.12 16:00, a dog in the crate, nothing recent', { log: [...J, { ...K0, k: 'water', t: T(55), by: 'shai' }], cn: AD('positive') });
+      const all17 = (document.body.textContent || '').replace(/\s+/g, ' ');
+      ok(D + '…16:00: no "she left", crate row unknown, headline names the dog in the crate [' + nowTxt0() + ']', r17.cs.state === 'unknown' && !/יצאה לפני/.test(all17) && /לא ידוע אם היא בכלוב/.test(all17) && !/לא יכולה לקבוע/.test(nowTxt0()) && /כלבה בכלוב/.test(nowTxt0()));
       // owner 06.12 (camera-independent): crate_now.occupant names the dog (CAMERA's crate_occupant); the basis string is provenance only
       const OC = (st, who, b) => { const x = AD(st); Object.assign(x.crate_now, { basis: 'cam2_occupant', occupant: who, identity_basis: b, identity_since: now - 30*MIN }); return x; };
       const W3 = [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], nowTxt = () => txt(document.querySelector('.h-now') || document.querySelector('.nt-a'));

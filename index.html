@@ -4485,6 +4485,9 @@ function camDoorLine(p, now = Date.now()){
 // dog may be inside (CAMERA 06.12); an EMPTY crate is still empty. null = a single-dog crate camera (the pre-migration CAM1 meaning).
 const cnWho = cn => !cn ? null : cn.occupant !== undefined ? (CAM_FEATURES.crateOccupant && typeof cn.occupant === 'string' && cn.occupant ? cn.occupant : 'unassigned') : cn.basis === 'cam2_any_dog' ? 'unassigned' : null;   // a reading that carries an occupant key comes from a shared camera: never hers unless the reader is on and it names her
 const cnAnyDog = cn => { const w = cnWho(cn); return w !== null && w !== CAMJ_P; };
+// a dog the camera sees in the crate RIGHT NOW that is not (known to be) her: her place is unknown, never "she left"
+const crateDogUnk = (now = Date.now()) => { const cn = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.crate_now; return !!(cn && cnAnyDog(cn) && cn.status === 'positive' && cnCurrent(cn, now)) ? cn : null; };
+const crateDogText = cn => { const w = cnWho(cn); return w && PETS[w] ? `לפי המצלמה ${PETS[w].name} בכלוב` : 'המצלמה רואה כלבה בכלוב, לא אומת מי'; };
 const cnIdText = cn => { const b = cn && cnWho(cn) === CAMJ_P ? cn.identity_basis : null; return b === 'anchor_continuity' ? ' · זוהתה לפי רצף מאז שזוהתה' : b === 'model_probable' || b === 'identity_model' ? ' · ' + OBS_MODEL : ''; };
 function cnOcc(cn){
   if(!cn) return 'unknown';
@@ -4655,6 +4658,7 @@ function currentState(p){
 // cannot read now, say why — never let silence read as "the camera saw nothing". A fresh definite reading is shown as
 // what the camera sees (elsewhere); nothing here when there is no camera at all.
 function camGapText(){
+  { const dg = crateDogUnk(); if(dg) return ' · ' + crateDogText(dg); }   // owner 06.12 16:00: a dog in the crate is not 'the camera cannot tell'
   if(typeof CAMS === 'undefined' || !CAMS.status || typeof camjInferNow !== 'function' || camjInferNow()) return '';
   const st = CAMS.status, at = t => `<bdi dir="ltr">${clock(t)}</bdi>`;
   if(!camjCamOk()) return typeof st.checked_at === 'number' ? ` · המצלמה לא מעדכנת מאז ${at(st.checked_at)}, אז אין ממנה מידע` : ' · אין מידע מהמצלמה';
@@ -8873,6 +8877,7 @@ function hmCrate(p){
     const here = crateHere(p);
     lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = !here.since ? 'עכשיו · לא ידוע ממתי' : here.seen ? `נצפתה ב־${hmTime(here.since)} · לא ידוע ממתי` : here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
     det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">${here.fresh ? 'המצלמה רואה אותה עכשיו · לא נרשם ביומן' : 'זיהוי מצלמה · לא אושר, לא נרשם'}${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
+  } else if(crateDogUnk()){ const c = camStayLast(p); val = 'לא ידוע אם היא בכלוב'; det.push(crateDogText(crateDogUnk()), camDoorLine(p)); if(c) det.push(`<span class="hmx">${camStayText(c)}</span>`);   // owner 06.12 16:00: never "she left" while a dog is in the crate
   } else if(camStayLast(p)){ const c = camStayLast(p); val = `יצאה ${hmAgo(c.to)}`; det.push(camStayText(c)); det.push(crateMealHint(p).replace(/^ · /, '')); }
   else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
   if(!crateHere(p) || d.start){ det.push(camDoorLine(p)); if(camDoorDet(p)) det.push(`<span class="hmx">דלת: ${camDoorDet(p)}</span>`); }
@@ -9177,6 +9182,8 @@ function durRead(pet, k){
       big = ww ? `<div class="big"><bdi dir="ltr"><span data-since="${ww.hi}">${dur(Date.now()-ww.hi)}</span><small class="rng">–</small><span data-since="${ww.lo}">${dur(Date.now()-ww.lo)}</span></bdi></div>`   /* shorter–longer, read in order */
         : `<div class="big" data-since="${aw}">${dur(Date.now()-aw)}</div>`;
       sub = (ww ? `התעוררה בין <bdi dir="ltr">${clock(ww.lo)}</bdi> ל־<bdi dir="ltr">${clock(ww.hi)}</bdi>` : `מ־${clock(aw)}`) + (d.lastEnd ? ` · ישנה לאחרונה ${words(d.lastEnd-d.lastStart)}` : '');
+    } else if(k === 'crate' && pet === CAMJ_P && crateDogUnk()){   // owner 06.12 16:00: a dog in the crate now — never "she left"
+      lbl = it.lbl; big = `<div class="big txt">לא ידוע אם היא בכלוב</div>`; sub = crateDogText(crateDogUnk());
     } else if(k === 'crate' && camStayLast(pet)){ const c = camStayLast(pet);
       lbl = it.lbl; big = `<div class="big txt">${words(c.to - c.from)}</div>`;
       sub = `לפני <span data-words="${c.to}">${words(Date.now() - c.to)}</span> · <bdi dir="ltr">${clock(c.from)}–${clock(c.to)}</bdi><span class="pfx"> · לפי המצלמה, לא נרשם ביומן</span>`;
