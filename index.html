@@ -4529,13 +4529,13 @@ function camDoorLine(p, now = Date.now()){
 const cnWho = cn => !cn ? null : cn.occupant !== undefined ? (CAM_FEATURES.crateOccupant && typeof cn.occupant === 'string' && cn.occupant ? cn.occupant : 'unassigned') : cn.basis === 'cam2_any_dog' ? 'unassigned' : null;   // a reading that carries an occupant key comes from a shared camera: never hers unless the reader is on and it names her
 const cnAnyDog = cn => { const w = cnWho(cn); return w !== null && w !== CAMJ_P; };
 // a dog the camera sees in the crate RIGHT NOW that is not (known to be) her: her place is unknown, never "she left"
-const CN_IDW = { anchor_continuity: 'זיהוי לפי רצף מתצפית', identity_model: 'זיהוי מודל, לא מאומת' };
+const CN_IDW = { anchor_continuity: 'זיהוי לפי רצף מתצפית', identity_model: 'זיהוי מודל, לא מאומת', night_assumed: 'הנחה (לילה), לא זוהתה' };   // night_assumed (CAMERA 06.12 22:05): IR, in the crate by continuity — never 'identified'
 const crateDogUnk = (now = Date.now()) => { const cn = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.crate_now; return !!(cn && cnAnyDog(cn) && cn.status === 'positive' && cnCurrent(cn, now)) ? cn : null; };
 // the crate camera exists but cannot say now (uncertain / unavailable / unassigned-and-blind / silent) — her place is unknown too (owner 06.12)
 const crateUnk = p => p === CAMJ_P && (crateDogUnk() || (typeof camCrateBlind === 'function' && camCrateBlind()));
 const crateUnkText = () => { const dg = crateDogUnk(); return dg ? crateDogText(dg) : 'המצלמה לא יכולה לקבוע עכשיו'; };
 const crateDogText = cn => { const w = cnWho(cn); return w && PETS[w] ? `לפי המצלמה ${PETS[w].name} בכלוב` : 'המצלמה רואה כלבה בכלוב, לא אומת מי'; };
-const cnIdText = cn => { const b = cn && cnWho(cn) === CAMJ_P ? cn.identity_basis : null; return b === 'anchor_continuity' ? ' · זוהתה לפי רצף מאז שזוהתה' : b === 'model_probable' || b === 'identity_model' ? ' · ' + OBS_MODEL : ''; };
+const cnIdText = cn => { const b = cn && cnWho(cn) === CAMJ_P ? cn.identity_basis : null; return b === 'anchor_continuity' ? ' · זוהתה לפי רצף מאז שזוהתה' : b === 'model_probable' || b === 'identity_model' ? ' · ' + OBS_MODEL : b === 'night_assumed' ? ' · ' + CN_IDW.night_assumed : ''; };
 function cnOcc(cn){
   if(!cn) return 'unknown';
   if(cn.basis === 'list' || cn.basis === 'unknown' || cn.occupancy === 'unknown') return 'unknown';
