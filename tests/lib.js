@@ -1950,3 +1950,103 @@ async function sleepCardSuite(){
   { scene({ se: false }); ok(D + '4. not asleep: no card, the sleep row is there', !document.querySelector('.slpc') && !!document.querySelector('.h [data-row="sleep"]')); }
   CAMS.status = null; CAMJ.ready = false;
 }
+// owner 06.12: the per-dog latest cropped photo (camera/obs_<dog>_latest_v2 'cam-obs-latest/2' + obs_<dog>_full). SYNTHETIC images.
+// Each dog's own photo on its own screen only; photo time apart from the latest sighting; stale said; provenance by basis;
+// CAM1 / CAM2 only from an approved epoch and never while gated; preview-only never live; tap → the full frame only when it is
+// that crop's own; never an older photo over a newer one; nothing written; off without the flag.
+async function dogCropSuite(){
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const IMG = '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=';
+  const IMG2 = IMG.replace('A0s8g', 'A0s9g'), FULL = IMG.replace('A0s8g', 'A0s7g');
+  const BYTES = s => ({ toBase64: () => s, toUint8Array: () => ({ length: atob(s).length }) });
+  const N = Date.now(), M = 60000, D = (FAKE_PHONE ? 'phone' : 'desktop') + (CALM_DETAIL ? ' full' : ' calm') + ': ';
+  const doc = (dog, o = {}) => { const im = o.img || IMG; delete o.img; return { schema: 'cam-obs-latest/2', dog, cam: 'cam3', epoch: 'cam3:p7:c5', capture_ts: N - 30*M, latest_seen_at: N - 3*M, published_at: N - 2*M,
+    identity_basis: 'cam3_track_model', identity_confidence: 0.9, validated: true, preview_reason: null, bbox: [0.1, 0.2, 0.4, 0.8], ir: false, orientation: 'upright',
+    quality: { score: 0.87, sharp: 1, occl: 1, face: null }, image: BYTES(im), image_type: 'image/jpeg', bytes: atob(im).length, w: 540, h: 366, sha256_16: 'aaaaaaaaaaaaaaa1', full_sha256_16: 'ffffffffffffff01', ...o }; };
+  const fullDoc = (dog, o = {}) => ({ schema: 'cam-obs-full/1', dog, crop_sha256_16: 'aaaaaaaaaaaaaaa1', capture_ts: N - 30*M, published_at: N - 2*M, image: BYTES(FULL), image_type: 'image/jpeg', bytes: atob(FULL).length, w: 1280, h: 720, sha256_16: 'ffffffffffffff01', ...o });
+  const subs = {}, names = [], gets = [];
+  let fulls = {};
+  const setup = async (p = 'kishmish', on = true) => { reset('shai', p); CAM_FEATURES.dogCrop = on; DC.doc = {}; DC.full = {}; DC.denied = false; DC.retryAt = 0; dcStop();
+    obskStop(); OBSK.doc = null; CAMS.snap = null; CAMS.doc = null; CAMS.denied = false; CAMS.status = null;
+    for(const k of Object.keys(subs)) delete subs[k]; names.length = 0; gets.length = 0; fulls = {};
+    fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'T' } }, camDoc: (n, on2, er) => { names.push(n); subs[n] = { on: on2, er }; return () => { delete subs[n]; }; },
+      camGet: async n => { gets.push(n); return fulls[n] || null; }, camReq: async () => {} };
+    seed([{ p: 'kishmish', k: 'pee', t: N - 50*M, w: 'gravel' }, { p: 'kochik', k: 'pee', t: N - 50*M, w: 'out' }]); serverSeen = true; pet = p; view = 'now'; render(); await wait(3); };
+  const send = async (dog, d) => { subs[`obs_${dog}_latest_v2`].on(d, false); await wait(3); render(); await pause(30); await wait(3); };
+  const imgs = () => [...document.querySelectorAll('img')].map(i => i.getAttribute('src') || '');
+  const card = () => document.querySelector('[data-dc]');
+  const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+  const src = s => 'data:image/jpeg;base64,' + s;
+  for(const full of [false, true]){
+    CALM_DETAIL = full;
+    const Dm = (FAKE_PHONE ? 'phone' : 'desktop') + (full ? ' full: ' : ' calm: ');
+    // off
+    await setup('kishmish', false);
+    ok(Dm + 'flag off: no listener, no card', !names.some(n => /_latest_v2$/.test(n)) && !card());
+    await setup(); CALM_DETAIL = full; render(); await wait(3);
+    ok(Dm + 'flag on: one listener per dog', names.filter(n => n === 'obs_kishmish_latest_v2').length === 1 && names.filter(n => n === 'obs_kochik_latest_v2').length === 1, JSON.stringify(names));
+    await send('kishmish', doc('kishmish'));
+    let c = card();
+    ok(Dm + 'her cropped photo on her screen', !!c && c.dataset.dc === 'kishmish' && imgs().includes(src(IMG)), txt(document.getElementById('side')) .slice(0, 300));
+    ok(Dm + '…sighting and photo times apart [' + txt(c && c.querySelector('.dc-when')) + ']', !!c && txt(c.querySelector('.dc-when')).includes('נצפתה לאחרונה ' + clock(N - 3*M)) && txt(c.querySelector('.dc-when')).includes('התמונה מ־' + clock(N - 30*M)));
+    ok(Dm + '…camera and model provenance [' + txt(c && c.querySelector('.dc-src')) + ']', !!c && txt(c.querySelector('.dc-src')) === 'CAM3 · כנראה קישמיש · זיהוי מודל, לא מאומת');
+    ok(Dm + '…fresh: not marked old', !!c && !c.classList.contains('cam-old'));
+    pet = 'kochik'; render(); await pause(30); await wait(3);
+    ok(Dm + 'Kochik\'s screen: never her photo', !imgs().includes(src(IMG)) && !document.querySelector('[data-dc="kishmish"]'));
+    await send('kochik', doc('kochik', { img: IMG2, sha256_16: 'bbbbbbbbbbbbbbb2', latest_seen_at: N - 30*M + 5000, identity_basis: 'direct_validated' }));
+    c = card();
+    ok(Dm + 'Kochik\'s own photo on his screen, validated wording, no separate photo time', !!c && c.dataset.dc === 'kochik' && imgs().includes(src(IMG2)) && txt(c.querySelector('.dc-src')) === 'CAM3 · קוצ׳יק · זוהתה במצלמה' && !txt(c.querySelector('.dc-when')).includes('התמונה מ־'));
+    pet = 'kishmish'; render(); await pause(30); await wait(3);
+    ok(Dm + 'her screen: never his photo', !imgs().includes(src(IMG2)) && imgs().includes(src(IMG)));
+    // monotonic
+    await send('kishmish', doc('kishmish', { img: IMG2, capture_ts: N - 60*M, latest_seen_at: N - 60*M, sha256_16: 'ccccccccccccccc3' }));
+    ok(Dm + 'an older photo never replaces the newer one', imgs().includes(src(IMG)) && !imgs().includes(src(IMG2)));
+    await send('kishmish', doc('kishmish', { latest_seen_at: N - M, published_at: N - M }));
+    ok(Dm + 'a newer sighting with the same photo moves the sighting time', txt(card().querySelector('.dc-when')).includes('נצפתה לאחרונה ' + clock(N - M)));
+    // invalid
+    for(const [nm, o] of [['an extra key', { note: 'x' }], ['another dog', { dog: 'kochik' }], ['not upright', { orientation: 'rotated' }], ['preview without a reason', { validated: false }], ['crop too big', { bytes: 70000 }], ['photo after the sighting', { capture_ts: N - M, latest_seen_at: N - 2*M }], ['unknown basis', { identity_basis: 'bowl' }]]){
+      const before = JSON.stringify(DC.doc.kishmish);
+      await send('kishmish', doc('kishmish', { capture_ts: N - 10*M, ...o }));
+      ok(Dm + 'rejects ' + nm + ' (the last valid photo stays)', JSON.stringify(DC.doc.kishmish) === before); }
+    // stale + too old
+    await setup(); CALM_DETAIL = full; render(); await wait(3);
+    await send('kishmish', doc('kishmish', { capture_ts: N - 50*M, latest_seen_at: N - 45*M }));
+    c = card(); ok(Dm + 'sighting 45 min ago: said old, "not the state now"', !!c && c.classList.contains('cam-old') && txt(c).includes('לא המצב עכשיו'));
+    await setup(); CALM_DETAIL = full; render(); await wait(3);
+    await send('kishmish', doc('kishmish', { capture_ts: N - 25*3600000, latest_seen_at: N - 25*3600000 }));
+    ok(Dm + 'a photo over 24 h old is not shown', !card() && !imgs().includes(src(IMG)));
+    // CAM1 / CAM2 epochs, gate, preview
+    await setup(); CALM_DETAIL = full; render(); await wait(3);
+    await send('kishmish', doc('kishmish', { cam: 'cam2', epoch: 'cam2:E1' }));
+    ok(Dm + 'CAM2 from an unapproved epoch: not shown live', !card());
+    const E0 = DC_EPOCHS, P0 = CAM_PIC_EPOCH; DC_EPOCHS = { cam1: [], cam2: ['cam2:E1'] }; CAM_PIC_EPOCH = { cam1: -Infinity, cam2: N - 3*3600000 }; render(); await pause(30); await wait(3);
+    ok(Dm + 'CAM2 from an approved epoch: shown', !!card() && txt(card().querySelector('.dc-src')).startsWith('CAM2'));
+    CAMS.status = { checked_at: N, published_at: N, crate_now: { status: 'unavailable', reason: 'camera_gate', occupancy: 'unknown', basis: 'unknown', capture_ts: null, confidence: null } }; render(); await pause(30); await wait(3);
+    ok(Dm + '…but never while the camera is gated', !card());
+    CAMS.status = null; DC_EPOCHS = E0; CAM_PIC_EPOCH = P0;
+    await setup(); CALM_DETAIL = full; render(); await wait(3);
+    await send('kishmish', doc('kishmish', { validated: false, preview_reason: 'cam3_identity_unvalidated' }));
+    ok(Dm + 'a preview-only photo is never shown live', !card());
+    MODE = 'preview'; render(); await pause(30); await wait(3);
+    ok(Dm + '…in preview mode it is shown, marked "תצוגה מקדימה · לא מאומת"', !!card() && txt(card()).includes('תצוגה מקדימה · לא מאומת'));
+    MODE = 'live';
+    // tap → full frame
+    await setup(); CALM_DETAIL = full; render(); await wait(3);
+    await send('kishmish', doc('kishmish')); fulls.obs_kishmish_full = fullDoc('kishmish'); const L1 = JSON.stringify(state.log), W1 = WRITE_CALLS;
+    card().click(); await pause(30); await wait(3);
+    ok(Dm + 'tap: the large view, fetched once on the tap', !!document.querySelector('.dc-sheet') && gets.filter(n => n === 'obs_kishmish_full').length === 1);
+    ok(Dm + '…the full frame with the dog\'s box', !!document.querySelector('.dc-full img[src="' + src(FULL) + '"]') && !!document.querySelector('.dc-full .dc-box'));
+    close(); await setup(); CALM_DETAIL = full; render(); await wait(3);
+    await send('kishmish', doc('kishmish')); fulls.obs_kishmish_full = fullDoc('kishmish', { crop_sha256_16: 'zzzzzzzzzzzzzzz9' });
+    card().click(); await pause(30); await wait(3);
+    ok(Dm + 'a full frame of another crop is never shown', !document.querySelector('.dc-full') && txt(document.querySelector('.dc-sheet')).includes('אין תמונה מלאה'));
+    close();
+    ok(Dm + 'nothing written, the list unchanged', JSON.stringify(state.log) === L1 && WRITE_CALLS === W1);
+    // hidden page closes listeners
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); await wait(2);
+    ok(Dm + 'page hidden: listeners close', !subs.obs_kishmish_latest_v2 && !subs.obs_kochik_latest_v2);
+    delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); render(); await wait(3);
+    ok(Dm + '…visible again: reopen', !!subs.obs_kishmish_latest_v2);
+  }
+  CAM_FEATURES.dogCrop = false; dcStop(); DC.doc = {};
+}

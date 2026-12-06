@@ -759,6 +759,11 @@
   .cam-th{width:100%;aspect-ratio:1099/873;max-height:46vh;border-radius:14px;overflow:hidden;background:var(--seg);display:grid;place-items:center;color:var(--muted)}
   .cam-th:not(:has(img)){aspect-ratio:auto;height:44px}
   .cams-slot{height:1px;margin:0;overflow:hidden}
+  .dc-full{position:relative;display:block;inline-size:100%;margin-block:8px}
+  .dc-full .cam-big{inline-size:100%;block-size:100%;object-fit:contain;margin:0}
+  .dc-box{position:absolute;border:2px solid var(--accent, #c8ac79);border-radius:6px;box-shadow:0 0 0 1px rgba(0,0,0,.35);pointer-events:none}
+  .dcc .dc-src,.dcc .dc-pv{opacity:.75;font-size:.85em}
+  .dcc .cam-th img{object-fit:cover}
   body.cam-bright .camc img, body.cam-bright img.cam-big, body.cam-bright .cam-asked img{filter:brightness(1.5) contrast(.92)} .cam-plain{font-weight:600}
   .cam-asked img{max-width:45%;border-radius:10px;display:block} .cam-asked small{color:var(--muted);font-size:12px} .obs{display:flex;flex-direction:column;gap:1px;min-width:0;overflow-wrap:anywhere} .card.tfix{display:flex;flex-direction:column;gap:4px} .card.tfix small{color:var(--muted)} .nt-l[hidden]{display:none} .obs-w{font-size:22px;font-weight:700;line-height:1.3} .crcam > .obs{padding:0 4px} .cam-sheet .cam-meta .obs{margin-bottom:4px}
   .cr-more{width:100%} .cr-more>summary{cursor:pointer;color:var(--muted);font-size:14px;padding:6px 0;list-style:none} .cr-more>summary::-webkit-details-marker{display:none}
@@ -5374,6 +5379,7 @@ function camStatusHTML(){
 // SHARED card that every caregiver gets with no setting and no Tailscale — also on a device where a private address
 // is set but not reachable right now (e.g. the iPhone with Tailscale off). Never both.
 function camCardHTML(p){
+  { const dc = dcCardHTML(p); if(dc) return dc; }   // owner 06.12: her own cropped photo replaces the frame card when there is one
   if(p === 'kochik'){   // her card: her sightings, and during HER gravel timer the plain CAM 3 picture (the slot is watched so it arrives)
     const out = (camContext(p) || {}).loc === 'gravel';
     // (01.12 07:3x) or his own indexed event picture
@@ -5437,7 +5443,7 @@ const CAMJ_FEED = { food_seen: 'food', water_seen: 'water' };   // §12c: detect
 //  irContext:         IR / uncertain live events listed as context in the review (never actionable either way)
 //  liveSleepEstimate: live-model sleep_onset / sleep_wake from camera/events as estimated sleep (§12b) — off until validated
 //  foodWaterEvents:   food_seen / water_seen from camera/events (§12c) — off until validated
-let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true, gravelLive2: false };   // gravelLive2: owner-approved v2 reader (05.12), off until CAMERA switches production camera/gravel_live on   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
+let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true, gravelLive2: false, dogCrop: false };   // dogCrop: owner 06.12 per-dog cropped photo, off until she approves the rules + deploy   // gravelLive2: owner-approved v2 reader (05.12), off until CAMERA switches production camera/gravel_live on   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
 function camjFlag(e){   // may this event exist in the app at all?
   const F = CAM_FEATURES;
   if(e.sug && e.source === 'owner_review') return e.kind === 'food_seen' || e.kind === 'water_seen' || e.kind === 'sleep_onset' || e.kind === 'sleep_wake';   // §18b: her own reviewed + answered footage (incl. her bounded sleep intervals), a separate path
@@ -7459,6 +7465,7 @@ function crateCamRowHTML(p, part){
   if(p !== CAMJ_P) return '';
   const card = camCardHTML(p), csl = part === 'act' ? '' : camSleepLineHTML(p);   // the sleep line is the STATE's, shown with or without a picture
   if(!card) return csl ? `<div class="crcam${part === 'img' ? ' crtop' : ''}">${csl}</div>` : '';
+  if(/data-dc=/.test(card)) return part === 'act' ? '' : `<div class="crcam${part === 'img' ? ' crtop' : ''}">${card}${csl}</div>`;   // the cropped photo says its own times
   const act = '', top = part === 'img' ? ' crtop' : '';   // the live question: in the top card (release 6b)
   if(part === 'act') return act ? `<div class="crcam">${act}</div>` : '';
   if(!/<img/.test(card)){
@@ -8128,6 +8135,103 @@ function obskLoad(){   // after every render: one listener while the page is vis
 document.addEventListener('visibilitychange', () => { if(document.hidden) obskStop(); });
 // the card's candidate: hers only, never Kochik's screen (camsShown is Kishmish's)
 const obskPic = () => { const o = OBSK.doc; return o && o.dog === OBSK_P && fb && fb.camDoc && !CAMS.denied ? { snap: true, obsk: true, url: o.url, capture_ts: o.capture_ts, ocam: o.cam, loc: o.loc, ir: o.ir, basis: o.basis, w: o.w, h: o.h } : null; };
+// ---------- per-dog latest cropped photo (owner 06.12; CAMERA contract cam-obs-latest/2, agreed 06.12) ----------
+// camera/obs_<dog>_latest_v2: ONE dog's newest clear photo, cropped around her, from a camera position (epoch) that is valid;
+// written by CAMERA only when the identity is not uncertain (abstain = no write), newer photo only (capture_ts). The photo time
+// (capture_ts) and the latest sighting (latest_seen_at) are separate: an older good photo is never said as the current
+// sighting. Tap → camera/obs_<dog>_full (the full frame the crop came from), fetched on the tap only, shown only when it is
+// that crop's own (crop_sha256_16 + capture_ts). DISPLAY ONLY: no place, state, journal, alarm or event reads it; potty-event
+// pictures stay with their events. Off until the owner approves the rules (`CAM_FEATURES.dogCrop`); CAM1 / CAM2 photos only
+// from an approved epoch (`DC_EPOCHS`), never while gated; a preview-only photo (validated false) is never shown live.
+const DC_KEYS = ['schema', 'dog', 'cam', 'epoch', 'capture_ts', 'latest_seen_at', 'published_at', 'identity_basis', 'identity_confidence', 'validated', 'preview_reason', 'bbox', 'ir', 'orientation', 'quality', 'image', 'image_type', 'bytes', 'w', 'h', 'sha256_16', 'full_sha256_16'];
+const DC_QKEYS = ['score', 'sharp', 'occl', 'face'], DC_FKEYS = ['schema', 'dog', 'crop_sha256_16', 'capture_ts', 'published_at', 'image', 'image_type', 'bytes', 'w', 'h', 'sha256_16'];
+const DC_BASIS = { direct_validated: 'זוהתה במצלמה', id_model_crop: OBS_MODEL, cam3_track_model: OBS_MODEL, cam3_visit_model: OBS_MODEL, closed_crate: 'לפי כלוב סגור, לא מאומת' };
+let DC_EPOCHS = { cam1: [], cam2: [] };   // approved CAM1 / CAM2 epochs (none yet: CAM1 removed, CAM2 E1 not approved, 06.12); CAM3 keeps its position
+const DC_MAX_B = 61440, DC_FULL_MAX_B = 204800, DC_MAX_AGE = 24*3600000, DC_STALE = 20*60000;
+const DC = { doc: {}, unsub: {}, denied: false, retryAt: 0, full: {} };
+const dcNum = (x, lo, hi) => typeof x === 'number' && isFinite(x) && x >= lo && x <= hi;
+function dcJpeg(im, max){ let b64 = null, n = 0; try { b64 = im && im.toBase64 ? im.toBase64() : null; n = im && im.toUint8Array ? im.toUint8Array().length : 0; } catch(x){ return null; }
+  return b64 && n >= 1 && n <= max && /^\/9j\//.test(b64) ? { b64, n } : null; }
+function dcValid(d, dog, now = Date.now()){
+  if(!d || typeof d !== 'object') return null;
+  const k = Object.keys(d); if(k.length !== DC_KEYS.length || !DC_KEYS.every(x => k.includes(x))) return null;
+  if(d.schema !== 'cam-obs-latest/2' || d.dog !== dog || !PETS[dog] || !['cam1', 'cam2', 'cam3'].includes(d.cam)) return null;
+  if(typeof d.epoch !== 'string' || d.epoch.length > 40 || !d.epoch.startsWith(d.cam + ':') || !Object.prototype.hasOwnProperty.call(DC_BASIS, d.identity_basis)) return null;
+  if(!dcNum(d.identity_confidence, 0, 1) || typeof d.validated !== 'boolean' || typeof d.ir !== 'boolean' || d.orientation !== 'upright' || d.image_type !== 'image/jpeg') return null;
+  if(!(d.preview_reason === null || (typeof d.preview_reason === 'string' && d.preview_reason.length <= 60)) || (!d.validated && !d.preview_reason)) return null;
+  if(!Array.isArray(d.bbox) || d.bbox.length !== 4 || !d.bbox.every(x => dcNum(x, 0, 1)) || d.bbox[2] <= d.bbox[0] || d.bbox[3] <= d.bbox[1]) return null;
+  const q = d.quality; if(!q || typeof q !== 'object' || Object.keys(q).length !== DC_QKEYS.length || !DC_QKEYS.every(x => x in q) || !['score', 'sharp', 'occl'].every(x => dcNum(q[x], 0, 1)) || !(q.face === null || dcNum(q.face, 0, 1))) return null;
+  if(![d.capture_ts, d.latest_seen_at, d.published_at, d.bytes, d.w, d.h].every(Number.isInteger) || d.w < 1 || d.h < 1 || d.w > 1280 || d.h > 1280) return null;
+  if(d.capture_ts > d.latest_seen_at || d.latest_seen_at > d.published_at + 60000 || d.published_at > now + 5*60000) return null;
+  if(typeof d.sha256_16 !== 'string' || d.sha256_16.length !== 16 || !(d.full_sha256_16 === null || (typeof d.full_sha256_16 === 'string' && d.full_sha256_16.length === 16))) return null;
+  const j = dcJpeg(d.image, DC_MAX_B); if(!j || j.n !== d.bytes) return null;
+  return { dog, cam: d.cam, epoch: d.epoch, shot: d.capture_ts, seen: d.latest_seen_at, pub: d.published_at, basis: d.identity_basis, conf: d.identity_confidence, validated: d.validated,
+    prev: d.preview_reason, bbox: d.bbox.slice(), ir: d.ir, face: q.face, w: d.w, h: d.h, sha: d.sha256_16, fsha: d.full_sha256_16, url: 'data:image/jpeg;base64,' + j.b64 };
+}
+// may this photo be shown as hers in production now? (preview / sandbox show a preview-only photo with its badge)
+function dcShowable(x, now = Date.now()){
+  if(!x || now - x.shot > DC_MAX_AGE) return false;
+  if(x.cam !== 'cam3'){
+    if(!DC_EPOCHS[x.cam].includes(x.epoch) || picGated({ snap: true, camera: x.cam, capture_ts: x.shot })) return MODE !== 'live' && !x.validated ? 'preview' : false; }
+  if(!x.validated) return MODE !== 'live' ? 'preview' : false;
+  return true;
+}
+const dcFor = (p, now = Date.now()) => CAM_FEATURES.dogCrop && fb && fb.camDoc && !CAMS.denied && dcShowable(DC.doc[p], now) ? DC.doc[p] : null;
+function dcStop(){ for(const p of Object.keys(DC.unsub)){ try { DC.unsub[p](); } catch(e){} delete DC.unsub[p]; } }
+function dcLoad(){   // after every render: one listener per dog while the page is visible
+  if(!CAM_FEATURES.dogCrop || DC.denied || document.hidden || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser || CAMS.denied || Date.now() < DC.retryAt) return;
+  for(const p of Object.keys(PETS)){ if(DC.unsub[p]) continue; const name = `obs_${p}_latest_v2`;
+    DC.unsub[p] = fb.camDoc(name, (d, cache) => {
+      if(d && !cache) camsUse(camsSize(d) + 600, name, d);
+      const x = dcValid(d, p), o = DC.doc[p];
+      if(x && o && (x.shot < o.shot || (x.shot === o.shot && x.seen < o.seen))) return;   // never an older photo / sighting over a newer one on this device
+      const was = o ? o.shot + o.sha + o.seen : '';
+      if(x) DC.doc[p] = x; else if(d === null) delete DC.doc[p];   // gone: nothing; unusable: the last valid one stays
+      if(was !== (DC.doc[p] ? DC.doc[p].shot + DC.doc[p].sha + DC.doc[p].seen : '')) render();
+    }, err => { if(err && err.code === 'permission-denied') DC.denied = true; else DC.retryAt = Date.now() + 60000; dcStop(); }); }
+}
+document.addEventListener('visibilitychange', () => { if(document.hidden) dcStop(); });
+function dcWho(x){ return x.basis === 'direct_validated' && x.validated ? `${PETS[x.dog].name} · ${DC_BASIS[x.basis]}` : `כנראה ${PETS[x.dog].name} · ${DC_BASIS[x.basis]}`; }
+// "נצפתה לאחרונה 14:36 · לפני 3 דק׳" + "התמונה מ־11:29" when the photo is older than the sighting; stale = the sighting is old
+function dcWhen(x, now = Date.now()){
+  const ago = `<span data-words="${x.seen}">${words(now - x.seen)}</span>`, day = t => dayLabel(t) === 'היום' ? '' : dayLabel(t) + ' ';
+  const ph = x.seen - x.shot > 60000 ? ` · התמונה מ־<bdi dir="ltr">${day(x.shot)}${clock(x.shot)}</bdi>` : '';
+  return `נצפתה לאחרונה <bdi dir="ltr">${day(x.seen)}${clock(x.seen)}</bdi> · לפני ${ago}${ph}`;
+}
+function dcCardHTML(p, now = Date.now()){
+  const x = dcFor(p, now); if(!x) return '';
+  const stale = now - x.seen > DC_STALE, pv = dcShowable(x, now) === 'preview';
+  return `<div class="card camc cams dcc${stale ? ' cam-old' : ''}" role="button" tabindex="0" data-dc="${p}">
+    <span class="cam-th" style="aspect-ratio:${x.w}/${x.h}"><img src="${x.url}" alt="התמונה האחרונה של ${PETS[p].name}"></span>
+    <span class="cam-b"><span class="cam-h"><b>התמונה האחרונה של ${PETS[p].name}</b></span>
+      <span class="cam-t dc-when">${dcWhen(x, now)}</span>
+      <span class="cam-t dc-src">${x.cam.toUpperCase()}${x.ir ? ' · ראיית לילה' : ''} · ${dcWho(x)}</span>${stale ? '<span class="cam-t dc-stale">לא המצב עכשיו</span>' : ''}${pv ? `<span class="cam-t dc-pv">תצוגה מקדימה · לא מאומת${x.prev ? ` (${esc(x.prev)})` : ''}</span>` : ''}</span></div>`;
+}
+function dcFullValid(d, x){
+  if(!d || typeof d !== 'object') return null;
+  const k = Object.keys(d); if(k.length !== DC_FKEYS.length || !DC_FKEYS.every(y => k.includes(y))) return null;
+  if(d.schema !== 'cam-obs-full/1' || d.dog !== x.dog || d.crop_sha256_16 !== x.sha || d.capture_ts !== x.shot || d.sha256_16 !== x.fsha || d.image_type !== 'image/jpeg') return null;
+  if(![d.bytes, d.w, d.h, d.published_at].every(Number.isInteger) || d.w < 1 || d.h < 1 || d.w > 1920 || d.h > 1920) return null;
+  const j = dcJpeg(d.image, DC_FULL_MAX_B); return j && j.n === d.bytes ? { url: 'data:image/jpeg;base64,' + j.b64, w: d.w, h: d.h } : null;
+}
+function dcSheet(p){
+  const x = dcFor(p); if(!x) return;
+  const key = x.sha, f = DC.full[key], now = Date.now();
+  if(!f && x.fsha && fb && fb.camGet && camsUsed() < CAMS_HARD_BYTES){ DC.full[key] = { loading: true };
+    fb.camGet(`obs_${p}_full`).then(d => { const v = dcFullValid(d, x); if(d) camsUse(camsSize(d), `obs_${p}_full`, d); DC.full[key] = v || { none: true }; if(sh.querySelector('.dc-sheet')) dcSheet(p); },
+      () => { DC.full[key] = { none: true, retry: true }; if(sh.querySelector('.dc-sheet')) dcSheet(p); }); }
+  const g = DC.full[key] || (x.fsha ? { loading: true } : { none: true }), b = x.bbox;
+  const full = g.url ? `<span class="dc-full" style="aspect-ratio:${g.w}/${g.h}"><img class="cam-big" src="${g.url}" alt="כל התמונה מהמצלמה"><i class="dc-box" style="left:${(b[0]*100).toFixed(2)}%;top:${(b[1]*100).toFixed(2)}%;width:${((b[2]-b[0])*100).toFixed(2)}%;height:${((b[3]-b[1])*100).toFixed(2)}%"></i></span>`
+    : `<div class="cam-meta">${g.loading ? 'טוענת את כל התמונה…' : 'אין תמונה מלאה לתמונה הזו'}</div>`;
+  sh.innerHTML = `<div class="cam-sheet dc-sheet"><h3>התמונה האחרונה של ${PETS[p].name} <small class="cam-x">ניסיוני</small></h3>
+    <img class="cam-big dc-crop" src="${x.url}" alt="התמונה האחרונה של ${PETS[p].name}">
+    <div class="cam-meta">${dcWhen(x, now)}</div>
+    <div class="cam-meta">התמונה צולמה ב־<bdi dir="ltr">${new Date(x.shot).toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit', second:'2-digit'})}</bdi> · ${dayLabel(x.shot)} · ${x.cam.toUpperCase()} · ${dcWho(x)}</div>
+    ${full}
+    <details class="cam-how"><summary>מה זו התמונה</summary><div>התמונה הברורה האחרונה של ${PETS[p].name}, חתוכה סביבה. זמן התמונה וזמן התצפית האחרונה נפרדים: התמונה יכולה להיות ישנה מהתצפית. זו רק תמונה: לא אירוע, לא מיקום עכשיו, ולא נרשמת ביומן.</div></details>
+    <div class="foot"><button class="btn" id="camX">סגירה</button></div></div>`;
+  sh.querySelector('#camX').onclick = close; bg.classList.add('show');
+}
 function obskWhen(d, now = Date.now()){
   const ago = `<span data-words="${d.capture_ts}">${words(now - d.capture_ts)}</span>`, day = dayLabel(d.capture_ts) === 'היום' ? '' : ' · ' + dayLabel(d.capture_ts);
   const ir = d.ir ? ' <span class="cam-ir" title="IR">תמונת לילה</span>' : '', at = `<bdi dir="ltr">${clock(d.capture_ts)}</bdi>${day}`;
@@ -8339,6 +8443,8 @@ function camsSheet(){
   sh.querySelector('#camX').onclick = close;
   bg.classList.add('show');
 }
+document.addEventListener('click', e => { const d = e.target.closest && e.target.closest('[data-dc]'); if(d) dcSheet(d.dataset.dc); });
+document.addEventListener('keydown', e => { const d = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-dc]'); if(d){ e.preventDefault(); dcSheet(d.dataset.dc); } });
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-cams]'); if(!t) return;
   if(e.target.closest('[data-act=camreq], [data-act=cambright]')) return;   // a button on the card asks for its own thing, not the large view
@@ -8581,7 +8687,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); try { dcLoad(); } catch(e){} doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} } }
 // THE FULL SCREEN, LESS PROSE (owner 03.12: "an engineering dashboard rather than a personal pet-care app"; the full view
 // offers more functionality, not more prose). Presentation only, after every render of the new design's tracking view:
 // each tile keeps its title, value, first line, warnings, forecast bar and every button; its other lines move, unchanged,
@@ -8921,7 +9027,7 @@ function hmNowBlock(p, cs, bits){
   return `<p class="h-state">${head}</p>${lead ? `<p class="h-sub h-lead">${lead}</p>` : ''}${pv ? `<p class="h-sub">${pv}</p>` : ''}${loc ? `<div class="h-sub h-loc">${loc}</div>` : ''}`
     + (det.length ? `<details class="fold h-nowd" data-f="nowd-${p}"${FOLD.has('nowd-' + p) ? ' open' : ''}><summary>פרטים</summary><div class="fold-b">${det.join('<br>')}</div></details>` : '');
 }
-const calmPic = p => p === CAMJ_P && !!((typeof obskPic === 'function' && obskPic()) || (typeof evidPic === 'function' && evidPic(p))
+const calmPic = p => p === CAMJ_P && !!((typeof dcFor === 'function' && dcFor(p)) || (typeof obskPic === 'function' && obskPic()) || (typeof evidPic === 'function' && evidPic(p))
   || (typeof camPrivWins === 'function' && camPrivWins() && CAM.thumb && CAM.data && CAM.data.ls && CAM.data.ls.photo_attributed === true));
 function homeHTML(p, parts){
   const P = PETS[p];
