@@ -2069,6 +2069,9 @@ async function dogCropSuite(){
     ok(Dm + 'CAM2 from an approved epoch: shown', !!card() && txt(card().querySelector('.dc-src')).startsWith('CAM2'));
     CAMS.status = { checked_at: N, published_at: N, crate_now: { status: 'unavailable', reason: 'camera_gate', occupancy: 'unknown', basis: 'unknown', capture_ts: null, confidence: null } }; render(); await pause(30); await wait(3);
     ok(Dm + '…but never while the camera is gated', !card());
+    // CAMERA 06.12: a CAM2 crate crop of the identified occupant — no dog box (bbox null), identity carried from her observation
+    CAMS.status = null; await send('kishmish', doc('kishmish', { cam: 'cam2', epoch: 'cam2:E1', bbox: null, identity_basis: 'anchor_continuity', capture_ts: N - 20*M, latest_seen_at: N - M }));
+    ok(Dm + 'CAM2 anchor-continuity crop with no box: shown, said as continuity, not verified [' + txt(card()) + ']', !!card() && /זיהוי לפי רצף מתצפית, לא מאומת/.test(txt(card())) && !!DC.doc.kishmish && DC.doc.kishmish.bbox === null);
     CAMS.status = null; DC_EPOCHS = E0; CAM_PIC_EPOCH = P0;
     await setup(); CALM_DETAIL = full; render(); await wait(3);
     await send('kishmish', doc('kishmish', { validated: false, preview_reason: 'cam3_identity_unvalidated' }));

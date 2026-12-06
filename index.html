@@ -8197,7 +8197,7 @@ const obskPic = () => { const o = OBSK.doc; return o && o.dog === OBSK_P && fb &
 // from an approved epoch (`DC_EPOCHS`), never while gated; a preview-only photo (validated false) is never shown live.
 const DC_KEYS = ['schema', 'dog', 'cam', 'epoch', 'capture_ts', 'latest_seen_at', 'published_at', 'identity_basis', 'identity_confidence', 'validated', 'preview_reason', 'bbox', 'ir', 'orientation', 'quality', 'image', 'image_type', 'bytes', 'w', 'h', 'sha256_16', 'full_sha256_16'];
 const DC_QKEYS = ['score', 'sharp', 'occl', 'face'], DC_FKEYS = ['schema', 'dog', 'crop_sha256_16', 'capture_ts', 'published_at', 'image', 'image_type', 'bytes', 'w', 'h', 'sha256_16'];
-const DC_BASIS = { direct_validated: 'זוהתה במצלמה', id_model_crop: OBS_MODEL, cam3_track_model: OBS_MODEL, cam3_visit_model: OBS_MODEL, closed_crate: 'לפי כלוב סגור, לא מאומת' };
+const DC_BASIS = { direct_validated: 'זוהתה במצלמה', id_model_crop: OBS_MODEL, cam3_track_model: OBS_MODEL, cam3_visit_model: OBS_MODEL, closed_crate: 'לפי כלוב סגור, לא מאומת', anchor_continuity: 'זיהוי לפי רצף מתצפית, לא מאומת' };   // anchor_continuity: CAMERA 06.12, the crate occupant's identity carried from her observation
 let DC_EPOCHS = { cam1: [], cam2: [] };   // approved CAM1 / CAM2 epochs (none yet: CAM1 removed, CAM2 E1 not approved, 06.12); CAM3 keeps its position
 const DC_MAX_B = 61440, DC_FULL_MAX_B = 204800, DC_MAX_AGE = 24*3600000, DC_STALE = 20*60000;
 const DC = { doc: {}, unsub: {}, denied: false, retryAt: 0, full: {} };
@@ -8211,14 +8211,14 @@ function dcValid(d, dog, now = Date.now()){
   if(typeof d.epoch !== 'string' || d.epoch.length > 40 || !d.epoch.startsWith(d.cam + ':') || !Object.prototype.hasOwnProperty.call(DC_BASIS, d.identity_basis)) return null;
   if(!dcNum(d.identity_confidence, 0, 1) || typeof d.validated !== 'boolean' || typeof d.ir !== 'boolean' || d.orientation !== 'upright' || d.image_type !== 'image/jpeg') return null;
   if(!(d.preview_reason === null || (typeof d.preview_reason === 'string' && d.preview_reason.length <= 60)) || (!d.validated && !d.preview_reason)) return null;
-  if(!Array.isArray(d.bbox) || d.bbox.length !== 4 || !d.bbox.every(x => dcNum(x, 0, 1)) || d.bbox[2] <= d.bbox[0] || d.bbox[3] <= d.bbox[1]) return null;
+  if(d.bbox !== null && (!Array.isArray(d.bbox) || d.bbox.length !== 4 || !d.bbox.every(x => dcNum(x, 0, 1)) || d.bbox[2] <= d.bbox[0] || d.bbox[3] <= d.bbox[1])) return null;   // null: no dog box (CAMERA 06.12: a crate-interior crop, or CAM3 before frame sync)
   const q = d.quality; if(!q || typeof q !== 'object' || Object.keys(q).length !== DC_QKEYS.length || !DC_QKEYS.every(x => x in q) || !['score', 'sharp', 'occl'].every(x => dcNum(q[x], 0, 1)) || !(q.face === null || dcNum(q.face, 0, 1))) return null;
   if(![d.capture_ts, d.latest_seen_at, d.published_at, d.bytes, d.w, d.h].every(Number.isInteger) || d.w < 1 || d.h < 1 || d.w > 1280 || d.h > 1280) return null;
   if(d.capture_ts > d.latest_seen_at || d.latest_seen_at > d.published_at + 60000 || d.published_at > now + 5*60000) return null;
   if(typeof d.sha256_16 !== 'string' || d.sha256_16.length !== 16 || !(d.full_sha256_16 === null || (typeof d.full_sha256_16 === 'string' && d.full_sha256_16.length === 16))) return null;
   const j = dcJpeg(d.image, DC_MAX_B); if(!j || j.n !== d.bytes) return null;
   return { dog, cam: d.cam, epoch: d.epoch, shot: d.capture_ts, seen: d.latest_seen_at, pub: d.published_at, basis: d.identity_basis, conf: d.identity_confidence, validated: d.validated,
-    prev: d.preview_reason, bbox: d.bbox.slice(), ir: d.ir, face: q.face, w: d.w, h: d.h, sha: d.sha256_16, fsha: d.full_sha256_16, url: 'data:image/jpeg;base64,' + j.b64 };
+    prev: d.preview_reason, bbox: d.bbox ? d.bbox.slice() : null, ir: d.ir, face: q.face, w: d.w, h: d.h, sha: d.sha256_16, fsha: d.full_sha256_16, url: 'data:image/jpeg;base64,' + j.b64 };
 }
 // may this photo be shown as hers in production now? (preview / sandbox show a preview-only photo with its badge)
 function dcShowable(x, now = Date.now()){
@@ -8273,7 +8273,7 @@ function dcSheet(p){
     fb.camGet(`obs_${p}_full`).then(d => { const v = dcFullValid(d, x); if(d) camsUse(camsSize(d), `obs_${p}_full`, d); DC.full[key] = v || { none: true }; if(sh.querySelector('.dc-sheet')) dcSheet(p); },
       () => { DC.full[key] = { none: true, retry: true }; if(sh.querySelector('.dc-sheet')) dcSheet(p); }); }
   const g = DC.full[key] || (x.fsha ? { loading: true } : { none: true }), b = x.bbox;
-  const full = g.url ? `<span class="dc-full" style="aspect-ratio:${g.w}/${g.h}"><img class="cam-big" src="${g.url}" alt="כל התמונה מהמצלמה"><i class="dc-box" style="left:${(b[0]*100).toFixed(2)}%;top:${(b[1]*100).toFixed(2)}%;width:${((b[2]-b[0])*100).toFixed(2)}%;height:${((b[3]-b[1])*100).toFixed(2)}%"></i></span>`
+  const full = g.url ? `<span class="dc-full" style="aspect-ratio:${g.w}/${g.h}"><img class="cam-big" src="${g.url}" alt="כל התמונה מהמצלמה">${b ? `<i class="dc-box" style="left:${(b[0]*100).toFixed(2)}%;top:${(b[1]*100).toFixed(2)}%;width:${((b[2]-b[0])*100).toFixed(2)}%;height:${((b[3]-b[1])*100).toFixed(2)}%"></i>` : ''}</span>`
     : `<div class="cam-meta">${g.loading ? 'טוענת את כל התמונה…' : 'אין תמונה מלאה לתמונה הזו'}</div>`;
   sh.innerHTML = `<div class="cam-sheet dc-sheet"><h3>התמונה האחרונה של ${PETS[p].name} <small class="cam-x">ניסיוני</small></h3>
     <img class="cam-big dc-crop" src="${x.url}" alt="התמונה האחרונה של ${PETS[p].name}">

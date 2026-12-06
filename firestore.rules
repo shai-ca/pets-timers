@@ -141,11 +141,11 @@ service cloud.firestore {
         && request.resource.data.capture_ts <= request.resource.data.latest_seen_at
         && request.resource.data.published_at < request.time.toMillis() + 300000
         && (resource == null || request.resource.data.capture_ts >= resource.data.capture_ts)
-        && request.resource.data.identity_basis in ['direct_validated','id_model_crop','cam3_track_model','cam3_visit_model','closed_crate']
+        && request.resource.data.identity_basis in ['direct_validated','id_model_crop','cam3_track_model','cam3_visit_model','closed_crate','anchor_continuity']
         && request.resource.data.identity_confidence is number && request.resource.data.identity_confidence >= 0 && request.resource.data.identity_confidence <= 1
         && request.resource.data.validated is bool
         && (request.resource.data.preview_reason == null || (request.resource.data.preview_reason is string && request.resource.data.preview_reason.size() <= 60))
-        && request.resource.data.bbox is list && request.resource.data.bbox.size() == 4
+        && (request.resource.data.bbox == null || (request.resource.data.bbox is list && request.resource.data.bbox.size() == 4))
         && request.resource.data.ir is bool && request.resource.data.orientation == 'upright'
         && request.resource.data.quality is map && request.resource.data.quality.keys().hasOnly(['score','sharp','occl','face'])
         && request.resource.data.image is bytes && request.resource.data.image.size() <= 61440
