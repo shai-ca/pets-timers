@@ -6165,7 +6165,7 @@ function camjSub(){
   if(!CAMJ.unsubF && MODE === 'live'){ CAMJ.unsubF = fb.camDoc('feedback', (d, cache) => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; if(!cache) camjAnsReady(); else if(!CAMJ.fbT) CAMJ.fbT = setTimeout(camjAnsReady, CAMJ_FB_WAIT); camjPaint(); }, () => { CAMJ.unsubF = () => {}; camjAnsReady(); }, true); }   // no access yet: decisions stay on this device
 }
 // what in camera/status can change the state (not checked_at alone: the freshness is re-read by the minute tick)
-function camsStateKey(st){ const cn = st && st.crate_now, se = cn && cn.sleep_estimate; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value, se && se.state, se && se.onset_ms, se && se.confirmed, se && se.current_nap && se.current_nap.id].join('|') : ''; }
+function camsStateKey(st){ const cn = st && st.crate_now, se = cn && cn.sleep_estimate; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value, se && se.state, se && se.onset_ms, se && se.confirmed, se && se.current_nap && se.current_nap.id, sxKey(st)].join('|') : ''; }
 function camjStop(){ if(CAMJ.unsubG){ CAMJ.unsubG(); CAMJ.unsubG = null; } if(CAMJ.unsubN){ CAMJ.unsubN(); CAMJ.unsubN = null; } if(CAMJ.unsubT){ CAMJ.unsubT(); CAMJ.unsubT = null; } if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } if(CAMJ.unsubF){ CAMJ.unsubF(); CAMJ.unsubF = null; } if(CAMJ.unsubS){ CAMJ.unsubS(); CAMJ.unsubS = null; } }
 document.addEventListener('visibilitychange', () => { if(document.hidden) camjStop(); else camjSub(); });
 setInterval(() => { if(!document.hidden){ camjSub(); camjApply(); const gOpenNow = state.log.some(e => e.p === CAMJ_P && e.k === 'gravel' && e.end == null); const k = String(camjCamOk()) + '|' + JSON.stringify(V && V[CAMJ_P] ? camCrateNow(CAMJ_P) : null) + (gOpenNow ? '|g' + Math.floor(Date.now() / 30000) : ''); if(k !== CAMJ.okKey){ CAMJ.okKey = k; setState(state); } } }, CAMJ_SEC);
@@ -7495,20 +7495,26 @@ function napsAll(p, now = Date.now()){
   return [...daily, ...live].sort((x, y) => x.a - y.a).map(x => ({ ...x, end: end(x), own: x.own || mine.some(e => e.t < end(x) && (e.end == null ? now : e.end) > x.a) }));
 }
 // SLEEP's experimental CAM2 estimate (owner, directly in SLEEP 06.12 ~18:2x; rule e1-prov-4-night-exp): camera/status
-// crate_now.sleep_cam2_experimental. DISPLAY ONLY — one labelled line in "עכשיו"; never the journal, the sleep timeline, totals,
-// prompts, wake-by, alarms or any other reader. Absent / stale (at > 180 s) / not Kishmish → nothing; 'unknown' is said as unknown.
-const SX_STATE = { asleep: 'ישנה', stirring: 'זזה בשינה', awake: 'ערה', unknown: 'לא ידוע אם ישנה' };
+// crate_now.sleep_cam2_experimental (owner 06.12, direct: day and night, plain words). DISPLAY ONLY — one line in "עכשיו";
+// never the journal, the sleep timeline, totals, prompts, wake-by, alarms or any other reader. Absent / stale (at > 180 s) /
+// validated / used by an alarm / not Kishmish → nothing. Said plainly: "כנראה ישנה מ־HH:MM · <elapsed>" / "כנראה ערה" /
+// "לא ידוע" — "כנראה" is what sets it apart from her own journal sleep; experimental / night / rule / basis stay in data-* only.
+const SX_STATE = { asleep: 'כנראה ישנה', stirring: 'כנראה ישנה', awake: 'כנראה ערה', unknown: 'לא ידוע' };
 function sleepExp(p, now = Date.now()){
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
   const x = CAMS.status.crate_now.sleep_cam2_experimental;
   if(!x || typeof x !== 'object' || !Object.prototype.hasOwnProperty.call(SX_STATE, x.state) || typeof x.at !== 'number' || x.at > now + 60000 || now - x.at > 180000) return null;
   if(x.validated === true || x.used_by_alarm === true) return null;   // this reader is for the unvalidated estimate only
-  return { state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at };
+  return { state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '' };
 }
-function sleepExpHTML(p, now = Date.now()){
+const sxKey = st => { const x = st && st.crate_now && st.crate_now.sleep_cam2_experimental; return x && typeof x === 'object' ? [x.state, x.since].join('/') : ''; };
+function sleepExpText(x, now = Date.now()){
+  const sl = x.state === 'asleep' || x.state === 'stirring';
+  return SX_STATE[x.state] + (sl && x.since ? ` מ־<bdi dir="ltr">${clock(x.since)}</bdi> · <span data-words="${x.since}">${words(now - x.since)}</span>` : '');
+}
+function sleepExpHTML(p, now = Date.now(), lbl = true){
   const x = sleepExp(p, now); if(!x) return '';
-  const st = SX_STATE[x.state] + (x.state !== 'unknown' && x.since ? ` מ־<bdi dir="ltr">${clock(x.since)}</bdi>` : '');
-  return `<div class="crcam-l sxl" data-sx="${x.state}">${st} · <small>ניסיוני${x.night ? ' · לילה' : ''} · לא מאומת</small></div>`;
+  return `<div class="crcam-l sxl" data-sx="${x.state}" data-sxsrc="cam2-experimental${x.night ? '-night' : ''}" data-sxrule="${esc(x.rule)}">${lbl ? '<small>שינה:</small> ' : ''}${sleepExpText(x, now)}</div>`;
 }
 function camSleepLineHTML(p, now = Date.now()){
   const se = camSleepEst(p, now);
@@ -7625,7 +7631,7 @@ document.addEventListener('click', e => { if(e.target.closest && e.target.closes
 function nowTopHTML(p){
   if(!PETS[p].cycle) return '';
   const n = nowAssess(p);
-  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>${sleepExp(p) ? `<div class="nt-r nt-sx"><i>שינה</i><span>${sleepExpHTML(p)}</span></div>` : ''}
+  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>${sleepExp(p) ? `<div class="nt-r nt-sx"><i>שינה</i><span>${sleepExpHTML(p, Date.now(), false)}</span></div>` : ''}
     <div class="nt-r nt-l"${dogLocText(p) ? '' : ' hidden'}><i>איפה</i><span data-dloc="${p}">${dogLocText(p)}</span></div>
     <div class="nt-r nt-b"><i>מה לעשות</i><span>${n.todo}</span>${n.btn}</div>${quickPlayRowHTML(p)}</div>`;   // logic 22: the play tap in the first screen, inside the top card (nothing may sit between it and the camera block)
 }
@@ -8753,7 +8759,8 @@ function nightCardsHTML(p, tileOf, gravelRow){
   const head = what => `<div class="card slim nightc"><span><b>מצב לילה</b><small>${what} · עד 06:00</small></span><button class="btn" data-act="nightfull">להציג הכול</button></div>`;
   if(!PETS[p].cycle) return head('פיפי, קקי, שתייה והקאה') + tileOf('pee') + tileOf('poop') + drink + tileOf('vomit');
   const cr = V[p].cry || {};
-  return head('כלוב, חצץ, פיפי, קקי ושתייה') +
+  const sx = sleepExpHTML(p);
+  return head('כלוב, חצץ, פיפי, קקי ושתייה') + (sx ? `<div class="card slim nightsx">${sx}</div>` : '') +
     tileOf('crate') + gravelRow + tileOf('pee') + tileOf('poop') + drink +
     `<div class="card slim cryrow ${cr.start ? 'on' : ''}"><span><b>${cr.start ? 'בוכה כבר' : 'בוכה?'}</b>${cr.start ? `<small data-since="${cr.start}">${dur(Date.now()-cr.start)}</small>` : ''}</span><button class="btn" data-act="dur" data-k="cry">${cr.start ? ITEMS.cry.stop : ITEMS.cry.start}</button></div>`;
 }

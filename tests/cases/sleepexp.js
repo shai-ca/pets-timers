@@ -11,20 +11,28 @@
     const LOG = [{ p, k: 'water', t: now - 70*M, by: 'shai' }, { p, k: 'pee', t: now - 80*M, w: 'gravel', by: 'shai' }];
     for(const calm of [true, false]){
       const D = (calm ? 'calm' : 'full') + ': ';
-      const show = async (x) => { reset('shai', p); CALM_DETAIL = !calm; pet = p; view = 'now'; seed(LOG); CAMS.status = cn(x); render(); await wait(3);
+      const show = async (x) => { reset('shai', p); CALM_DETAIL = !calm; seed(LOG); CAMS.status = cn(x); render(); await wait(3);
         return { line: document.querySelector('[data-sx]'), cs: JSON.stringify(currentState(p)), spans: JSON.stringify(V[p].spans), log: JSON.stringify(state.log) }; };
       const base = await show(null);
       const a = await show(SX());
-      ok(D + 'asleep: one labelled line [' + (a.line ? a.line.textContent : '-') + ']', !!a.line && /ישנה מ/.test(a.line.textContent) && /ניסיוני · לילה · לא מאומת/.test(a.line.textContent) && document.querySelectorAll('[data-sx]').length === 1);
+      ok(D + 'asleep: one plain line with elapsed [' + (a.line ? a.line.textContent : '-') + ']', !!a.line && /כנראה ישנה מ/.test(a.line.textContent) && /25 דק/.test(a.line.textContent) && !/ניסיוני|לא מאומת|לילה/.test(a.line.textContent) && a.line.getAttribute('data-sxsrc') === 'cam2-experimental-night' && document.querySelectorAll('[data-sx]').length === 1);
       ok(D + 'display only: state, derived sleep and the list unchanged', a.cs === base.cs && a.spans === base.spans && a.log === base.log);
       const u = await show(SX({ state: 'unknown', since: null }));
-      ok(D + 'unknown is said as unknown', !!u.line && /לא ידוע אם ישנה/.test(u.line.textContent));
+      ok(D + 'unknown is said as unknown', !!u.line && /לא ידוע/.test(u.line.textContent) && !/כנראה/.test(u.line.textContent));
       const d = await show(SX({ night: false, state: 'awake' }));
-      ok(D + 'daytime: no night word', !!d.line && /ערה/.test(d.line.textContent) && !/לילה/.test(d.line.textContent) && /ניסיוני · לא מאומת/.test(d.line.textContent));
+      ok(D + 'daytime awake: plain', !!d.line && /כנראה ערה/.test(d.line.textContent) && !/לילה|ניסיוני/.test(d.line.textContent) && d.line.getAttribute('data-sxsrc') === 'cam2-experimental');
       ok(D + 'stale (> 180 s) → nothing', !(await show(SX({ at: now - 200000 }))).line);
       ok(D + 'validated / used by an alarm → not this reader', !(await show(SX({ validated: true }))).line && !(await show(SX({ used_by_alarm: true }))).line);
       ok(D + 'bad state → nothing', !(await show(SX({ state: 'dozing' }))).line);
     }
+    // updates without a refresh: a new status doc through the listener path's key re-derives
+    reset('shai', p); seed(LOG); CAMS.status = cn(SX({ state: 'awake', since: null })); render(); await wait(3);
+    ok('key: a change in the estimate changes camsStateKey', camsStateKey(cn(SX({ state: 'awake', since: null }))) !== camsStateKey(cn(SX())));
+    // night screen
+    reset('shai', p); seed(LOG); CAMS.status = cn(SX()); FAKE_HOUR = 2; render(); await wait(3);
+    const ns = document.querySelector('.nightsx [data-sx]');
+    ok('night screen: the line is there [' + (ns ? ns.textContent : '-') + ']', !!document.querySelector('.nightc') && !!ns && /כנראה ישנה/.test(ns.textContent));
+    FAKE_HOUR = 12;
     reset('shai', 'kochik'); CAMS.status = cn(SX()); pet = 'kochik'; render(); await wait(3);
     ok('Kochik: never shown', !document.querySelector('[data-sx]'));
     CAMS.status = null; done();
