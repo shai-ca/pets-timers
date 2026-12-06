@@ -4483,7 +4483,7 @@ function camDoorLine(p, now = Date.now()){
 // tracker, behind CAM_FEATURES.crateOccupant until she approves); the basis string is provenance only. A reading that does not name
 // HER — unassigned, the other dog, or an any-dog basis with no occupant — is never hers: UNKNOWN for her, never 'out' because another
 // dog may be inside (CAMERA 06.12); an EMPTY crate is still empty. null = a single-dog crate camera (the pre-migration CAM1 meaning).
-const cnWho = cn => !cn ? null : CAM_FEATURES.crateOccupant && typeof cn.occupant === 'string' && cn.occupant ? cn.occupant : cn.basis === 'cam2_any_dog' ? 'unassigned' : null;
+const cnWho = cn => !cn ? null : cn.occupant !== undefined ? (CAM_FEATURES.crateOccupant && typeof cn.occupant === 'string' && cn.occupant ? cn.occupant : 'unassigned') : cn.basis === 'cam2_any_dog' ? 'unassigned' : null;   // a reading that carries an occupant key comes from a shared camera: never hers unless the reader is on and it names her
 const cnAnyDog = cn => { const w = cnWho(cn); return w !== null && w !== CAMJ_P; };
 const cnIdText = cn => { const b = cn && cnWho(cn) === CAMJ_P ? cn.identity_basis : null; return b === 'anchor_continuity' ? ' · זוהתה לפי רצף מאז שזוהתה' : b === 'model_probable' || b === 'identity_model' ? ' · ' + OBS_MODEL : ''; };
 function cnOcc(cn){
@@ -4671,7 +4671,7 @@ function actualText(cs){
   if(cs.state === 'unknown'){
     if(cs.blind){ const cn = CAMS.status && CAMS.status.crate_now, dogIn = cnAnyDog(cn) && cn.status === 'positive' && cnCurrent(cn);
       const oth = dogIn && PETS[cnWho(cn)] ? PETS[cnWho(cn)].name : '';
-  return dogIn ? `לא ידוע אם ${PETS[CAMJ_P].name} בכלוב · ${oth ? `לפי המצלמה ${oth} בכלוב` : 'המצלמה רואה שם כלבה, לא אומת מי'} · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}` : `לא ידוע · מצלמת הכלוב לא זמינה כרגע · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}`; }   // incident 06.12: place and sleep unknown; only the journal's last sign, as a time
+  return dogIn ? `${oth ? `לא ידוע איפה ${PETS[CAMJ_P].name} · לפי המצלמה ${oth} בכלוב` : `לא ידוע אם ${PETS[CAMJ_P].name} בכלוב · המצלמה רואה שם כלבה, לא אומת מי`} · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}` : `לא ידוע · מצלמת הכלוב לא זמינה כרגע · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}`; }   // incident 06.12: place and sleep unknown; only the journal's last sign, as a time
     if(!cs.conflicts.length) return (cs.since ? `לא ידוע · לא נרשם כלום בשעה ידועה מאז ${at(cs.since)}${tuSinceText(CAMJ_P, cs.since)}` : 'לא ידוע') + camGapText();
     const J = cs.conflicts.find(c => c.src === 'journal'), C = cs.conflicts.find(c => c.src === 'camera');
     if(!J){ const E = cs.conflicts.find(c => c.what === 'entry'), N = cs.conflicts.find(c => c.what === 'now');   // the camera against itself
