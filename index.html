@@ -6158,9 +6158,11 @@ function camjSub(){
   // card being on screen and not stopped by the picture byte cap — and every change re-derives the state like camera/events.
   if(!CAMJ.unsubT) CAMJ.unsubT = fb.camDoc('status', (d, cache) => {
     if(!cache) camsUseState(400);
-    const prev = CAMS.status; CAMS.status = d && typeof d.checked_at === 'number' ? d : null;
-    if(camsStateKey(prev) !== camsStateKey(CAMS.status)){ setState(state); camjLast = ''; }
+    const rx = Date.now(), prev = CAMS.status; CAMS.status = d && typeof d.checked_at === 'number' ? d : null;
+    const chg = camsStateKey(prev) !== camsStateKey(CAMS.status);
+    if(chg){ setState(state); camjLast = ''; }
     camsPaint(); camjPaint(); sleepAutoRun();
+    if(!cache && CAMS.status) latNote(CAMS.status, rx, chg);
   }, () => { CAMJ.unsubT = () => {}; });
   // owner 05.12 ~16:00 (direct): CAM3's live location + outing lifecycle (camera/gravel_live v2), display + closing her existing outing
   if(!CAMJ.unsubG && CAM_FEATURES.gravelLive2) CAMJ.unsubG = fb.camDoc(MODE === 'live' ? 'gravel_live' : 'gravel_live_preview', (d, cache) => {
@@ -6179,6 +6181,23 @@ function camjSub(){
   if(!CAMJ.unsubF && MODE === 'live'){ CAMJ.unsubF = fb.camDoc('feedback', (d, cache) => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; if(!cache) camjAnsReady(); else if(!CAMJ.fbT) CAMJ.fbT = setTimeout(camjAnsReady, CAMJ_FB_WAIT); camjPaint(); }, () => { CAMJ.unsubF = () => {}; camjAnsReady(); }, true); }   // no access yet: decisions stay on this device
 }
 // what in camera/status can change the state (not checked_at alone: the freshness is re-read by the minute tick)
+// Latency on THIS phone (owner 06.12 evening: "measure the actual end-to-end latency at each stage … app rendering"): per
+// camera/status delivery, frame capture → published (camera side), published → received here (Firestore), received → drawn
+// (this app). Memory only, last 20, shown in the camera settings sheet; never saved, never sent.
+const LAT = [];
+function latNote(st, rx, chg){
+  const cn = st.crate_now || {}, e = { cap: numv(cn.capture_ts) ? cn.capture_ts : null, pub: numv(st.published_at) ? st.published_at : null, rx, drawn: null, chg };
+  LAT.push(e); if(LAT.length > 20) LAT.shift();
+  const done = () => { e.drawn = Date.now(); };
+  if(typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(done, 0)); else done();
+}
+function latHTML(){
+  if(!LAT.length) return '';
+  const s = ms => ms == null || !isFinite(ms) ? '–' : ms < 1000 ? `${Math.round(ms)} מ״ש` : `${(ms / 1000).toFixed(1)} ש׳`;
+  const med = A => { const v = A.filter(x => x != null && isFinite(x)).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
+  const a = med(LAT.map(e => e.cap && e.pub ? e.pub - e.cap : null)), b = med(LAT.map(e => e.pub ? e.rx - e.pub : null)), c = med(LAT.map(e => e.drawn ? e.drawn - e.rx : null));
+  return `<div class="sub lat" data-lat>זמני הגעה למכשיר הזה (חציון של ${LAT.length} עדכונים אחרונים): צילום → פרסום ${s(a)} · פרסום → הגעה ${s(b)} · הגעה → תצוגה ${s(c)}</div>`;
+}
 function camsStateKey(st){ const cn = st && st.crate_now, se = cn && cn.sleep_estimate; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value, se && se.state, se && se.onset_ms, se && se.confirmed, se && se.current_nap && se.current_nap.id, sxKey(st)].join('|') : ''; }
 function camjStop(){ if(CAMJ.unsubG){ CAMJ.unsubG(); CAMJ.unsubG = null; } if(CAMJ.unsubN){ CAMJ.unsubN(); CAMJ.unsubN = null; } if(CAMJ.unsubT){ CAMJ.unsubT(); CAMJ.unsubT = null; } if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } if(CAMJ.unsubF){ CAMJ.unsubF(); CAMJ.unsubF = null; } if(CAMJ.unsubS){ CAMJ.unsubS(); CAMJ.unsubS = null; } }
 document.addEventListener('visibilitychange', () => { if(document.hidden) camjStop(); else camjSub(); });
@@ -8655,6 +8674,7 @@ function camSetSheet(){
   sh.innerHTML = `<h3>מצלמה (ניסיוני) · במכשיר הזה</h3>
     ${b && CAM.st === 'forbidden' ? '<div class="sub"><b>החשבון הזה לא מורשה למצלמה.</b> הכרטיס לא מוצג עד שהחשבון יאושר במק.</div>' : ''}
     ${hmLive() ? `<div class="sub">${hmLive()}</div>` : ''}
+    ${latHTML()}
     <div class="sub">כרטיס "נראתה לאחרונה" במסך של קישמיש, רק במכשיר הזה. התמונות נשארות במק; שום דבר מהמצלמה לא נשמר ביומן ולא משנה עצות או חישובים.</div>
     <label class="field">כתובת <input type="text" id="camIn" dir="ltr" value="${esc(b || CAM_DEFAULT)}" autocomplete="off"></label>
     ${b ? '<div class="sub"><button class="lnk" id="camTest">בדיקת חיבור</button> — בודקת את כל הדרך: חשבון, מצלמה, תמונה</div><div class="cam-test sub"></div>' : ''}
