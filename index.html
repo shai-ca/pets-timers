@@ -2973,7 +2973,7 @@ function gravelExtendAuto(){
   if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || typeof CAM_PRES === 'undefined' || !CAM_PRES.length) return 0;
   const fix = [], now = Date.now();
   for(const e of state.log){
-    if(e.k !== 'gravel' || e.p !== CAMJ_P || e.end == null || !e.xs || e.xs === 'cam3live' || !Array.isArray(e.xu) || e.end !== Math.max(e.xu[0], e.t + 1000)) continue;
+    if(e.k !== 'gravel' || e.p !== CAMJ_P || e.end == null || !e.xs || e.xs === 'cam3live' || e.xs === 'recon' || !Array.isArray(e.xu) || e.end !== Math.max(e.xu[0], e.t + 1000)) continue;
     // the SAME visit only: one that was already running at the stored end and has grown since (CAMERA merges gaps under 60 s into
     // one id) — a separate later sighting, after evidence of her elsewhere, may be the other dog and only widens the window (gravelLapse)
     const vs = CAM_PRES.filter(g => presOK(g) && g.from <= e.end && g.to > e.end && g.to >= e.t - GRAVEL_LINK && g.from <= e.xu[1]);
@@ -2989,12 +2989,54 @@ function gravelExtendAuto(){
 }
 function gravelReopenAuto(){
   if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || typeof CAM_PRES === 'undefined') return 0;
-  const back = state.log.filter(e => e.k === 'gravel' && e.end != null && e.xv && Array.isArray(e.xu) && e.end === Math.max(e.xu[0], e.t + 1000)
+  const back = state.log.filter(e => e.k === 'gravel' && e.end != null && e.xv && e.xs !== 'recon' && Array.isArray(e.xu) && e.end === Math.max(e.xu[0], e.t + 1000)
     && CAM_PRES.some(g => g.id === e.xv && (g.open || g.to > e.xu[0] + 1000))).map(e => e.id);
   if(!back.length) return 0;
   gcBusy = true;
   try { commit('', () => { for(const id of back){ const e = state.log.find(y => y.id === id); if(e){ delete e.end; delete e.xu; delete e.xs; delete e.xv; } } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
   return back.length;
+}
+// RECONCILING HER CLOSED OUTINGS (owner 06.12, approved: "Automatically reconcile manually ended gravel visits with reliable camera
+// evidence, including retrospectively after the visit has already been closed … A delayed pee or poop entry must not artificially
+// extend the visit duration. Explicitly selected manual event times take precedence. If the exact departure time is uncertain, preserve
+// the estimated time range. Preserve all potty outcomes and original logging timestamps. Never use Kochik's observations …"): her OWN
+// outing (no gp:, never closed by the camera, end not chosen by hand) that CAM3 watched — confirmed visits that qualify for her
+// (`camAdoptQual`: never one named as the other dog, never one Kochik's journal is on, never one CAM1 has her in the crate) chained to it —
+// ends at CAM3's last sighting when her "סיום" / a later result came after it. The end she logged is kept (`xe`), the start keeps its own
+// rule (`gravelAdoptAuto`, `cam.t0` = her tap). A clean 'departed' = that minute; otherwise the exit is a window up to the first CAM2 /
+// CAM1 enclosure evidence after it (or her logged end): `xu`. A result she logged after it still belongs to the outing (`gravelOf`
+// reads `xe`) and keeps its own time; a result whose time she CHOSE (a whole minute, from the clock field) later than the sighting wins
+// over it. Skipped while a chained visit is open, when a dog was seen there again before her end (not named as the other dog), when the
+// events doc has not covered her end yet, and when CAM3 is stale / down. Once per outing (`xs:'recon'`), no question, no new entry.
+let RECON_FROM = Date.UTC(2026, 11, 4, 22, 0);   // 05.12 00:00 Israel — retrospective, approved 06.12; tests pin Infinity
+const RECON_TOL = 30000;   // her end within 30 s of the camera's departure: nothing to correct
+const explicitT = t => typeof t === 'number' && t % 60000 === 0;   // a time typed in the clock field (taps carry seconds)
+function gravelReconPlan(p, e, now = Date.now()){
+  if(p !== CAMJ_P || e.p !== p || e.k !== 'gravel' || e.end == null || e.xs || e.ex || explicitT(e.end) || String(e.id || '').startsWith('gp:')) return null;
+  if(e.t < RECON_FROM || e.end > now || typeof CAM_PRES === 'undefined' || !CAM_PRES.length || presBlind()) return null;
+  const xe = e.end, vs = CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= xe && camAdoptQual(p, g, now)).sort((a, b) => a.from - b.from);
+  const chain = []; { let end = e.t; for(const g of vs) if(g.from <= end + GRAVEL_LINK){ chain.push(g); end = Math.max(end, g.to); } }
+  if(!chain.length || chain.some(g => g.open)) return null;
+  const last = chain[chain.length - 1], evAt = (typeof CAMJ !== 'undefined' && CAMJ.evAt) || 0;
+  if(evAt < Math.min(xe, last.to + GRAVEL_DEPART)) return null;   // the camera has not reported past her end yet
+  // a dog seen there again after the last sighting and before her end (other than one named as the other dog): the departure is not known
+  if(CAM_PRES.some(g => g.from > last.to && g.from <= xe && !(g.vdog ? g.vdog !== p : (g.mdog && g.mdog !== p)))) return null;
+  const res = state.log.filter(x => x.p === p && (x.k === 'pee' || x.k === 'poop' || x.k === 'none') && !isTU(x) && x.t > e.t && x.t <= xe);
+  // her results right after the last sighting (within the slack) and results whose time she chose stay inside the outing
+  const keep = res.filter(x => x.t > last.to && (x.t <= last.to + GRAVEL_RES_SLACK || explicitT(x.t))).map(x => x.t);
+  const dep = Math.max(last.to, ...keep);
+  if(dep <= e.t + 1000 || xe - dep <= RECON_TOL) return null;
+  const enc = last.endk === 'departed' ? null : gravelEnclosure(p, dep, now), hi = last.endk === 'departed' ? dep : Math.min(xe, enc ? Math.max(enc.t, dep) : xe);
+  return { id: e.id, xe, end: dep, xu: [dep, hi], vis: last.id };
+}
+function gravelReconcileAuto(){
+  if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || !V || typeof CAMJ === 'undefined' || !CAMJ.ready) return 0;
+  const now = Date.now(), fix = state.log.map(e => e.p === CAMJ_P && e.k === 'gravel' ? gravelReconPlan(CAMJ_P, e, now) : null).filter(Boolean);
+  if(!fix.length) return 0;
+  gcBusy = true;
+  try { commit('', () => { for(const f of fix){ const e = state.log.find(y => y.id === f.id && y.end === f.xe && !y.xs && !y.ex); if(!e) continue;
+    e.end = f.end; e.xe = f.xe; e.xu = f.xu; e.xs = 'recon'; e.xv = f.vis; } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+  return fix.length;
 }
 function cam1CrateAfter(p, t, now = Date.now()){   // the first reliable CAM1 sighting of her in the crate after t (or null)
   if(p !== CAMJ_P) return null; const c = [];
@@ -3087,7 +3129,7 @@ function endGravel(p, t, staleOnly){   // staleOnly: a pee / poop only tidies up
   }
 }
 // The gravel outing a result belongs to: started before it and still running then (or ended at / after it).
-const gravelOf = e => !isTU(e) && state.log.find(x => x.p===e.p && x.k==='gravel' && x.t < e.t && e.t - x.t <= GRAVEL_MAX && (x.end == null ? !gOver(e.p, x, e.t) : x.end >= e.t));
+const gravelOf = e => !isTU(e) && state.log.find(x => x.p===e.p && x.k==='gravel' && x.t < e.t && e.t - x.t <= GRAVEL_MAX && (x.end == null ? !gOver(e.p, x, e.t) : Math.max(x.end, x.xs === 'recon' && typeof x.xe === 'number' ? x.xe : 0) >= e.t));
 // INCIDENT 04.12: an open outing the evidence has already ended (camera: from its first enclosure evidence on) owns nothing later
 function gOver(p, x, t){ const m = V && V[p] && V[p].gravel && V[p].gravel.lapsedIds, L = m && m.get(x.id); return !!L && t >= L.hi; }
 // The wait behind a pee / poop / "לא עשתה": what she said afterwards (`g`, minutes), else the time since the outing began.
@@ -6492,7 +6534,7 @@ function gravelAdoptAuto(){
   if(gcBusy || !(MODE === 'live' || CAMJ_TEST_OK) || !me || !V || typeof CAM_PRES === 'undefined' || presBlind()) return 0;
   const p = CAMJ_P, now = Date.now(), L = state.log, fix = [];
   for(const e of L){
-    if(e.p !== p || e.k !== 'gravel' || e.cam || String(e.id || '').startsWith('gp:') || e.t < GP_ADOPT_FROM || e.t > now + 60000) continue;
+    if(e.p !== p || e.k !== 'gravel' || e.cam || e.sx || String(e.id || '').startsWith('gp:') || e.t < GP_ADOPT_FROM || e.t > now + 60000) continue;
     const x = CAM_PRES.filter(v => v.from < e.t - 1000 && e.t - v.from <= GRAVEL_LINK && e.t <= (v.open ? now : v.to) + 60000 && camAdoptQual(p, v, now)).sort((a, b) => a.from - b.from)[0];
     if(!x) continue;
     if(L.some(o => o !== e && o.p === p && ((o.k === 'gravel' && o.t < e.t && (o.end == null ? now : o.end) >= x.from) || (o.k === 'none' && o.t >= x.from && o.t < e.t)))) continue;
@@ -6568,6 +6610,7 @@ function glHeadHTML(p){
 // ---------- end §18c ----------
 const camjWin = (lo, hi) => hi - lo >= 60000 ? ` (בין <bdi dir="ltr">${clock(lo)}</bdi> ל־<bdi dir="ltr">${clock(hi)}</bdi>)` : '';
 function camjNote(e, long){   // list rows and the entry's sheet
+  if(e.k === 'gravel' && Array.isArray(e.xu) && e.xs === 'recon') return ` · ${e.xu[1] > e.xu[0] && clock(e.xu[1]) !== clock(e.xu[0]) ? `יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi>` : `יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi>`} (לפי המצלמה)${long && typeof e.xe === 'number' ? ` · הסיום נרשם ב־<bdi dir="ltr">${clock(e.xe)}</bdi>` : ''}`;
   if(e.k === 'gravel' && Array.isArray(e.xu) && e.xs === 'gap') return ` · נצפתה בחצץ לאחרונה ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> · היציאה לא נצפתה (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}`;
   if(e.k === 'gravel' && Array.isArray(e.xu)) return e.xu[1] > e.xu[0] && clock(e.xu[1]) !== clock(e.xu[0]) ? ` · יצאה מהחצץ בין <bdi dir="ltr">${clock(e.xu[0])}</bdi> ל־<bdi dir="ltr">${clock(e.xu[1])}</bdi> (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}` : ` · יצאה מהחצץ ב־<bdi dir="ltr">${clock(e.xu[0])}</bdi> (נסגר לפי המצלמה)${e.cam && e.cam.prob ? ' · ' + OBS_MODEL : ''}`;
   // owner 05.12: an unconfirmed (full-frame) CAM3 visit made hers by HER logged result — the times are the camera's, approximate
@@ -8824,7 +8867,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); try { dcLoad(); } catch(e){} doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); try { dcLoad(); } catch(e){} doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelReconcileAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} } }
 // THE FULL SCREEN, LESS PROSE (owner 03.12: "an engineering dashboard rather than a personal pet-care app"; the full view
 // offers more functionality, not more prose). Presentation only, after every render of the new design's tracking view:
 // each tile keeps its title, value, first line, warnings, forecast bar and every button; its other lines move, unchanged,
@@ -11416,7 +11459,7 @@ function openEntrySheet(i){
         if(tb <= ta || tb > Date.now() + 60000){ sh.querySelector('#bIn').classList.add('bad'); return; }
         close();
         if(ta === e.t && tb === e.end && ck === ck0 && py === e.y) return;
-        commit(`${name} · ${it.log} עודכן`, () => { const x = find(); if(x){ x.t = ta; x.end = tb; if(ck !== ck0) x.c = ck; if(x.k === 'playt'){ if(py) x.y = py; else delete x.y; if(tb !== e.end) delete x.endBy, delete x.endId; } } });
+        commit(`${name} · ${it.log} עודכן`, () => { const x = find(); if(x){ if(x.k === 'gravel'){ if(ta !== e.t) x.sx = 1; if(tb !== e.end){ x.ex = 1; if(x.xs === 'recon'){ delete x.xs; delete x.xu; delete x.xe; delete x.xv; } } } x.t = ta; x.end = tb; if(ck !== ck0) x.c = ck; if(x.k === 'playt'){ if(py) x.y = py; else delete x.y; if(tb !== e.end) delete x.endBy, delete x.endId; } } });
         return;
       }
       if(!pt){ close(); return; }
