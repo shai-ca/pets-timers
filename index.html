@@ -7548,8 +7548,11 @@ function sleepExp(p, now = Date.now()){
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
   const x = CAMS.status.crate_now.sleep_cam2_experimental;
   if(!x || typeof x !== 'object' || !Object.prototype.hasOwnProperty.call(SX_STATE, x.state) || typeof x.at !== 'number' || x.at > now + 60000) return null;
-  const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);   // like cnCurrent: an unchanged status is rewritten every ~300 s
-  if(now - x.at > 180000 && !(w && now - w <= 360000 && w - x.at <= 180000)) return null;
+  // SLEEP 06.12 20:45: the publisher enforces the block's freshness itself (a block file older than 120 s is published as
+  // {state:'unknown', why:'stale'}), and a heartbeat rewrite carries the block's older 'at' — so gate on the STATUS doc only:
+  // written within 6 min (the 300-s heartbeat + slack). The 'at' check had hidden her sleep between writes.
+  const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);
+  if(!w || now - w > 360000) return null;
   if(x.validated === true || x.used_by_alarm === true) return null;   // this reader is for the unvalidated estimate only
   return { state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '', cont: x.continuity === true && x.state !== 'unknown' };   // e1-prov-5: held through a blocked view
 }
