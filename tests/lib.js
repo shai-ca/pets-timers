@@ -1537,6 +1537,12 @@ async function homeConsSuite(W){
       ok(D + '…occupant Kochik: Kishmish UNKNOWN (never out), Kochik named [' + nowTxt() + ']', r14.cs.state === 'unknown' && r14.cs.occ !== 'out' && !r14.cs.awake && !crateHere(p) && /קוצ׳יק בכלוב/.test(nowTxt()));
       const r15 = await run(D + 'occupant: unassigned', { log: W3, cn: OC('positive', 'unassigned', 'none'), occ: true });
       ok(D + '…unassigned: UNKNOWN as any dog [' + nowTxt() + ']', r15.cs.state === 'unknown' && !crateHere(p) && /לא אומת מי/.test(nowTxt()));
+      // CAMERA 06.12 16:28 (the CAM2 worker host down): crate_now 'uncertain' / occupant 'unassigned' → her place UNKNOWN, never out, and
+      // the crate row never says "she left" from the list's old exit
+      const UN = OC('positive', 'unassigned', 'none'); Object.assign(UN.crate_now, { status: 'uncertain', occupancy: 'unknown', reason: 'stale' });
+      const r18 = await run(D + 'worker down: uncertain, unassigned', { log: W3, cn: UN, occ: true });
+      const all18 = (document.getElementById('shell').textContent || '').replace(/\s+/g, ' ');
+      ok(D + '…worker down: UNKNOWN, crate row unknown, no "she left" [' + nowTxt() + ']', r18.cs.state === 'unknown' && r18.cs.occ !== 'out' && !r18.cs.awake && !/יצאה לפני/.test(all18) && /לא ידוע אם היא בכלוב/.test(all18));
       const r16 = await run(D + 'occupant Kishmish, reader switched off', { log: W3, cn: OC('positive', 'kishmish', 'anchor_continuity') });
       ok(D + '…flag off: the named occupant is not read (any-dog UNKNOWN)', r16.cs.state === 'unknown' && !crateHere(p));
       const r11 = await run(D + 'CAM2 empty while a logged sleep runs', { log: [...J, { ...K0, k: 'sleep', t: T(20), by: 'shai' }], cn: AD('negative') });
