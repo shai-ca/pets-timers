@@ -5247,11 +5247,25 @@ function nightPart(p){
   for(const sp of V[p].spans) if(sp.t < s0){ const end = sp.end == null ? now : sp.end; if(end > s0) tot += end - s0; }
   return tot;
 }
+// Today's sleep (owner 06.12 evening: "at least a partial count from today"): the UNION of her journal's sleep (logged, assumed,
+// auto) and SLEEP's camera naps (camera/sleep_naps incl. the retro backfill, display only, `napsAll` minus naps on her own entry)
+// — every minute once, so a nap over a sleep_auto / logged sleep is never added again. `est` = some of it is an estimate.
+// Plus the live camera estimate (`extra`, from the sleep card) when given. Read only; nothing written, no alarm reads it.
+function todaySleep(p, now = Date.now(), extra = null){
+  const s0 = sod(now).getTime(), L = [], E = [];
+  for(const sp of V[p].spans || []) if(sp.t <= now){ const iv = [Math.max(sp.t, s0), Math.min(sp.end == null ? now : sp.end, now)]; if(iv[1] > iv[0]){ L.push(iv); if(sp.assumed || sp.a) E.push(iv); } }
+  const naps = typeof napsAll === 'function' ? napsAll(p, now).filter(x => !x.own) : [];
+  for(const x of naps){ const iv = [Math.max(x.a, s0), Math.min(x.end, now)]; if(iv[1] > iv[0]){ L.push(iv); E.push(iv); } }
+  if(extra && extra[1] > extra[0]){ const iv = [Math.max(extra[0], s0), Math.min(extra[1], now)]; if(iv[1] > iv[0]){ L.push(iv); E.push(iv); } }
+  const un = A => { let t = 0, e = -Infinity; for(const [a, b] of A.slice().sort((x, y) => x[0] - y[0])){ const a2 = Math.max(a, e); if(b > a2) t += b - a2; e = Math.max(e, b); } return t; };
+  const ms = un(L), own = un(L.filter(iv => !E.includes(iv)));
+  return { ms, est: ms > own, own };
+}
 function todayTotal(p, k){
   const s = new Date(); s.setHours(0,0,0,0); const s0 = s.getTime(), now = Date.now();
   let tot = 0;
   const add = (t, e) => { const end = e == null ? now : e; if(end > s0) tot += end - Math.max(t, s0); };
-  if(k === 'sleep'){ for(const sp of V[p].spans) if(sp.t <= now) add(sp.t, sp.end); }   // logged + assumed
+  if(k === 'sleep') return todaySleep(p, now).ms;   // logged + assumed + SLEEP's camera naps, each minute once
   else for(const e of state.log) if(e.p===p && e.k===k) add(e.t, e.end);
   return tot;
 }
@@ -8901,6 +8915,9 @@ function hmSleep(p, said = {}){
     else val = 'עוד לא נרשם';
     acts = hmBtn('dur', 'sleep', ITEMS.sleep.start) + sleepWakeChip(p, 'h-lnk h-wake');
   }
+  { const T = todaySleep(p, now);   // owner 06.12 evening: today's count incl. SLEEP's camera naps, marked when partly estimated
+    if(lbl === 'שינה היום'){ if(T.est) val += ' <small class="h-est">(כולל הערכה)</small>'; }
+    else if(T.ms >= 60000 && PETS[p].cycle) det.push(`שינה היום ${words(T.ms)}${T.est ? ' (כולל הערכה)' : ''}`); }
   if(PETS[p].cycle) det.push(`<span class="hmx">${sleepLastObsHTML(p)}</span>`);   // R-SLEEP-5r G2 / G4 in the calm home too (in its fold, owner 03.12)
   return hmRow('sleep', lbl, val, det, acts, '', 'rest');
 }
@@ -9045,7 +9062,7 @@ function sleepCardModel(p, now = Date.now()){
   const firstSleep = seg.findIndex(x => x.c === 'conf' || x.c === 'est'), awakeOnlyBefore = seg.every((x, i) => x.c !== 'awake' || i < firstSleep);
   const place = stay ? 'בכלוב' : (currentState(p).place && OBS_LOC[currentState(p).place]) || '';
   const extra = se && !d.start ? now - Math.max(se.since, sod(now).getTime()) : 0;
-  return { since, kind, est, stir, stay, start, now, seg, onsets, awakeOnlyBefore, place, total: todayTotal(p, 'sleep') + Math.max(0, extra), totalEst: extra > 0 || spans.some(x => x.assumed), se, approx: kind !== 'own' };
+  return { since, kind, est, stir, stay, start, now, seg, onsets, awakeOnlyBefore, place, total: todaySleep(p, now, extra > 0 ? [now - extra, now] : null).ms, totalEst: todaySleep(p, now, extra > 0 ? [now - extra, now] : null).est, se, approx: kind !== 'own' };
 }
 const SC_HINT = 'ריחוף או נגיעה על הפס: מה היה, מתי וכמה זמן';
 const SC_LEG = { conf: 'שינה שנרשמה', est: 'שינה משוערת', awake: 'ערה', unk: 'לא ידוע' };
