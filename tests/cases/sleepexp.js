@@ -21,10 +21,13 @@
       ok(D + 'unknown is said as unknown', !!u.line && /לא ידוע/.test(u.line.textContent) && !/כנראה/.test(u.line.textContent));
       const d = await show(SX({ night: false, state: 'awake' }));
       ok(D + 'daytime awake: plain', !!d.line && /כנראה ערה/.test(d.line.textContent) && !/לילה|ניסיוני/.test(d.line.textContent) && d.line.getAttribute('data-sxsrc') === 'cam2-experimental');
-      ok(D + 'stale (> 180 s) → nothing', !(await show(SX({ at: now - 200000 }))).line);
+      ok(D + 'stale (> 180 s, no recent status write) → nothing', !(await show(SX({ at: now - 250000 }))).line);
       ok(D + 'validated / used by an alarm → not this reader', !(await show(SX({ validated: true }))).line && !(await show(SX({ used_by_alarm: true }))).line);
       ok(D + 'bad state → nothing', !(await show(SX({ state: 'dozing' }))).line);
     }
+    { reset('shai', p); seed(LOG); const st = cn(SX({ at: now - 240000 })); st.checked_at = st.published_at = now - 200000; CAMS.status = st; render(); await wait(3);
+      ok('carried by a status write ≤ 6 min old whose reading was ≤ 180 s before it', !!document.querySelector('[data-sx]'));
+      st.checked_at = st.published_at = now - 400000; render(); await wait(3); ok('status write > 6 min old → nothing', !document.querySelector('[data-sx]')); }
     // updates without a refresh: a new status doc through the listener path's key re-derives
     reset('shai', p); seed(LOG); CAMS.status = cn(SX({ state: 'awake', since: null })); render(); await wait(3);
     ok('key: a change in the estimate changes camsStateKey', camsStateKey(cn(SX({ state: 'awake', since: null }))) !== camsStateKey(cn(SX())));
