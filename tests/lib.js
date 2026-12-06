@@ -34,6 +34,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof GP_MODEL_FROM !== 'undefined') GP_MODEL_FROM = Infinity;   // model-probable outings off in older cases; inc1548 turns them on
   if(typeof CAM_PIC_EPOCH !== 'undefined') CAM_PIC_EPOCH = { cam1: -Infinity, cam2: -Infinity };   // migration picture gate off in older cases; obskSuite turns it on
   if(typeof CAM_ROLES !== 'undefined'){ CAM_ROLES = [ { cam:'cam1', place:'crate' }, { cam:'cam2', place:'puppy_pen' }, { cam:'cam3', place:'gravel' } ]; PEN_RETIRED = Infinity; CAM_FEATURES.crateOccupant = false; }   // pre-migration roles in older cases; camroles.js moves them
+  if(typeof DC_EPOCHS !== 'undefined'){ DC_EPOCHS = { cam1: [], cam2: [] }; CAM_FEATURES.dogCrop = false; }   // per-dog photo off and no approved CAM2 epoch in older cases; dogCropSuite turns them on
   if(typeof GP_ADOPT_FROM !== 'undefined') GP_ADOPT_FROM = Infinity;   // adopting the camera's start off in older cases; gravelAdopt turns it on
   if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
   if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it

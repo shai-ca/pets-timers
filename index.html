@@ -5482,7 +5482,7 @@ const CAMJ_FEED = { food_seen: 'food', water_seen: 'water' };   // §12c: detect
 //  irContext:         IR / uncertain live events listed as context in the review (never actionable either way)
 //  liveSleepEstimate: live-model sleep_onset / sleep_wake from camera/events as estimated sleep (§12b) — off until validated
 //  foodWaterEvents:   food_seen / water_seen from camera/events (§12c) — off until validated
-let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true, gravelLive2: false, dogCrop: false, crateOccupant: true };   // crateOccupant: owner 06.12 camera-independent crate occupant (crate_now.occupant) — approved by the owner (direct, 06.12 ~16:15)   // dogCrop: owner 06.12 per-dog cropped photo, off until she approves the rules + deploy   // gravelLive2: owner-approved v2 reader (05.12), off until CAMERA switches production camera/gravel_live on   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
+let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true, gravelLive2: false, dogCrop: true, crateOccupant: true };   // crateOccupant: owner 06.12 camera-independent crate occupant (crate_now.occupant) — approved by the owner (direct, 06.12 ~16:15)   // dogCrop: owner 06.12 per-dog photo — rules + card approved by the owner (direct, 06.12 ~16:40)   // gravelLive2: owner-approved v2 reader (05.12), off until CAMERA switches production camera/gravel_live on   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
 function camjFlag(e){   // may this event exist in the app at all?
   const F = CAM_FEATURES;
   if(e.sug && e.source === 'owner_review') return e.kind === 'food_seen' || e.kind === 'water_seen' || e.kind === 'sleep_onset' || e.kind === 'sleep_wake';   // §18b: her own reviewed + answered footage (incl. her bounded sleep intervals), a separate path
@@ -8198,7 +8198,7 @@ const obskPic = () => { const o = OBSK.doc; return o && o.dog === OBSK_P && fb &
 const DC_KEYS = ['schema', 'dog', 'cam', 'epoch', 'capture_ts', 'latest_seen_at', 'published_at', 'identity_basis', 'identity_confidence', 'validated', 'preview_reason', 'bbox', 'ir', 'orientation', 'quality', 'image', 'image_type', 'bytes', 'w', 'h', 'sha256_16', 'full_sha256_16'];
 const DC_QKEYS = ['score', 'sharp', 'occl', 'face'], DC_FKEYS = ['schema', 'dog', 'crop_sha256_16', 'capture_ts', 'published_at', 'image', 'image_type', 'bytes', 'w', 'h', 'sha256_16'];
 const DC_BASIS = { direct_validated: 'זוהתה במצלמה', id_model_crop: OBS_MODEL, cam3_track_model: OBS_MODEL, cam3_visit_model: OBS_MODEL, closed_crate: 'לפי כלוב סגור, לא מאומת', anchor_continuity: 'זיהוי לפי רצף מתצפית, לא מאומת' };   // anchor_continuity: CAMERA 06.12, the crate occupant's identity carried from her observation
-let DC_EPOCHS = { cam1: [], cam2: [] };   // approved CAM1 / CAM2 epochs (none yet: CAM1 removed, CAM2 E1 not approved, 06.12); CAM3 keeps its position
+let DC_EPOCHS = { cam1: [], cam2: ['cam2:E1'] };   // approved epochs: CAM2 E1 (its crate view from 14:23:19) approved by the owner 06.12 for the per-dog photo; CAM1 removed; CAM3 keeps its position
 const DC_MAX_B = 61440, DC_FULL_MAX_B = 204800, DC_MAX_AGE = 24*3600000, DC_STALE = 20*60000;
 const DC = { doc: {}, unsub: {}, denied: false, retryAt: 0, full: {} };
 const dcNum = (x, lo, hi) => typeof x === 'number' && isFinite(x) && x >= lo && x <= hi;
@@ -8224,7 +8224,7 @@ function dcValid(d, dog, now = Date.now()){
 function dcShowable(x, now = Date.now()){
   if(!x || now - x.shot > DC_MAX_AGE) return false;
   if(x.cam !== 'cam3'){
-    if(!DC_EPOCHS[x.cam].includes(x.epoch) || picGated({ snap: true, camera: x.cam, capture_ts: x.shot })) return MODE !== 'live' && !x.validated ? 'preview' : false; }
+    if(!DC_EPOCHS[x.cam].includes(x.epoch) || (CAMS.status && CAMS.status.crate_now && CAMS.status.crate_now.reason === 'camera_gate')) return MODE !== 'live' && !x.validated ? 'preview' : false; }
   if(!x.validated) return MODE !== 'live' ? 'preview' : false;
   return true;
 }

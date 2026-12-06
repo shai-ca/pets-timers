@@ -123,7 +123,7 @@ service cloud.firestore {
             && request.resource.data.roi[2] is number && request.resource.data.roi[3] is number));
 
       // =====================================================
-      // DRAFT, NOT DEPLOYED (owner 06.12: per-dog latest cropped photo; needs her approval before any rules change).
+      // DEPLOYED 06.12 (owner-approved, direct): per-dog latest photo; live ruleset 7a59fba4.
       // camera/obs_<dog>_latest_v2: one dog's newest clear photo, cropped (cam-obs-latest/2), and camera/obs_<dog>_full: the
       // full frame that crop came from (cam-obs-full/1, fetched on a tap). Caregivers GET; only the camera publisher writes.
       // =====================================================
