@@ -1533,6 +1533,9 @@ async function homeConsSuite(W){
       const W3 = [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], nowTxt = () => txt(document.querySelector('.h-now') || document.querySelector('.nt-a'));
       const r13 = await run(D + 'occupant: Kishmish (anchor continuity)', { log: W3, cn: OC('positive', 'kishmish', 'anchor_continuity'), occ: true });
       ok(D + '…occupant Kishmish: in the crate by the camera [' + head() + ' | ' + nowTxt0() + ']', r13.cs.state === 'in_crate' && r13.cs.occ === 'in' && /בכלוב/.test(head()) && /זיהוי לפי רצף/.test(document.getElementById('shell').textContent) && document.getElementById('shell').textContent.includes(clock(now - 30*MIN)) && (document.getElementById('shell').textContent.match(/דלת:/g) || []).length <= 1 && !/לא ידוע אם קישמיש בכלוב/.test(head()) && !!crateHere(p));
+      const NI = OC('positive', 'kishmish', 'anchor_continuity'); Object.assign(NI.crate_now, { confidence: null, reason: 'night (IR): in the crate by continuity since the evening name' });
+      const r19 = await run(D + 'occupant Kishmish at night (IR continuity)', { log: W3, cn: NI, occ: true });
+      ok(D + '…night continuity: in the crate, said as assumed by continuity at night [' + nowTxt() + ']', r19.cs.state === 'in_crate' && /בלילה: לפי רצף, לא מאומת/.test(document.getElementById('shell').textContent));
       const r14 = await run(D + 'occupant: Kochik', { log: W3, cn: OC('positive', 'kochik', 'anchor_continuity'), occ: true });
       ok(D + '…occupant Kochik: Kishmish UNKNOWN (never out), Kochik named [' + nowTxt() + ']', r14.cs.state === 'unknown' && r14.cs.occ !== 'out' && !r14.cs.awake && !crateHere(p) && /קוצ׳יק בכלוב/.test(nowTxt()));
       const r15 = await run(D + 'occupant: unassigned', { log: W3, cn: OC('positive', 'unassigned', 'none'), occ: true });
