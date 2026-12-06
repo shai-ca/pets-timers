@@ -7604,7 +7604,7 @@ function sleepExp(p, now = Date.now()){
   // written within 6 min (the 300-s heartbeat + slack). The 'at' check had hidden her sleep between writes.
   const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);
   if(!w || now - w > 360000) return null;
-  if(x.validated === true || x.used_by_alarm === true) return null;   // this reader is for the unvalidated estimate only
+  if(x.validated === true) return null;   // this reader is for the unvalidated estimate only; used_by_alarm is provenance (SLEEP 06.12: its CAM2 wake alarm reads E1) and the display stays
   return { state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '', cont: x.continuity === true && x.state !== 'unknown' };   // e1-prov-5: held through a blocked view
 }
 const sxKey = st => { const x = st && st.crate_now && st.crate_now.sleep_cam2_experimental; return x && typeof x === 'object' ? [x.state, x.since].join('/') : ''; };

@@ -23,7 +23,8 @@
       const d = await show(SX({ night: false, state: 'awake' }));
       ok(D + 'daytime awake: plain', !!d.line && /כנראה ערה/.test(d.line.textContent) && !/לילה|ניסיוני/.test(d.line.textContent) && d.line.getAttribute('data-sxsrc') === 'cam2-experimental');
       { const hb = await show(SX({ at: now - 250000 })); ok(D + 'an older block \'at\' on a fresh status write (heartbeat) is still shown', calm ? !!document.querySelector('.h-now .sc-dur') : !!hb.line); }
-      ok(D + 'validated / used by an alarm → not this reader', !(await show(SX({ validated: true }))).line && !(await show(SX({ used_by_alarm: true }))).line);
+      ok(D + 'validated → not this reader', !(await show(SX({ validated: true }))).line);
+      ok(D + 'used by SLEEP\'s wake alarm (provenance only) → still shown', !!(await show(SX({ used_by_alarm: true }))).line);
       const cc = await show(SX({ continuity: true, why: 'occluded_continuity', confidence: 0.4, blind_min: 2 }));
       { const t = calm ? ((document.querySelector('.h-now') || {}).textContent || '') : (cc.line ? cc.line.textContent : ''); ok(D + 'held through a blocked view: still asleep, marked by continuity [' + t.replace(/\s+/g, ' ').slice(0, 140) + ']', /כנראה ישנה/.test(t) && /לפי המשכיות/.test(t)); }
       ok(D + 'bad state → nothing', !(await show(SX({ state: 'dozing' }))).line);
