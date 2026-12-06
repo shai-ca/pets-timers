@@ -4477,10 +4477,14 @@ function camDoorLine(p, now = Date.now()){
 // occupied; CAMERA's in-map fields (occupancy, basis; 05.12 semantics) are read when present — occupancy 'unknown' = UNKNOWN,
 // 'exit_pending' (raw negative while the exit is unconfirmed) = out, basis 'list' / 'unknown' = not camera evidence (it may be
 // the journal returning, V1). Older docs without these fields read exactly by status.
+// CAM2 crate occupancy (owner-approved 06.12, basis 'cam2_any_dog'): a DOG in the crate, identity not validated — never Kishmish by itself,
+// never asleep / awake. 'negative' (the crate is empty) does place her out of the crate.
+const cnAnyDog = cn => !!cn && cn.basis === 'cam2_any_dog';
 function cnOcc(cn){
   if(!cn) return 'unknown';
   if(cn.basis === 'list' || cn.basis === 'unknown' || cn.occupancy === 'unknown') return 'unknown';
-  if(cn.status === 'positive' && cn.occupancy === 'empty') return 'unknown';   // one raw positive while the state is out: not a state (CAMERA semantics §3)
+  if(cn.status === 'positive' && cn.occupancy === 'empty') return 'unknown';
+  if(cnAnyDog(cn) && cn.status !== 'negative') return 'unknown';   // owner 06.12: CAM2's 'a dog is in the crate' is not Kishmish (Kochik may go in); an EMPTY crate is still empty   // one raw positive while the state is out: not a state (CAMERA semantics §3)
   return cn.status === 'positive' ? 'in' : cn.status === 'negative' ? 'out' : 'unknown';
 }
 // temporal continuity (owner 05.12: "determine current occupancy … using subsequent camera observations … and temporal continuity"):
@@ -4517,7 +4521,7 @@ function camCrateNow(p){
   // crate occupancy (it did, so her logged 10:23 sleep left the crate row at "exited 7 h ago" while CAM1 saw her inside)
   const S = V[p], now = Date.now(); if((S.crate || {}).start) return null;
   const st = CAMS.status, cn = st && st.crate_now, out = listOutsideAt(p);
-  const cnFresh = !!cn && camjCamOk() && cnCurrent(cn, now);
+  const cnFresh = !!cn && camjCamOk() && cnCurrent(cn, now) && !cnAnyDog(cn);   // an any-dog reading never places HER in the crate
   if(cnFresh && (cn.status === 'positive' || cn.status === 'uncertain')){
     const unrej = e => !(camjDec(e.event_id) && camjDec(e.event_id).d === 'rejected');
     const tr = CAMJ.ev.filter(e => e.status === 'active' && e.source === 'live_model' && (e.kind === 'crate_entry' || e.kind === 'crate_exit') && e.ts <= now && now - e.ts <= CAMJ_TTL).sort(byTs);
@@ -4659,7 +4663,8 @@ function tuSinceText(p, t){
 function actualText(cs){
   const at = t => `<bdi dir="ltr">${clock(t)}</bdi>`, cam = cs.basis === 'camera-unconfirmed' ? 'לפי המצלמה, לא אושר' : '';
   if(cs.state === 'unknown'){
-    if(cs.blind) return `לא ידוע · מצלמת הכלוב לא זמינה כרגע · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}`;   // incident 06.12: place and sleep unknown; only the journal's last sign, as a time
+    if(cs.blind){ const cn = CAMS.status && CAMS.status.crate_now, dogIn = cnAnyDog(cn) && cn.status === 'positive' && cnCurrent(cn);
+      return dogIn ? `לא ידוע אם ${PETS[CAMJ_P].name} בכלוב · CAM2 רואה כלבה בכלוב, לא אומת מי · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}` : `לא ידוע · מצלמת הכלוב לא זמינה כרגע · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}`; }   // incident 06.12: place and sleep unknown; only the journal's last sign, as a time
     if(!cs.conflicts.length) return (cs.since ? `לא ידוע · לא נרשם כלום בשעה ידועה מאז ${at(cs.since)}${tuSinceText(CAMJ_P, cs.since)}` : 'לא ידוע') + camGapText();
     const J = cs.conflicts.find(c => c.src === 'journal'), C = cs.conflicts.find(c => c.src === 'camera');
     if(!J){ const E = cs.conflicts.find(c => c.what === 'entry'), N = cs.conflicts.find(c => c.what === 'now');   // the camera against itself
@@ -6528,7 +6533,7 @@ function camjCamOk(){ const st = CAMS.status; return !!(st && typeof st.checked_
 function camCN(){
   const st = CAMS.status, cn = st && st.crate_now;
   if(!st){ CAMS.cnD = null; return null; }
-  if(cn && typeof cn.capture_ts === 'number' && (cn.status === 'positive' || cn.status === 'negative') && (!CAMS.cnD || cn.capture_ts >= CAMS.cnD.capture_ts || CAMS.cnD.capture_ts > Date.now())) CAMS.cnD = cn;
+  if(cn && typeof cn.capture_ts === 'number' && (cn.status === 'negative' || (cn.status === 'positive' && !cnAnyDog(cn))) && (!CAMS.cnD || cn.capture_ts >= CAMS.cnD.capture_ts || CAMS.cnD.capture_ts > Date.now())) CAMS.cnD = cn;
   // …and NEWER camera evidence of another kind SUPERSEDES it (no reading then — never a new one made up): the shared
   // image's own detection (`camera/latest`) or a live crate entry / exit event captured after it. Between 18:55:59 and
   // 18:57:19 the preview read the 18:55:25 negative as "now" while the 18:55:56 detection was already on the card.
@@ -7237,7 +7242,7 @@ function nowCamHTML(p){
   let line;
   if(st && !camjCamOk()) line = `המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi>`;
   else if(cn && cn.status === 'negative' && camjOccNow(p) && cnCurrent(cn, now)) line = 'המצלמה לא רואה אותה · לפי הרישום: בכלוב';
-  else if(cn && cnCurrent(cn, now) && (cn.status === 'positive' || cn.status === 'negative')) line = `עכשיו: ${cn.status === 'positive' ? 'בכלוב' : 'לא בכלוב'}`;
+  else if(cn && cnCurrent(cn, now) && (cn.status === 'positive' || cn.status === 'negative')) line = `עכשיו: ${cn.status === 'positive' ? (cnAnyDog(cn) ? 'כלבה בכלוב · לא אומת מי' : 'בכלוב') : cnAnyDog(cn) ? 'הכלוב ריק' : 'לא בכלוב'}`;
   else line = '';
   const seen = shot ? `נראתה בכלוב <bdi dir="ltr">${clock(shot)}</bdi>` : '';
   return `<div class="nowcam">${card}<div class="nowcam-l"><span>${[line, seen].filter(Boolean).join(' · ')}</span><button class="icob" data-act="camrefresh" aria-label="רענון">${ico('clock', 's')}</button></div></div>`;
@@ -8303,7 +8308,7 @@ function dogLocCam(p, now, L, rec){
     const t = rec.t, base = { loc: null, last: rec.loc, t, cam: rec.cam, assumed: rec.assumed, model: !!rec.model, rec: true, ...(rec.from ? { from: rec.from } : {}) };
     if(now - t > OBS_FRESH_MS) return { ...base, status: 'stale' };
     if(p === CAMJ_P && jLeft(p, rec.loc, t, now)) return { ...base, status: 'unknown', jl: true };
-    if(rec.loc !== 'crate' && ct != null && cn.status === 'positive' && ct >= t - OBS_CLASH_MS && now - ct <= OBS_FRESH_MS) return { ...base, status: 'conflict' };
+    if(rec.loc !== 'crate' && ct != null && cn.status === 'positive' && !cnAnyDog(cn) && ct >= t - OBS_CLASH_MS && now - ct <= OBS_FRESH_MS) return { ...base, status: 'conflict' };
     if(rec.loc === 'crate' && ct != null && cn.status === 'negative' && ct - t > OBS_LEFT_MS) return { ...base, status: 'left', since: ct };
     return { ...base, status: 'seen', loc: rec.loc };
   }
@@ -8313,7 +8318,7 @@ function dogLocCam(p, now, L, rec){
   if(!m.loc) return { ...base, status: 'unknown' };
   if(L.slice(1).some(x => { const o = camsMeta(x); return o.loc && o.loc !== m.loc && t - obsT(x) <= OBS_CLASH_MS; })) return { ...base, status: 'conflict' };
   // the crate camera positively sees a dog at / after the moment she was seen elsewhere. An EMPTY crate reading never counts here.
-  if(m.loc !== 'crate' && ct != null && cn.status === 'positive' && ct >= t - OBS_CLASH_MS && now - ct <= OBS_FRESH_MS) return { ...base, status: 'conflict' };
+  if(m.loc !== 'crate' && ct != null && cn.status === 'positive' && !cnAnyDog(cn) && ct >= t - OBS_CLASH_MS && now - ct <= OBS_FRESH_MS) return { ...base, status: 'conflict' };
   if(m.loc === 'crate' && ct != null && cn.status === 'negative' && ct - t > OBS_LEFT_MS) return { ...base, status: 'left', since: ct };
   return { ...base, status: 'seen', loc: m.loc };
 }

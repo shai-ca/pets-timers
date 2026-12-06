@@ -1506,6 +1506,13 @@ async function homeConsSuite(W){
         const r6 = await run(D + 'inc 06.12 15:0x, crate camera gated (' + nm + ')', { log: [...J, { ...K0, id: 'gp:x', k: 'gravel', t: T(32), end: T(31), xs: 'cam3', cam: { src: 'gravel_presence', vis: 'x', it: T(32), ilo: T(32), ihi: T(31), ok: 'result' } },
           { ...K0, k: 'pee', t: T(31), w: 'gravel', by: 'shai' }, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn });
         ok(D + '…15:0x (' + nm + '): state unknown, place unknown, awake not claimed [' + head() + ']', r6.cs.state === 'unknown' && r6.cs.occ === null && !r6.cs.awake && !/מחוץ לכלוב|^ערה|כנראה ערה/.test(head()) && /לא ידוע/.test(head())); }
+      // owner 06.12 ~15:18: CAM2 crate occupancy is ANY DOG (Kochik may go in) — never Kishmish by itself; an empty crate is empty
+      const AD = st => ({ checked_at: now - 0.3*MIN, published_at: now - 0.3*MIN, crate_now: { status: st, capture_ts: now - 0.3*MIN, confidence: 0.99, basis: 'cam2_any_dog', occupancy: st === 'positive' ? 'occupied' : 'empty', reason: null,
+        camera_validity: { cam1: { state: 'suspended' }, cam2: { state: 'valid', occupant: 'unknown', roi: 'E1v2', occupancy: st === 'positive' ? 'occupied' : 'empty' } } } });
+      const r8 = await run(D + 'CAM2 sees a dog in the crate (any dog)', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: AD('positive') });
+      ok(D + '…any dog: not "Kishmish in the crate", not awake, said as a dog [' + head() + ']', r8.cs.state === 'unknown' && !r8.cs.awake && !/^בכלוב|כנראה בכלוב|ערה/.test(head()) && /לא אומת מי/.test(head()) && !crateHere(p));
+      const r9 = await run(D + 'CAM2: the crate is empty', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: AD('negative') });
+      ok(D + '…empty crate: out of the crate', r9.cs.state === 'out' && r9.cs.occ === 'out');
       const r7 = await run(D + 'control: a fresh empty-crate reading still says out', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: CN('negative') });
       ok(D + '…control: out with a fresh negative reading', r7.cs.state === 'out'); }
     let r = await run(D + 'inc 13:37 (CAM1 sighting 21 min old, crate still occupied)', I37(), [[/בכלוב/, 'in the crate']]);
