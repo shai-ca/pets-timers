@@ -8250,7 +8250,7 @@ function dcValid(d, dog, now = Date.now()){
 }
 // may this photo be shown as hers in production now? (preview / sandbox show a preview-only photo with its badge)
 function dcShowable(x, now = Date.now()){
-  if(!x || now - x.shot > DC_MAX_AGE) return false;
+  if(!x || !x.bbox || now - x.shot > DC_MAX_AGE) return false;
   if(x.cam !== 'cam3'){
     if(!DC_EPOCHS[x.cam].includes(x.epoch) || (CAMS.status && CAMS.status.crate_now && CAMS.status.crate_now.reason === 'camera_gate')) return MODE !== 'live' && !x.validated ? 'preview' : false; }
   if(!x.validated) return 'unverified';   // owner 06.12 ~16:40: the live card shows an unverified identity, always marked "לא מאומת"
@@ -8263,7 +8263,7 @@ function dcLoad(){   // after every render: one listener per dog while the page 
   for(const p of Object.keys(PETS)){ if(DC.unsub[p]) continue; const name = `obs_${p}_latest_v2`;
     DC.unsub[p] = fb.camDoc(name, (d, cache) => {
       if(d && !cache) camsUse(camsSize(d) + 600, name, d);
-      const x = dcValid(d, p), o = DC.doc[p];
+      const x0 = dcValid(d, p), x = x0 && x0.bbox ? x0 : null, o = DC.doc[p];   // owner 06.12 evening: no dog box = a whole frame, never shown; the last valid crop stays
       if(x && o && (x.shot < o.shot || (x.shot === o.shot && x.seen < o.seen))) return;   // never an older photo / sighting over a newer one on this device
       const was = o ? o.shot + o.sha + o.seen : '';
       if(x) DC.doc[p] = x; else if(d === null) delete DC.doc[p];   // gone: nothing; unusable: the last valid one stays
