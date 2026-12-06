@@ -4515,6 +4515,17 @@ const cnHolds = cn => !!cn && cn.status === 'uncertain' && !['unknown', 'exit_pe
 // 30-s sample, ≤ ~40 s old at write time.) Captured within 5 min, or carried by the CURRENT status write while that write is
 // itself ≤ 6 min old and its capture was current when written. Not a new threshold on her evidence: the publisher's own cadence,
 // so a steady stay no longer flips to "probably" for the last ~40 s of every cycle; a silent publisher (> 6 min) is still stale.
+// CAMERA 06.12 ~20:33: crate_now.exit_window [lo, hi] (+ last_seen_in) on a NEGATIVE reading whose exit is known only as an
+// interval — said as a range, never one invented time (owner: "do not invent exact transition timestamps"). Kishmish only,
+// current readings only, not over her own running stay; display only.
+function camExitWin(p, now = Date.now()){
+  if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
+  const cn = CAMS.status.crate_now, w = cn.exit_window;
+  if(cn.status !== 'negative' || !Array.isArray(w) || w.length !== 2 || !w.every(numv) || w[0] > w[1] || w[1] > now + 60000 || now - w[1] > 12*3600000) return null;
+  if(!cnCurrent(cn, now) || (V[p].crate && V[p].crate.start) || crateHere(p)) return null;
+  const le = V[p].crate && V[p].crate.lastEnd; if(le && le >= w[0]) return null;   // her journal already has the exit
+  return w;
+}
 function cnCurrent(cn, now = Date.now()){
   if(!cn || typeof cn.capture_ts !== 'number' || cn.capture_ts > now) return false;
   if(now - cn.capture_ts <= 5*60000) return true;
@@ -8952,6 +8963,7 @@ function hmCrate(p){
     lbl = here.fresh ? 'בכלוב' : 'כנראה בכלוב'; val = here.ident ? (here.since ? `זוהתה ב־${hmTime(here.since)}` : 'עכשיו') + (here.cont ? ` · לפי המשכיות` : '') : !here.since ? 'עכשיו · לא ידוע ממתי' : here.seen ? `נצפתה ב־${hmTime(here.since)} · לא ידוע ממתי` : here.win ? `נכנסה בין ${hmTime(here.since)} ל־${hmTime(here.hi)}` : `מ־${here.grid ? 'בערך ' : ''}${hmTime(here.since)}`;
     det.push(camDoorLine(p), ...(camDoorDet(p) ? [`<span class="hmx">דלת: ${camDoorDet(p)}</span>`] : []), `<span class="hmx">${here.ident ? `${CN_IDW[here.ident] || 'זיהוי לפי המצלמה'}${here.night ? ' · בלילה: לפי רצף, לא מאומת' : ''} · לא נרשם ביומן` : here.fresh ? 'המצלמה רואה אותה עכשיו · לא נרשם ביומן' : 'זיהוי מצלמה · לא אושר, לא נרשם'}${d.lastEnd ? ` · ברשימה: יציאה אחרונה ${hmAgo(d.lastEnd)}` : ''}</span>`);
   } else if(crateUnk(p)){ const c = camStayLast(p); val = 'לא ידוע אם היא בכלוב'; det.push(crateUnkText()); if(!c && d.lastEnd) det.push(`<span class="hmx">יציאה אחרונה שנרשמה ${hmAgo(d.lastEnd)}</span>`); if(c) det.push(`<span class="hmx">${camStayText(c)}</span>`);   // owner 06.12 16:00: never "she left" while a dog is in the crate
+  } else if(camExitWin(p)){ const w = camExitWin(p); val = `יצאה בין ${hmTime(w[0])} ל־${hmTime(w[1])}`; det.push('<span class="hmx">לפי המצלמה · לא נרשם ביומן</span>'); det.push(crateMealHint(p).replace(/^ · /, ''));
   } else if(camStayLast(p)){ const c = camStayLast(p); val = `יצאה ${hmAgo(c.to)}`; det.push(camStayText(c)); det.push(crateMealHint(p).replace(/^ · /, '')); }
   else { val = d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'עוד לא נרשם'; if(d.lastEnd) det.push(`הייתה ${words(d.lastEnd - d.lastStart)}`); det.push(crateMealHint(p).replace(/^ · /, '')); }
   if(!crateHere(p) || d.start){ det.push(camDoorLine(p)); if(camDoorDet(p)) det.push(`<span class="hmx">דלת: ${camDoorDet(p)}</span>`); }
@@ -9258,6 +9270,8 @@ function durRead(pet, k){
       sub = (ww ? `התעוררה בין <bdi dir="ltr">${clock(ww.lo)}</bdi> ל־<bdi dir="ltr">${clock(ww.hi)}</bdi>` : `מ־${clock(aw)}`) + (d.lastEnd ? ` · ישנה לאחרונה ${words(d.lastEnd-d.lastStart)}` : '');
     } else if(k === 'crate' && crateUnk(pet)){   // owner 06.12 16:00: a dog in the crate now — never "she left"
       lbl = it.lbl; big = `<div class="big txt">לא ידוע אם היא בכלוב</div>`; sub = crateUnkText();
+    } else if(k === 'crate' && camExitWin(pet)){ const w = camExitWin(pet);
+      lbl = it.lbl; big = `<div class="big txt">יצאה בין <bdi dir="ltr">${clock(w[0])}</bdi> ל־<bdi dir="ltr">${clock(w[1])}</bdi></div>`; sub = '<span class="pfx">לפי המצלמה, לא נרשם ביומן</span>';
     } else if(k === 'crate' && camStayLast(pet)){ const c = camStayLast(pet);
       lbl = it.lbl; big = `<div class="big txt">${words(c.to - c.from)}</div>`;
       sub = `לפני <span data-words="${c.to}">${words(Date.now() - c.to)}</span> · <bdi dir="ltr">${clock(c.from)}–${clock(c.to)}</bdi><span class="pfx"> · לפי המצלמה, לא נרשם ביומן</span>`;

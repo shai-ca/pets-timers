@@ -1542,6 +1542,9 @@ async function homeConsSuite(W){
       const CO = OC('positive', 'kishmish', 'identity_model'); Object.assign(CO.crate_now, { continuity: { since_blind_ms: now - 2*MIN, last_seen_ms: now - 2*MIN - 5000, why: 'occluded' }, reason: 'by continuity: not seen since … ; no exit seen' });
       const r20 = await run(D + 'occupant Kishmish held through an occlusion (CAMERA 20:25 continuity)', { log: W3, cn: CO, occ: true });
       ok(D + '…continuity: still in the crate, said as inferred [' + nowTxt() + ']', r20.cs.state === 'in_crate' && /לפי המשכיות/.test(document.getElementById('shell').textContent));
+      const EW = AD('negative'); Object.assign(EW.crate_now, { occupancy: 'empty', occupant: null, exit_window: [now - 9*MIN, now - 4*MIN], last_seen_in: now - 9*MIN });
+      const r21 = await run(D + 'exit known only as an interval (CAMERA exit_window)', { log: W3, cn: EW, occ: true });
+      ok(D + '…said as a range, never one time [' + document.getElementById('shell').textContent.match(/יצאה בין[^·]{0,30}/) + ']', /יצאה בין\s*\d{2}:\d{2}\s*ל־\s*\d{2}:\d{2}/.test(document.getElementById('shell').textContent));
       const r14 = await run(D + 'occupant: Kochik', { log: W3, cn: OC('positive', 'kochik', 'anchor_continuity'), occ: true });
       ok(D + '…occupant Kochik: Kishmish UNKNOWN (never out), Kochik named [' + nowTxt() + ']', r14.cs.state === 'unknown' && r14.cs.occ !== 'out' && !r14.cs.awake && !crateHere(p) && /קוצ׳יק בכלוב/.test(nowTxt()));
       const r15 = await run(D + 'occupant: unassigned', { log: W3, cn: OC('positive', 'unassigned', 'none'), occ: true });
