@@ -8270,7 +8270,7 @@ const camsFor0 = p => { if(p === CAMJ_P) return camsShown(); const pl = camPlain
 // captured before that camera's new position (`CAM_PIC_EPOCH`, from CAMERA), or any CAM1 / CAM2 picture while the camera
 // is gated for the move (crate_now.reason 'camera_gate'), is never shown — the card falls back to her own CAM3 event
 // picture, else nothing (the watched slot stays). Display only: places, state and sightings are unchanged.
-let CAM_PIC_EPOCH = { cam1: Date.UTC(2026, 11, 6, 12, 17, 0), cam2: Date.UTC(2026, 11, 6, 12, 17, 0) };   // 06.12 14:17 Israel — CAM1 upright again (camera/latest 14:17:20); to be replaced by CAMERA's epoch
+let CAM_PIC_EPOCH = { cam1: Infinity, cam2: Infinity };   // CAMERA 06.12: CAM1 removed (gated from 13:30), CAM2 quarantined from 10:17, new epochs not approved — no CAM1 / CAM2 picture until an approved epoch's start is set here
 const picCam = d => !d ? null : d.ev ? 'cam3' : d.obsk ? d.ocam : d.snap ? (d.camera || 'cam1') : (camsMeta(d).cam || 'cam1');
 function picGated(d){
   const c = picCam(d); if(c !== 'cam1' && c !== 'cam2') return false;
