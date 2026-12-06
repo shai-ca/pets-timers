@@ -1818,6 +1818,19 @@ async function gravelAdoptSuite(){
       render(); await wait(2);
       ok(D + nm + ': idempotent', gs().length === 1 && gs()[0].t === N - 40*S && gs()[0].cam.t0 === g[0].cam.t0);
     }
+    // owner 06.12 (live 10:20:25 visit, her tap 10:20:54 came before the visit was published): tapped with no camera clock yet,
+    // the visit is published UNNAMED afterwards → her tap confirms it, the start moves to the first sighting at once
+    scene(m); camSet([], N - 60*S); await wait(2);
+    { const tap = Date.now(); tapDur(P, 'gravel'); await wait(2);
+      ok(D + 'tapped before the visit was published → starts at the tap for now', gs().length === 1 && !gs()[0].cam && gs()[0].t >= tap);
+      camSet([GP()], N - 2*S); await wait(2); render(); await wait(2);
+      const g = gs();
+      ok(D + '…the unnamed visit is published → the same outing starts at its first sighting (idb tap)', g.length === 1 && g[0].t === N - 40*S && g[0].cam && g[0].cam.idb === 'tap' && g[0].cam.ok === 'adopt' && !g[0].cam.prob && g[0].cam.t0 >= tap, JSON.stringify(g));
+      ok(D + '…the clock counts from the first sighting', [...document.querySelectorAll('.card.gravel [data-since], .h [data-since]')].some(x => +x.dataset.since === N - 40*S)); }
+    // the model names Kochik (probable) → her tap never takes that visit
+    scene(m); camSet([], N - 60*S); await wait(2); tapDur(P, 'gravel'); await wait(2);
+    { const t0 = gs()[0].t; camSet([GP({ dog: 'kochik', identity_basis: 'model_probable' })], N - 2*S); await wait(2); render(); await wait(2);
+      ok(D + 'published visit the model names Kochik → keeps the tap time', gs().length === 1 && gs()[0].t === t0 && !gs()[0].cam); }
     // named Kochik → untouched
     scene(m); camSet([GP({ dog: 'kochik', identity_basis: 'direct_validated' })], N - 3*S); await wait(2); tapDur(P, 'gravel'); await wait(2);
     const t1 = gs()[0].t; ok(D + 'tapped while the camera names Kochik → starts at the tap', t1 > N - 40*S && !gs()[0].cam); camSet([GP({ dog: 'kochik', identity_basis: 'direct_validated' })], N - 2*S); await wait(2); render(); await wait(2);

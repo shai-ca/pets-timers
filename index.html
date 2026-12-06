@@ -6400,7 +6400,7 @@ function gravelAdoptAuto(){
   const p = CAMJ_P, now = Date.now(), L = state.log, fix = [];
   for(const e of L){
     if(e.p !== p || e.k !== 'gravel' || e.cam || String(e.id || '').startsWith('gp:') || e.t < GP_ADOPT_FROM || e.t > now + 60000) continue;
-    const x = CAM_PRES.filter(v => v.from < e.t - 1000 && e.t - v.from <= GRAVEL_LINK && e.t <= (v.open ? now : v.to) + 60000 && camOutQual(p, v, now)).sort((a, b) => a.from - b.from)[0];
+    const x = CAM_PRES.filter(v => v.from < e.t - 1000 && e.t - v.from <= GRAVEL_LINK && e.t <= (v.open ? now : v.to) + 60000 && camAdoptQual(p, v, now)).sort((a, b) => a.from - b.from)[0];
     if(!x) continue;
     if(L.some(o => o !== e && o.p === p && ((o.k === 'gravel' && o.t < e.t && (o.end == null ? now : o.end) >= x.from) || (o.k === 'none' && o.t >= x.from && o.t < e.t)))) continue;
     fix.push({ id: e.id, t0: e.t, x });
@@ -6408,8 +6408,16 @@ function gravelAdoptAuto(){
   if(!fix.length) return 0;
   gcBusy = true;
   try { commit(`${PETS[p].name} · יציאה לחצץ מתחילת הביקור (לפי המצלמה)`, () => { for(const f of fix){ const e = state.log.find(y => y.id === f.id && y.t === f.t0 && !y.cam); if(!e) continue;
-    e.t = f.x.from; e.cam = { src: 'gravel_start', vis: f.x.id, it: f.x.from, ilo: f.x.from, ihi: f.x.to, ok: 'adopt', idb: f.x.vdog === p ? 'camera' : 'model', t0: f.t0 }; } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
+    e.t = f.x.from; e.cam = { src: 'gravel_start', vis: f.x.id, it: f.x.from, ilo: f.x.from, ihi: f.x.to, ok: 'adopt', idb: f.x.vdog === p ? 'camera' : f.x.mdog === p ? 'model' : 'tap', t0: f.t0 }; } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
   return fix.length;
+}
+// Her tap is the confirmation (owner 06.12, direct: "when I confirm I'm on the gravel, count from when it detected, not from the
+// confirmation"): a visit the camera has not named — or names as her — qualifies like a camera outing; a visit named as the other dog
+// never does. Covers the tap that came before the visit was published (publication lag) and visits the model never names.
+function camAdoptQual(p, x, now = Date.now()){
+  if(!x || p !== CAMJ_P || presBlind() || !presOK(x) || x.occ !== 'confirmed' || x.short || (x.open ? now : x.to) - x.from < 20000) return false;
+  if(x.vdog ? x.vdog !== p : (x.mdog && x.mdog !== p)) return false;
+  return !presKochik(p, x) && !presInCrate(x);
 }
 function glOpen(p, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || (V[p].gravel || {}).start) return null;
