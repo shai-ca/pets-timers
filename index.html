@@ -8255,7 +8255,7 @@ function dcWhen(x, now = Date.now()){
 }
 function dcCardHTML(p, now = Date.now()){
   const x = dcFor(p, now); if(!x) return '';
-  const stale = now - x.seen > DC_STALE, pv0 = dcShowable(x, now), pv = pv0 === 'preview' || pv0 === 'unverified' ? pv0 : false;
+  const stale = now - x.seen > DC_STALE, pv0 = dcShowable(x, now), pv = pv0 === 'preview' || (pv0 === 'unverified' && !/לא מאומת/.test(DC_BASIS[x.basis] || '')) ? pv0 : false;   // said once: the basis wording already says it
   return `<div class="card camc cams dcc${stale ? ' cam-old' : ''}" role="button" tabindex="0" data-dc="${p}">
     <span class="cam-th" style="aspect-ratio:${x.w}/${x.h}"><img src="${x.url}" alt="התמונה האחרונה של ${PETS[p].name}"></span>
     <span class="cam-b"><span class="cam-h"><b>התמונה האחרונה של ${PETS[p].name}</b></span>
