@@ -1463,6 +1463,9 @@ async function homeConsSuite(W){
     if(asleep && /ערה כבר|ערה, מחוץ לכלוב/.test(sc)) bad.push('asleep but an awake clock / awake headline');
     if(asleep && !/ישנה/.test(h)) bad.push('asleep but the headline does not say so (' + h + ')');
     if(cs.state === 'unknown' && /^ערה|^בכלוב מ/.test(h)) bad.push('unknown state but a definite headline (' + h + ')');
+    // incident 06.12 15:0x: the crate camera present but unable to say (gated / unavailable / unknown) never yields "out" or "awake" by inference
+    if(camCrateBlind() && !(S.crate && S.crate.start) && !['gravel', 'playt', 'pen', 'carrier'].some(k => S[k] && S[k].start) && cs.state === 'out' && !cs.place) bad.push('crate camera blind, no running outing, yet "out" (' + h + ')');
+    if(camCrateBlind() && !(S.crate && S.crate.start) && !['gravel', 'playt', 'pen', 'carrier'].some(k => S[k] && S[k].start) && /מחוץ לכלוב/.test(h)) bad.push('crate camera blind but the headline says outside the crate (' + h + ')');
     if(/בחצץ כבר/.test(sc) && !(S.gravel && S.gravel.start) && !glOpen(p)) bad.push('a gravel clock with no running outing');
     if((S.gravel && S.gravel.start) && cs.state === 'in_crate' && !cs.listed) bad.push('a running outing and in the crate with no conflict said');
     if(/^.?בחצץ/.test(l) && inCrate && !(S.gravel && S.gravel.start)) bad.push('location gravel while in the crate');
@@ -1496,6 +1499,15 @@ async function homeConsSuite(W){
   for(const calm of [true, false]){
     CALM_DETAIL = !calm; const D = (calm ? 'calm' : 'full') + (V2 ? ' v2 ' : ' v1 ') + W + ': ';
     // TODAY'S INCIDENTS
+    // INCIDENT 06.12 15:0x (owner: "כנראה ערה מחוץ לכלוב" while she was in the crate): CAM1 removed (camera_gate), CAM2 quarantined, her
+    // gravel pee 14:36 (outing closed) and a drink 3 min ago, no crate entry → UNKNOWN, never outside, never awake by inference
+    { const G = { status: 'unavailable', capture_ts: null, confidence: null, occupancy: 'unknown', basis: 'unknown', reason: 'camera_gate' };
+      for(const [nm, cn] of [['unavailable', { checked_at: now - 0.3*MIN, published_at: now - 0.3*MIN, crate_now: G }], ['uncertain', { checked_at: now - 0.3*MIN, published_at: now - 0.3*MIN, crate_now: { ...G, status: 'uncertain', capture_ts: now - 0.5*MIN } }]]){
+        const r6 = await run(D + 'inc 06.12 15:0x, crate camera gated (' + nm + ')', { log: [...J, { ...K0, id: 'gp:x', k: 'gravel', t: T(32), end: T(31), xs: 'cam3', cam: { src: 'gravel_presence', vis: 'x', it: T(32), ilo: T(32), ihi: T(31), ok: 'result' } },
+          { ...K0, k: 'pee', t: T(31), w: 'gravel', by: 'shai' }, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn });
+        ok(D + '…15:0x (' + nm + '): state unknown, place unknown, awake not claimed [' + head() + ']', r6.cs.state === 'unknown' && r6.cs.occ === null && !r6.cs.awake && !/מחוץ לכלוב|^ערה|כנראה ערה/.test(head()) && /לא ידוע/.test(head())); }
+      const r7 = await run(D + 'control: a fresh empty-crate reading still says out', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: CN('negative') });
+      ok(D + '…control: out with a fresh negative reading', r7.cs.state === 'out'); }
     let r = await run(D + 'inc 13:37 (CAM1 sighting 21 min old, crate still occupied)', I37(), [[/בכלוב/, 'in the crate']]);
     ok(D + '…13:37: in the crate from about the first crate movement after her last "out" (' + clock(r.cs.since) + ')', r.cs.state === 'in_crate' && r.cs.since === T(28) && r.cs.approx === true && /בערך/.test(head()));
     { const sc = I37(); sc.loc = LOC(T(1)); r = await run(D + 'inc 13:45 (a newer CAM1 sighting after CAMERA\'s photo fix)', sc, [[/בכלוב/, 'in the crate']]);

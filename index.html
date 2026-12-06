@@ -4504,6 +4504,13 @@ function cnCurrent(cn, now = Date.now()){
   const st = typeof CAMS !== 'undefined' ? CAMS.status : null, w = st && (typeof st.published_at === 'number' ? st.published_at : st.checked_at);
   return !!st && st.crate_now === cn && typeof w === 'number' && w <= now + 60000 && now - w <= 6*60000 && w - cn.capture_ts <= 90000;
 }
+// the crate camera is THERE but cannot say where she is now: gated for a move / unavailable / occupancy unknown / not current.
+// (No camera status at all = no crate camera: the journal reading stands, as before.)
+function camCrateBlind(now = Date.now()){
+  const st = typeof CAMS !== 'undefined' ? CAMS.status : null, cn = st && st.crate_now;
+  if(!cn) return false;
+  return cn.reason === 'camera_gate' || cn.status === 'unavailable' || cnOcc(cn) === 'unknown' || !cnCurrent(cn, now);
+}
 function camCrateNow(p){
   if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
   // LOGIC 32 (owner 02.12, 12:04 screen): a sleep says nothing about WHERE she is — a running sleep no longer hides the camera's
@@ -4625,7 +4632,12 @@ function currentState(p){
   if(peNeg && !run) return mk('unknown', 'camera-unconfirmed', peT, {occ: null, conflicts: [{src:'camera', state:'in_crate', t: peT, what:'entry'}, {src:'camera', state:'out', t: rd.t, what:'now'}]});
   if(run) return mk('out', 'logged', run.t, {occ:'out', awake:true, what: run.k});
   const af = awakeFrom(p), aw = awakeSince(p);
-  if(af){ const seen = awakeIvs(p, af, now).some(x => x.k === 'seen' && x.b >= now - 1000); return mk('out', seen ? 'logged' : 'inferred', af, {occ: rd ? rd.occ : 'out', awake:true}); }
+  // INCIDENT 06.12 15:0x (owner: "כנראה ערה מחוץ לכלוב" while she was in the crate; CAM1 gated for the move, CAM2 quarantined): a
+  // journal sign of being awake (her 15:04:52 drink) says nothing about WHERE she is now. With the crate camera present but unable
+  // to say (gated / unavailable / unknown occupancy / silent), no crate stay is not "out": the place is UNKNOWN (awake kept apart).
+  if(af){ const seen = awakeIvs(p, af, now).some(x => x.k === 'seen' && x.b >= now - 1000);
+    if(!(rd && rd.occ === 'out') && camCrateBlind()) return mk('unknown', seen ? 'logged' : 'none', af, {occ: null, awake: seen || null, blind: true});   // awake only when observed now, never inferred from time since a sign
+    return mk('out', seen ? 'logged' : 'inferred', af, {occ: rd ? rd.occ : 'out', awake:true}); }
   if(rd && rd.occ === 'out') return mk('out', 'camera-unconfirmed', rd.t, {occ:'out'});   // not in the crate by the camera; awake or not is unknown
   return mk('unknown', 'none', aw ? awakeSeen(p) || aw : 0);
 }
@@ -4647,6 +4659,7 @@ function tuSinceText(p, t){
 function actualText(cs){
   const at = t => `<bdi dir="ltr">${clock(t)}</bdi>`, cam = cs.basis === 'camera-unconfirmed' ? 'לפי המצלמה, לא אושר' : '';
   if(cs.state === 'unknown'){
+    if(cs.blind) return `לא ידוע · מצלמת הכלוב לא זמינה כרגע · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}`;   // incident 06.12: place and sleep unknown; only the journal's last sign, as a time
     if(!cs.conflicts.length) return (cs.since ? `לא ידוע · לא נרשם כלום בשעה ידועה מאז ${at(cs.since)}${tuSinceText(CAMJ_P, cs.since)}` : 'לא ידוע') + camGapText();
     const J = cs.conflicts.find(c => c.src === 'journal'), C = cs.conflicts.find(c => c.src === 'camera');
     if(!J){ const E = cs.conflicts.find(c => c.what === 'entry'), N = cs.conflicts.find(c => c.what === 'now');   // the camera against itself
