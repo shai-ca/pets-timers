@@ -2996,13 +2996,14 @@ function gravelReopenAuto(){
   try { commit('', () => { for(const id of back){ const e = state.log.find(y => y.id === id); if(e){ delete e.end; delete e.xu; delete e.xs; delete e.xv; } } }, { cam: true, quiet: true }); } finally { gcBusy = false; }
   return back.length;
 }
-// RECONCILING HER CLOSED OUTINGS (owner 06.12, approved: "Automatically reconcile manually ended gravel visits with reliable camera
+// RECONCILING OUTINGS SHE CLOSED (owner 06.12, approved: "Automatically reconcile manually ended gravel visits with reliable camera
 // evidence, including retrospectively after the visit has already been closed … A delayed pee or poop entry must not artificially
 // extend the visit duration. Explicitly selected manual event times take precedence. If the exact departure time is uncertain, preserve
 // the estimated time range. Preserve all potty outcomes and original logging timestamps. Never use Kochik's observations …"): her OWN
 // outing (no gp:, never closed by the camera, end not chosen by hand) that CAM3 watched — confirmed visits that qualify for her
 // (`camAdoptQual`: never one named as the other dog, never one Kochik's journal is on, never one CAM1 has her in the crate) chained to it —
-// ends at CAM3's last sighting when her "סיום" / a later result came after it. The end she logged is kept (`xe`), the start keeps its own
+// ends at CAM3's last sighting when her "סיום" / a later result came after it. Also a camera-started (gp:) outing
+// that SHE ended (no `xs`: the camera did not close it; live 06.12 09:38:10, departed 09:38:43, her end 09:49:43). The end she logged is kept (`xe`), the start keeps its own
 // rule (`gravelAdoptAuto`, `cam.t0` = her tap). A clean 'departed' = that minute; otherwise the exit is a window up to the first CAM2 /
 // CAM1 enclosure evidence after it (or her logged end): `xu`. A result she logged after it still belongs to the outing (`gravelOf`
 // reads `xe`) and keeps its own time; a result whose time she CHOSE (a whole minute, from the clock field) later than the sighting wins
@@ -3012,7 +3013,7 @@ let RECON_FROM = Date.UTC(2026, 11, 4, 22, 0);   // 05.12 00:00 Israel — retro
 const RECON_TOL = 30000;   // her end within 30 s of the camera's departure: nothing to correct
 const explicitT = t => typeof t === 'number' && t % 60000 === 0;   // a time typed in the clock field (taps carry seconds)
 function gravelReconPlan(p, e, now = Date.now()){
-  if(p !== CAMJ_P || e.p !== p || e.k !== 'gravel' || e.end == null || e.xs || e.ex || explicitT(e.end) || String(e.id || '').startsWith('gp:')) return null;
+  if(p !== CAMJ_P || e.p !== p || e.k !== 'gravel' || e.end == null || e.xs || e.ex || explicitT(e.end) || (e.cam && e.cam.occ === 'unconfirmed')) return null;   // a camera-started (gp:) outing she ended counts too
   if(e.t < RECON_FROM || e.end > now || typeof CAM_PRES === 'undefined' || !CAM_PRES.length || presBlind()) return null;
   const xe = e.end, vs = CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= xe && camAdoptQual(p, g, now)).sort((a, b) => a.from - b.from);
   const chain = []; { let end = e.t; for(const g of vs) if(g.from <= end + GRAVEL_LINK){ chain.push(g); end = Math.max(end, g.to); } }

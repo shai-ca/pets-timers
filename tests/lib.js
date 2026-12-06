@@ -1985,6 +1985,14 @@ async function gravelReconSuite(){
     ok(D + 'exit not seen: a window from the last sighting to the first CAM2 sighting', g().end === V1 && g().xu[0] === V1 && g().xu[1] === V1 + 90*S && g().xe === XE, JSON.stringify(g()));
     scene(m); camSet([GP({ end: 'occluded' })]); await wait(2); render(); await wait(2);
     ok(D + 'exit not seen, nothing else: the window runs to her logged end', g().end === V1 && g().xu[1] === XE, JSON.stringify(g()));
+    { CAM_PRES = []; CAMJ.ready = false; reset('shai', P); CAMJ_TEST_OK = true; RECON_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0;
+      seed([...base, { ...K0, id: 'gp:gp_v030', k: 'gravel', t: V0, end: XE, by: 'shai', cam: { src: 'gravel_presence', vis: 'gp_v030', ok: 'model', prob: 1 } }]); pet = P; view = 'now'; render();
+      camSet([GP()]); await wait(2); render(); await wait(2); const a = state.log.find(e => e.id === 'gp:gp_v030');
+      ok(D + 'a camera-started outing she ended late: end = the departure, logged end kept', a.end === V1 && a.xe === XE && a.xs === 'recon' && a.t === V0, JSON.stringify(a)); }
+    { CAM_PRES = []; CAMJ.ready = false; reset('shai', P); CAMJ_TEST_OK = true; RECON_FROM = -Infinity; CALM_DETAIL = m === 'full'; DUP_MS = 0;
+      seed([...base, { ...K0, id: 'gp:gp_v030', k: 'gravel', t: V0, end: XE, by: 'shai', cam: { src: 'gravel_presence', vis: 'gp_v030', occ: 'unconfirmed' } }]); pet = P; view = 'now'; render();
+      camSet([GP()]); await wait(2); render(); await wait(2); const a = state.log.find(e => e.id === 'gp:gp_v030');
+      ok(D + 'an unconfirmed (full-frame) camera outing: untouched', a.end === XE && !a.xs, JSON.stringify(a)); }
     scene(m, { g: { ex: 1 } }); camSet([GP()]); await wait(2); render(); await wait(2);
     ok(D + 'an end she chose (ex): untouched', g().end === XE && !g().xs);
     scene(m, { end: Math.ceil(XE / MIN) * MIN }); camSet([GP()]); await wait(2); render(); await wait(2);
