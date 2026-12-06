@@ -1513,6 +1513,12 @@ async function homeConsSuite(W){
       ok(D + '…any dog: not "Kishmish in the crate", not awake, said as a dog [' + head() + ']', r8.cs.state === 'unknown' && !r8.cs.awake && !/^בכלוב|כנראה בכלוב|ערה/.test(head()) && /לא אומת מי/.test(txt(document.querySelector('.h-now') || document.querySelector('.nt-a'))) && !crateHere(p));
       const r9 = await run(D + 'CAM2: the crate is empty', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: AD('negative') });
       ok(D + '…empty crate: out of the crate', r9.cs.state === 'out' && r9.cs.occ === 'out');
+      // CAMERA 06.12: "empty" = no dog visible in the crate ROI — a place, never awake, a waking or a sleep's end (nothing written)
+      const L10 = [...J], n10 = L10.length;
+      const r10 = await run(D + 'CAM2: the crate is empty, no sign of hers for an hour', { log: L10, cn: AD('negative') });
+      ok(D + '…empty crate, no sign: out, awake unknown, nothing written [' + head() + ']', r10.cs.occ === 'out' && !r10.cs.awake && !/ערה/.test(head()) && state.log.filter(e => e.p === p).length === J.filter(e => e.p === p).length && !state.log.some(e => e.p === p && e.k === 'sleep' && e.t > T(60)));
+      const r11 = await run(D + 'CAM2 empty while a logged sleep runs', { log: [...J, { ...K0, k: 'sleep', t: T(20), by: 'shai' }], cn: AD('negative') });
+      ok(D + '…logged sleep: still asleep, not ended, no awake', r11.cs.state === 'asleep' && !r11.cs.awake && state.log.some(e => e.p === p && e.k === 'sleep' && e.t === T(20) && !e.end));
       const r7 = await run(D + 'control: a fresh empty-crate reading still says out', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: CN('negative') });
       ok(D + '…control: out with a fresh negative reading', r7.cs.state === 'out'); }
     let r = await run(D + 'inc 13:37 (CAM1 sighting 21 min old, crate still occupied)', I37(), [[/בכלוב/, 'in the crate']]);

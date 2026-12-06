@@ -7242,7 +7242,7 @@ function nowCamHTML(p){
   let line;
   if(st && !camjCamOk()) line = `המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi>`;
   else if(cn && cn.status === 'negative' && camjOccNow(p) && cnCurrent(cn, now)) line = 'המצלמה לא רואה אותה · לפי הרישום: בכלוב';
-  else if(cn && cnCurrent(cn, now) && (cn.status === 'positive' || cn.status === 'negative')) line = `עכשיו: ${cn.status === 'positive' ? (cnAnyDog(cn) ? 'כלבה בכלוב · לא אומת מי' : 'בכלוב') : cnAnyDog(cn) ? 'הכלוב ריק' : 'לא בכלוב'}`;
+  else if(cn && cnCurrent(cn, now) && (cn.status === 'positive' || cn.status === 'negative')) line = `עכשיו: ${cn.status === 'positive' ? (cnAnyDog(cn) ? 'כלבה בכלוב · לא אומת מי' : 'בכלוב') : cnAnyDog(cn) ? 'לא נראתה כלבה בכלוב' : 'לא בכלוב'}`;
   else line = '';
   const seen = shot ? `נראתה בכלוב <bdi dir="ltr">${clock(shot)}</bdi>` : '';
   return `<div class="nowcam">${card}<div class="nowcam-l"><span>${[line, seen].filter(Boolean).join(' · ')}</span><button class="icob" data-act="camrefresh" aria-label="רענון">${ico('clock', 's')}</button></div></div>`;
