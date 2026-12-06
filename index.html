@@ -4479,7 +4479,13 @@ function camDoorLine(p, now = Date.now()){
 // the journal returning, V1). Older docs without these fields read exactly by status.
 // CAM2 crate occupancy (owner-approved 06.12, basis 'cam2_any_dog'): a DOG in the crate, identity not validated — never Kishmish by itself,
 // never asleep / awake. 'negative' (the crate is empty) does place her out of the crate.
-const cnAnyDog = cn => !!cn && cn.basis === 'cam2_any_dog';
+// WHO is in the crate (owner 06.12, camera-independent): crate_now.occupant / identity_basis name the dog (CAMERA's crate_occupant
+// tracker, behind CAM_FEATURES.crateOccupant until she approves); the basis string is provenance only. A reading that does not name
+// HER — unassigned, the other dog, or an any-dog basis with no occupant — is never hers: UNKNOWN for her, never 'out' because another
+// dog may be inside (CAMERA 06.12); an EMPTY crate is still empty. null = a single-dog crate camera (the pre-migration CAM1 meaning).
+const cnWho = cn => !cn ? null : CAM_FEATURES.crateOccupant && typeof cn.occupant === 'string' && cn.occupant ? cn.occupant : cn.basis === 'cam2_any_dog' ? 'unassigned' : null;
+const cnAnyDog = cn => { const w = cnWho(cn); return w !== null && w !== CAMJ_P; };
+const cnIdText = cn => { const b = cn && cnWho(cn) === CAMJ_P ? cn.identity_basis : null; return b === 'anchor_continuity' ? ' · זוהתה לפי רצף מאז שזוהתה' : b === 'model_probable' || b === 'identity_model' ? ' · ' + OBS_MODEL : ''; };
 function cnOcc(cn){
   if(!cn) return 'unknown';
   if(cn.basis === 'list' || cn.basis === 'unknown' || cn.occupancy === 'unknown') return 'unknown';
@@ -4664,7 +4670,8 @@ function actualText(cs){
   const at = t => `<bdi dir="ltr">${clock(t)}</bdi>`, cam = cs.basis === 'camera-unconfirmed' ? 'לפי המצלמה, לא אושר' : '';
   if(cs.state === 'unknown'){
     if(cs.blind){ const cn = CAMS.status && CAMS.status.crate_now, dogIn = cnAnyDog(cn) && cn.status === 'positive' && cnCurrent(cn);
-      return dogIn ? `לא ידוע אם ${PETS[CAMJ_P].name} בכלוב · CAM2 רואה שם כלבה, לא אומת מי · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}` : `לא ידוע · מצלמת הכלוב לא זמינה כרגע · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}`; }   // incident 06.12: place and sleep unknown; only the journal's last sign, as a time
+      const oth = dogIn && PETS[cnWho(cn)] ? PETS[cnWho(cn)].name : '';
+  return dogIn ? `לא ידוע אם ${PETS[CAMJ_P].name} בכלוב · ${oth ? `לפי המצלמה ${oth} בכלוב` : 'המצלמה רואה שם כלבה, לא אומת מי'} · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}` : `לא ידוע · מצלמת הכלוב לא זמינה כרגע · רישום אחרון ${at(awakeSeen(CAMJ_P) || cs.since)}`; }   // incident 06.12: place and sleep unknown; only the journal's last sign, as a time
     if(!cs.conflicts.length) return (cs.since ? `לא ידוע · לא נרשם כלום בשעה ידועה מאז ${at(cs.since)}${tuSinceText(CAMJ_P, cs.since)}` : 'לא ידוע') + camGapText();
     const J = cs.conflicts.find(c => c.src === 'journal'), C = cs.conflicts.find(c => c.src === 'camera');
     if(!J){ const E = cs.conflicts.find(c => c.what === 'entry'), N = cs.conflicts.find(c => c.what === 'now');   // the camera against itself
@@ -5463,7 +5470,7 @@ const CAMJ_FEED = { food_seen: 'food', water_seen: 'water' };   // §12c: detect
 //  irContext:         IR / uncertain live events listed as context in the review (never actionable either way)
 //  liveSleepEstimate: live-model sleep_onset / sleep_wake from camera/events as estimated sleep (§12b) — off until validated
 //  foodWaterEvents:   food_seen / water_seen from camera/events (§12c) — off until validated
-let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true, gravelLive2: false, dogCrop: false };   // dogCrop: owner 06.12 per-dog cropped photo, off until she approves the rules + deploy   // gravelLive2: owner-approved v2 reader (05.12), off until CAMERA switches production camera/gravel_live on   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
+let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true, gravelLive2: false, dogCrop: false, crateOccupant: false };   // crateOccupant: owner 06.12 camera-independent crate occupant (crate_now.occupant), off until CAMERA publishes and she approves   // dogCrop: owner 06.12 per-dog cropped photo, off until she approves the rules + deploy   // gravelLive2: owner-approved v2 reader (05.12), off until CAMERA switches production camera/gravel_live on   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
 function camjFlag(e){   // may this event exist in the app at all?
   const F = CAM_FEATURES;
   if(e.sug && e.source === 'owner_review') return e.kind === 'food_seen' || e.kind === 'water_seen' || e.kind === 'sleep_onset' || e.kind === 'sleep_wake';   // §18b: her own reviewed + answered footage (incl. her bounded sleep intervals), a separate path
@@ -5510,8 +5517,8 @@ function camjValid(d){
       vdog: PV_RELIABLE.includes(e.identity_basis) && PV_DOGS.includes(e.dog) ? e.dog : null})).sort((a, b) => a.from - b.from) : [];   // a RELIABLE name (owner 04.12); model_probable never is   // 02.12: the frozen identity model's PROBABLE dog (null = abstained / mixed)
   // LOGIC 31 (CAMERA 02.12, owner-approved, DISPLAY ONLY): CAM2 pen stays and bowl sessions. Never a question, never an entry.
   const okE = e => e && (e.test !== true || CAMJ_TEST_OK) && e.status === 'active' && e.dog === 'kishmish' && e.basis === 'camera_access' && num(e.lo) && num(e.hi) && e.hi >= e.lo;
-  const pen = d && Array.isArray(d.events) ? d.events.filter(e => okE(e) && e.kind === 'pen_presence' && e.hi - e.lo <= 12*3600000 && e.ir !== true)
-    .map(e => ({from: e.lo, to: num(e.still_from) && e.conf < 0.9 ? Math.max(e.lo, Math.min(e.hi, e.still_from)) : e.hi, open: e.open === true, still: num(e.still_from) ? e.still_from : null, id: String(e.event_id).slice(0, 100)})).sort((a, b) => a.from - b.from) : [];
+  const pen = d && Array.isArray(d.events) ? d.events.filter(e => okE(e) && e.kind === 'pen_presence' && e.hi - e.lo <= 12*3600000 && e.ir !== true && e.lo < PEN_RETIRED)   // the pen was removed (camRole): no pen stay begins after it, none runs past it
+    .map(e => ({from: e.lo, to: Math.min(PEN_RETIRED, num(e.still_from) && e.conf < 0.9 ? Math.max(e.lo, Math.min(e.hi, e.still_from)) : e.hi), open: e.open === true && e.hi < PEN_RETIRED, still: num(e.still_from) ? e.still_from : null, id: String(e.event_id).slice(0, 100)})).sort((a, b) => a.from - b.from) : [];
   const bowl = d && Array.isArray(d.events) ? d.events.filter(e => okE(e) && (e.kind === 'eating_seen' || e.kind === 'drinking_seen') && e.hi - e.lo <= 2*3600000 && e.confirmed !== true)
     .map(e => ({k: e.kind === 'eating_seen' ? 'food' : 'water', from: e.lo, to: e.hi, open: e.open === true, ir: e.ir === true, id: String(e.event_id).slice(0, 100)})).sort((a, b) => a.from - b.from) : [];
   const cov = d && Array.isArray(d.coverage) ? d.coverage.filter(r => r && num(r.from) && num(r.to) && r.from <= r.to).map(r => [r.from, r.to]) : [];
@@ -7244,7 +7251,7 @@ function nowCamHTML(p){
   let line;
   if(st && !camjCamOk()) line = `המצלמה לא מעדכנת מאז <bdi dir="ltr">${clock(st.checked_at)}</bdi>`;
   else if(cn && cn.status === 'negative' && camjOccNow(p) && cnCurrent(cn, now)) line = 'המצלמה לא רואה אותה · לפי הרישום: בכלוב';
-  else if(cn && cnCurrent(cn, now) && (cn.status === 'positive' || cn.status === 'negative')) line = `עכשיו: ${cn.status === 'positive' ? (cnAnyDog(cn) ? 'כלבה בכלוב · לא אומת מי' : 'בכלוב') : cnAnyDog(cn) ? 'לא נראתה כלבה בכלוב' : 'לא בכלוב'}`;
+  else if(cn && cnCurrent(cn, now) && (cn.status === 'positive' || cn.status === 'negative')) line = `עכשיו: ${cn.status === 'positive' ? (cnAnyDog(cn) ? (cnWho(cn) !== 'unassigned' && PETS[cnWho(cn)] ? `${PETS[cnWho(cn)].name} בכלוב` : 'כלבה בכלוב · לא אומת מי') : 'בכלוב' + cnIdText(cn)) : cnAnyDog(cn) ? 'לא נראתה כלבה בכלוב' : 'לא בכלוב'}`;
   else line = '';
   const seen = shot ? `נראתה בכלוב <bdi dir="ltr">${clock(shot)}</bdi>` : '';
   return `<div class="nowcam">${card}<div class="nowcam-l"><span>${[line, seen].filter(Boolean).join(' · ')}</span><button class="icob" data-act="camrefresh" aria-label="רענון">${ico('clock', 's')}</button></div></div>`;
@@ -7882,7 +7889,16 @@ async function camsRefresh(){   // after the daily cap: one manual read, still c
 // location ("מיקום לא ידוע"), never the crate. NO source identifies the dog by sight, so an identity is only ever
 // assumed (and how is said) or unknown — never confirmed.
 const OBS_LOC = {crate:'בכלוב', puppy_pen:'בגדר הגורים', gravel:'בחצץ'}, OBS_UNKNOWN = 'מיקום לא ידוע';
-const OBS_CAM = {cam1:'crate', cam2:'puppy_pen', cam3:'gravel'};
+const OBS_CAM = {cam1:'crate', cam2:'puppy_pen', cam3:'gravel'};   // the pre-migration roles (history); read through camRole
+// CAMERA ROLES (owner 06.12: "the physical camera ID is provenance … roles must be configurable"): which place each camera
+// watched, by time. A camera's record names a place only within a role that covers its own observation time; moving or replacing a
+// camera = a new row here after CAMERA's recalibration and validation, never a change of the state logic. The puppy pen was removed
+// on 06.12 (CAMERA: boundary 13:30:00, the migration start; CAM2 pen evidence already quarantined from 10:17): no pen role after it,
+// so no live pen evidence; journal pen entries and older records stay as they were. CAM2's crate view (epoch E1 from 14:23:19) has
+// no role until its identity is validated (CAMERA crate_occupant / dog-state/1).
+let PEN_RETIRED = Date.parse('2026-12-06T13:30:00+02:00');
+let CAM_ROLES = [ { cam:'cam1', place:'crate', to: PEN_RETIRED }, { cam:'cam2', place:'puppy_pen', to: PEN_RETIRED }, { cam:'cam3', place:'gravel' } ];
+const camRole = (cam, t) => { const r = CAM_ROLES.find(x => x.cam === cam && !(t < (x.from ?? -Infinity)) && !(t >= (x.to ?? Infinity))); return r ? r.place : null; };
 const OBS_SRC = {   // src -> [its camera, how the dog was assumed (the dog is filled in)]
   cam1_live:   ['cam1', () => 'זה הכלוב של קישמיש'],
   cam1_live_unattributed: ['cam1', () => ''],   // LOGIC 35 (CAMERA 02.12): a crate frame with no animal box behind it — a known source, NEVER hers
@@ -7899,7 +7915,7 @@ function camsMeta(d){
   if(/^frame of live crate_entry \S+ awaiting approval(;|$)/.test(note)) Object.assign(f, { cam:'cam1', loc:'crate', dog:'kishmish', src:'crate_entry' });   // the other writer path: a CAM1 crate frame
   else for(const part of note.split(';')[0].split('|')){ const m = /^(cam|loc|dog|src)=([a-z0-9_]+)$/.exec(part.trim()); if(m) f[m[1]] = m[2]; }
   const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  const cam = own(OBS_CAM, f.cam) ? f.cam : null, loc = cam && OBS_CAM[cam] === f.loc ? f.loc : null;
+  const cam = own(OBS_CAM, f.cam) ? f.cam : null, ft = d && (d.detection && typeof d.detection.capture_ts === 'number' ? Math.min(d.detection.capture_ts, d.capture_ts || Infinity) : d.capture_ts), loc = cam && camRole(cam, typeof ft === 'number' ? ft : Date.now()) === f.loc ? f.loc : null;
   // WHOSE SCREEN: only a note that names Kochik goes to Kochik, and then never to Kishmish — also when the rest is garbled
   const dog = /(^|[|;\s])dog=kochik(?![a-z0-9_])/.test(note) ? 'kochik' : f.dog === 'kishmish' && f.src !== 'cam1_live_unattributed' ? 'kishmish' : null;
   const src = cam && own(OBS_SRC, f.src) && OBS_SRC[f.src][0] === cam ? f.src : null;
@@ -7999,7 +8015,7 @@ function locValid(d, now = Date.now()){
   // owner 05.12 (rules diff approved separately): ONE optional key, unchanged_through = CAMERA's latest CAM1 check with the stay
   // still open (no exit detected). It is NOT a sighting: observed_at stays the last positive frame, t never moves; a bad value is ignored
   const k = Object.keys(d).filter(x => x !== 'unchanged_through'); if(k.length !== LOC_KEYS.length || !LOC_KEYS.every(x => k.includes(x))) return null;
-  if(d.schema !== 'dog-location/1' || d.dog !== LOC_P || !Object.prototype.hasOwnProperty.call(OBS_CAM, d.cam) || OBS_CAM[d.cam] !== d.loc) return null;
+  if(d.schema !== 'dog-location/1' || d.dog !== LOC_P || !Object.prototype.hasOwnProperty.call(OBS_CAM, d.cam) || camRole(d.cam, d.observed_at) !== d.loc) return null;
   if(!(d.cam === 'cam3' ? ['journal_match', 'model_probable'].includes(d.identity_basis) : d.identity_basis === 'camera_access')) return null;   // 02.12: CAM 3 by the frozen identity model = PROBABLE
   const c01 = v => typeof v === 'number' && v >= 0 && v <= 1;
   if(!Number.isInteger(d.observed_at) || d.observed_at > now + 5*60000 || !Number.isInteger(d.published_at) || !c01(d.identity_confidence) || !c01(d.location_confidence)
@@ -8032,7 +8048,7 @@ const OBS_MODEL = 'זיהוי מודל, לא מאומת';   // probable identity
 function obskValid(d, now = Date.now()){
   if(!d || typeof d !== 'object') return null;
   const k = Object.keys(d); if(k.length !== OBSK_KEYS.length || !OBSK_KEYS.every(x => k.includes(x))) return null;
-  if(d.schema !== 'cam-obs-latest/1' || d.dog !== OBSK_P || !Object.prototype.hasOwnProperty.call(OBSK_BASIS, d.cam) || OBS_CAM[d.cam] !== d.loc || !OBSK_BASIS[d.cam].includes(d.identity_basis)) return null;
+  if(d.schema !== 'cam-obs-latest/1' || d.dog !== OBSK_P || !Object.prototype.hasOwnProperty.call(OBSK_BASIS, d.cam) || camRole(d.cam, d.capture_ts) !== d.loc || !OBSK_BASIS[d.cam].includes(d.identity_basis)) return null;
   if(typeof d.ir !== 'boolean' || (d.cam === 'cam3' && d.ir) || typeof d.src !== 'string' || !d.src || d.src.length > 40 || d.image_type !== 'image/jpeg') return null;
   if(![d.capture_ts, d.published_at, d.bytes, d.w, d.h].every(Number.isInteger) || d.w < 1 || d.h < 1 || d.w > 1280 || d.h > 1280 || d.capture_ts > now + 5*60000) return null;
   if(typeof d.sha256_16 !== 'string' || d.sha256_16.length !== 16) return null;

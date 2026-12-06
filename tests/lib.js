@@ -33,6 +33,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof GP_AUTO_FROM !== 'undefined') GP_AUTO_FROM = -Infinity;
   if(typeof GP_MODEL_FROM !== 'undefined') GP_MODEL_FROM = Infinity;   // model-probable outings off in older cases; inc1548 turns them on
   if(typeof CAM_PIC_EPOCH !== 'undefined') CAM_PIC_EPOCH = { cam1: -Infinity, cam2: -Infinity };   // migration picture gate off in older cases; obskSuite turns it on
+  if(typeof CAM_ROLES !== 'undefined'){ CAM_ROLES = [ { cam:'cam1', place:'crate' }, { cam:'cam2', place:'puppy_pen' }, { cam:'cam3', place:'gravel' } ]; PEN_RETIRED = Infinity; CAM_FEATURES.crateOccupant = false; }   // pre-migration roles in older cases; camroles.js moves them
   if(typeof GP_ADOPT_FROM !== 'undefined') GP_ADOPT_FROM = Infinity;   // adopting the camera's start off in older cases; gravelAdopt turns it on
   if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
   if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it
@@ -1494,7 +1495,7 @@ async function homeConsSuite(W){
   const I37 = () => ({ log: [...J, { ...K0, id: 'gp:g3', k: 'gravel', t: T(78), end: T(73), xu: [T(73), T(28)], xs: 'gap', xv: 'g3', cam: { src: 'gravel_presence', vis: 'g3', it: T(78), ilo: T(78), ihi: T(73), ok: 'result' } },
       { ...K0, k: 'pee', t: T(37) + 47000, by: 'shai' }, { ...K0, k: 'water', t: T(23), by: 'shai' }, { ...K0, k: 'food', t: T(21), m: 'meal', by: 'shai' }],
     ev: [GP('g3', T(78), T(73)), GP('g4', T(37), T(37) + 30000), { event_id: 'ca1', kind: 'crate_activity', status: 'active', lo: T(28), hi: T(20), ts: T(28) }], cn: CN('positive'), loc: LOC(T(21)) });
-  const run = async (tag, sc, want) => { reset('shai', p); HOME_POTTY_ADVICE = false; pet = p; view = 'now'; clear(); seed(sc.log);
+  const run = async (tag, sc, want) => { reset('shai', p); HOME_POTTY_ADVICE = false; if(sc.occ) CAM_FEATURES.crateOccupant = true; pet = p; view = 'now'; clear(); seed(sc.log);
     apply('ev', sc.ev || []); apply('cn', sc.cn || null); apply('loc', sc.loc || null); await wait(2); return inv(tag, want); };
   for(const calm of [true, false]){
     CALM_DETAIL = !calm; const D = (calm ? 'calm' : 'full') + (V2 ? ' v2 ' : ' v1 ') + W + ': ';
@@ -1520,6 +1521,17 @@ async function homeConsSuite(W){
       // owner 15:40: she is in the crate — her own one-tap crate entry ("נכנסה לכלוב") is the identity; CAM2's any-dog reading never contradicts it
       const r12 = await run(D + 'her crate entry + CAM2 dog in the crate', { log: [...J, { ...K0, k: 'crate', t: T(4), by: 'shai' }], cn: AD('positive') });
       ok(D + '…logged crate + any-dog positive: in the crate [' + head() + ']', r12.cs.state === 'in_crate' && /בכלוב/.test(head()) && !/לא ידוע אם קישמיש בכלוב/.test(head()));
+      // owner 06.12 (camera-independent): crate_now.occupant names the dog (CAMERA's crate_occupant); the basis string is provenance only
+      const OC = (st, who, b) => { const x = AD(st); Object.assign(x.crate_now, { basis: 'cam2_occupant', occupant: who, identity_basis: b, identity_since: now - 30*MIN }); return x; };
+      const W3 = [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], nowTxt = () => txt(document.querySelector('.h-now') || document.querySelector('.nt-a'));
+      const r13 = await run(D + 'occupant: Kishmish (anchor continuity)', { log: W3, cn: OC('positive', 'kishmish', 'anchor_continuity'), occ: true });
+      ok(D + '…occupant Kishmish: in the crate by the camera [' + head() + ']', r13.cs.state === 'in_crate' && r13.cs.occ === 'in' && /בכלוב/.test(head()) && !/לא ידוע אם קישמיש בכלוב/.test(head()) && !!crateHere(p));
+      const r14 = await run(D + 'occupant: Kochik', { log: W3, cn: OC('positive', 'kochik', 'anchor_continuity'), occ: true });
+      ok(D + '…occupant Kochik: Kishmish UNKNOWN (never out), Kochik named [' + nowTxt() + ']', r14.cs.state === 'unknown' && r14.cs.occ !== 'out' && !r14.cs.awake && !crateHere(p) && /קוצ׳יק בכלוב/.test(nowTxt()));
+      const r15 = await run(D + 'occupant: unassigned', { log: W3, cn: OC('positive', 'unassigned', 'none'), occ: true });
+      ok(D + '…unassigned: UNKNOWN as any dog [' + nowTxt() + ']', r15.cs.state === 'unknown' && !crateHere(p) && /לא אומת מי/.test(nowTxt()));
+      const r16 = await run(D + 'occupant Kishmish, reader switched off', { log: W3, cn: OC('positive', 'kishmish', 'anchor_continuity') });
+      ok(D + '…flag off: the named occupant is not read (any-dog UNKNOWN)', r16.cs.state === 'unknown' && !crateHere(p));
       const r11 = await run(D + 'CAM2 empty while a logged sleep runs', { log: [...J, { ...K0, k: 'sleep', t: T(20), by: 'shai' }], cn: AD('negative') });
       ok(D + '…logged sleep: still asleep, not ended, no awake', r11.cs.state === 'asleep' && !r11.cs.awake && state.log.some(e => e.p === p && e.k === 'sleep' && e.t === T(20) && !e.end));
       const r7 = await run(D + 'control: a fresh empty-crate reading still says out', { log: [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], cn: CN('negative') });
