@@ -32,6 +32,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof RETRY3_FROM !== 'undefined') RETRY3_FROM = Infinity;   // …not yet her own rhythm (25.11); rhythm.js moves it
   if(typeof GP_AUTO_FROM !== 'undefined') GP_AUTO_FROM = -Infinity;
   if(typeof GP_MODEL_FROM !== 'undefined') GP_MODEL_FROM = Infinity;   // model-probable outings off in older cases; inc1548 turns them on
+  if(typeof CAM_PIC_EPOCH !== 'undefined') CAM_PIC_EPOCH = { cam1: -Infinity, cam2: -Infinity };   // migration picture gate off in older cases; obskSuite turns it on
   if(typeof GP_ADOPT_FROM !== 'undefined') GP_ADOPT_FROM = Infinity;   // adopting the camera's start off in older cases; gravelAdopt turns it on
   if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
   if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it
@@ -370,6 +371,16 @@ async function obskSuite(tag, FX){
   ok(D + 'her latest observation picture is on her card', imgs().includes(src1));
   ok(D + '…her photo with its place and its own capture time (owner 03.12: no camera id)', txt().includes('תמונה אחרונה שלה · בכלוב') && txt().includes(clock(now - 6*MIN)));
   ok(D + '…shown in its own proportions', [...document.querySelectorAll('.cam-th')].some(e => /640\s*\/\s*508/.test(e.style.aspectRatio)));
+  // owner 06.12 (indoor migration: an upside-down frame from before the move): a CAM1 / CAM2 picture from before the camera's
+  // epoch, or any while the camera is gated, is not shown; the slot stays; a newer one after the epoch is shown again
+  { const E0 = CAM_PIC_EPOCH, st0 = CAMS.status;
+    CAM_PIC_EPOCH = { cam1: now - 3*MIN, cam2: now - 3*MIN }; render(); await pause(40); await wait(3);
+    ok(D + 'migration: her CAM1 picture captured before the new epoch is not shown', !imgs().includes(src1) && !!document.querySelector('.cams-slot, .camc'));
+    CAM_PIC_EPOCH = { cam1: now - 9*MIN, cam2: now - 9*MIN }; CAMS.status = { checked_at: now, published_at: now, crate_now: { status: 'unavailable', reason: 'camera_gate', occupancy: 'unknown', basis: 'unknown', capture_ts: null, confidence: null } }; render(); await pause(40); await wait(3);
+    ok(D + 'migration: while the camera is gated no CAM1 picture is shown', !imgs().includes(src1));
+    CAMS.status = st0; render(); await pause(40); await wait(3);
+    ok(D + 'migration: after the epoch and with the gate lifted it is shown again', imgs().includes(src1));
+    CAM_PIC_EPOCH = E0; }
   ok(D + 'separate stores: no location record, no event picture, from the picture', LREC.rec === null && !Object.keys(EVC.doc).length && OBSK.doc && OBSK.doc.cam === 'cam1');
   const p2 = byLabel('cam2_pen_moving'), src2 = 'data:image/jpeg;base64,' + p2.image;
   await send(at(p2, now - 2*MIN));

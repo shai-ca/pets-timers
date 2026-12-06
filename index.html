@@ -5386,7 +5386,7 @@ function camCardHTML(p){
   // attributed to her; when it has none, her own latest photo (the shared card) is shown instead of a crate icon
   const privPic = priv && CAM.thumb && CAM.data && CAM.data.ls && CAM.data.ls.photo_attributed === true && (CAM.st === 'ok' || CAM.st === 'stale');
   const herPic = !!(obskPic() || evidPic(CAMJ_P));   // only HER photo replaces the direct card — never a plain shared frame
-  if((!priv || (!privPic && herPic)) && camsShown() && fb && fb.camDoc && !CAMS.denied) return camsCardHTML();
+  if((!priv || (!privPic && herPic)) && camsFor(CAMJ_P) && fb && fb.camDoc && !CAMS.denied) return camsCardHTML();
   if(!camBase()) return camsCardHTML();   // nothing published yet: just the watched slot
   return camPrivHTML(p);
 }
@@ -7466,7 +7466,7 @@ function crateCamRowHTML(p, part){
     const lt = part === 'img' && fb && fb.camDoc && !CAMS.denied ? dogLocText(p) : '', ll = lt ? `<div class="crcam-l camlast"><span data-dloc="${p}">${lt}</span> · אין תמונה שלה מהדקות האחרונות</div>` : '';
     return /cams-slot|camc" hidden/.test(card) ? `<div class="crcam${act || csl || ll ? '' : ' slot'}${top}">${card}${ll}${csl}${act}</div>` : `<div class="crcam${top}">${card}${ll}${csl}${act}</div>`; }   // the approval shows even with no image yet
   const st = CAMS.status, cn = camCN(), now = Date.now(), priv = camPrivWins();
-  const sn = !priv && camsShown(), snap = sn && sn.snap ? sn : null;   // a snapshot on the card: its own line, no occupancy words
+  const sn = !priv && camsFor(CAMJ_P), snap = sn && sn.snap ? sn : null;   // a snapshot on the card: its own line, no occupancy words
   const shot = snap ? null : priv ? CAM.data && CAM.data.ls && CAM.data.ls.capture_ts : CAMS.doc && CAMS.doc.capture_ts;
   const seenBlock = priv || (snap && snap.camera === 'cam3' && obsLast(p, now) && !camFits(p, obsLast(p, now))) || (snap && camsCrateFrame(snap, now)) ? '' : obsHTML(p, now);   // the crate frame's card carries the one sighting line itself
   const fresh = cn && cnCurrent(cn, now);
@@ -7655,7 +7655,7 @@ const camsPriv = () => !!camBase() && (CAM.st === 'ok' || CAM.st === 'stale');
 // …except while her newest, fresh sighting is OUTSIDE the crate: the direct connection only sees the crate camera.
 function camPrivWins(){
   if(!camsPriv() || camPlain(CAMJ_P)) return false;
-  const sh = camsShown(), ls = CAM.data && CAM.data.ls;   // LOGIC 20: her own event picture, newer than the private card's sighting, is the picture
+  const sh = camsFor(CAMJ_P), ls = CAM.data && CAM.data.ls;   // LOGIC 20: her own event picture, newer than the private card's sighting, is the picture
   if(sh && sh.ev && !(ls && ls.capture_ts >= sh.capture_ts)) return false;
   const d = fb && fb.camDoc && !CAMS.denied ? obsLast(CAMJ_P) : null, m = d && camsMeta(d);
   return !(m && m.loc && m.loc !== 'crate' && Date.now() - obsT(d) <= OBS_FRESH_MS);
@@ -8264,8 +8264,20 @@ camsBrightApply();
 // goes on Kochik's screen; hers is only the camera/latest frame whose note names her
 // (owner 01.12 07:3x) her card: her own event picture (cloud first, then the evidence index; exact entry id + her dog id), when it is newer
 // than her in-memory sighting. A frame seen only by an open page is lost on reload; the event picture is not.
-const camsFor = p => { if(p === CAMJ_P) return camsShown(); const pl = camPlain(p); if(pl) return pl;
+const camsFor0 = p => { if(p === CAMJ_P) return camsShown(); const pl = camPlain(p); if(pl) return pl;
   const o = obsLast(p), ev = evidPic(p); return ev && (!o || ev.capture_ts > obsT(o)) ? ev : o; };   // LOGIC 21: her own event picture when it is the newest
+// INDOOR MIGRATION (owner 06.12: "an old, upside-down, full-frame image from before the migration"): a CAM1 / CAM2 picture
+// captured before that camera's new position (`CAM_PIC_EPOCH`, from CAMERA), or any CAM1 / CAM2 picture while the camera
+// is gated for the move (crate_now.reason 'camera_gate'), is never shown — the card falls back to her own CAM3 event
+// picture, else nothing (the watched slot stays). Display only: places, state and sightings are unchanged.
+let CAM_PIC_EPOCH = { cam1: Date.UTC(2026, 11, 6, 12, 17, 0), cam2: Date.UTC(2026, 11, 6, 12, 17, 0) };   // 06.12 14:17 Israel — CAM1 upright again (camera/latest 14:17:20); to be replaced by CAMERA's epoch
+const picCam = d => !d ? null : d.ev ? 'cam3' : d.obsk ? d.ocam : d.snap ? (d.camera || 'cam1') : (camsMeta(d).cam || 'cam1');
+function picGated(d){
+  const c = picCam(d); if(c !== 'cam1' && c !== 'cam2') return false;
+  const t = d.snap ? (d.shot || d.capture_ts) : obsT(d), cn = CAMS.status && CAMS.status.crate_now;
+  return !(t >= CAM_PIC_EPOCH[c]) || !!(cn && cn.reason === 'camera_gate');
+}
+const camsFor = p => { const d = camsFor0(p); if(!d || !picGated(d)) return d; const ev = evidPic(p); return ev && !picGated(ev) ? ev : null; };
 function camsCardHTML(){
   if(!fb || !fb.camDoc || CAMS.denied) return '';
   const d = camsFor(pet), sn = !!(d && d.snap);
