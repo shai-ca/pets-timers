@@ -627,7 +627,10 @@ async function evcTuSuite(tag){
 // LOGIC 29: Kishmish's real 01.12 17:13 (see wake1713.js). `R` = [kind, seconds before now, {e: end, w, tu}].
 async function wake1713Suite(tag, R){
   const D = (V2 ? 'v2 ' : 'v1 ') + tag + ': ', pause = ms => new Promise(r => setTimeout(r, ms));
-  const mk = (shift = 0) => R.map(([k, s, x = {}]) => { const now = Date.now(), at = v => now - v*1000 - shift;
+  // the replica's seconds are before her screen's 17:13:00 — anchored to that minute, not to when the page finished loading
+  // (a loaded runner took ~2 s, and 17:10:58 became 17:11:00)
+  const T0 = (() => { const c = /^(\d{1,2}):(\d{2})$/.exec(window.TEST_CLOCK || ''); if(!c) return null; const d = new Date(); d.setHours(+c[1], +c[2], 0, 0); return d.getTime(); })();
+  const mk = (shift = 0) => R.map(([k, s, x = {}]) => { const now = T0 != null && shift === 0 ? T0 : Date.now(), at = v => now - v*1000 - shift;
     return { p: 'kishmish', k, t: at(s), ...(x.e != null ? { end: at(x.e) } : {}), ...(x.w ? { w: x.w } : {}), ...(x.tu ? { tu: x.tu.map(at) } : {}) }; });
   const txt = () => ((document.getElementById('side') || {}).textContent || '') + ' ' + ((document.getElementById('main') || {}).textContent || '');
   const topTxt = () => [...document.querySelectorAll('.nt-r')].map(e => e.textContent).join(' ');
