@@ -7494,6 +7494,22 @@ function napsAll(p, now = Date.now()){
   const mine = state.log.filter(e => e.p === p && e.k === 'sleep' && !e.a && !String(e.id || '').startsWith('cam') && !isAutoSleep(e));
   return [...daily, ...live].sort((x, y) => x.a - y.a).map(x => ({ ...x, end: end(x), own: x.own || mine.some(e => e.t < end(x) && (e.end == null ? now : e.end) > x.a) }));
 }
+// SLEEP's experimental CAM2 estimate (owner, directly in SLEEP 06.12 ~18:2x; rule e1-prov-4-night-exp): camera/status
+// crate_now.sleep_cam2_experimental. DISPLAY ONLY — one labelled line in "עכשיו"; never the journal, the sleep timeline, totals,
+// prompts, wake-by, alarms or any other reader. Absent / stale (at > 180 s) / not Kishmish → nothing; 'unknown' is said as unknown.
+const SX_STATE = { asleep: 'ישנה', stirring: 'זזה בשינה', awake: 'ערה', unknown: 'לא ידוע אם ישנה' };
+function sleepExp(p, now = Date.now()){
+  if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
+  const x = CAMS.status.crate_now.sleep_cam2_experimental;
+  if(!x || typeof x !== 'object' || !Object.prototype.hasOwnProperty.call(SX_STATE, x.state) || typeof x.at !== 'number' || x.at > now + 60000 || now - x.at > 180000) return null;
+  if(x.validated === true || x.used_by_alarm === true) return null;   // this reader is for the unvalidated estimate only
+  return { state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at };
+}
+function sleepExpHTML(p, now = Date.now()){
+  const x = sleepExp(p, now); if(!x) return '';
+  const st = SX_STATE[x.state] + (x.state !== 'unknown' && x.since ? ` מ־<bdi dir="ltr">${clock(x.since)}</bdi>` : '');
+  return `<div class="crcam-l sxl" data-sx="${x.state}">${st} · <small>ניסיוני${x.night ? ' · לילה' : ''} · לא מאומת</small></div>`;
+}
 function camSleepLineHTML(p, now = Date.now()){
   const se = camSleepEst(p, now);
   if(se) return `<div class="crcam-l camsl" data-csl="est-${se.kind}">${camSleepEstText(se)}</div>`;
@@ -7609,7 +7625,7 @@ document.addEventListener('click', e => { if(e.target.closest && e.target.closes
 function nowTopHTML(p){
   if(!PETS[p].cycle) return '';
   const n = nowAssess(p);
-  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>
+  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>${sleepExp(p) ? `<div class="nt-r nt-sx"><i>שינה</i><span>${sleepExpHTML(p)}</span></div>` : ''}
     <div class="nt-r nt-l"${dogLocText(p) ? '' : ' hidden'}><i>איפה</i><span data-dloc="${p}">${dogLocText(p)}</span></div>
     <div class="nt-r nt-b"><i>מה לעשות</i><span>${n.todo}</span>${n.btn}</div>${quickPlayRowHTML(p)}</div>`;   // logic 22: the play tap in the first screen, inside the top card (nothing may sit between it and the camera block)
 }
@@ -9116,7 +9132,7 @@ function homeHTML(p, parts){
     qPlayOn(p) ? hmPlay(p) : '',
     sc ? '' : hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake, state: saidState })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p, true) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}${sleepExpHTML(p)}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
