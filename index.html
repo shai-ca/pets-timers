@@ -6162,6 +6162,7 @@ function camjSub(){
     const chg = camsStateKey(prev) !== camsStateKey(CAMS.status);
     if(chg){ setState(state); camjLast = ''; }
     camsPaint(); camjPaint(); sleepAutoRun();
+    if(chg && !(pet === CAMJ_P && view === 'now')) render();   // owner 06.12 (live in seconds): every screen redraws on a camera state change, not only Kishmish's (camjPaint)
     if(!cache && CAMS.status) latNote(CAMS.status, rx, chg);
   }, () => { CAMJ.unsubT = () => {}; });
   // owner 05.12 ~16:00 (direct): CAM3's live location + outing lifecycle (camera/gravel_live v2), display + closing her existing outing
