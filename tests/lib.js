@@ -37,7 +37,8 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof DC_EPOCHS !== 'undefined'){ DC_EPOCHS = { cam1: [], cam2: [] }; CAM_FEATURES.dogCrop = false; }   // per-dog photo off and no approved CAM2 epoch in older cases; dogCropSuite turns them on
   if(typeof GP_ADOPT_FROM !== 'undefined') GP_ADOPT_FROM = Infinity;   // adopting the camera's start off in older cases; gravelAdopt turns it on
   if(typeof RECON_FROM !== 'undefined') RECON_FROM = Infinity;   // reconciling her closed outings off in older cases; gravelrecon turns it on
-  if(typeof SLEEP_MON_NOTE !== "undefined") SLEEP_MON_NOTE = false;   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
+  if(typeof SLEEP_MON_NOTE !== "undefined") SLEEP_MON_NOTE = false;
+  if(typeof FREE_OUT_ON !== "undefined") FREE_OUT_ON = false;   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
   if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
   if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it
   if(typeof CRATE_TREAT_FROM !== 'undefined') CRATE_TREAT_FROM = Infinity;   // no treat delay in the crate (25.11); sleepcrate.js moves it
@@ -1501,7 +1502,7 @@ async function homeConsSuite(W){
   const I37 = () => ({ log: [...J, { ...K0, id: 'gp:g3', k: 'gravel', t: T(78), end: T(73), xu: [T(73), T(28)], xs: 'gap', xv: 'g3', cam: { src: 'gravel_presence', vis: 'g3', it: T(78), ilo: T(78), ihi: T(73), ok: 'result' } },
       { ...K0, k: 'pee', t: T(37) + 47000, by: 'shai' }, { ...K0, k: 'water', t: T(23), by: 'shai' }, { ...K0, k: 'food', t: T(21), m: 'meal', by: 'shai' }],
     ev: [GP('g3', T(78), T(73)), GP('g4', T(37), T(37) + 30000), { event_id: 'ca1', kind: 'crate_activity', status: 'active', lo: T(28), hi: T(20), ts: T(28) }], cn: CN('positive'), loc: LOC(T(21)) });
-  const run = async (tag, sc, want) => { reset('shai', p); HOME_POTTY_ADVICE = false; if(sc.occ) CAM_FEATURES.crateOccupant = true; pet = p; view = 'now'; clear(); seed(sc.log);
+  const run = async (tag, sc, want) => { reset('shai', p); HOME_POTTY_ADVICE = false; if(sc.occ) CAM_FEATURES.crateOccupant = true; if(sc.free) FREE_OUT_ON = true; pet = p; view = 'now'; clear(); seed(sc.log);
     apply('ev', sc.ev || []); apply('cn', sc.cn || null); apply('loc', sc.loc || null); await wait(2); return inv(tag, want); };
   for(const calm of [true, false]){
     CALM_DETAIL = !calm; const D = (calm ? 'calm' : 'full') + (V2 ? ' v2 ' : ' v1 ') + W + ': ';
@@ -1523,15 +1524,15 @@ async function homeConsSuite(W){
       ok(D + '…empty crate: out of the crate', r9.cs.state === 'out' && r9.cs.occ === 'out');
       // CAMERA 06.12: "empty" = no dog visible in the crate ROI — a place, never awake, a waking or a sleep's end (nothing written)
       const L10 = [...J], n10 = L10.length;
-      const r10 = await run(D + 'CAM2: the crate is empty, no sign of hers for an hour', { log: L10, cn: AD('negative') });
+      const r10 = await run(D + 'CAM2: the crate is empty, no sign of hers for an hour', { log: L10, cn: AD('negative'), free: true });
       ok(D + '…empty crate, no sign: out, awake unknown, nothing written [' + head() + ']', r10.cs.occ === 'out' && !r10.cs.awake && !/ערה/.test(head().replace(/לא ידוע אם ערה/g, '')) && /מחוץ לכלוב/.test(head()) && freeOut(p) && state.log.filter(e => e.p === p).length === J.filter(e => e.p === p).length && !state.log.some(e => e.p === p && e.k === 'sleep' && e.t > T(60)));
       // owner 07.12: out of the crate and not on the gravel = "מחוץ לכלוב · זמן חופשי" — only from a current EMPTY reading on a valid view
       ok(D + '…07.12: empty crate, nothing on the gravel → free time, said once [' + nowTxt0() + ']', /מחוץ לכלוב, זמן חופשי/.test(nowTxt0()) && (nowTxt0().match(/מחוץ לכלוב/g) || []).length === 1);
-      { const iv = AD('negative'); iv.crate_now.camera_validity.cam2.state = 'invalid_view'; await run(D + 'CAM2 empty but invalid view', { log: L10, cn: iv });
+      { const iv = AD('negative'); iv.crate_now.camera_validity.cam2.state = 'invalid_view'; await run(D + 'CAM2 empty but invalid view', { log: L10, cn: iv, free: true });
         ok(D + '…invalid view: never free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
-        const st = AD('negative'); st.crate_now.capture_ts = now - 20*MIN; st.checked_at = st.published_at = now - 20*MIN; await run(D + 'CAM2 empty, stale', { log: L10, cn: st });
+        const st = AD('negative'); st.crate_now.capture_ts = now - 20*MIN; st.checked_at = st.published_at = now - 20*MIN; await run(D + 'CAM2 empty, stale', { log: L10, cn: st, free: true });
         ok(D + '…stale empty reading: never free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
-        await run(D + 'CAM2 empty, her outing running', { log: [...L10, { ...K0, k: 'gravel', t: T(2), by: 'shai' }], cn: AD('negative') });
+        await run(D + 'CAM2 empty, her outing running', { log: [...L10, { ...K0, k: 'gravel', t: T(2), by: 'shai' }], cn: AD('negative'), free: true });
         ok(D + '…her gravel outing running: not free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
         CAMJ.cam3 = 'down'; setState(state); render(); await wait(1);
         ok(D + '…CAM3 down: not free time', !freeOut(p)); CAMJ.cam3 = null; }

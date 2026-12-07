@@ -53,7 +53,7 @@
     // observed, no running clock, the late pee is not the outing's; a NEW such visit + a late pee writes no outing at all.
     for(const calm of [true, false]){
       reset('shai', p); CAMJ_TEST_OK = true; pet = p; view = 'now';
-      window.__locRec = { loc: 'crate', cam: 'cam1', t: T(70), assumed: false, model: false, echo: false, src: 'crate_state', idc: 0.95, lc: 0.9 };   // production: her last CAM1 location record, older than the outing
+      FREE_OUT_ON = true; window.__locRec = { loc: 'crate', cam: 'cam1', t: T(70), assumed: false, model: false, echo: false, src: 'crate_state', idc: 0.95, lc: 0.9 };   // production: her last CAM1 location record, older than the outing
       const G0 = T(43), G1 = G0 + 274000, PEE = T(1);
       seed([...J, { ...K0, id: 'gp:gp_live', k: 'gravel', t: G0, cam: { src: 'gravel_presence', vis: 'gp_live', it: G0, ilo: G0, ihi: G1, ok: 'result' } }, { ...K0, k: 'pee', t: PEE, by: 'shai' }]);
       CALM_DETAIL = !calm; camSet([GP('gp_live', G0, G1, { end: 'occluded' })], 'negative'); await wait(3);
