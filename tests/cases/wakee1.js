@@ -10,8 +10,8 @@
     const lines = () => [...document.querySelectorAll('[data-we1]')].map(x => x.textContent.trim());
     for(const calm of [true, false]){ const D = (calm ? 'calm' : 'full') + ': ';
       const show = async (s, hour = 12) => { reset('shai', p); CALM_DETAIL = !calm; seed([{ p, k: 'pee', t: now - 60*MIN, w: 'gravel', by: 'shai' }]); CAMS.status = s; FAKE_HOUR = hour; render(); await wait(3); return lines(); };
-      const L0 = JSON.stringify(state.log);
-      let l = await show(st(E())); ok(D + 'ready [' + l.join('|') + ']', l.length === 1 && l[0] === 'השעון המעורר מוכן');
+      const LG = () => JSON.stringify(state.log.map(({ id, ...e }) => e));
+      let l = await show(st(E())); const L0 = LG(); ok(D + 'ready [' + l.join('|') + ']', l.length === 1 && l[0] === 'השעון המעורר מוכן');
       l = await show(st(E({ ready: false }))); ok(D + 'waiting for rest', l.length === 1 && l[0] === 'השעון המעורר פועל, מחכה למנוחה');
       l = await show(st(E({ ready: false, operational: false, reason: 'view_invalid' }))); ok(D + 'not working, reason in words [' + l.join('|') + ']', l[0] === 'השעון המעורר לא פועל: המצלמה לא רואה את הכלוב');
       l = await show(st(E({ ready: false, operational: false, reason: 'identity_unassigned' }))); ok(D + 'identity reason', l[0] === 'השעון המעורר לא פועל: לא מזוהה שקישמיש בכלוב');
@@ -21,7 +21,7 @@
       l = await show(st(E(), 400000)); ok(D + 'status write > 6 min old → unknown', l[0] === 'מצב השעון המעורר לא ידוע');
       l = await show(st(null)); ok(D + 'no field → no line', l.length === 0);
       l = await show(st(E()), 2); ok(D + 'night screen too [' + l.join('|') + ']', l.length >= 1 && l[0] === 'השעון המעורר מוכן');
-      ok(D + 'display only', JSON.stringify(state.log) === L0);
+      ok(D + 'display only', LG() === L0);
     }
     reset('shai', 'kochik'); CAMS.status = st(E()); pet = 'kochik'; render(); await wait(3); ok('Kochik: never', lines().length === 0);
     FAKE_HOUR = 12; CAMS.status = null; done();
