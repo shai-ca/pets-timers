@@ -25,6 +25,7 @@
   }
   const txt = () => crateCamRowHTML('kishmish', 'img').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const L0 = [['pee', 60]];
+  reset('shai', 'kishmish');   // the fixtures are pre-migration documents: check them under reset's pinned camera roles (a CAM2 pen record is invalid after PEN_RETIRED, 06.12 13:30)
   ok('sanity: the fixtures are valid documents', !!SNAP(1) && !!REC('cam2', 'puppy_pen', 1));
 
   // 1. the incident: seen in the pen 3 min before a periodic crate frame
