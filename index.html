@@ -7844,7 +7844,7 @@ function wakeE1(p, now = Date.now()){
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
   const x = CAMS.status.crate_now.wake_e1; if(!x || typeof x !== 'object') return null;
   const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);
-  const fresh = !!w && now - w <= 360000 && typeof x.at === 'number' && w - x.at <= 180000 && x.at <= now + 60000 && typeof x.ready === 'boolean' && typeof x.operational === 'boolean';
+  const fresh = x.reason !== 'stale' && x.reason !== 'no_status' && !!w && now - w <= 360000 && typeof x.at === 'number' && w - x.at <= 180000 && x.at <= now + 60000 && typeof x.ready === 'boolean' && typeof x.operational === 'boolean';
   if(!fresh) return { st: 'unknown', txt: 'מצב השעון המעורר לא ידוע' };
   const r = typeof x.reason === 'string' ? x.reason : '', why = x.switch_on === false ? 'כבוי' : ((WE1_WHY.find(([re]) => re.test(r)) || [])[1] || 'תקלה');
   if(x.ready) return { st: 'ready', txt: 'השעון המעורר מוכן' };
