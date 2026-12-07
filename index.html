@@ -8360,7 +8360,18 @@ const DC_QKEYS = ['score', 'sharp', 'occl', 'face'], DC_FKEYS = ['schema', 'dog'
 const DC_BASIS = { direct_validated: 'זוהתה במצלמה', id_model_crop: OBS_MODEL, cam3_track_model: OBS_MODEL, cam3_visit_model: OBS_MODEL, closed_crate: 'לפי כלוב סגור, לא מאומת', anchor_continuity: 'זיהוי לפי רצף מתצפית, לא מאומת' };   // anchor_continuity: CAMERA 06.12, the crate occupant's identity carried from her observation
 let DC_EPOCHS = { cam1: [], cam2: ['cam2:E1'] };   // approved epochs: CAM2 E1 (its crate view from 14:23:19) approved by the owner 06.12 for the per-dog photo; CAM1 removed; CAM3 keeps its position
 const DC_MAX_B = 61440, DC_FULL_MAX_B = 204800, DC_MAX_AGE = 24*3600000, DC_STALE = 20*60000;
-const DC = { doc: {}, unsub: {}, denied: false, retryAt: 0, full: {} };
+const DC = { doc: {}, hid: {}, unsub: {}, denied: false, retryAt: 0, full: {} };
+// owner 07.12 (direct): under the blanket her body is hidden, but the tracker keeps her in the crate — CAMERA then publishes a
+// current crop of her bedding / blanket area with NO dog box (bbox null), preview_reason 'hidden_under_blanket'. Kept apart
+// from her last dog crop (DC.hid): shown only while her crate occupancy and identity are established now (crate_now current,
+// positive, naming her; crateHere), the photo itself current; a newer normal crop of her wins again by capture time.
+const DC_HIDDEN = 'hidden_under_blanket', DC_HID_TXT = 'מתחת לשמיכה';
+const dcHidden = x => !!x && !x.bbox && x.prev === DC_HIDDEN && x.cam === 'cam2' && !x.validated;
+function dcHidOk(x, now = Date.now()){
+  if(!dcHidden(x) || x.dog !== CAMJ_P || now - x.shot > DC_STALE || !DC_EPOCHS.cam2.includes(x.epoch)) return false;
+  const cn = CAMS.status && CAMS.status.crate_now;
+  return !!cn && cn.status === 'positive' && cnCurrent(cn, now) && !camCrateBlind(now) && cnWho(cn) === x.dog && !!crateHere(x.dog);
+}
 const dcNum = (x, lo, hi) => typeof x === 'number' && isFinite(x) && x >= lo && x <= hi;
 function dcJpeg(im, max){ let b64 = null, n = 0; try { b64 = im && im.toBase64 ? im.toBase64() : null; n = im && im.toUint8Array ? im.toUint8Array().length : 0; } catch(x){ return null; }
   return b64 && n >= 1 && n <= max && /^\/9j\//.test(b64) ? { b64, n } : null; }
@@ -8382,23 +8393,30 @@ function dcValid(d, dog, now = Date.now()){
 }
 // may this photo be shown as hers in production now? (preview / sandbox show a preview-only photo with its badge)
 function dcShowable(x, now = Date.now()){
+  if(x && dcHidden(x)) return dcHidOk(x, now) ? 'unverified' : false;
   if(!x || !x.bbox || now - x.shot > DC_MAX_AGE) return false;
   if(x.cam !== 'cam3'){
     if(!DC_EPOCHS[x.cam].includes(x.epoch) || (CAMS.status && CAMS.status.crate_now && CAMS.status.crate_now.reason === 'camera_gate')) return MODE !== 'live' && !x.validated ? 'preview' : false; }
   if(!x.validated) return 'unverified';   // owner 06.12 ~16:40: the live card shows an unverified identity, always marked "לא מאומת"
   return true;
 }
-const dcFor = (p, now = Date.now()) => CAM_FEATURES.dogCrop && fb && fb.camDoc && !CAMS.denied && dcShowable(DC.doc[p], now) ? DC.doc[p] : null;
+function dcFor(p, now = Date.now()){
+  if(!CAM_FEATURES.dogCrop || !fb || !fb.camDoc || CAMS.denied) return null;
+  const n = dcShowable(DC.doc[p], now) ? DC.doc[p] : null, h = DC.hid[p];
+  return h && dcHidOk(h, now) && (!n || h.shot > n.shot) ? h : n;
+}
 function dcStop(){ for(const p of Object.keys(DC.unsub)){ try { DC.unsub[p](); } catch(e){} delete DC.unsub[p]; } }
 function dcLoad(){   // after every render: one listener per dog while the page is visible
   if(!CAM_FEATURES.dogCrop || DC.denied || document.hidden || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser || CAMS.denied || Date.now() < DC.retryAt) return;
   for(const p of Object.keys(PETS)){ if(DC.unsub[p]) continue; const name = `obs_${p}_latest_v2`;
     DC.unsub[p] = fb.camDoc(name, (d, cache) => {
       if(d && !cache) camsUse(camsSize(d) + 600, name, d);
-      const x0 = dcValid(d, p), x = x0 && x0.bbox ? x0 : null, o = DC.doc[p];   // owner 06.12 evening: no dog box = a whole frame, never shown; the last valid crop stays
+      const x0 = dcValid(d, p);
+      if(x0 && dcHidden(x0)){ const o = DC.hid[p]; if(!o || x0.shot > o.shot || (x0.shot === o.shot && x0.seen > o.seen)){ DC.hid[p] = x0; render(); } return; }   // the blanket crop: its own slot
+      const x = x0 && x0.bbox ? x0 : null, o = DC.doc[p];   // owner 06.12 evening: no dog box = a whole frame, never shown; the last valid crop stays
       if(x && o && (x.shot < o.shot || (x.shot === o.shot && x.seen < o.seen))) return;   // never an older photo / sighting over a newer one on this device
       const was = o ? o.shot + o.sha + o.seen : '';
-      if(x) DC.doc[p] = x; else if(d === null) delete DC.doc[p];   // gone: nothing; unusable: the last valid one stays
+      if(x) DC.doc[p] = x; else if(d === null){ delete DC.doc[p]; delete DC.hid[p]; }   // gone: nothing; unusable: the last valid one stays
       if(was !== (DC.doc[p] ? DC.doc[p].shot + DC.doc[p].sha + DC.doc[p].seen : '')) render();
     }, err => { if(err && err.code === 'permission-denied') DC.denied = true; else DC.retryAt = Date.now() + 60000; dcStop(); }); }
 }
@@ -8408,11 +8426,12 @@ function dcWho(x){ return x.basis === 'direct_validated' && x.validated ? `${PET
 function dcWhen(x, now = Date.now()){
   const ago = `<span data-words="${x.seen}">${words(now - x.seen)}</span>`, day = t => dayLabel(t) === 'היום' ? '' : dayLabel(t) + ' ';
   const ph = x.seen - x.shot > 60000 ? ` · התמונה מ־<bdi dir="ltr">${day(x.shot)}${clock(x.shot)}</bdi>` : '';
+  if(dcHidden(x)) return `${DC_HID_TXT} · <bdi dir="ltr">${day(x.shot)}${clock(x.shot)}</bdi> · לפני <span data-words="${x.shot}">${words(now - x.shot)}</span>`;   // not a sighting: the capture time
   return `נצפתה לאחרונה <bdi dir="ltr">${day(x.seen)}${clock(x.seen)}</bdi> · לפני ${ago}${ph}`;
 }
 function dcCardHTML(p, now = Date.now()){
   const x = dcFor(p, now); if(!x) return '';
-  const stale = now - x.seen > DC_STALE, pv0 = dcShowable(x, now), pv = pv0 === 'preview' || (pv0 === 'unverified' && !/לא מאומת/.test(DC_BASIS[x.basis] || '')) ? pv0 : false;   // said once: the basis wording already says it
+  const stale = !dcHidden(x) && now - x.seen > DC_STALE, pv0 = dcShowable(x, now), pv = pv0 === 'preview' || (pv0 === 'unverified' && !/לא מאומת/.test(DC_BASIS[x.basis] || '')) ? pv0 : false;   // said once: the basis wording already says it
   return `<div class="card camc cams dcc${stale ? ' cam-old' : ''}" role="button" tabindex="0" data-dc="${p}">
     <span class="cam-th" style="aspect-ratio:${x.w}/${x.h}"><img src="${x.url}" alt="התמונה האחרונה של ${PETS[p].name}"></span>
     <span class="cam-b"><span class="cam-h"><b>התמונה האחרונה של ${PETS[p].name}</b></span>

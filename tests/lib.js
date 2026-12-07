@@ -2118,7 +2118,7 @@ async function dogCropSuite(){
   const fullDoc = (dog, o = {}) => ({ schema: 'cam-obs-full/1', dog, crop_sha256_16: 'aaaaaaaaaaaaaaa1', capture_ts: N - 30*M, published_at: N - 2*M, image: BYTES(FULL), image_type: 'image/jpeg', bytes: atob(FULL).length, w: 1280, h: 720, sha256_16: 'ffffffffffffff01', ...o });
   const subs = {}, names = [], gets = [];
   let fulls = {};
-  const setup = async (p = 'kishmish', on = true) => { reset('shai', p); try { close(); } catch(e){} sh.innerHTML = ''; CAM_FEATURES.dogCrop = on; DC.doc = {}; DC.full = {}; DC.denied = false; DC.retryAt = 0; dcStop();
+  const setup = async (p = 'kishmish', on = true) => { reset('shai', p); try { close(); } catch(e){} sh.innerHTML = ''; CAM_FEATURES.dogCrop = on; DC.doc = {}; DC.hid = {}; DC.full = {}; DC.denied = false; DC.retryAt = 0; dcStop();
     obskStop(); OBSK.doc = null; CAMS.snap = null; CAMS.doc = null; CAMS.denied = false; CAMS.status = null;
     for(const k of Object.keys(subs)) delete subs[k]; names.length = 0; gets.length = 0; fulls = {};
     fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'T' } }, camDoc: (n, on2, er) => { names.push(n); subs[n] = { on: on2, er }; return () => { delete subs[n]; }; },
@@ -2182,6 +2182,27 @@ async function dogCropSuite(){
     await setup(); CALM_DETAIL = full; render(); await wait(3);
     await send('kishmish', doc('kishmish', { cam: 'cam2', epoch: 'cam2:E1', bbox: null, identity_basis: 'id_model_crop', capture_ts: N - 2*M, latest_seen_at: N - M }));
     ok(Dm + 'no box and nothing before: no photo at all', !card());
+    // owner 07.12 (direct): under the blanket — a current crop of her bedding with no dog box, while the tracker holds her in the
+    // crate by identity continuity; caption "מתחת לשמיכה", the capture time; never once her occupancy is not established; a newer
+    // dog crop takes over again
+    { await setup(); CALM_DETAIL = full; DC_EPOCHS = { cam1: [], cam2: ['cam2:E1'] }; CAM_PIC_EPOCH = { cam1: -Infinity, cam2: N - 3*3600000 }; CAM_FEATURES.crateOccupant = true;
+      const HCN = () => ({ checked_at: Date.now() - 10000, published_at: Date.now() - 10000, crate_now: { status: 'positive', capture_ts: Date.now() - 15000, confidence: 0.15, basis: 'cam2_occupant', occupancy: 'occupied', occupant: 'kishmish', identity_basis: 'anchor_continuity', identity_since: N - 40*M, visibility: 'hidden', reason: null, camera_validity: { cam2: { state: 'valid', occupancy: 'occupied', occupant: 'kishmish', roi: 'E1v2' } } } });
+      CAMS.status = HCN(); setState(state); render(); await wait(2);
+      await send('kishmish', doc('kishmish', { cam: 'cam2', epoch: 'cam2:E1', capture_ts: N - 20*M, latest_seen_at: N - 20*M }));
+      const H = doc('kishmish', { img: IMG2, sha256_16: 'hhhhhhhhhhhhhhh1', full_sha256_16: null, cam: 'cam2', epoch: 'cam2:E1', bbox: null, identity_basis: 'anchor_continuity', validated: false, preview_reason: 'hidden_under_blanket', capture_ts: N - M, latest_seen_at: N - M, published_at: N - M });
+      await send('kishmish', H); let c2 = card();
+      ok(Dm + 'under the blanket: the current bedding crop is her photo, "מתחת לשמיכה" + its capture time [' + txt(c2) + '] in=' + !!crateHere('kishmish'), !!c2 && imgs().includes(src(IMG2)) && /^מתחת לשמיכה/.test(txt(c2.querySelector('.dc-when'))) && txt(c2.querySelector('.dc-when')).includes(clock(N - M)) && !c2.classList.contains('cam-old') && !txt(c2).includes('נצפתה לאחרונה'));
+      ok(Dm + '…her last dog crop is kept apart', !!DC.doc.kishmish && Array.isArray(DC.doc.kishmish.bbox) && dcHidden(DC.hid.kishmish));
+      CAMS.status = { ...HCN(), crate_now: { ...HCN().crate_now, status: 'negative', occupancy: 'empty', occupant: 'none', visibility: 'visible' } }; setState(state); render(); await pause(30); await wait(3);
+      ok(Dm + 'occupancy no longer established (crate empty): the bedding crop is never her photo', !imgs().includes(src(IMG2)) && !(card() && txt(card()).includes('מתחת לשמיכה')));
+      CAMS.status = { ...HCN(), crate_now: { ...HCN().crate_now, capture_ts: Date.now() - 30*M } }; CAMS.status.checked_at = CAMS.status.published_at = Date.now() - 30*M; setState(state); render(); await pause(30); await wait(3);
+      ok(Dm + '…nor with a stale crate reading', !imgs().includes(src(IMG2)));
+      CAMS.status = HCN(); setState(state); render(); await pause(30); await wait(3);
+      ok(Dm + '…back with the hold', imgs().includes(src(IMG2)));
+      await send('kishmish', doc('kishmish', { sha256_16: 'aaaaaaaaaaaaaab9', cam: 'cam2', epoch: 'cam2:E1', capture_ts: N - 10000, latest_seen_at: N - 5000, published_at: N - 5000 }));
+      ok(Dm + 'visible again: the newer dog crop replaces the blanket crop', imgs().includes(src(IMG)) && !imgs().includes(src(IMG2)) && !txt(card()).includes('מתחת לשמיכה'));
+      await send('kishmish', { ...H, preview_reason: 'something_else' });
+      ok(Dm + 'no box without the blanket marker: still never shown', !imgs().includes(src(IMG2))); }
     CAMS.status = null; DC_EPOCHS = E0; CAM_PIC_EPOCH = P0;
     await setup(); CALM_DETAIL = full; render(); await wait(3);
     await send('kishmish', doc('kishmish', { validated: false, preview_reason: 'cam3_identity_unvalidated' }));
