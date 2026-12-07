@@ -79,6 +79,14 @@
     commit('poop', () => state.log.push({ ...K0, k: 'poop', t: ts + 65000, w: 'gravel', by: 'shai' })); await wait(3);
     ok('a second result answers the second event', (await show('kishmish')).length === 0);
 
+    // 6b. back-to-back outings (CAMERA live 07.12 16:19 / 16:24): one pee logged → it covers the nearer outing only; an entry the
+    // camera matched to a resolved item is taken
+    await fresh(() => [...base(), { id: 'p1', ...K0, k: 'pee', t: ts + 65000, w: 'gravel', by: 'shai' }]);
+    const B1 = PV('kishmish', ts, ts + 60000), B2 = PV('kishmish', ts + 4*MIN, ts + 4*MIN + 34000); SUG = [B1, B2]; await send();
+    q = await show('kishmish'); ok('back-to-back: the second outing is asked, the first covered [' + q.map(x => x.dataset.pvq).join() + ']', q.length === 1 && q[0].dataset.pvq === B2.id);
+    SUG = [{ ...B1, status: 'resolved', matched_entry_id: 'p1' }, B2]; await send();
+    q = await show('kishmish'); ok('resolved first + its entry taken: the second still asked', q.length === 1 && q[0].dataset.pvq === B2.id);
+
     // 7. resolved: never asked; its clip on her own entry, display only
     await fresh(() => [...base(), { id: 'mine1', ...K0, k: 'pee', t: ts + 30000, w: 'gravel', by: 'shai' }]); SUG = [PV('kishmish', ts, te, { status: 'resolved', matched_entry_id: 'mine1' })]; await send();
     ok('resolved: not asked', (await show('kishmish')).length === 0 && CAMJ.pv.length === 1 && CAMJ.pv[0].resolved);

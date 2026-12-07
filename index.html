@@ -6372,15 +6372,23 @@ function pvCovered(x, dog, log){
 // distinct events of one outing (_e<n>) are matched one-to-one to her results, nearest first (`pvMatch`).
 const pvCovDogs = x => x.dog && !x.ask ? [x.dog] : PV_DOGS;
 function pvMatch(x, log){
-  const sib = CAMJ.pv.filter(y => y.base && y.base === x.base && !y.resolved), dogs = pvCovDogs(x);
-  const a = Math.min(...sib.map(y => y.t_start)) - PV_PAD, b = Math.max(...sib.map(y => y.t_end)) + PV_PAD, at = y => y.onset_ts != null ? y.onset_ts : (y.t_start + y.t_end) / 2;
-  const R = (log || state.log).filter(e => dogs.includes(e.p) && OUT_KINDS[e.k] && !isTU(e) && e.t >= a && e.t <= b && !sib.some(y => pvOwn(y, e.p)(e)));
-  const pairs = []; for(const y of sib) for(const e of R) pairs.push([Math.abs(e.t - at(y)), y.id, e.id || e.t]);
+  // owner 07.12 (CAMERA's live 16:19 / 16:24 case: two outings 4 min apart, one pee logged): her results are matched ONE-TO-ONE,
+  // nearest first, to the live unanswered items that could own them (same dog set, the item's window ±5 min or an overlapping
+  // outing of hers) — one entry never hides two back-to-back events. An entry the camera already matched (a 'resolved' item's
+  // matched_entry_id) is taken.
+  const now = Date.now(), dx = pvCovDogs(x), L0 = log || state.log, taken = new Set(CAMJ.pv.filter(y => y.resolved).map(y => y.mid));
+  const sib = CAMJ.pv.filter(y => !y.resolved && !y.rvw && pvCovDogs(y).some(d => dx.includes(d)) && Math.abs(y.t_start - x.t_start) <= 2*HOUR && (y.id === x.id || (pvLive(y, now) && !pvDecAny(y))));
+  const at = y => y.onset_ts != null ? y.onset_ts : (y.t_start + y.t_end) / 2;
+  const outs = L0.filter(g => g.k === 'gravel' && PV_DOGS.includes(g.p));
+  const can = (y, e) => { if(!pvCovDogs(y).includes(e.p)) return false; const a = y.t_start - PV_PAD, b = y.t_end + PV_PAD; if(e.t >= a && e.t <= b) return true;
+    return outs.some(g => g.p === e.p && g.t <= b && (g.end == null ? now : g.end) >= a && e.t > g.t && (g.end == null || e.t <= g.end)); };
+  const R = L0.filter(e => PV_DOGS.includes(e.p) && OUT_KINDS[e.k] && !isTU(e) && !(e.id && taken.has(e.id)) && !sib.some(y => pvOwn(y, e.p)(e)));
+  const pairs = []; for(const y of sib) for(const e of R) if(can(y, e)) pairs.push([Math.abs(e.t - at(y)), y.id, e.id || (e.p + e.k + e.t)]);
   pairs.sort((u, v) => u[0] - v[0]); const uy = new Set(), ue = new Set();
   for(const [, yi, ei] of pairs){ if(uy.has(yi) || ue.has(ei)) continue; uy.add(yi); ue.add(ei); }
   return uy.has(x.id);
 }
-const pvCov2 = (x, log) => x.base ? pvMatch(x, log) : pvCovDogs(x).some(d => pvCovered(x, d, log));
+const pvCov2 = (x, log) => pvMatch(x, log);
 const pvLive = (x, now) => x.rvw ? now - x.t_start <= CAMJ_RVW_MAX && !!x.owner_decision && now - x.owner_decision.at <= CAMJ_RVW_DEC : now - x.t_end <= CAMJ_TTL;   // her reviewed visits: the §18b window
 // The questions for one dog, newest first: not answered, not in the journal, not expired.
 function pvRows(p, now = Date.now()){
