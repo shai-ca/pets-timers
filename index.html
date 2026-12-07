@@ -7839,6 +7839,7 @@ function sxHidden(p, now = Date.now()){
 // {switch_on, ready, operational, reason, at = the alarm's own tick}. DISPLAY ONLY — one line; never merged with the older
 // night / day alarm, never read by anything else. Unknown when the status write is > 6 min old, the tick > 180 s before that
 // write, or ready / operational null. Reason codes in plain words.
+const WE1_SYNC = 300000;
 const WE1_WHY = [[/^(view_invalid|occluded|hidden)/, 'המצלמה לא רואה את הכלוב'], [/^motion_(stale|dead)/, 'אין נתוני תנועה'], [/^occupancy_(stale|unknown)/, 'אין נתוני תפוסה'], [/^identity_/, 'לא מזוהה שקישמיש בכלוב'], [/^detector_out_disagrees/, 'אי־התאמה בין הגלאים']];
 function wakeE1(p, now = Date.now()){
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
@@ -7849,6 +7850,8 @@ function wakeE1(p, now = Date.now()){
   const r = typeof x.reason === 'string' ? x.reason : '', why = x.switch_on === false ? 'כבוי' : ((WE1_WHY.find(([re]) => re.test(r)) || [])[1] || 'תקלה');
   if(x.ready) return { st: 'ready', txt: 'השעון המעורר מוכן' };
   if(x.operational) return { st: 'wait', txt: 'השעון המעורר פועל, מחכה למנוחה' };
+  const cn = CAMS.status.crate_now, ids = +cn.identity_since || 0;   // SLEEP 07.12: E1 ticks once a minute, so it can lag a just-assigned crate identity by ~2 min
+  if(/^identity_/.test(r) && x.switch_on !== false && cn.status === 'positive' && cn.occupant === 'kishmish' && cnCurrent(cn, now) && ids && now - ids <= WE1_SYNC) return { st: 'sync', txt: 'השעון המעורר מתעדכן…' };
   return { st: 'off', txt: 'השעון המעורר לא פועל: ' + why };
 }
 const wakeE1HTML = (p, now = Date.now()) => { const e = wakeE1(p, now); return e ? `<div class="crcam-l we1 we1-${e.st}" data-we1="${e.st}">${e.txt}</div>` : ''; };
