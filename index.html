@@ -6377,7 +6377,7 @@ function pvMatch(x, log){
   // outing of hers) — one entry never hides two back-to-back events. An entry the camera already matched (a 'resolved' item's
   // matched_entry_id) is taken.
   const now = Date.now(), dx = pvCovDogs(x), L0 = log || state.log, taken = new Set(CAMJ.pv.filter(y => y.resolved).map(y => y.mid));
-  const sib = CAMJ.pv.filter(y => !y.resolved && !y.rvw && pvCovDogs(y).some(d => dx.includes(d)) && Math.abs(y.t_start - x.t_start) <= 2*HOUR && (y.id === x.id || (pvLive(y, now) && !pvDecAny(y))));
+  const sib = CAMJ.pv.filter(y => !y.resolved && !y.rvw && pvCovDogs(y).some(d => dx.includes(d)) && Math.abs(y.t_start - x.t_start) <= 2*3600000 && (y.id === x.id || (pvLive(y, now) && !pvDecAny(y))));
   const at = y => y.onset_ts != null ? y.onset_ts : (y.t_start + y.t_end) / 2;
   const outs = L0.filter(g => g.k === 'gravel' && PV_DOGS.includes(g.p));
   const can = (y, e) => { if(!pvCovDogs(y).includes(e.p)) return false; const a = y.t_start - PV_PAD, b = y.t_end + PV_PAD; if(e.t >= a && e.t <= b) return true;
