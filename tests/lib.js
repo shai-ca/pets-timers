@@ -1534,6 +1534,8 @@ async function homeConsSuite(W){
         ok(D + '…stale empty reading: never free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
         await run(D + 'CAM2 empty, her outing running', { log: [...L10, { ...K0, k: 'gravel', t: T(2), by: 'shai' }], cn: AD('negative'), free: true });
         ok(D + '…her gravel outing running: not free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
+        const hd = AD('negative'); hd.crate_now.visibility = 'hidden'; await run(D + 'CAM2 empty-looking, held hidden', { log: L10, cn: hd, free: true });
+        ok(D + '…visibility hidden: never free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
         CAMJ.cam3 = 'down'; setState(state); render(); await wait(1);
         ok(D + '…CAM3 down: not free time', !freeOut(p)); CAMJ.cam3 = null; }
       // owner 15:40: she is in the crate — her own one-tap crate entry ("נכנסה לכלוב") is the identity; CAM2's any-dog reading never contradicts it

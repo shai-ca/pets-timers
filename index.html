@@ -4743,7 +4743,7 @@ const FREE_OUT_TXT = 'מחוץ לכלוב, זמן חופשי';   // one phrase: 
 function freeOut(p, now = Date.now()){
   if(!FREE_OUT_ON || p !== CAMJ_P || !PETS[p] || !PETS[p].cycle || !V || !V[p] || typeof CAMS === 'undefined') return false;
   const cn = CAMS.status && CAMS.status.crate_now; if(!cn || cn.status !== 'negative' || !cnCurrent(cn, now) || camCrateBlind(now)) return false;
-  if(cn.occupancy && cn.occupancy !== 'empty') return false;
+  if((cn.occupancy && cn.occupancy !== 'empty') || cn.visibility === 'hidden') return false;   // CAMERA 07.12: a dog held as hidden (blanket) is never free time
   const cv = cn.camera_validity && cn.camera_validity.cam2; if(cv && cv.state && cv.state !== 'valid') return false;
   if(typeof CAMJ !== 'undefined' && (CAMJ.cam3 === 'stale' || CAMJ.cam3 === 'down')) return false;
   const S = V[p], sl = S.sleep || {}; if((S.crate || {}).start || (S.gravel || {}).start || (S.carrier || {}).start || (S.pen || {}).start || (sl.start && !sl.quiet)) return false;
