@@ -1542,7 +1542,7 @@ async function homeConsSuite(W){
       // line must not say "מיקום לא ידוע · נצפתה לאחרונה בחצץ" under a headline that says the crate
       { const OI = OC('positive', 'kishmish', 'model_probable'); OI.crate_now.identity_since = T(50);
         const L23 = [...J, { ...K0, id: 'gp:g9', k: 'gravel', t: T(54), end: T(52), xs: 'gap', xv: 'g9', cam: { src: 'gravel_presence', vis: 'g9', it: T(54), ilo: T(54), ihi: T(52), ok: 'model', prob: 1 } }, { ...K0, k: 'pee', t: T(52), w: 'gravel', by: 'shai' }, { ...K0, k: 'water', t: T(50), by: 'shai' }];
-        const r23 = await run(D + 'inc 07.12 09:17: gravel 08:25 (gap close), occupant in the crate from 08:27', { log: L23, cn: OI, occ: true });
+        const r23 = await run(D + 'inc 07.12 09:17: gravel 08:25 (gap close), occupant in the crate from 08:27', { log: L23, cn: OI, occ: true, loc: { loc: 'gravel', cam: 'cam3', t: T(53), assumed: true, model: true, echo: false, src: 'cam3_model', idc: 0.8, lc: 0.9 } });
         const lp = dogLocParts(p), nt = nowTxt0();
         ok(D + '…09:17: one place — the crate, never "unknown" under it [' + head() + ' | ' + nt.slice(0, 160) + ' | ' + lp.main.replace(/<[^>]+>/g, '') + ']', r23.cs.state === 'in_crate' && !!crateHere(p) && /^<b>בכלוב<\/b>/.test(lp.main) && !/מיקום לא ידוע/.test(nt) && /בכלוב/.test(head()) && lp.det.some(x => /לפני כן בחצץ/.test(x))); }
       const NI = OC('positive', 'kishmish', 'anchor_continuity'); Object.assign(NI.crate_now, { confidence: null, reason: 'night (IR): in the crate by continuity since the evening name' });
