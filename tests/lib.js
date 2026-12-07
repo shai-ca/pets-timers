@@ -1524,7 +1524,17 @@ async function homeConsSuite(W){
       // CAMERA 06.12: "empty" = no dog visible in the crate ROI — a place, never awake, a waking or a sleep's end (nothing written)
       const L10 = [...J], n10 = L10.length;
       const r10 = await run(D + 'CAM2: the crate is empty, no sign of hers for an hour', { log: L10, cn: AD('negative') });
-      ok(D + '…empty crate, no sign: out, awake unknown, nothing written [' + head() + ']', r10.cs.occ === 'out' && !r10.cs.awake && !/ערה/.test(head().replace(/לא ידוע אם ערה/g, '')) && /לא נראית בכלוב/.test(head()) && state.log.filter(e => e.p === p).length === J.filter(e => e.p === p).length && !state.log.some(e => e.p === p && e.k === 'sleep' && e.t > T(60)));
+      ok(D + '…empty crate, no sign: out, awake unknown, nothing written [' + head() + ']', r10.cs.occ === 'out' && !r10.cs.awake && !/ערה/.test(head().replace(/לא ידוע אם ערה/g, '')) && /מחוץ לכלוב/.test(head()) && freeOut(p) && state.log.filter(e => e.p === p).length === J.filter(e => e.p === p).length && !state.log.some(e => e.p === p && e.k === 'sleep' && e.t > T(60)));
+      // owner 07.12: out of the crate and not on the gravel = "מחוץ לכלוב · זמן חופשי" — only from a current EMPTY reading on a valid view
+      ok(D + '…07.12: empty crate, nothing on the gravel → free time, said once [' + nowTxt0() + ']', /מחוץ לכלוב · זמן חופשי/.test(nowTxt0()) && (nowTxt0().match(/מחוץ לכלוב/g) || []).length === 1);
+      { const iv = AD('negative'); iv.crate_now.camera_validity.cam2.state = 'invalid_view'; await run(D + 'CAM2 empty but invalid view', { log: L10, cn: iv });
+        ok(D + '…invalid view: never free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
+        const st = AD('negative'); st.crate_now.capture_ts = now - 20*MIN; st.checked_at = st.published_at = now - 20*MIN; await run(D + 'CAM2 empty, stale', { log: L10, cn: st });
+        ok(D + '…stale empty reading: never free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
+        await run(D + 'CAM2 empty, her outing running', { log: [...L10, { ...K0, k: 'gravel', t: T(2), by: 'shai' }], cn: AD('negative') });
+        ok(D + '…her gravel outing running: not free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
+        CAMJ.cam3 = 'down'; setState(state); render(); await wait(1);
+        ok(D + '…CAM3 down: not free time', !freeOut(p)); CAMJ.cam3 = null; }
       // owner 15:40: she is in the crate — her own one-tap crate entry ("נכנסה לכלוב") is the identity; CAM2's any-dog reading never contradicts it
       const r12 = await run(D + 'her crate entry + CAM2 dog in the crate', { log: [...J, { ...K0, k: 'crate', t: T(4), by: 'shai' }], cn: AD('positive') });
       ok(D + '…logged crate + any-dog positive: in the crate [' + head() + ']', r12.cs.state === 'in_crate' && /בכלוב/.test(head()) && !/לא ידוע אם קישמיש בכלוב/.test(head()));
