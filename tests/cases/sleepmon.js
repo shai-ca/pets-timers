@@ -23,6 +23,19 @@
       ok(D + 'no camera status read on this device → nothing', (await show(null)).length === 0);
       { reset('shai', p); CALM_DETAIL = !calm; seed(LOG); CAMS.status = cn(null); render(); await wait(3); ok(D + 'switch off → nothing', offs().length === 0); }
     }
+    // owner 07.12 (direct, in APP): hidden under her blanket while CAMERA holds her in the crate
+    { const HTXT = 'מתחת לשמיכה · מצב השינה לא ידוע';
+      const hcn = (x, o = {}) => { const st = cn(x, 10000); Object.assign(st.crate_now, { basis: 'cam2_occupant', occupant: 'kishmish', identity_basis: 'anchor_continuity', identity_since: now - 60*M, visibility: 'hidden', ...o }); return st; };
+      const sx = () => [...document.querySelectorAll('[data-sx]')].map(x => x.textContent.trim());
+      const hshow = async (st, calm = true) => { reset('shai', p); SLEEP_MON_NOTE = true; CALM_DETAIL = !calm; CAM_FEATURES.crateOccupant = true; seed(LOG); CAMS.status = st; setState(state); render(); await wait(3); return sx(); };
+      for(const calm of [true, false]){ const D = (calm ? 'calm' : 'full') + ' blanket: ';
+        let o = await hshow(hcn(null), calm); ok(D + 'no estimate → "' + HTXT + '" [' + o.join('|') + '] in=' + !!crateHere(p), o.length === 1 && o[0] === HTXT && !o.some(x => x.includes(TXT)));
+        o = await hshow(hcn(SX({ state: 'unknown', since: null })), calm); ok(D + 'E1 unknown → the same line [' + o.join('|') + ']', o.length === 1 && o[0] === HTXT);
+        o = await hshow(hcn(SX()), calm); ok(D + 'rest estimate → "כנראה ישנה … · מתחת לשמיכה" [' + o.join('|') + ']', o.every(x => !x.includes(TXT)) && (calm ? true : o.some(x => /כנראה ישנה/.test(x) && /· מתחת לשמיכה$/.test(x))));
+        o = await hshow(hcn(null, { visibility: 'visible' }), calm); ok(D + 'not hidden → the usual line [' + o.join('|') + ']', o.length === 1 && o[0] === TXT);
+        o = await hshow(hcn(null, { occupant: 'unassigned', basis: 'cam2_any_dog', identity_basis: 'none' }), calm); ok(D + 'not held as her → never "under the blanket" [' + o.join('|') + ']', !o.some(x => x.includes('מתחת לשמיכה')));
+      }
+    }
     reset('shai', p); SLEEP_MON_NOTE = true; seed(LOG); CAMS.status = cn(null); FAKE_HOUR = 2; render(); await wait(3);
     ok('night screen: the line is there', !!document.querySelector('.nightc') && !!document.querySelector('.nightsx [data-sx=off]'));
     FAKE_HOUR = 12;

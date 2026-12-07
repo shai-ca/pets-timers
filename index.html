@@ -7662,11 +7662,21 @@ function sleepMonOff(p, now = Date.now()){
   const c = camSleepNow(p, now); if(c && c.state !== 'unknown') return false;
   return true;
 }
+// owner 07.12 (direct, in APP): hidden under her blanket (CAMERA holds her in the crate, crate_now visibility 'hidden') — with no
+// sleep estimate the line says "מתחת לשמיכה · מצב השינה לא ידוע" (the monitoring still works; only the estimate is missing),
+// with a rest estimate "כנראה ישנה · מתחת לשמיכה" as usual. Display only.
+const SX_HID_UNK = 'מתחת לשמיכה · מצב השינה לא ידוע', SX_HID = 'מתחת לשמיכה';
+function sxHidden(p, now = Date.now()){
+  if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status) return false;
+  const cn = CAMS.status.crate_now; return !!cn && cn.visibility === 'hidden' && cn.status === 'positive' && cnCurrent(cn, now) && !camCrateBlind(now) && !!crateHere(p);
+}
 function sleepExpHTML(p, now = Date.now(), lbl = true, card = false){
-  if(sleepMonOff(p, now)) return `<div class="crcam-l sxl smoff" data-sx="off">${SLEEP_MON_TXT}</div>`;
+  const hid = sxHidden(p, now);
+  if(sleepMonOff(p, now)) return hid ? `<div class="crcam-l sxl smoff" data-sx="hidden">${SX_HID_UNK}</div>` : `<div class="crcam-l sxl smoff" data-sx="off">${SLEEP_MON_TXT}</div>`;
   const x = sleepExp(p, now); if(!x) return '';
   if(card){ const e = typeof camSleepEst === 'function' ? camSleepEst(p, now) : null; if(e && e.e1) return ''; }   // calm: said once, the sleep card carries it
-  return `<div class="crcam-l sxl" data-sx="${x.state}" data-sxsrc="cam2-experimental${x.night ? '-night' : ''}" data-sxrule="${esc(x.rule)}">${lbl ? '<small>שינה:</small> ' : ''}${sleepExpText(x, now)}</div>`;
+  const t = hid && x.state === 'unknown' ? SX_HID_UNK : sleepExpText(x, now) + (hid && x.state !== 'awake' ? ' · ' + SX_HID : '');
+  return `<div class="crcam-l sxl" data-sx="${x.state}" data-sxsrc="cam2-experimental${x.night ? '-night' : ''}" data-sxrule="${esc(x.rule)}">${lbl ? '<small>שינה:</small> ' : ''}${t}</div>`;
 }
 function camSleepLineHTML(p, now = Date.now()){
   const se = camSleepEst(p, now);
