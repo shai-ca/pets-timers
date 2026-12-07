@@ -6303,6 +6303,10 @@ function camjCov(t){
 // never "no pee", never moves the routine, and only adds a conditional line ("המצלמה ראתה ביקור בחצץ ב־… · מה היה?").
 // Not research data: the app writes no labels; these entries are kept out of every camera figure (`camjIsVisit`).
 const PV_DOGS = ['kishmish', 'kochik'];
+// potty review v2 (owner 07.12, direct in APP): high-recall CAM3 candidates — one question per item with the dog (tentative,
+// correctable) and pee / poop / didn't go / unsure; unidentified visits on both screens as one question; resolved items show
+// their clip on her own entry; separate events (_e<n>) matched one-to-one. Tests: reset() pins it off; pottyreview turns it on.
+var PV_V2 = true;
 let PV_ASK_DOG = ['kochik', 'kishmish'];   // the dogs asked, each only about a visit the camera names reliably (owner 01.12: Kochik; 02.12: both, incl. unlogged visits). null = the pre-01.12 behaviour, kept for the answer-mapping tests only
 const PV_ANS = { pee: 'פיפי', poop: 'קקי', both: 'שניהם', none: 'לא עשתה', not_visit: 'לא היה ביקור', unsure: 'לא בטוחה', dismiss: 'להסתיר' };
 const PV_RES = { pee: ['pee'], poop: ['poop'], both: ['pee', 'poop'], none: ['none'] };   // answers that write results
@@ -6312,17 +6316,21 @@ CAMJ.pv = [];
 const pvNum = x => typeof x === 'number' && isFinite(x);
 // STRICT validation of one item (draft §1b). Anything else is ignored, item by item. `test:true` only in a harness.
 function pvItemValid(g, now){
-  if(!g || typeof g !== 'object' || g.kind !== 'potty_visit' || !['camera_visit', 'owner_review'].includes(g.source) || g.status !== 'active') return null;
+  if(!g || typeof g !== 'object' || g.kind !== 'potty_visit' || !['camera_visit', 'owner_review'].includes(g.source)) return null;
+  // potty review (owner 07.12, direct): 'resolved' = her journal already has it (matched_entry_id) — display only, never asked
+  const rsv = PV_V2 && g.status === 'resolved' && g.source === 'camera_visit' && typeof g.matched_entry_id === 'string' && g.matched_entry_id.length > 0 && g.matched_entry_id.length <= 120;
+  if(g.status !== 'active' && !rsv) return null;
   // §18c + §18b: a visit she verified herself (batch approval in the research UI) comes as source 'owner_review' — accepted
   // ONLY with her explicit research-UI decision (never as an open question), and judged by the review window (≤ 48 h after it)
   const rvw = g.source === 'owner_review'; if(rvw && !(g.owner_decision && g.owner_decision.src === 'research_ui' && typeof g.owner_decision.at === 'number')) return null;
   if(g.test === true && !CAMJ_TEST_OK) return null;
-  const m = typeof g.id === 'string' && (g.test === true ? /^pv_cam3_(\d{10,14})_(kishmish|kochik|unknown)(?:_TEST)?$/ : /^pv_cam3_(\d{10,14})_(kishmish|kochik|unknown)$/).exec(g.id); if(!m) return null;   // "_TEST": the camera's fixtures only
+  const m = typeof g.id === 'string' && (g.test === true ? /^pv_cam3_(\d{10,14})_(kishmish|kochik|unknown)(?:_e(\d{1,2}))?(?:_TEST)?$/ : /^pv_cam3_(\d{10,14})_(kishmish|kochik|unknown)(?:_e(\d{1,2}))?$/).exec(g.id); if(!m) return null;   // "_TEST": the camera's fixtures only
+  const evn = m[3] != null ? +m[3] : null; if(evn != null && !PV_V2) return null;   // _e<n>: one distinct event of an outing (potty review), its own window
   const dog = g.dog === null || g.dog === undefined ? null : g.dog;
   if(dog !== null && !PV_DOGS.includes(dog)) return null;
   if(m[2] !== (dog || 'unknown')) return null;                                    // the id names the dog (or "unknown")
   if(!['reliable', 'ask'].includes(g.identity_confidence) || (dog === null && g.identity_confidence !== 'ask')) return null;   // no dog = ask (a row per dog); 'ask' with a dog = that dog's row, identity unsure (the camera publishes one item per dog)
-  if(!pvNum(g.t_start) || !pvNum(g.t_end) || +m[1] !== g.t_start || g.t_end < g.t_start || g.t_end - g.t_start > 2*3600000 || g.t_end > now + 60000) return null;
+  if(!pvNum(g.t_start) || !pvNum(g.t_end) || (evn == null ? +m[1] !== g.t_start : +m[1] > g.t_start) || g.t_end < g.t_start || g.t_end - g.t_start > 2*3600000 || g.t_end > now + 60000) return null;
   if(!pvNum(g.duration_s) || Math.abs(g.duration_s * 1000 - (g.t_end - g.t_start)) > 5000) return null;
   if(typeof g.ir !== 'boolean' || typeof g.uncertain !== 'boolean' || !['day', 'night_colour', 'ir'].includes(g.lighting)) return null;
   if(g.ir && g.identity_confidence !== 'ask') return null;      // §4: IR visits only as 'ask' until measured (and read as uncertain below)
@@ -6331,7 +6339,7 @@ function pvItemValid(g, now){
   const on = pvNum(g.onset_ts) && g.onset_ts >= g.t_start && g.onset_ts <= g.t_end ? g.onset_ts : null;
   return { id: g.id, dog, ask: g.identity_confidence === 'ask', ...(g.identity_basis === 'model_probable' && g.identity_confidence === 'reliable' ? { prob: true } : {}), t_start: g.t_start, t_end: g.t_end, duration_s: g.duration_s, onset_ts: on, visit_id: g.visit_id || null,
     clip: { cam: 'cam3', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) }, ir: g.ir, uncertain: g.uncertain || g.ir, lighting: g.lighting,
-    published_at: null, evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
+    published_at: null, ...(evn != null ? { ev: evn, base: 'pv_cam3_' + m[1] + '_' + m[2] } : {}), ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}), evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
 }
 function pvValid(d){
   if(!d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];   // the same kill switch as every suggestion
@@ -6342,8 +6350,11 @@ function pvValid(d){
 }
 // The decision key of (visit, dog): the camera reads `camera/feedback.decisions['sug:'+id]`. A visit with a known dog has
 // one row → that key (the decision carries `dog`); a visit of unknown identity has a row per dog → 'sug:'+id+':'+dog.
-const pvKey = (x, dog) => 'sug:' + x.id + (x.dog ? '' : ':' + dog);
-const pvDec = (x, dog) => { const d = camjDec(pvKey(x, dog)); return d && d.d !== 'undone' ? d : null; };
+// potty review (owner 07.12): ONE decision per item, 'sug:'+id, carrying the dog she chose (a correction overrides the routed
+// dog); the old per-dog keys of an unknown-dog item are still read.
+const pvKey = (x, dog) => 'sug:' + x.id + (x.dog || PV_V2 ? '' : ':' + dog);
+const pvDec = (x, dog) => { const ok = d => d && d.d !== 'undone' ? d : null; return ok(camjDec(pvKey(x, dog))) || (PV_V2 && !x.dog && dog ? ok(camjDec('sug:' + x.id + ':' + dog)) : null); };
+const pvDecAny = x => pvDec(x, null) || (!x.dog ? PV_DOGS.map(d => pvDec(x, d)).find(Boolean) || null : null);
 const pvPre = (x, dog) => `cam:sug:${x.id}:${dog}:`;                   // every journal entry an answer writes
 const pvCrateId = (x, dog) => `pvc:${x.id}:${dog}`;                      // the retry crate stay a fresh "לא עשתה" wrote until 29.11 (still the answer's own entry when she changes it); none is written now
 const pvOwn = (x, dog) => e => (e.id || '').startsWith(pvPre(x, dog)) || e.id === pvCrateId(x, dog);
@@ -6357,6 +6368,19 @@ function pvCovered(x, dog, log){
   return L.some(g => g.k === 'gravel' && g.t <= b && (g.end == null ? Date.now() : g.end) >= a
     && L.some(e => OUT_KINDS[e.k] && !isTU(e) && e.t > g.t && (g.end == null || e.t <= g.end)));
 }
+// potty review: the dogs whose journal answers an item — the routed dog when the camera named her reliably, else either dog;
+// distinct events of one outing (_e<n>) are matched one-to-one to her results, nearest first (`pvMatch`).
+const pvCovDogs = x => x.dog && !x.ask ? [x.dog] : PV_DOGS;
+function pvMatch(x, log){
+  const sib = CAMJ.pv.filter(y => y.base && y.base === x.base && !y.resolved), dogs = pvCovDogs(x);
+  const a = Math.min(...sib.map(y => y.t_start)) - PV_PAD, b = Math.max(...sib.map(y => y.t_end)) + PV_PAD, at = y => y.onset_ts != null ? y.onset_ts : (y.t_start + y.t_end) / 2;
+  const R = (log || state.log).filter(e => dogs.includes(e.p) && OUT_KINDS[e.k] && !isTU(e) && e.t >= a && e.t <= b && !sib.some(y => pvOwn(y, e.p)(e)));
+  const pairs = []; for(const y of sib) for(const e of R) pairs.push([Math.abs(e.t - at(y)), y.id, e.id || e.t]);
+  pairs.sort((u, v) => u[0] - v[0]); const uy = new Set(), ue = new Set();
+  for(const [, yi, ei] of pairs){ if(uy.has(yi) || ue.has(ei)) continue; uy.add(yi); ue.add(ei); }
+  return uy.has(x.id);
+}
+const pvCov2 = (x, log) => x.base ? pvMatch(x, log) : pvCovDogs(x).some(d => pvCovered(x, d, log));
 const pvLive = (x, now) => x.rvw ? now - x.t_start <= CAMJ_RVW_MAX && !!x.owner_decision && now - x.owner_decision.at <= CAMJ_RVW_DEC : now - x.t_end <= CAMJ_TTL;   // her reviewed visits: the §18b window
 // The questions for one dog, newest first: not answered, not in the journal, not expired.
 function pvRows(p, now = Date.now()){
@@ -6365,17 +6389,19 @@ function pvRows(p, now = Date.now()){
   // also have started her gravel timer, glAuto — an outing without a result is reused by the answer). A visit of unknown /
   // uncertain identity gets no question on a dog's screen; it stays answerable in the review (`pvUnsure`).
   if(PV_ASK_DOG && !PV_ASK_DOG.includes(p)) return [];
+  // potty review (owner 07.12): routed to the model's dog (tentative, she can correct it); an unidentified one on both screens
+  if(PV_V2) return CAMJ.pv.filter(x => !x.resolved && !x.rvw && (x.dog ? x.dog === p : true) && pvLive(x, now) && !pvDecAny(x) && !pvCov2(x)).sort((a, b) => b.t_start - a.t_start);
   return CAMJ.pv.filter(x => (PV_ASK_DOG ? x.dog === p && !x.ask : x.dog === p || !x.dog) && pvLive(x, now) && !pvDec(x, p) && !pvCovered(x, p))
     .sort((a, b) => b.t_start - a.t_start);
 }
 // Visits the camera could not attribute reliably ('ask' / no dog): never asked on a screen, kept answerable in the review
 // (folded) while live — one row per candidate dog not yet answered and not already covered by her journal.
-const pvUnsure = (now = Date.now()) => PV_ASK_DOG ? CAMJ.pv.filter(x => (x.ask || !x.dog) && !x.rvw && pvLive(x, now)).sort((a, b) => b.t_start - a.t_start)
+const pvUnsure = (now = Date.now()) => PV_V2 ? [] : PV_ASK_DOG ? CAMJ.pv.filter(x => (x.ask || !x.dog) && !x.rvw && pvLive(x, now)).sort((a, b) => b.t_start - a.t_start)
   .flatMap(x => (x.dog ? [x.dog] : PV_DOGS).filter(d => !pvDec(x, d) && !pvCovered(x, d)).map(d => ({ x, d }))) : [];
 // The newest unanswered visit later than the dog's last result: what guidance and the red cards may mention (never more).
 function pvSeen(p){
   const S = V && V[p]; if(!S) return null;
-  const last = Math.max(elimLo(p, 'pee'), elimLo(p, 'poop'), S.none || 0), r = pvRows(p).find(x => x.t_end > last);
+  const last = Math.max(elimLo(p, 'pee'), elimLo(p, 'poop'), S.none || 0), r = pvRows(p).find(x => x.t_end > last && (!PV_V2 || x.dog === p));
   return r || null;
 }
 const pvWhen = x => `<bdi dir="ltr">${clock(x.t_start)}–${clock(x.t_end)}</bdi>${dayLabel(x.t_start) === 'היום' ? '' : ' · ' + dayLabel(x.t_start)}`;
@@ -6385,8 +6411,20 @@ const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a 
 // ONE short question per dog, in the potty section (both designs; Kochik's "פיפי וקקי" group). Not on מסך יונתן: seven
 // answers break its three-button speed — the question waits (6 h) for the full screen, and a result Yonatan logs there
 // answers it by itself (`pvCovered`).
+// potty review (owner 07.12): one question — which dog (the model's dog preselected, tentative; none when unidentified) and
+// pee / poop / didn't go / unsure. The dog choice is this phone's, until she answers.
+const PV_ANS4 = ['pee', 'poop', 'none', 'unsure'], PV_SEL = {};
+const pvSelDog = x => Object.prototype.hasOwnProperty.call(PV_SEL, x.id) ? PV_SEL[x.id] : x.dog || null;
+function pvQ2HTML(x, cls = 'card slim pvq'){
+  const sel = pvSelDog(x), f = pvFlags(x);
+  const dogs = PV_DOGS.map(d => `<button class="${d === sel ? 'sel' : ''}" data-pvdog="${d}" data-id="${esc(x.id)}" aria-pressed="${d === sel}">${PETS[d].name}</button>`).join('');
+  const btns = PV_ANS4.map(a => `<button class="${a === 'unsure' ? 'lnk' : a === 'none' ? 'btn' : 'go'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${sel || ''}">${PV_ANS[a]}</button>`).join('');
+  return `<div class="${cls}" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · ${x.dog ? 'מה היה?' : 'איזו כלבה ומה היה?'}</b><small>${x.dog ? `${PETS[x.dog].name} · ${x.ask || x.prob ? OBS_MODEL + ' · ' : ''}אפשר לתקן` : 'המצלמה לא זיהתה איזו כלבה'}${f && x.dog ? ' · ' + f : ''} · לא נרשם עד שעונים</small>${cqHTML(x)}${pvClip(x)}</span>
+    <span class="chips pv-dog">${dogs}</span><span class="rt-a pv-a">${btns}</span></div>`;
+}
 function pvRowHTML(p){
   const rows = pvRows(p); if(!rows.length) return '';
+  if(PV_V2){ const more = rows.length - 1; return pvQ2HTML(rows[0]).replace(/<\/div>$/, `${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} ביקורים לשאלה</button>` : ''}</div>`); }
   const x = rows[0], more = rows.length - 1, f = pvFlags(x);
   return `<div class="card slim pvq" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?</b><small>${x.ask ? `${PETS[p].name}? ` : x.prob ? `${PETS[p].name} · ${OBS_MODEL} · ` : ''}${f ? f + ' · ' : ''}לא נרשם עד שעונים</small>${cqHTML(x)}${pvClip(x)}</span>
     ${pvBtns(x, p)}${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} ביקורים לשאלה</button>` : ''}</div>`;
@@ -6402,7 +6440,7 @@ function pvMake(x, dog, ans, who){
   if(PETS[dog].cycle){   // Kishmish: her outing — the manual one that overlaps the visit, else one at the camera's times
     const g = state.log.filter(e => e.p === dog && e.k === 'gravel' && !pvOwn(x, dog)(e) && e.t <= x.t_end && (e.end == null ? now : e.end) >= x.t_start).sort((a, b) => a.t - b.t)[0];
     if(g){ rt = Math.max(rt, g.t + 1); if(g.end != null) rt = Math.min(rt, g.end);
-      else if(!fresh && ans === 'none') g.end = Math.max(rt, x.t_end); }   // an old "לא עשתה" in an outing left running: it ended when the camera saw her leave
+      }   // owner 07.12: an answer never closes her outing (her journal's outcome and times are hers)
     else {
       rt = Math.max(rt, x.t_start + 1);
       if(fresh){ const open = kk => state.log.filter(e => e.p === dog && e.k === kk && e.end == null && e.t < x.t_start).sort((a, b) => a.t - b.t)[0];
@@ -6421,7 +6459,8 @@ function pvMake(x, dog, ans, who){
 // the same answer again (another phone, a repeated rid) changes nothing.
 function pvAnswer(id, dog, ans, meta){
   const x = CAMJ.pv.find(i => i.id === id); if(!x || !PV_ANS[ans]) return;
-  if(!PV_DOGS.includes(dog) || (x.dog && dog !== x.dog && !(meta && meta.by === 'research_ui'))) return;   // a known dog's row answers for her (the research UI may name the other dog)
+  if(PV_V2 && !PV_DOGS.includes(dog) && ans === 'unsure'){ camjDecide(pvKey(x, null), 'unsure', { ...(meta || {}) }); setState(state); camjLast = ''; render(); if(!(meta && meta.quiet)) showToast(`ביקור בחצץ ${clock(x.t_start)}: ${PV_ANS.unsure}`); return; }
+  if(!PV_DOGS.includes(dog) || (x.dog && dog !== x.dog && !PV_V2 && !(meta && meta.by === 'research_ui'))) return;   // potty review: she may correct the routed dog   // a known dog's row answers for her (the research UI may name the other dog)
   const who = (meta && meta.by) || me, key = pvKey(x, dog), d = ans === 'dismiss' ? 'dismissed' : ans, old = camjDec(key);
   const oldDog = old && old.d !== 'undone' ? old.dog || x.dog || dog : null;
   camjDecide(key, d, { ...(meta || {}), dog });
@@ -6442,7 +6481,11 @@ function pvAnswer(id, dog, ans, meta){
   const pp = state.log.find(e => e.id === pvPre(x, dog) + 'poop'); if(pp && hasType(dog, 'poop') && !pp.q && !same) typeSheet(pp.id);   // "איך הוא היה?" — optional, skippable
 }
 function pvChangeSheet(id, dog){
-  const x = CAMJ.pv.find(i => i.id === id); if(!x || !PETS[dog]) return;
+  const x = CAMJ.pv.find(i => i.id === id); if(!x) return;
+  if(PV_V2){ const cur = pvDecAny(x), ca = cur ? (cur.d === 'dismissed' ? 'dismiss' : cur.d) : null; PV_SEL[id] = PETS[dog] ? dog : null;
+    sheet('שינוי תשובה', `<div class="sub">עכשיו: <b>${ca ? (cur.dog && PETS[cur.dog] ? PETS[cur.dog].name + ' · ' : '') + PV_ANS[ca] : 'בלי תשובה'}</b></div>${pvQ2HTML(x, 'pvchg')}`, cancelBtn, null);
+    const cc = sh.querySelector('#cancel'); if(cc) cc.onclick = close; bg.classList.add('show'); return; }
+  if(!PETS[dog]) return;
   const cur = camjDec(pvKey(x, dog)), ca = cur && cur.d !== 'undone' ? (cur.d === 'dismissed' ? 'dismiss' : cur.d) : null;
   sheet(`${PETS[dog].name} · שינוי תשובה`, `<div class="sub">ביקור בחצץ ${pvWhen(x)} · עכשיו: <b>${ca ? PV_ANS[ca] : 'בלי תשובה'}</b></div>
     <div class="chips" style="margin-top:10px">${Object.keys(PV_ANS).map(a => `<button data-pvset="${a}" class="${a === ca ? 'sel' : ''}">${PV_ANS[a]}</button>`).join('')}</div>`, cancelBtn, null);
@@ -6455,9 +6498,24 @@ document.addEventListener('click', e => {
   e.stopPropagation();
   if(c){ document.getElementById('toast').classList.remove('show'); const [id, dog] = c.dataset.pvchg.split('|'); pvChangeSheet(id, dog); return; }
   if(!me){ openUserSheet(() => b.click()); return; }
+  if(PV_V2 && !b.dataset.dog && b.dataset.pv !== 'unsure'){ showToast('קודם לבחור איזו כלבה'); return; }
+  if(b.closest('.pvchg')){ close(); pvAnswer(b.dataset.id, b.dataset.dog, b.dataset.pv); return; }
   const inRv = bg.classList.contains('show') && sh.querySelector('.cam-sheet');
   pvAnswer(b.dataset.id, b.dataset.dog, b.dataset.pv); if(inRv) camjReview();
 }, true);
+// the dog chips of a potty-review question: this phone's choice until she answers (nothing saved)
+document.addEventListener('click', e => {
+  const d = e.target.closest && e.target.closest('[data-pvdog]'); if(!d) return;
+  e.stopPropagation(); const x = CAMJ.pv.find(i => i.id === d.dataset.id); if(!x) return;
+  PV_SEL[x.id] = d.dataset.pvdog; const q = d.closest('[data-pvq]');
+  if(q){ q.querySelectorAll('[data-pvdog]').forEach(c => { const on = c.dataset.pvdog === PV_SEL[x.id]; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }); q.querySelectorAll('[data-pv]').forEach(c => c.dataset.dog = PV_SEL[x.id]); }
+}, true);
+// potty review: the camera's evidence on HER entry it matched (status 'resolved' + matched_entry_id) — display only
+function pvResHTML(e){
+  if(!PV_V2 || !e || !e.id || typeof CAMJ === 'undefined' || !CAMJ.pv) return '';
+  const x = CAMJ.pv.find(y => y.resolved && y.mid === e.id); if(!x) return '';
+  return `<div class="sub pvres" data-pvres="${esc(x.id)}" style="margin:4px 0 8px">מהמצלמה: ביקור בחצץ ${pvWhen(x)} · לצפייה בלבד${cqHTML(x)}${pvClip(x)}</div>`;
+}
 // §18 path for these items: `owner_decision {ans, at, src:'research_ui', rid, dog?}` — applied once per rid; the journal
 // only if the visit is still open in the app (as if unanswered) or her earlier answer's entries exist.
 function pvOD(x){
@@ -6864,7 +6922,7 @@ function camjReview(){
   const epRow = q => entryRow(q.head, `זיהוי מצלמה${q.n > 1 ? ` · ${q.n} זיהויים, תשובה אחת לכולם` : ''}${q.to ? ` · עד <bdi dir="ltr">${clock(q.to)}</bdi>` : ''} · לא נרשם עד שמאשרים`);
   const RETW = { explained: 'חלק מאותה שהייה כבר נענה', old: 'ישן מ־6 שעות', more: `מעבר ל־${CAMJ_QMAX} השאלות האחרונות` };
   // §18c: gravel visits — the open questions (both dogs), her answers (changeable), and the latency log (technical)
-  const pvQ = PV_DOGS.flatMap(d => pvRows(d, now).map(x => row(`${PETS[d].name} · ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?<small>${pvFlags(x) ? pvFlags(x) + ' · ' : ''}לא נרשם עד שעונים</small>${pvClip(x)}`, pvBtns(x, d))));
+  const pvQ = PV_V2 ? [...new Map(PV_DOGS.flatMap(d => pvRows(d, now)).map(x => [x.id, x])).values()].sort((a, b) => b.t_start - a.t_start).map(x => pvQ2HTML(x, 'cjr pvq')) : PV_DOGS.flatMap(d => pvRows(d, now).map(x => row(`${PETS[d].name} · ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?<small>${pvFlags(x) ? pvFlags(x) + ' · ' : ''}לא נרשם עד שעונים</small>${pvClip(x)}`, pvBtns(x, d))));
   const pvA = CAMJ.pv.flatMap(x => (x.dog ? [x.dog] : PV_DOGS).map(d => ({ x, d, dec: pvDec(x, d) })).filter(r => r.dec)).sort((a, b) => b.x.t_start - a.x.t_start)
     .map(({ x, d, dec }) => { const dg = dec.dog || d; return row(`${PETS[dg].name} · ביקור בחצץ ${pvWhen(x)}<small>${PV_ANS[dec.d === 'dismissed' ? 'dismiss' : dec.d] || dec.d}${dec.by === 'research_ui' ? ' · מהמחקר' : ''}${dec.prev ? ' · שונה' : ''}${PV_RES[dec.d] && !state.log.some(pvOwn(x, dg)) ? ' · כבר היה ביומן, לא נוסף' : ''}</small>`, `<span class="rt-a"><button class="lnk" data-pvchg="${esc(x.id)}|${dg}">שינוי תשובה</button></span>`); });
   const sec2 = t => t ? `<bdi dir="ltr">${clipClock(t)}</bdi>` : '—', lag = (a, b) => a && b ? ` (+${Math.round((b - a) / 1000)} ש׳)` : '';
@@ -11528,7 +11586,7 @@ function openEntrySheet(i){
   const canReopen = !!it.dur && !(V[e.p][e.k] || {}).start && !state.log.some(x => x.p===e.p && x.k===e.k && x.end > e.end);
   sheet(`${name} · ${it.log} · ${dayLabel(e.t)} <bdi dir="ltr">${clock(e.t)}</bdi>`,
     pt ? (isTU(e) ? `<div class="sub" style="margin-bottom:8px">${tuText(e)}</div>` : '') + (evcOf(e) || evidOf(e) ? `<div class="sub" style="margin-bottom:8px">${evidHTML(e, true)}</div>` : '') + `<label class="field">${isTU(e) ? 'מתי נמצא' : 'תיקון השעה'} ${timeField("tIn", clock(e.t))}</label>` +
-         ((e.k === 'food' || e.k === 'water' || camjIsVisit(e)) && e.cam && camjNote(e, true) ? `<div class="sub" style="margin:4px 0 8px">${camjNote(e, true).replace(/^ · /, '')}</div>` : '') +
+         ((e.k === 'food' || e.k === 'water' || camjIsVisit(e)) && e.cam && camjNote(e, true) ? `<div class="sub" style="margin:4px 0 8px">${camjNote(e, true).replace(/^ · /, '')}</div>` : '') + pvResHTML(e) +
          (hasWhere(e.k) ? `<div class="sub" style="margin:14px 0 8px">איפה?</div><div class="chips">${whereChipsHTML(e)}</div>` : '') +
          (PETS[e.p].cycle && waitOf({...e, g: 1}) != null ? `<div class="sub" style="margin:14px 0 8px">כמה זמן לקח בחצץ?${typeof e.g !== 'number' && waitOf(e) != null ? ' (נמדד: ' + words(waitOf(e)) + ')' : ''}</div><div class="chips">${GRAVEL_OPTS.map(m => `<button data-g="${m}" class="${e.g===m?'sel':''}">${m} דק׳</button>`).join('')}</div>` : '') +
          (mealKind(e) ? `<div class="sub" style="margin:14px 0 8px">ארוחה או ביס?</div><div class="chips">${Object.keys(MEAL_LBL).map(m => `<button data-m="${m}" class="${mealKind(e)===m?'sel':''}">${MEAL_LBL[m]}</button>`).join('')}</div><div class="sub hint">ארוחה מאפסת את השעון של האוכל; ביס לא.</div>` : '') +
