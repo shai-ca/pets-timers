@@ -7835,6 +7835,23 @@ function sxHidden(p, now = Date.now()){
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status) return false;
   const cn = CAMS.status.crate_now; return !!cn && cn.visibility === 'hidden' && cn.status === 'positive' && cnCurrent(cn, now) && !camCrateBlind(now) && !!crateHere(p);
 }
+// The CAM2 (E1) wake alarm's readiness (owner 07.12, direct in APP; SLEEP + CAMERA): camera/status crate_now.wake_e1 =
+// {switch_on, ready, operational, reason, at = the alarm's own tick}. DISPLAY ONLY — one line; never merged with the older
+// night / day alarm, never read by anything else. Unknown when the status write is > 6 min old, the tick > 180 s before that
+// write, or ready / operational null. Reason codes in plain words.
+const WE1_WHY = [[/^(view_invalid|occluded|hidden)/, 'המצלמה לא רואה את הכלוב'], [/^motion_(stale|dead)/, 'אין נתוני תנועה'], [/^occupancy_(stale|unknown)/, 'אין נתוני תפוסה'], [/^identity_/, 'לא מזוהה שקישמיש בכלוב'], [/^detector_out_disagrees/, 'אי־התאמה בין הגלאים']];
+function wakeE1(p, now = Date.now()){
+  if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
+  const x = CAMS.status.crate_now.wake_e1; if(!x || typeof x !== 'object') return null;
+  const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);
+  const fresh = !!w && now - w <= 360000 && typeof x.at === 'number' && w - x.at <= 180000 && x.at <= now + 60000 && typeof x.ready === 'boolean' && typeof x.operational === 'boolean';
+  if(!fresh) return { st: 'unknown', txt: 'מצב השעון המעורר לא ידוע' };
+  const r = typeof x.reason === 'string' ? x.reason : '', why = x.switch_on === false ? 'כבוי' : ((WE1_WHY.find(([re]) => re.test(r)) || [])[1] || 'תקלה');
+  if(x.ready) return { st: 'ready', txt: 'השעון המעורר מוכן' };
+  if(x.operational) return { st: 'wait', txt: 'השעון המעורר פועל, מחכה למנוחה' };
+  return { st: 'off', txt: 'השעון המעורר לא פועל: ' + why };
+}
+const wakeE1HTML = (p, now = Date.now()) => { const e = wakeE1(p, now); return e ? `<div class="crcam-l we1 we1-${e.st}" data-we1="${e.st}">${e.txt}</div>` : ''; };
 function sleepExpHTML(p, now = Date.now(), lbl = true, card = false){
   const hid = sxHidden(p, now);
   if(sleepMonOff(p, now)) return hid ? `<div class="crcam-l sxl smoff" data-sx="hidden">${SX_HID_UNK}</div>` : `<div class="crcam-l sxl smoff" data-sx="off">${SLEEP_MON_TXT}</div>`;
@@ -7958,7 +7975,7 @@ document.addEventListener('click', e => { if(e.target.closest && e.target.closes
 function nowTopHTML(p){
   if(!PETS[p].cycle) return '';
   const n = nowAssess(p);
-  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>${(sxh => sxh ? `<div class="nt-r nt-sx"><i>שינה</i><span>${sxh}</span></div>` : '')(sleepExpHTML(p, Date.now(), false))}
+  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>${(sxh => sxh ? `<div class="nt-r nt-sx"><i>שינה</i><span>${sxh}</span></div>` : '')(sleepExpHTML(p, Date.now(), false))}${(w => w ? `<div class="nt-r nt-we1"><i>שעון</i><span>${w}</span></div>` : '')(wakeE1HTML(p))}
     <div class="nt-r nt-l"${dogLocText(p) ? '' : ' hidden'}><i>איפה</i><span data-dloc="${p}">${dogLocText(p)}</span></div>
     <div class="nt-r nt-b"><i>מה לעשות</i><span>${n.todo}</span>${n.btn}</div>${quickPlayRowHTML(p)}</div>`;   // logic 22: the play tap in the first screen, inside the top card (nothing may sit between it and the camera block)
 }
@@ -9121,7 +9138,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
   const head = what => `<div class="card slim nightc"><span><b>מצב לילה</b><small>${what} · עד 06:00</small></span><button class="btn" data-act="nightfull">להציג הכול</button></div>`;
   if(!PETS[p].cycle) return head('פיפי, קקי, שתייה והקאה') + tileOf('pee') + tileOf('poop') + drink + tileOf('vomit');
   const cr = V[p].cry || {};
-  const sx = sleepExpHTML(p);
+  const sx = sleepExpHTML(p) + wakeE1HTML(p);
   return head('כלוב, חצץ, פיפי, קקי ושתייה') + (sx ? `<div class="card slim nightsx">${sx}</div>` : '') +
     tileOf('crate') + gravelRow + tileOf('pee') + tileOf('poop') + drink +
     `<div class="card slim cryrow ${cr.start ? 'on' : ''}"><span><b>${cr.start ? 'בוכה כבר' : 'בוכה?'}</b>${cr.start ? `<small data-since="${cr.start}">${dur(Date.now()-cr.start)}</small>` : ''}</span><button class="btn" data-act="dur" data-k="cry">${cr.start ? ITEMS.cry.stop : ITEMS.cry.start}</button></div>`;
@@ -9505,7 +9522,7 @@ function homeHTML(p, parts){
     qPlayOn(p) ? hmPlay(p) : '',
     sc ? '' : hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake, state: saidState })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p, true) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}${sleepExpHTML(p, Date.now(), true, !!sc)}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}${sleepExpHTML(p, Date.now(), true, !!sc)}${wakeE1HTML(p)}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
 }
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
