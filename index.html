@@ -6203,6 +6203,7 @@ function camjTakeS(){
   if(!camjAnsIn()) return; const d = CAMJ.rawS;
   CAMJ.sev = camjSugValid(d); CAMJ.sready = !!(d && CAMJ.sev.length); CAMJ.sAt = d && typeof d.published_at === 'number' ? d.published_at : 0;
   CAMJ.pv = pvValid(d);   // §18c: completed gravel visits (their own path, never CAMJ.ev)
+  CAMJ.bw = bwValid(d);   // bowl review (owner 07.12): eating / drinking questions
   camjMerge(); setState(state); camjOwnerApply(); pvOwnerApply(); camjLast = ''; camjPaint();
 }
 function camjAnsReady(){   // her answers are in (or cannot be read): take in what the camera already sent
@@ -6524,6 +6525,104 @@ function pvResHTML(e){
   const x = CAMJ.pv.find(y => y.resolved && y.mid === e.id); if(!x) return '';
   return `<div class="sub pvres" data-pvres="${esc(x.id)}" style="margin:4px 0 8px">מהמצלמה: ביקור בחצץ ${pvWhen(x)} · לצפייה בלבד${cqHTML(x)}${pvClip(x)}</div>`;
 }
+// ---------- bowl review (owner 07.12, direct in APP; CAMERA contract bowl_review/1) ----------
+// CAM2 eating / drinking bouts in camera/suggestions (kind 'bowl_visit'). One question per item: the dog (the camera's dog as a
+// tentative chip, none when unknown) and אכלה / שתתה / לא אכלה ולא שתתה / לא בטוחה. Only eat / drink write, ONE entry per item at the
+// camera's t_start (`cam:bw:<id>`, cam.src 'review_confirmed'); her own food / water entry in the window is linked instead (nothing
+// written); a later manual log resolves the question; her later entry wins over a confirmed one (`bwDedupAuto`); nothing / unsure
+// write nothing; never ends a stay or a sleep (an entry at the camera's time, like an imported review). No pushes.
+var BW_ON = true;   // tests: reset() pins it off; bowlreview turns it on
+CAMJ.bw = [];
+const BW_ANS = { eat: 'אכלה', drink: 'שתתה', nothing: 'לא אכלה ולא שתתה', uncertain: 'לא בטוחה' }, BW_K = { eat: 'food', drink: 'water' };
+const BW_PAD = 10*60000, BW_TTL = 6*3600000, BW_SEL = {};
+function bwItemValid(g, now){
+  if(!g || typeof g !== 'object' || g.kind !== 'bowl_visit' || g.source !== 'camera_bowl' || g.camera !== 'cam2') return null;
+  const m = typeof g.id === 'string' && /^bw_cam2_(\d{10,14})_([a-z][a-z0-9_]*)_(kishmish|kochik|unknown)$/.exec(g.id); if(!m) return null;
+  const rsv = g.status === 'resolved' && typeof g.matched_entry_id === 'string' && g.matched_entry_id.length > 0 && g.matched_entry_id.length <= 120;
+  if(g.status !== 'active' && !rsv) return null;
+  if(!pvNum(g.t_start) || !pvNum(g.t_end) || +m[1] !== g.t_start || g.t_end < g.t_start || g.t_end - g.t_start > 2*3600000 || g.t_end > now + 60000) return null;
+  const dog = m[3] === 'unknown' ? null : m[3]; if((g.dog || 'unknown') !== m[3] || g.place !== m[2]) return null;
+  const c = g.clip; if(!c || c.cam !== 'cam2' || !pvNum(c.t) || !pvNum(c.before) || !pvNum(c.after) || c.before < 0 || c.after < 0) return null;
+  const pd = PV_DOGS.includes(g.probable_dog) ? g.probable_dog : dog;
+  return { id: g.id, dog, pd, place: m[2], sk: g.suspected_kind === 'eat' || g.suspected_kind === 'drink' ? g.suspected_kind : null, t_start: g.t_start, t_end: g.t_end, ir: g.ir === true,
+    ts: g.t_start, lo: g.t_start, hi: g.t_end, clip: { cam: 'cam2', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) },
+    evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}) };
+}
+function bwValid(d){
+  if(!BW_ON || !d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];
+  const now = Date.now(), seen = new Set(), out = [];
+  for(const g of d.suggestions){ const x = bwItemValid(g, now); if(x && !seen.has(x.id)){ seen.add(x.id); out.push(x); } }
+  return out;
+}
+const bwDec = x => { const d = camjDec('sug:' + x.id); return d && d.d !== 'undone' ? d : null; };
+const bwOwnId = x => 'cam:bw:' + x.id;
+const bwMine = e => !!e && (e.k === 'food' || e.k === 'water') && !(e.cam && e.cam.src === 'review_confirmed');   // her own (or another path's) food / water entry
+const bwDogs = x => x.dog ? [x.dog] : PV_DOGS;
+const bwAt = x => (x.t_start + x.t_end) / 2;
+// her entries ↔ live unanswered items, one-to-one, nearest first; entries a resolved item names are taken
+function bwPairs(log){
+  const now = Date.now(), L0 = log || state.log, taken = new Set(CAMJ.bw.filter(y => y.resolved).map(y => y.mid));
+  const its = CAMJ.bw.filter(y => !y.resolved && now - y.t_end <= BW_TTL), R = L0.filter(e => PV_DOGS.includes(e.p) && bwMine(e) && !(e.id && taken.has(e.id)));
+  const pairs = []; for(const y of its) for(const e of R) if(bwDogs(y).includes(e.p) && e.t >= y.t_start - BW_PAD && e.t <= y.t_end + BW_PAD) pairs.push([Math.abs(e.t - bwAt(y)), y, e]);
+  pairs.sort((u, v) => u[0] - v[0]); const uy = new Map(), ue = new Set();
+  for(const [, y, e] of pairs){ if(uy.has(y.id) || ue.has(e)) continue; uy.set(y.id, e); ue.add(e); }
+  return uy;
+}
+function bwRows(p, now = Date.now()){
+  if(!BW_ON || !PETS[p] || !CAMJ.bw.length) return [];
+  const pr = bwPairs();
+  return CAMJ.bw.filter(x => !x.resolved && (x.dog ? x.dog === p : true) && now - x.t_end <= BW_TTL && !bwDec(x) && !pr.has(x.id)).sort((a, b) => b.t_start - a.t_start);
+}
+const bwSelDog = x => Object.prototype.hasOwnProperty.call(BW_SEL, x.id) ? BW_SEL[x.id] : x.dog || x.pd || null;
+const bwWhere = x => x.place.replace(/_/g, ' ');
+function bwQHTML(x, cls = 'card slim bwq'){
+  const sel = bwSelDog(x), tent = !!(x.dog || x.pd);
+  const dogs = PV_DOGS.map(d => `<button class="${d === sel ? 'sel' : ''}" data-bwdog="${d}" data-id="${esc(x.id)}" aria-pressed="${d === sel}">${PETS[d].name}</button>`).join('');
+  const btns = Object.keys(BW_ANS).map(a => `<button class="${a === 'uncertain' ? 'lnk' : a === 'nothing' ? 'btn' : 'go'}${a === x.sk ? ' sel' : ''}" data-bw="${a}" data-id="${esc(x.id)}" data-dog="${sel || ''}">${BW_ANS[a]}</button>`).join('');
+  return `<div class="${cls}" data-bwq="${esc(x.id)}"><span><b>ליד הקערות ${pvWhen(x)} (לפי המצלמה) · ${tent ? 'מה היה?' : 'איזו כלבה ומה היה?'}</b><small>${tent ? `${PETS[sel || x.pd].name} · ${OBS_MODEL} · אפשר לתקן` : 'המצלמה לא זיהתה איזו כלבה'}${x.ir ? ' · צילום לילה' : ''} · לא נרשם עד שעונים</small>${cqHTML(x)}${camjClipHTML({ kind: 'food_seen', ts: x.t_start, lo: x.t_start, hi: x.t_end, image_id: null, clip: x.clip, fclip: x.fclip, cqid: x.id })}</span>
+    <span class="chips pv-dog">${dogs}</span><span class="rt-a pv-a">${btns}</span></div>`;
+}
+function bwRowHTML(p){
+  const rows = bwRows(p); if(!rows.length) return '';
+  const more = rows.length - 1; return bwQHTML(rows[0]).replace(/<\/div>$/, `${more > 0 ? `<small class="cam-dim">ועוד ${more} שאלות על הקערות</small>` : ''}</div>`);
+}
+// Set or change her answer: one decision, and the journal follows (one entry per item, at t_start; hers linked instead)
+function bwAnswer(id, dog, ans){
+  const x = CAMJ.bw.find(i => i.id === id); if(!x || !BW_ANS[ans]) return;
+  const k = BW_K[ans]; if(k && !PV_DOGS.includes(dog)) return;
+  camjDecide('sug:' + x.id, ans, PV_DOGS.includes(dog) ? { dog } : {});
+  const msg = `${PV_DOGS.includes(dog) ? PETS[dog].name + ' · ' : ''}ליד הקערות ${clock(x.t_start)}: ${BW_ANS[ans]}`;
+  commit(msg, () => {
+    state.log = state.log.filter(e => e.id !== bwOwnId(x));   // a change: the earlier confirmed entry goes first
+    if(!k) return;
+    const hers = state.log.some(e => e.p === dog && bwMine(e) && e.t >= x.t_start - BW_PAD && e.t <= x.t_end + BW_PAD && !CAMJ.bw.some(y => y.resolved && y.id !== x.id && y.mid === e.id));
+    if(hers) return;   // she logged it: the evidence goes with her entry, nothing new
+    state.log.push({ id: bwOwnId(x), p: dog, k, t: x.t_start, by: me, cam: { src: 'review_confirmed', sug: x.id, camera: 'cam2', t_start: x.t_start, t_end: x.t_end } });
+  }, { cam: true });
+  if(lastUndo){ lastUndo.cb = () => { camjDecide('sug:' + x.id, 'undone', {}); camjLast = ''; }; }
+}
+// her own entry for the same event, logged after she confirmed: hers wins, the confirmed one goes (one entry per event)
+function bwDedupAuto(){
+  if(!BW_ON || MODE !== 'live' || !serverSeen || !me || stale || !CAMJ.bw.length) return;
+  const drop = state.log.filter(c => c.cam && c.cam.src === 'review_confirmed' && typeof c.cam.sug === 'string' && state.log.some(e => e !== c && e.p === c.p && e.k === c.k && bwMine(e) && e.t >= c.cam.t_start - BW_PAD && e.t <= c.cam.t_end + BW_PAD));
+  if(drop.length) commit('', () => { state.log = state.log.filter(e => !drop.includes(e)); }, { cam: true, quiet: true });
+}
+// the evidence on HER entry: an item the camera resolved to it, or an answered eat / drink item that linked to it
+function bwResHTML(e){
+  if(!BW_ON || !e || !e.id || (e.k !== 'food' && e.k !== 'water') || !CAMJ.bw || !CAMJ.bw.length) return '';
+  const x = CAMJ.bw.find(y => y.resolved && y.mid === e.id) || CAMJ.bw.find(y => { const d = bwDec(y); return d && BW_K[d.d] && (e.id === bwOwnId(y) || (d.dog === e.p && bwMine(e) && e.t >= y.t_start - BW_PAD && e.t <= y.t_end + BW_PAD && !state.log.some(c => c.id === bwOwnId(y)))); });
+  if(!x) return '';
+  return `<div class="sub bwres" data-bwres="${esc(x.id)}" style="margin:4px 0 8px">מהמצלמה: ליד הקערות ${pvWhen(x)} · לצפייה בלבד${cqHTML(x)}${camjClipHTML({ kind: 'food_seen', ts: x.t_start, lo: x.t_start, hi: x.t_end, image_id: null, clip: x.clip, fclip: x.fclip, cqid: x.id })}</div>`;
+}
+document.addEventListener('click', e => {
+  const d = e.target.closest && e.target.closest('[data-bwdog]'), b = e.target.closest && e.target.closest('[data-bw]'); if(!d && !b) return;
+  e.stopPropagation();
+  if(d){ const x = CAMJ.bw.find(i => i.id === d.dataset.id); if(!x) return; BW_SEL[x.id] = d.dataset.bwdog; const q = d.closest('[data-bwq]');
+    if(q){ q.querySelectorAll('[data-bwdog]').forEach(c => { const on = c.dataset.bwdog === BW_SEL[x.id]; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }); q.querySelectorAll('[data-bw]').forEach(c => c.dataset.dog = BW_SEL[x.id]); } return; }
+  if(!me){ openUserSheet(() => b.click()); return; }
+  if(BW_K[b.dataset.bw] && !b.dataset.dog){ showToast('קודם לבחור איזו כלבה'); return; }
+  bwAnswer(b.dataset.id, b.dataset.dog, b.dataset.bw);
+}, true);
 // §18 path for these items: `owner_decision {ans, at, src:'research_ui', rid, dog?}` — applied once per rid; the journal
 // only if the visit is still open in the app (as if unanswered) or her earlier answer's entries exist.
 function pvOD(x){
@@ -7884,6 +7983,7 @@ function pendingParts(p){
     add(tfixCardHTML(p), tfixPending().length ? 1 : 0);
   }
   add(pvRowHTML(p), pvRows(p).length);
+  add(bwRowHTML(p), bwRows(p).length);
   return out;
 }
 function pendingHTML(p){
@@ -9028,7 +9128,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); try { dcLoad(); } catch(e){} doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelReconcileAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); try { dcLoad(); } catch(e){} doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelReconcileAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} try { bwDedupAuto(); } catch(e){} } }
 // THE FULL SCREEN, LESS PROSE (owner 03.12: "an engineering dashboard rather than a personal pet-care app"; the full view
 // offers more functionality, not more prose). Presentation only, after every render of the new design's tracking view:
 // each tile keeps its title, value, first line, warnings, forecast bar and every button; its other lines move, unchanged,
@@ -11597,7 +11697,7 @@ function openEntrySheet(i){
   const canReopen = !!it.dur && !(V[e.p][e.k] || {}).start && !state.log.some(x => x.p===e.p && x.k===e.k && x.end > e.end);
   sheet(`${name} · ${it.log} · ${dayLabel(e.t)} <bdi dir="ltr">${clock(e.t)}</bdi>`,
     pt ? (isTU(e) ? `<div class="sub" style="margin-bottom:8px">${tuText(e)}</div>` : '') + (evcOf(e) || evidOf(e) ? `<div class="sub" style="margin-bottom:8px">${evidHTML(e, true)}</div>` : '') + `<label class="field">${isTU(e) ? 'מתי נמצא' : 'תיקון השעה'} ${timeField("tIn", clock(e.t))}</label>` +
-         ((e.k === 'food' || e.k === 'water' || camjIsVisit(e)) && e.cam && camjNote(e, true) ? `<div class="sub" style="margin:4px 0 8px">${camjNote(e, true).replace(/^ · /, '')}</div>` : '') + pvResHTML(e) +
+         ((e.k === 'food' || e.k === 'water' || camjIsVisit(e)) && e.cam && camjNote(e, true) ? `<div class="sub" style="margin:4px 0 8px">${camjNote(e, true).replace(/^ · /, '')}</div>` : '') + pvResHTML(e) + bwResHTML(e) +
          (hasWhere(e.k) ? `<div class="sub" style="margin:14px 0 8px">איפה?</div><div class="chips">${whereChipsHTML(e)}</div>` : '') +
          (PETS[e.p].cycle && waitOf({...e, g: 1}) != null ? `<div class="sub" style="margin:14px 0 8px">כמה זמן לקח בחצץ?${typeof e.g !== 'number' && waitOf(e) != null ? ' (נמדד: ' + words(waitOf(e)) + ')' : ''}</div><div class="chips">${GRAVEL_OPTS.map(m => `<button data-g="${m}" class="${e.g===m?'sel':''}">${m} דק׳</button>`).join('')}</div>` : '') +
          (mealKind(e) ? `<div class="sub" style="margin:14px 0 8px">ארוחה או ביס?</div><div class="chips">${Object.keys(MEAL_LBL).map(m => `<button data-m="${m}" class="${mealKind(e)===m?'sel':''}">${MEAL_LBL[m]}</button>`).join('')}</div><div class="sub hint">ארוחה מאפסת את השעון של האוכל; ביס לא.</div>` : '') +

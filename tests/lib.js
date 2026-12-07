@@ -39,7 +39,8 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof RECON_FROM !== 'undefined') RECON_FROM = Infinity;   // reconciling her closed outings off in older cases; gravelrecon turns it on
   if(typeof SLEEP_MON_NOTE !== "undefined") SLEEP_MON_NOTE = false;
   if(typeof FREE_OUT_ON !== "undefined") FREE_OUT_ON = false;
-  if(typeof PV_V2 !== "undefined") PV_V2 = false;   // potty review v2 (07.12) off in older cases; pottyreview turns it on   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
+  if(typeof PV_V2 !== "undefined") PV_V2 = false;
+  if(typeof BW_ON !== "undefined") BW_ON = false;   // bowl review (07.12) off in older cases; bowlreview turns it on   // potty review v2 (07.12) off in older cases; pottyreview turns it on   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
   if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
   if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it
   if(typeof CRATE_TREAT_FROM !== 'undefined') CRATE_TREAT_FROM = Infinity;   // no treat delay in the crate (25.11); sleepcrate.js moves it
