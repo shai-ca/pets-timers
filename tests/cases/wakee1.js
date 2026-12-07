@@ -15,16 +15,11 @@
       l = await show(st(E({ ready: false }))); ok(D + 'waiting for rest', l.length === 1 && l[0] === 'השעון המעורר פועל, מחכה למנוחה');
       l = await show(st(E({ ready: false, operational: false, reason: 'view_invalid' }))); ok(D + 'not working, reason in words [' + l.join('|') + ']', l[0] === 'השעון המעורר לא פועל: המצלמה לא רואה את הכלוב');
       l = await show(st(E({ ready: false, operational: false, reason: 'identity_unassigned' }))); ok(D + 'identity reason', l[0] === 'השעון המעורר לא פועל: לא מזוהה שקישמיש בכלוב');
-      { const pos = (since, x) => { const s = st(x); Object.assign(s.crate_now, { status: 'positive', occupancy: 'occupied', occupant: 'kishmish', identity_basis: 'identity_model', identity_since: since }); return s; };
-        const IU = E({ ready: false, operational: false, reason: 'identity_unassigned' });
-        l = await show(pos(now - 90000, IU)); ok(D + 'identity just assigned, E1 a tick behind → updating [' + l.join('|') + ']', l[0] === 'השעון המעורר מתעדכן…');
-        l = await show(pos(now - 400000, IU)); ok(D + 'mismatch past 5 min → not working', l[0] === 'השעון המעורר לא פועל: לא מזוהה שקישמיש בכלוב');
-        l = await show(pos(now - 90000, E({ ready: false, operational: false, reason: 'view_invalid' }))); ok(D + 'other reason never "updating"', l[0] === 'השעון המעורר לא פועל: המצלמה לא רואה את הכלוב');
-        l = await show(pos(now - 90000, E({ ready: false, operational: false, switch_on: false, reason: 'identity_unassigned' }))); ok(D + 'switch off stays off', l[0] === 'השעון המעורר לא פועל: כבוי'); }
       l = await show(st(E({ ready: false, operational: false, reason: 'weird_code' }))); ok(D + 'unknown code → generic, never raw [' + l.join('|') + ']', l[0] === 'השעון המעורר לא פועל: תקלה' && !l[0].includes('weird'));
       l = await show(st(E({ ready: null, operational: null, reason: 'status stale' }))); ok(D + 'null → unknown, never ready', l[0] === 'מצב השעון המעורר לא ידוע');
       l = await show(st(E({ at: now - 20000 - 200000 }))); ok(D + 'tick > 180 s before the write → unknown', l[0] === 'מצב השעון המעורר לא ידוע');
       l = await show(st(E(), 400000)); ok(D + 'status write > 6 min old → unknown', l[0] === 'מצב השעון המעורר לא ידוע');
+      l = await show(st(E({ ready: null, operational: null, reason: 'e1_not_synced' }))); ok(D + 'e1_not_synced (CAMERA publisher hold timed out) → unknown', l[0] === 'מצב השעון המעורר לא ידוע');
       for(const r of ['stale', 'no_status']){ l = await show(st(E({ ready: false, operational: false, reason: r }))); ok(D + r + ' → unknown, never "not working" [' + l.join('|') + ']', l[0] === 'מצב השעון המעורר לא ידוע'); }
       l = await show(st(null)); ok(D + 'no field → no line', l.length === 0);
       l = await show(st(E()), 2); ok(D + 'night screen too [' + l.join('|') + ']', l.length >= 1 && l[0] === 'השעון המעורר מוכן');
