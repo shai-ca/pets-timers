@@ -8513,6 +8513,13 @@ function dogLocParts(p, now = Date.now()){
   // the resolved state still has her there (no exit since) — say THAT: the sighting's time and "no exit seen since", never "unknown"
   if(r.status === 'stale' && r.last === 'crate' && p === CAMJ_P && crateHere(p) && !(g && g.from > r.t))
     return { main: `<b>בכלוב</b> · נצפתה לאחרונה ב־<bdi dir="ltr">${clock(r.t)}</bdi>${locWatch(p, r.t, now)}`, det: [g ? cam3Clause(p, now, g) : gravelWasText(p, now).replace(/^ · /, ''), note] };
+  // owner 07.12 (her 09:17 screen: "בכלוב · מאז 08:27" over "מיקום לא ידוע · נצפתה לאחרונה בחצץ, 08:25"): the last sighting
+  // or journal place is not current, but the resolved state has her in the crate SINCE then — say the crate (with its source
+  // and start) and keep the earlier place as history in the details; never "unknown" under a headline that names the crate
+  { const h = p === CAMJ_P && r.status !== 'seen' && r.status !== 'none' ? crateHere(p) : null, hs = h ? (h.since || 0) : 0;
+    if(h && (h.nots || hs > r.t) && !(g && g.from > hs)){
+      const was = r.last ? `לפני כן ${OBS_LOC[r.last] || ''} ${r.basis === 'journal' && !r.jcam ? 'לפי הרישום שלך' : 'לפי המצלמה'}, <bdi dir="ltr">${clock(r.t)}</bdi>`.replace('  ', ' ') : '';
+      return { main: `<b>בכלוב</b> · לפי המצלמה${h.nots ? ' · לא ידוע ממתי' : ` מ־<bdi dir="ltr">${clock(hs)}</bdi>`}`, det: [was, g ? cam3Clause(p, now, g) : '', note] }; } }
   if(g){ const who = gravelWho(p, g);
     // the model names her and nothing newer of hers says otherwise: Logic 33's probable location stands
     if(who && who.model && !(r.basis === 'journal' && r.t > g.from)) return { main: `כנראה <b>בחצץ</b>`, det: [cam3Clause(p, now, g), note] };

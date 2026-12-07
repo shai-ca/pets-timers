@@ -1538,6 +1538,13 @@ async function homeConsSuite(W){
       const W3 = [...J, { ...K0, k: 'water', t: T(3), by: 'shai' }], nowTxt = () => txt(document.querySelector('.h-now') || document.querySelector('.nt-a'));
       const r13 = await run(D + 'occupant: Kishmish (anchor continuity)', { log: W3, cn: OC('positive', 'kishmish', 'anchor_continuity'), occ: true });
       ok(D + '…occupant Kishmish: in the crate by the camera [' + head() + ' | ' + nowTxt0() + ']', r13.cs.state === 'in_crate' && r13.cs.occ === 'in' && /בכלוב/.test(head()) && /זיהוי לפי רצף/.test(document.getElementById('shell').textContent) && document.getElementById('shell').textContent.includes(clock(now - 30*MIN)) && (document.getElementById('shell').textContent.match(/דלת:/g) || []).length <= 1 && !/לא ידוע אם קישמיש בכלוב/.test(head()) && !!crateHere(p));
+      // owner 07.12 09:17: a camera-closed gravel outing (gap) at 08:25, then the occupant in the crate from 08:27 — the location
+      // line must not say "מיקום לא ידוע · נצפתה לאחרונה בחצץ" under a headline that says the crate
+      { const OI = OC('positive', 'kishmish', 'model_probable'); OI.crate_now.identity_since = T(50);
+        const L23 = [...J, { ...K0, id: 'gp:g9', k: 'gravel', t: T(54), end: T(52), xs: 'gap', xv: 'g9', cam: { src: 'gravel_presence', vis: 'g9', it: T(54), ilo: T(54), ihi: T(52), ok: 'model', prob: 1 } }, { ...K0, k: 'pee', t: T(52), w: 'gravel', by: 'shai' }, { ...K0, k: 'water', t: T(50), by: 'shai' }];
+        const r23 = await run(D + 'inc 07.12 09:17: gravel 08:25 (gap close), occupant in the crate from 08:27', { log: L23, cn: OI, occ: true });
+        const lp = dogLocParts(p), nt = nowTxt0();
+        ok(D + '…09:17: one place — the crate, never "unknown" under it [' + head() + ' | ' + nt.slice(0, 160) + ' | ' + lp.main.replace(/<[^>]+>/g, '') + ']', r23.cs.state === 'in_crate' && !!crateHere(p) && /^<b>בכלוב<\/b>/.test(lp.main) && !/מיקום לא ידוע/.test(nt) && /בכלוב/.test(head()) && lp.det.some(x => /לפני כן בחצץ/.test(x))); }
       const NI = OC('positive', 'kishmish', 'anchor_continuity'); Object.assign(NI.crate_now, { confidence: null, reason: 'night (IR): in the crate by continuity since the evening name' });
       const r19 = await run(D + 'occupant Kishmish at night (IR continuity)', { log: W3, cn: NI, occ: true });
       ok(D + '…night continuity: in the crate, said as assumed by continuity at night [' + nowTxt() + ']', r19.cs.state === 'in_crate' && /בלילה: לפי רצף, לא מאומת/.test(document.getElementById('shell').textContent));
