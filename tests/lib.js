@@ -37,6 +37,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof DC_EPOCHS !== 'undefined'){ DC_EPOCHS = { cam1: [], cam2: [] }; CAM_FEATURES.dogCrop = false; }   // per-dog photo off and no approved CAM2 epoch in older cases; dogCropSuite turns them on
   if(typeof GP_ADOPT_FROM !== 'undefined') GP_ADOPT_FROM = Infinity;   // adopting the camera's start off in older cases; gravelAdopt turns it on
   if(typeof RECON_FROM !== 'undefined') RECON_FROM = Infinity;   // reconciling her closed outings off in older cases; gravelrecon turns it on
+  if(typeof SLEEP_MON_NOTE !== "undefined") SLEEP_MON_NOTE = false;   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
   if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
   if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it
   if(typeof CRATE_TREAT_FROM !== 'undefined') CRATE_TREAT_FROM = Infinity;   // no treat delay in the crate (25.11); sleepcrate.js moves it

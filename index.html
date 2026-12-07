@@ -7612,7 +7612,23 @@ function sleepExpText(x, now = Date.now()){
   const sl = x.state === 'asleep' || x.state === 'stirring';
   return SX_STATE[x.state] + (sl && x.since ? ` מ־<bdi dir="ltr">${clock(x.since)}</bdi> · <span data-words="${x.since}">${words(now - x.since)}</span>` : '') + (x.cont ? ' · לפי המשכיות' : '');   // owner 06.12: inferred by continuity is marked
 }
+// owner 07.12 (direct, approved after the 06→07.12 night audit): when NO sleep source is live — no sleep on her list or a
+// running estimate, no SLEEP live estimate, E1 absent / stale / unknown, the CAM1 sleep reading absent / stale / unknown — one
+// quiet line "ניטור השינה לא זמין כרגע" where the E1 line would be. Needs the camera status read on this device (else silent:
+// nothing is known yet). Display only; tests pin SLEEP_MON_NOTE off in reset (sleepmon turns it on).
+let SLEEP_MON_NOTE = true;
+const SLEEP_MON_TXT = 'ניטור השינה לא זמין כרגע';
+function sleepMonOff(p, now = Date.now()){
+  if(!SLEEP_MON_NOTE || p !== CAMJ_P || !PETS[p].cycle || typeof CAMS === 'undefined' || !CAMS.status) return false;
+  const sl = (V[p] && V[p].sleep) || {};
+  if(sl.start && !sl.quiet) return false;
+  if(camSleepEst(p, now)) return false;
+  const x = sleepExp(p, now); if(x && x.state !== 'unknown') return false;
+  const c = camSleepNow(p, now); if(c && c.state !== 'unknown') return false;
+  return true;
+}
 function sleepExpHTML(p, now = Date.now(), lbl = true, card = false){
+  if(sleepMonOff(p, now)) return `<div class="crcam-l sxl smoff" data-sx="off">${SLEEP_MON_TXT}</div>`;
   const x = sleepExp(p, now); if(!x) return '';
   if(card){ const e = typeof camSleepEst === 'function' ? camSleepEst(p, now) : null; if(e && e.e1) return ''; }   // calm: said once, the sleep card carries it
   return `<div class="crcam-l sxl" data-sx="${x.state}" data-sxsrc="cam2-experimental${x.night ? '-night' : ''}" data-sxrule="${esc(x.rule)}">${lbl ? '<small>שינה:</small> ' : ''}${sleepExpText(x, now)}</div>`;
@@ -7732,7 +7748,7 @@ document.addEventListener('click', e => { if(e.target.closest && e.target.closes
 function nowTopHTML(p){
   if(!PETS[p].cycle) return '';
   const n = nowAssess(p);
-  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>${sleepExp(p) ? `<div class="nt-r nt-sx"><i>שינה</i><span>${sleepExpHTML(p, Date.now(), false)}</span></div>` : ''}
+  return `<div class="card nowtop ${n.cs.state}"><div class="nt-r nt-a"><i>עכשיו</i><span>${n.doing}</span></div>${(sxh => sxh ? `<div class="nt-r nt-sx"><i>שינה</i><span>${sxh}</span></div>` : '')(sleepExpHTML(p, Date.now(), false))}
     <div class="nt-r nt-l"${dogLocText(p) ? '' : ' hidden'}><i>איפה</i><span data-dloc="${p}">${dogLocText(p)}</span></div>
     <div class="nt-r nt-b"><i>מה לעשות</i><span>${n.todo}</span>${n.btn}</div>${quickPlayRowHTML(p)}</div>`;   // logic 22: the play tap in the first screen, inside the top card (nothing may sit between it and the camera block)
 }
