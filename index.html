@@ -6233,6 +6233,7 @@ function camjSub(){
     camsPaint(); camjPaint(); sleepAutoRun();
     if(chg && !(pet === CAMJ_P && view === 'now')) render();   // owner 06.12 (live in seconds): every screen redraws on a camera state change, not only Kishmish's (camjPaint)
     if(!cache && CAMS.status) latNote(CAMS.status, rx, chg);
+    if(!cache && CAMS.status && sxKey(prev) !== sxKey(CAMS.status)) sxLatNote(CAMS.status, rx);
   }, () => { CAMJ.unsubT = () => {}; });
   // owner 05.12 ~16:00 (direct): CAM3's live location + outing lifecycle (camera/gravel_live v2), display + closing her existing outing
   if(!CAMJ.unsubG && CAM_FEATURES.gravelLive2) CAMJ.unsubG = fb.camDoc(MODE === 'live' ? 'gravel_live' : 'gravel_live_preview', (d, cache) => {
@@ -6260,12 +6261,29 @@ function latNote(st, rx, chg){
   LAT.push(e); if(LAT.length > 20) LAT.shift();
   setTimeout(() => { e.drawn = Date.now(); }, 0);   // the DOM is updated synchronously in the listener; this is the end of that task
 }
+// SLEEP 07.12 (owner-approved measurement in SLEEP, target 5–15 s): one row per change of crate_now.sleep_cam2_experimental
+// state / since as THIS phone received it — state, the block's `at`, published_at, arrival, drawn. Memory only, last 20, shown in
+// the same sheet; never saved, never sent.
+const SXLAT = [];
+function sxLatNote(st, rx){
+  const x = (st.crate_now || {}).sleep_cam2_experimental;
+  const e = { state: x && typeof x === 'object' && typeof x.state === 'string' ? x.state : '', at: x && numv(x.at) ? x.at : null, pub: numv(st.published_at) ? st.published_at : null, rx, drawn: null };
+  SXLAT.push(e); if(SXLAT.length > 20) SXLAT.shift();
+  setTimeout(() => { e.drawn = Date.now(); }, 0);
+}
+function sxLatHTML(s, med){
+  if(!SXLAT.length) return '';
+  const tot = SXLAT.map(e => e.at != null && e.drawn ? e.drawn - e.at : null).filter(v => v != null && isFinite(v)), mx = tot.length ? Math.max(...tot) : null;
+  const a = med(SXLAT.map(e => e.at != null && e.pub ? e.pub - e.at : null)), b = med(SXLAT.map(e => e.pub ? e.rx - e.pub : null)), c = med(SXLAT.map(e => e.drawn ? e.drawn - e.rx : null));
+  const rows = SXLAT.slice(-5).reverse().map(e => `<div data-sxrow>${esc(e.state || '–')} · <bdi dir="ltr">${clock(e.rx)}</bdi> · עדכון → תצוגה ${s(e.at != null && e.drawn ? e.drawn - e.at : null)}</div>`).join('');
+  return `<div class="sub lat" data-sxlat>שינוי מצב שינה (CAM2) — ${SXLAT.length} שינויים: עדכון → פרסום ${s(a)} · פרסום → הגעה ${s(b)} · הגעה → תצוגה ${s(c)} · סה״כ חציון ${s(med(tot))}, מקסימום ${s(mx)}${rows}</div>`;
+}
 function latHTML(){
-  if(!LAT.length) return '';
+  if(!LAT.length && !SXLAT.length) return '';
   const s = ms => ms == null || !isFinite(ms) ? '–' : ms < 1000 ? `${Math.round(ms)} מ״ש` : `${(ms / 1000).toFixed(1)} ש׳`;
   const med = A => { const v = A.filter(x => x != null && isFinite(x)).sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : null; };
   const a = med(LAT.map(e => e.cap && e.pub ? e.pub - e.cap : null)), b = med(LAT.map(e => e.pub ? e.rx - e.pub : null)), c = med(LAT.map(e => e.drawn ? e.drawn - e.rx : null));
-  return `<div class="sub lat" data-lat>זמני הגעה למכשיר הזה (חציון של ${LAT.length} עדכונים אחרונים): צילום → פרסום ${s(a)} · פרסום → הגעה ${s(b)} · הגעה → תצוגה ${s(c)}</div>`;
+  return (LAT.length ? `<div class="sub lat" data-lat>זמני הגעה למכשיר הזה (חציון של ${LAT.length} עדכונים אחרונים): צילום → פרסום ${s(a)} · פרסום → הגעה ${s(b)} · הגעה → תצוגה ${s(c)}</div>` : '') + sxLatHTML(s, med);
 }
 function camsStateKey(st){ const cn = st && st.crate_now, se = cn && cn.sleep_estimate; return cn ? [cn.status, cn.capture_ts, st.door_now && st.door_now.value, se && se.state, se && se.onset_ms, se && se.confirmed, se && se.current_nap && se.current_nap.id, sxKey(st)].join('|') : ''; }
 function camjStop(){ if(CAMJ.unsubG){ CAMJ.unsubG(); CAMJ.unsubG = null; } if(CAMJ.unsubN){ CAMJ.unsubN(); CAMJ.unsubN = null; } if(CAMJ.unsubT){ CAMJ.unsubT(); CAMJ.unsubT = null; } if(CAMJ.unsub){ CAMJ.unsub(); CAMJ.unsub = null; } if(CAMJ.unsubF){ CAMJ.unsubF(); CAMJ.unsubF = null; } if(CAMJ.unsubS){ CAMJ.unsubS(); CAMJ.unsubS = null; } }
