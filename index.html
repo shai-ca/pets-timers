@@ -2880,7 +2880,7 @@ function gravelEnclosure(p, after, now){   // the earliest reliable observation 
   for(const x of CAM_CPRES) if(!x.unc) add(x.from + 60000, 'cam1');   // its lo is floored to the minute (CAMERA 04.12): up to 59 s early
   // her own attributed picture outside the gravel = a sighting of HER at its capture time. NOT crate_now / loc_kishmish: the
   // fused state carries over (hysteresis), so a positive reading can outlast an exit the camera missed (camcrate, guidance D2)
-  const ob = typeof OBSK !== 'undefined' && OBSK.doc; if(ob && ob.loc !== 'gravel' && ob.cam !== 'cam3') add(ob.capture_ts, ob.cam);
+  const ob = typeof OBSK !== 'undefined' && OBSK.doc; if(ob && !CAM_BAD_SHA.has(ob.sha) && ob.loc !== 'gravel' && ob.cam !== 'cam3') add(ob.capture_ts, ob.cam);
   return hits.sort((a, b) => a.t - b.t)[0] || null;
 }
 // The one quiet line for the latest outing when the camera ended it: "left the gravel between A and B (by the camera)".
@@ -8429,7 +8429,7 @@ const OBSK_KEYS = ['schema', 'dog', 'cam', 'loc', 'src', 'identity_basis', 'capt
 const OBSK_BASIS = { cam1: ['camera_access'], cam2: ['camera_access'], cam3: ['model_probable', 'direct_validated'] };   // 02.12: CAM 3 by the frozen identity model = PROBABLE (owner-approved); validated stays reserved
 const OBS_MODEL = 'זיהוי מודל, לא מאומת';   // probable identity, always said apart from validated   // CAM 3 only with a validated direct identity (never a journal match)
 function obskValid(d, now = Date.now()){
-  if(!d || typeof d !== 'object') return null;
+  if(!d || typeof d !== 'object' || CAM_BAD_SHA.has(d.sha256_16)) return null;
   const k = Object.keys(d); if(k.length !== OBSK_KEYS.length || !OBSK_KEYS.every(x => k.includes(x))) return null;
   if(d.schema !== 'cam-obs-latest/1' || d.dog !== OBSK_P || !Object.prototype.hasOwnProperty.call(OBSK_BASIS, d.cam) || camRole(d.cam, d.capture_ts) !== d.loc || !OBSK_BASIS[d.cam].includes(d.identity_basis)) return null;
   if(typeof d.ir !== 'boolean' || (d.cam === 'cam3' && d.ir) || typeof d.src !== 'string' || !d.src || d.src.length > 40 || d.image_type !== 'image/jpeg') return null;
@@ -8557,7 +8557,7 @@ function obskLoad(){   // after every render: one listener while the page is vis
 }
 document.addEventListener('visibilitychange', () => { if(document.hidden) obskStop(); });
 // the card's candidate: hers only, never Kochik's screen (camsShown is Kishmish's)
-const obskPic = () => { const o = OBSK.doc; return o && o.dog === OBSK_P && fb && fb.camDoc && !CAMS.denied ? { snap: true, obsk: true, url: o.url, capture_ts: o.capture_ts, ocam: o.cam, loc: o.loc, ir: o.ir, basis: o.basis, w: o.w, h: o.h } : null; };
+const obskPic = () => { const o = OBSK.doc; return o && o.dog === OBSK_P && !CAM_BAD_SHA.has(o.sha) && fb && fb.camDoc && !CAMS.denied ? { snap: true, obsk: true, url: o.url, capture_ts: o.capture_ts, ocam: o.cam, loc: o.loc, ir: o.ir, basis: o.basis, w: o.w, h: o.h } : null; };
 // ---------- per-dog latest cropped photo (owner 06.12; CAMERA contract cam-obs-latest/2, agreed 06.12) ----------
 // camera/obs_<dog>_latest_v2: ONE dog's newest clear photo, cropped around her, from a camera position (epoch) that is valid;
 // written by CAMERA only when the identity is not uncertain (abstain = no write), newer photo only (capture_ts). The photo time
@@ -8586,8 +8586,10 @@ function dcHidOk(x, now = Date.now()){
 const dcNum = (x, lo, hi) => typeof x === 'number' && isFinite(x) && x >= lo && x <= hi;
 function dcJpeg(im, max){ let b64 = null, n = 0; try { b64 = im && im.toBase64 ? im.toBase64() : null; n = im && im.toUint8Array ? im.toUint8Array().length : 0; } catch(x){ return null; }
   return b64 && n >= 1 && n <= max && /^\/9j\//.test(b64) ? { b64, n } : null; }
+// photos CAMERA withdrew (07.12 20:03 / 20:10: a seated person labelled 'dog' and named Kishmish); never shown, by image hash
+var CAM_BAD_SHA = new Set(['e04213f9b715250b', '6cf7f71ed0ccd820']);
 function dcValid(d, dog, now = Date.now()){
-  if(!d || typeof d !== 'object') return null;
+  if(!d || typeof d !== 'object' || CAM_BAD_SHA.has(d.sha256_16)) return null;
   const k = Object.keys(d); if(k.length !== DC_KEYS.length || !DC_KEYS.every(x => k.includes(x))) return null;
   if(d.schema !== 'cam-obs-latest/2' || d.dog !== dog || !PETS[dog] || !['cam1', 'cam2', 'cam3'].includes(d.cam)) return null;
   if(typeof d.epoch !== 'string' || d.epoch.length > 40 || !d.epoch.startsWith(d.cam + ':') || !Object.prototype.hasOwnProperty.call(DC_BASIS, d.identity_basis)) return null;
@@ -8604,6 +8606,7 @@ function dcValid(d, dog, now = Date.now()){
 }
 // may this photo be shown as hers in production now? (preview / sandbox show a preview-only photo with its badge)
 function dcShowable(x, now = Date.now()){
+  if(x && CAM_BAD_SHA.has(x.sha)) return false;   // withdrawn by CAMERA, also a copy already on this phone
   if(x && dcHidden(x)) return dcHidOk(x, now) ? 'unverified' : false;
   if(!x || !x.bbox || now - x.shot > DC_MAX_AGE) return false;
   if(x.cam !== 'cam3'){
