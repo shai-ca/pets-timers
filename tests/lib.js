@@ -1526,7 +1526,7 @@ async function homeConsSuite(W){
       const r10 = await run(D + 'CAM2: the crate is empty, no sign of hers for an hour', { log: L10, cn: AD('negative') });
       ok(D + '…empty crate, no sign: out, awake unknown, nothing written [' + head() + ']', r10.cs.occ === 'out' && !r10.cs.awake && !/ערה/.test(head().replace(/לא ידוע אם ערה/g, '')) && /מחוץ לכלוב/.test(head()) && freeOut(p) && state.log.filter(e => e.p === p).length === J.filter(e => e.p === p).length && !state.log.some(e => e.p === p && e.k === 'sleep' && e.t > T(60)));
       // owner 07.12: out of the crate and not on the gravel = "מחוץ לכלוב · זמן חופשי" — only from a current EMPTY reading on a valid view
-      ok(D + '…07.12: empty crate, nothing on the gravel → free time, said once [' + nowTxt0() + ']', /מחוץ לכלוב · זמן חופשי/.test(nowTxt0()) && (nowTxt0().match(/מחוץ לכלוב/g) || []).length === 1);
+      ok(D + '…07.12: empty crate, nothing on the gravel → free time, said once [' + nowTxt0() + ']', /מחוץ לכלוב, זמן חופשי/.test(nowTxt0()) && (nowTxt0().match(/מחוץ לכלוב/g) || []).length === 1);
       { const iv = AD('negative'); iv.crate_now.camera_validity.cam2.state = 'invalid_view'; await run(D + 'CAM2 empty but invalid view', { log: L10, cn: iv });
         ok(D + '…invalid view: never free time [' + head() + ']', !freeOut(p) && !/זמן חופשי/.test(nowTxt0()));
         const st = AD('negative'); st.crate_now.capture_ts = now - 20*MIN; st.checked_at = st.published_at = now - 20*MIN; await run(D + 'CAM2 empty, stale', { log: L10, cn: st });

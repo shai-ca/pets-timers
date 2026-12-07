@@ -4738,7 +4738,7 @@ function tuSinceText(p, t){
 // owner 07.12 (direct): out of the crate and not on the gravel = she is in the house — "מחוץ לכלוב · זמן חופשי". Only from
 // POSITIVE evidence: the crate camera's current reading on a valid view says EMPTY, CAM3 is live and sees no visit of a dog that
 // could be her, and her list has no running crate / gravel / carrier / pen / sleep. Missing or suspended evidence never says it.
-const FREE_OUT_TXT = 'מחוץ לכלוב · זמן חופשי';
+const FREE_OUT_TXT = 'מחוץ לכלוב, זמן חופשי';   // one phrase: the calm block splits a headline at ' · '
 function freeOut(p, now = Date.now()){
   if(p !== CAMJ_P || !PETS[p] || !PETS[p].cycle || !V || !V[p] || typeof CAMS === 'undefined') return false;
   const cn = CAMS.status && CAMS.status.crate_now; if(!cn || cn.status !== 'negative' || !cnCurrent(cn, now) || camCrateBlind(now)) return false;
@@ -8537,7 +8537,7 @@ function dogLocParts(p, now = Date.now()){
   // owner 07.12: the crate is seen empty and nothing has her on the gravel — the house, said plainly; the last sighting in the details
   if(r.status !== 'seen'){ if(freeOut(p, now)){
     const was = r.last ? `נצפתה לאחרונה ${OBS_LOC[r.last] || ''} ב־<bdi dir="ltr">${clock(r.t)}</bdi>` : '';
-    return { main: `<b>מחוץ לכלוב</b> · זמן חופשי`, det: [was, note] }; } }
+    return { main: `<b>מחוץ לכלוב</b>, זמן חופשי`, det: [was, note] }; } }
   if(g){ const who = gravelWho(p, g);
     // the model names her and nothing newer of hers says otherwise: Logic 33's probable location stands
     if(who && who.model && !(r.basis === 'journal' && r.t > g.from)) return { main: `כנראה <b>בחצץ</b>`, det: [cam3Clause(p, now, g), note] };
