@@ -4529,13 +4529,13 @@ function camDoorLine(p, now = Date.now()){
 const cnWho = cn => !cn ? null : cn.occupant !== undefined ? (CAM_FEATURES.crateOccupant && typeof cn.occupant === 'string' && cn.occupant ? cn.occupant : 'unassigned') : cn.basis === 'cam2_any_dog' ? 'unassigned' : null;   // a reading that carries an occupant key comes from a shared camera: never hers unless the reader is on and it names her
 const cnAnyDog = cn => { const w = cnWho(cn); return w !== null && w !== CAMJ_P; };
 // a dog the camera sees in the crate RIGHT NOW that is not (known to be) her: her place is unknown, never "she left"
-const CN_IDW = { anchor_continuity: 'זיהוי לפי רצף מתצפית', identity_model: 'זיהוי מודל, לא מאומת', night_assumed: 'הנחה (לילה), לא זוהתה' };   // night_assumed (CAMERA 06.12 22:05): IR, in the crate by continuity — never 'identified'
+const CN_IDW = { anchor_continuity: 'זיהוי לפי רצף מתצפית', cross_camera_transition: 'זוהתה במעבר מהחצץ (הסקה)', identity_model: 'זיהוי מודל, לא מאומת', night_assumed: 'הנחה (לילה), לא זוהתה' };   // night_assumed (CAMERA 06.12 22:05): IR, in the crate by continuity — never 'identified'
 const crateDogUnk = (now = Date.now()) => { const cn = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.crate_now; return !!(cn && cnAnyDog(cn) && cn.status === 'positive' && cnCurrent(cn, now)) ? cn : null; };
 // the crate camera exists but cannot say now (uncertain / unavailable / unassigned-and-blind / silent) — her place is unknown too (owner 06.12)
 const crateUnk = p => p === CAMJ_P && (crateDogUnk() || (typeof camCrateBlind === 'function' && camCrateBlind()));
 const crateUnkText = () => { const dg = crateDogUnk(); return dg ? crateDogText(dg) : 'המצלמה לא יכולה לקבוע עכשיו'; };
 const crateDogText = cn => { const w = cnWho(cn); return w && PETS[w] ? `לפי המצלמה ${PETS[w].name} בכלוב` : 'המצלמה רואה כלבה בכלוב, לא אומת מי'; };
-const cnIdText = cn => { const b = cn && cnWho(cn) === CAMJ_P ? cn.identity_basis : null; return b === 'anchor_continuity' ? ' · זוהתה לפי רצף מאז שזוהתה' : b === 'model_probable' || b === 'identity_model' ? ' · ' + OBS_MODEL : b === 'night_assumed' ? ' · ' + CN_IDW.night_assumed : ''; };
+const cnIdText = cn => { const b = cn && cnWho(cn) === CAMJ_P ? cn.identity_basis : null; return b === 'anchor_continuity' ? ' · זוהתה לפי רצף מאז שזוהתה' : b === 'cross_camera_transition' ? ' · זוהתה במעבר מהחצץ (הסקה)' : b === 'model_probable' || b === 'identity_model' ? ' · ' + OBS_MODEL : b === 'night_assumed' ? ' · ' + CN_IDW.night_assumed : ''; };
 function cnOcc(cn){
   if(!cn) return 'unknown';
   if(cn.basis === 'list' || cn.basis === 'unknown' || cn.occupancy === 'unknown') return 'unknown';
@@ -8636,9 +8636,12 @@ function dogLocParts(p, now = Date.now()){
   // owner 07.12 (her 09:17 screen: "בכלוב · מאז 08:27" over "מיקום לא ידוע · נצפתה לאחרונה בחצץ, 08:25"): the last sighting
   // or journal place is not current, but the resolved state has her in the crate SINCE then — say the crate (with its source
   // and start) and keep the earlier place as history in the details; never "unknown" under a headline that names the crate
-  { const h = p === CAMJ_P && r.status !== 'seen' && r.status !== 'none' ? crateHere(p) : null, hs = h ? (h.since || 0) : 0;
-    if(h && (h.nots || hs > r.t) && !(g && g.from > hs)){
-      const was = r.last ? `לפני כן ${OBS_LOC[r.last] || ''} ${r.basis === 'journal' && !r.jcam ? 'לפי הרישום שלך' : 'לפי המצלמה'}, <bdi dir="ltr">${clock(r.t)}</bdi>`.replace('  ', ' ') : '';
+  // owner 07.12 17:28 (location continuity): a FRESH sighting elsewhere (gravel 17:15) is still beaten by a newer, known-start
+  // crate occupancy that names her (she walked from the gravel into the crate and went under the blanket)
+  { const h = p === CAMJ_P && r.status !== 'none' ? crateHere(p) : null, hs = h ? (h.since || 0) : 0;
+    if(h && (r.status === 'seen' ? !h.nots && hs > r.t : (h.nots || hs > r.t)) && !(g && g.from > hs)){
+      const rl = r.last || (r.status === 'seen' ? r.loc : null);
+      const was = rl ? `לפני כן ${OBS_LOC[rl] || ''} ${r.basis === 'journal' && !r.jcam ? 'לפי הרישום שלך' : 'לפי המצלמה'}, <bdi dir="ltr">${clock(r.t)}</bdi>`.replace('  ', ' ') : '';
       return { main: `<b>בכלוב</b> · לפי המצלמה${h.nots ? ' · לא ידוע ממתי' : ` מ־<bdi dir="ltr">${clock(hs)}</bdi>`}`, det: [was, g ? cam3Clause(p, now, g) : '', note] }; } }
   // owner 07.12: the crate is seen empty and nothing has her on the gravel — the house, said plainly; the last sighting in the details
   if(r.status === 'stale' || r.status === 'unknown' || r.status === 'left'){ if(freeOut(p, now)){   // never over two cameras that disagree
