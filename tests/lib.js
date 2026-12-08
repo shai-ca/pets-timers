@@ -2458,7 +2458,7 @@ async function ux4Suite(w){
     { p: 'kishmish', k: 'food', t: now - 80*M, by: 'shai' }, { p: 'kishmish', k: 'water', t: now - 70*M, by: 'shai' },
     { p: 'kishmish', k: 'gravel', t: now - 96*M, end: now - 89*M, by: 'shai' }, { p: 'kishmish', k: 'crate', t: now - 60*M, end: now - 30*M, by: 'shai' },
     { p: 'kishmish', k: 'sleep', t: now - 55*M, end: now - 35*M, by: 'shai' },
-    { p: 'kochik', k: 'pee', t: now - 100*M, w: 'out', by: 'shai' }, { p: 'kochik', k: 'food', t: now - 200*M, by: 'shai' }, { p: 'kochik', k: 'med_am', t: d0 + 8*H, by: 'shai' },
+    { p: 'kochik', k: 'pee', t: now - 100*M, w: 'out', by: 'shai' }, { p: 'kochik', k: 'food', t: now - 200*M, by: 'shai' }, { p: 'kochik', k: 'med_am', t: Math.min(d0 + 8*H, now - 5*M), by: 'shai' },
     // two days ago: something logged for Kishmish but no pee (an observed zero); three days ago: nothing at all (no data)
     { p: 'kishmish', k: 'food', t: d0 - 2*24*H + 10*H, by: 'shai' }, { p: 'kishmish', k: 'pee', t: d0 - 4*24*H + 10*H, w: 'gravel', by: 'shai' }];
   const fresh = async (p = 'kishmish', hour) => { reset('shai', p); if(hour != null) FAKE_HOUR = hour; seed(base); UX3 = true; UX4 = true; ASK_WHEN = true; DUP_MS = 0; render(); await wait(2); };
@@ -2485,7 +2485,7 @@ async function ux4Suite(w){
   // the bar is still the one quick logging place: one tap = one entry at now
   await fresh('kishmish'); let n0 = state.log.length;
   const wb = document.querySelector('#uxbar:not([hidden]) [data-act=pt][data-k=water]') || document.querySelector('.u4dog[data-dog=kishmish] .u4acts [data-k=water]');
-  wb.click(); await wait(2); ok(D + `water from the bar: one entry at now [${state.log.length - n0} ${sheetOpen() ? (document.querySelector('#sheet h3') || {}).textContent : ''} ${wb.outerHTML.slice(0, 80)}]`, state.log.length === n0 + 1 && Math.abs(state.log[state.log.length - 1].t - Date.now()) < 5000 && !sheetOpen());
+  wb.click(); await wait(2); ok(D + `water from the bar: one entry at now [${state.log.length - n0} ${sheetOpen() ? (document.querySelector('#sheet h3') || {}).textContent : ''} ${wb.outerHTML.slice(0, 80)}]`, state.log.length === n0 + 1 && state.log.some(e => e.p === 'kishmish' && e.k === 'water' && Math.abs(e.t - Date.now()) < 5000) && !sheetOpen());
   // the main content has no duplicate of a bar action (the bar logs; the cards navigate)
   await fresh('kishmish');
   const barKeys = new Set([...document.querySelectorAll('#uxbar [data-act], .u4acts [data-act]')].map(b => b.dataset.act + ':' + b.dataset.k));
