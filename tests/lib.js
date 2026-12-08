@@ -2485,7 +2485,7 @@ async function ux4Suite(w){
   // the bar is still the one quick logging place: one tap = one entry at now
   await fresh('kishmish'); let n0 = state.log.length;
   const wb = document.querySelector('#uxbar:not([hidden]) [data-act=pt][data-k=water]') || document.querySelector('.u4dog[data-dog=kishmish] .u4acts [data-k=water]');
-  wb.click(); await wait(2); ok(D + 'water from the bar: one entry at now', state.log.length === n0 + 1 && Math.abs(state.log[state.log.length - 1].t - Date.now()) < 5000 && !sheetOpen());
+  wb.click(); await wait(2); ok(D + `water from the bar: one entry at now [${state.log.length - n0} ${sheetOpen() ? (document.querySelector('#sheet h3') || {}).textContent : ''} ${wb.outerHTML.slice(0, 80)}]`, state.log.length === n0 + 1 && Math.abs(state.log[state.log.length - 1].t - Date.now()) < 5000 && !sheetOpen());
   // the main content has no duplicate of a bar action (the bar logs; the cards navigate)
   await fresh('kishmish');
   const barKeys = new Set([...document.querySelectorAll('#uxbar [data-act], .u4acts [data-act]')].map(b => b.dataset.act + ':' + b.dataset.k));
