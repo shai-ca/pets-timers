@@ -1283,6 +1283,9 @@
   /* iPhone check 08.12 (Mobile Safari, iOS simulator): every small control gets a >= 44 px hit area without moving the layout */
   body.ux4any :is(#me, #sync, .u4gear, .pl-chip, .lnk, [data-act=help], [data-act=fcwhy], [data-act=addev], .hx-row button, .hx-c, .seg button, .u4care .card button, .ux-q button, .plr button){position:relative}
   body.ux4any :is(#me, #sync, .u4gear, .pl-chip, .lnk, [data-act=help], [data-act=fcwhy], [data-act=addev], .hx-row button, .hx-c, .seg button, .u4care .card button, .ux-q button, .plr button)::after{content:'';position:absolute;inset:min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2))}
+  /* where a card clips overflow the invisible area does not help: a real 44 px minimum (iPhone check, round 2) */
+  body.ux4any :is(.hx-c, .u4care .card button, .hx-add, .plr [data-act=help], .ux-q .chips button, .ux-q .rt-a button){min-height:44px}
+  body.ux4any :is(.hx-add, .plr [data-act=help]){display:inline-flex;align-items:center}
   body.u4set #dsw{background:var(--card);border-radius:16px;padding:12px;margin:12px 0}
   body.u4set #dsw::before{content:"הגדרות ואבחון";display:block;font-weight:700;margin-bottom:6px}
   .ux4 .ux-q{padding:8px 10px;margin:8px 0;border-width:2px}
