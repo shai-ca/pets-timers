@@ -1316,6 +1316,7 @@
   .dz-p0 i{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 auto}
   .dz-p0.we1-ready{background:color-mix(in srgb,#0ca30c 12%,var(--card));border-color:color-mix(in srgb,#0ca30c 40%,var(--line))} .dz-p0.we1-ready i{background:#0a8a0a}
   .dz-p0.we1-wait i{background:#c98a1b} .dz-p0.we1-wait{border-color:color-mix(in srgb,#c98a1b 45%,var(--line))}
+  .dz-p0.we1-out{color:var(--muted)} .dz-p0.we1-out i{background:var(--muted)}
   .dz-p0.we1-unknown{color:var(--muted)} .dz-p0.we1-unknown i{background:transparent;border:1.5px dashed var(--muted)}
   .dz-alarm{background:#b3261e;color:#fff;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
   .dz-alarm b{font-size:17px} .dz-alarm small{font-size:13.5px;opacity:.95}
@@ -10221,7 +10222,11 @@ function dzP0(p){
   const P = PETS[p], out = [];
   if(P.cycle){
     const e = wakeE1(p), c3 = typeof CAMJ !== 'undefined' ? CAMJ.cam3 : null, pills = [];
-    if(e && e.st === 'off') out.push(`<section class="dz-alarm" role="alert"><b data-we1="off">${e.txt}</b><small>כדאי לבדוק אותה בעצמך עד שהשעון יחזור לפעול</small></section>`);
+    // owner 08.12: out of the crate (free time) the alarm not running is normal — a quiet line, not a red card. Display only:
+    // the alarm's own state and logic are unchanged; in the crate, or when where she is is unknown, the red card stays.
+    const outside = e && e.st === 'off' && !(V[p].crate || {}).start && !crateHere(p) && ['out', 'awake', 'asleep'].includes(currentState(p).state);
+    if(outside) pills.push(`<span class="dz-p0 we1-out" data-we1="off-out"><i aria-hidden="true"></i>מחוץ לכלוב · השעון המעורר פועל רק כשהיא בכלוב</span>`);
+    else if(e && e.st === 'off') out.push(`<section class="dz-alarm" role="alert"><b data-we1="off">${e.txt}</b><small>כדאי לבדוק אותה בעצמך עד שהשעון יחזור לפעול</small></section>`);
     else if(e) pills.push(`<span class="dz-p0 we1-${e.st}" data-we1="${e.st}"><i aria-hidden="true"></i>${e.txt}</span>`);
     if(c3 === 'down') out.push(`<section class="dz-alarm" role="alert"><b>מצלמת החצץ (CAM3) לא פועלת</b><small>יציאות לחצץ לא נמדדות אוטומטית; הכפתורים כאן עובדים כרגיל</small></section>`);
     else if(c3 === 'stale') pills.push(`<span class="dz-p0 we1-unknown"><i aria-hidden="true"></i>מצלמת החצץ לא מעדכנת</span>`);

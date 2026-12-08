@@ -2631,11 +2631,16 @@ async function dashSuite(w){
   { const st = x => ({ checked_at: now - 20000, published_at: now - 20000, crate_now: { status: 'negative', occupancy: 'empty', basis: 'cam2_any_dog', occupant: 'unassigned', identity_basis: 'none', capture_ts: now - 20000, confidence: 0.9, wake_e1: { switch_on: true, ready: true, operational: true, reason: 'ok_continuity', at: now - 30000, ...x } } });
     const cases = [[{}, 'ready', 'השעון המעורר מוכן'], [{ ready: false }, 'wait', 'השעון המעורר פועל, מחכה למנוחה'], [{ ready: false, operational: false, reason: 'probable_lift_out' }, 'wait', 'השעון המעורר בהמתנה: ייתכן שהוציאו אותה מהכלוב'],
       [{ ready: false, operational: false, reason: 'view_invalid' }, 'off', 'השעון המעורר לא פועל: המצלמה לא רואה את הכלוב'], [{ ready: null, operational: null, reason: 'stale' }, 'unknown', 'מצב השעון המעורר לא ידוע']];
-    for(const [x, cls, txt] of cases){ await fresh('kishmish'); CAMS.status = st(x); render(); await wait(2);
+    for(const [x, cls, txt] of cases){ await fresh('kishmish'); if(cls === 'off'){ state.log.push({ id: 'we1crate', p: 'kishmish', k: 'crate', t: now - 10*M, by: 'shai' }); setState(state); } CAMS.status = st(x); render(); await wait(2);
       const el = document.querySelector(`.dzdog [data-we1="${cls}"]`), first = [...document.querySelector('.dzdog').children].find(x => !x.matches('.u4dn'));
       ok(D + `wake alarm ${cls}: "${txt}"`, el && el.textContent.trim() === txt && !/^פעיל$|השעון פעיל/.test(el.textContent));
       if(cls === 'off') ok(D + 'wake alarm not working: a red card first on the board', first.classList.contains('dz-alarm') && first.getAttribute('role') === 'alert');
     }
+    // owner 08.12: out of the crate (free time) the alarm not running is normal — a quiet line, no red card
+    await fresh('kishmish'); state.log.push({ id: 'we1pee', p: 'kishmish', k: 'pee', t: now - 3*M, w: 'gravel', by: 'shai' }); setState(state);
+    CAMS.status = st({ ready: false, operational: false, reason: 'identity_unknown' }); render(); await wait(2);
+    const qo = document.querySelector('.dzdog [data-we1="off-out"]');
+    ok(D + 'wake alarm off while she is out of the crate: a quiet line, no red card [' + currentState('kishmish').state + ']', qo && /רק כשהיא בכלוב/.test(qo.textContent) && !document.querySelector('.dzdog[data-dog=kishmish] .dz-alarm, .dzdog .dz-alarm [data-we1]'));
     CAMS.status = null; }
   { await fresh('kishmish'); CAMJ.cam3 = 'down'; render(); await wait(2); ok(D + 'CAM3 down: red card', /CAM3/.test((document.querySelector('.dz-alarm') || {}).textContent || '')); CAMJ.cam3 = 'stale'; render(); await wait(1);
     ok(D + 'CAM3 stale: a quiet line', /לא מעדכנת/.test((document.querySelector('.dz-p0s') || {}).textContent || '')); CAMJ.cam3 = null; }
