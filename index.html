@@ -3817,7 +3817,7 @@ const WAKE = {days:3, napQ:.75, minNap:15*60000, sleepNoPee:4*3600000, askAgain:
 function napMedian(p){
   const now = Date.now(), from = now - WAKE.days*86400000;
   const n = V[p].spans.filter(x => !x.cam && x.end != null && x.end <= now && x.t >= from && x.end - x.t >= WAKE.minNap && !touchesNight(x.t, x.end)).map(x => x.end - x.t);
-  if(STATS2){ const m = V[p].spans.filter(x => !x.cam && x.end != null && x.end <= now && x.t >= now - 14*86400000 && x.end - x.t >= WAKE.minNap && !touchesNight(x.t, x.end)); return m.length >= STATS_MIN ? median(m.map(x => x.end - x.t)) : 0; }   // 14 d median (backtest)
+  if(STATS2){ const m = napStats(p, now, 14); return m.n >= STATS_MIN ? m.med : 0; }   // 14 d median (backtest) of her reconciled day naps (sleepObs: manual > confirmed camera > unconfirmed camera, QC'd); descriptive only
   return n.length >= 3 ? quantile(n.sort((x,y) => x-y), WAKE.napQ) : 0;   // descriptive only
 }
 // owner 03.12: past the meal limit the red food card is the ONE place that says it (offer food, waking her if asleep); the
@@ -7899,7 +7899,7 @@ function napsAll(p, now = Date.now()){
   const end = x => x.b != null ? x.b : x.open && x.live ? now : x.a + 60000, ov = (x, y) => x.a < end(y) && y.a < end(x);
   const daily = ((CAM_NAPS && CAM_NAPS.naps) || []).filter(x => now - end(x) <= NAP_KEEP && !live.some(y => y.id === x.id || ov(x, y)));
   const mine = state.log.filter(e => e.p === p && e.k === 'sleep' && !e.a && !String(e.id || '').startsWith('cam') && !isAutoSleep(e));
-  return [...daily, ...live].sort((x, y) => x.a - y.a).map(x => ({ ...x, end: end(x), own: x.own || mine.some(e => e.t < end(x) && (e.end == null ? now : e.end) > x.a) }));
+  return [...daily, ...live].sort((x, y) => x.a - y.a).map(x => ({ ...x, end: end(x), oc: !!x.own, own: x.own || mine.some(e => e.t < end(x) && (e.end == null ? now : e.end) > x.a) }));
 }
 // SLEEP's experimental CAM2 estimate (owner, directly in SLEEP 06.12 ~18:2x; rule e1-prov-4-night-exp): camera/status
 // crate_now.sleep_cam2_experimental (owner 06.12, direct: day and night, plain words). DISPLAY ONLY — one line in "עכשיו";
@@ -10597,6 +10597,136 @@ function usualPeeGap(p, t, log){
   return {med: median(g), n: g.length, days: R.days, q25: quantile(sg, .25), q75: quantile(sg, .75)};
 }
 function usualPeeGap7(p, t){ const R = PEE_RHYTHM; try { PEE_RHYTHM.days = 7; const u = usualPeeGap(p, t); return u && u.n >= R.min ? u : null; } finally { PEE_RHYTHM.days = 3; } }
+// ---------- sleep observations + prospective checks (STATS2; owner 08.12) ----------
+// DESCRIPTIVE / NON-SAFETY ONLY. Nothing here writes, labels, or is read by wake-by, alerts, scores, sleepGoal, the alarms,
+// retry, sleepSpans or any learner that writes. sleepObs(p, from, to, now) -> [{a, b, ms, src, srcs, mins, night, q:{conf, cens}}]:
+// her sleep from three sources reconciled minute by minute — manual (her own sleep entries) > camok (owner-confirmed camera:
+// a `cam…` sleep entry she approved, a SLEEP nap marked owner_confirmed) > camun (unconfirmed camera: the night writer's
+// automatic entries, SLEEP's naps / sleep-window episodes, the live model's probable sleep) — every minute counted once.
+// Unconfirmed camera pieces pass QC first: closed (not open / live-running / ongoing at the run), onset and end known to
+// within SLEEP_OBS.unc, at least WAKE.minNap, and outside SLEEP_OBS_INVALID. Gaps between pieces are UNKNOWN (never
+// sleep, never awake). An episode whose end is not known by `now` (running, or cut by from / to) is censored (q.cens) and
+// left out of durations. The app's own crate estimates (assumed) are not observations and are not used.
+const SLEEP_OBS_INVALID = [];   // [[fromMs, toMs, why], …] camera coverage known invalid (a migration, a mis-aimed camera); only from CAMERA's records — never guessed
+const SLEEP_OBS = {unc: 15*60000, join: 60000, est: 20, w: {manual: 1, camok: .9, camun: .6}};
+const SO_NAME = {manual: 'נרשמה ידנית', camok: 'אושרה מהמצלמה', camun: 'לפי המצלמה, לא אושר'};
+function soPieces(p, from, to, now){
+  const P = [], inv = (a, b) => SLEEP_OBS_INVALID.some(([x, y]) => a < y && b > x);
+  const add = (src, a, b, cens) => { if(b > a && a < to && b > from) P.push({src, a, b, cens: !!cens}); };
+  const camun = (a, b) => { if(b != null && b <= now && b - a >= WAKE.minNap && !inv(a, b)) add('camun', a, b, false); };
+  for(const e of state.log){
+    if(e.p !== p || e.k !== 'sleep' || isTU(e) || e.t > now) continue;
+    const open = e.end == null || e.end > now, b = open ? now : e.end;
+    if(isAutoSleep(e)){ if(!open) camun(e.t, b); }
+    else add(String(e.id || '').startsWith('cam') ? 'camok' : 'manual', e.t, b, open);
+  }
+  for(const x of napsAll(p, now)){
+    if(x.oc){ const open = x.open || x.b == null || x.b > now; add('camok', x.a, open ? Math.min(x.end, now) : x.b, open); continue; }
+    if(x.open || x.prov || x.b == null || x.a - x.lo > SLEEP_OBS.unc || (x.hi != null && x.hi - x.b > SLEEP_OBS.unc)) continue;
+    camun(x.a, x.b);
+  }
+  if(p === CAMJ_P) for(const w of CAM_SLEEPW) for(const e of w.eps){ if(e.basis === 'owner' || e.on1 - e.on0 > SLEEP_OBS.unc) continue; camun(e.on0, e.last); }
+  for(const x of (V && V[p] ? V[p].spans : [])){
+    if(!x.cam || x.end == null || x.t > now) continue;
+    if(typeof x.olo === 'number' && typeof x.ohi === 'number' && x.ohi - x.olo > SLEEP_OBS.unc) continue;
+    camun(x.t, x.end);
+  }
+  return P;
+}
+function sleepObs(p, from, to, now = Date.now()){
+  to = Math.min(to, now); if(!(to > from)) return [];
+  const P = soPieces(p, from, to, now), by = s => P.filter(x => x.src === s), M = {manual: by('manual'), camok: by('camok'), camun: by('camun')};
+  const inn = (L, m) => L.some(x => x.a <= m && m < x.b);
+  const ax = splitAxis(from, to, m => inn(M.manual, m) ? 'manual' : inn(M.camok, m) ? 'camok' : inn(M.camun, m) ? 'camun' : 'none')(P.map(x => [x.a, x.b]));
+  const E = [];
+  for(const g of ax.segs){
+    const l = E[E.length - 1];
+    if(g.k === 'none'){ if(l) l.gap += g.b - g.a; continue; }
+    if(l && l.gap <= SLEEP_OBS.join){ l.b = g.b; l.mins[g.k] = (l.mins[g.k] || 0) + g.b - g.a; l.gap = 0; }   // a gap under a minute joins; its minutes are not counted
+    else E.push({a: g.a, b: g.b, mins: {[g.k]: g.b - g.a}, gap: 0});
+  }
+  return E.map(e => {
+    const ms = Object.values(e.mins).reduce((s, x) => s + x, 0), srcs = new Set(Object.keys(e.mins));
+    const src = [...srcs].sort((x, y) => e.mins[y] - e.mins[x] || SLEEP_OBS.w[y] - SLEEP_OBS.w[x])[0];   // the source of most of its minutes
+    const on = P.filter(x => x.a < e.b && x.b > e.a);
+    const cens = on.some(x => x.cens && x.b >= e.b) || (e.a <= from && on.some(x => x.a < from)) || (e.b >= to && on.some(x => x.b > to));
+    const conf = Math.round([...srcs].reduce((s, k) => s + SLEEP_OBS.w[k] * e.mins[k], 0) / ms * 100) / 100;
+    return {a: e.a, b: e.b, ms, src, srcs, mins: e.mins, night: touchesNight(e.a, e.b), q: {conf, cens}};
+  }).filter(e => e.q.cens || e.ms >= WAKE.minNap);
+}
+// Her day naps as of `now` (complete, not touching the night, ≥ WAKE.minNap) over the last `days`: n, median, quartiles,
+// the split by source, and the level — under STATS_MIN 'none' ("עוד אין מספיק נתונים"), under SLEEP_OBS.est 'pre'
+// ("הערכה מקדימה"), else 'est' ("דפוס מבוסס"). Only episodes that ENDED by `now` (no peeking).
+function napStats(p, now = Date.now(), days = 14){
+  const from = now - days*86400000, E = sleepObs(p, from, now, now).filter(e => !e.q.cens && !e.night && e.b <= now && e.ms >= WAKE.minNap);
+  const d = E.map(e => e.ms).sort((a, b) => a - b), by = {manual: 0, camok: 0, camun: 0}, n = d.length;
+  for(const e of E) by[e.src]++;
+  return {n, days, from, to: now, eps: E, by, med: n ? median(d) : null, q25: n ? quantile(d, .25) : null, q75: n ? quantile(d, .75) : null,
+    level: n < STATS_MIN ? 'none' : n < SLEEP_OBS.est ? 'pre' : 'est', first: n ? E[0].a : null, last: n ? E[n - 1].b : null};
+}
+const statsLevel = (lv, n) => lv === 'none' ? `עוד אין מספיק נתונים (${n} מתוך ${STATS_MIN})` : lv === 'pre' ? 'הערכה מקדימה' : 'דפוס מבוסס';
+// fcCheck(p, kind, days, now) — prospective validation, derived every time and never stored: for each event of the last
+// `days` days, the typical interval AS OF the event before it (only data before that moment) against what happened.
+// 'pee' (both dogs; gaps as in usualPeeGap, the window as peeGapWin: q25–q75), 'meal' (Kishmish's meal gap, q25–q75 of
+// the 14 days before), 'nap' (nap length vs napStats' q25–q75 as of the nap's start). -> {n, cover, early, late, earlyMed,
+// lateMed (ms), recent:[{t, r:'in'|'early'|'late', d}], level}. `early` = happened before the interval began.
+const FC_CACHE = new Map();
+function fcCheck(p, kind, days = 14, now = Date.now()){
+  const key = [p, kind, days, Math.floor(now / 60000)].join('|'), c = FC_CACHE.get(key);
+  if(c && c.V === V && c.L === state.log && c.n === state.log.length) return c.r;
+  const from = now - days*86400000, R = [];
+  const judge = (t, lo, hi, x) => R.push({t, r: x < lo ? 'early' : x > hi ? 'late' : 'in', d: x < lo ? lo - x : x > hi ? x - hi : 0});
+  if(kind === 'pee'){
+    const ts = state.log.filter(e => e.p === p && e.k === 'pee' && !isTU(e) && e.t <= now).map(e => e.t).sort((a, b) => a - b), PR = PEE_RHYTHM;
+    for(let i = 1; i < ts.length; i++){
+      const a = ts[i-1], b = ts[i], g = b - a;
+      if(b < from || g < PR.minGap || g > PR.maxGap || touchesNight(a, b)) continue;
+      const u = usualPeeGap(p, a + 1); if(!u || u.q25 == null) continue;   // as of the previous pee: only pees up to it
+      judge(b, u.q25, Math.max(u.q75, u.q25 + 10*60000), g);
+    }
+  } else if(kind === 'meal'){
+    const ts = state.log.filter(e => e.p === p && e.k === 'food' && mealKind(e) === 'meal' && e.t <= now).map(e => e.t).sort((a, b) => a - b);
+    for(let i = 1; i < ts.length; i++){
+      const a = ts[i-1], b = ts[i], g = b - a; if(b < from || g > MEAL_NIGHT) continue;
+      const G = []; for(let j = 1; j < i; j++){ const d = ts[j] - ts[j-1]; if(ts[j] >= a - 14*86400000 && d <= MEAL_NIGHT) G.push(d); }
+      if(G.length < 6) continue; G.sort((x, y) => x - y);
+      judge(b, quantile(G, .25), quantile(G, .75), g);
+    }
+  } else if(kind === 'nap'){
+    for(const e of napStats(p, now, days).eps){ const s = napStats(p, e.a, 14); if(s.n < STATS_MIN) continue; judge(e.b, s.q25, s.q75, e.ms); }
+  }
+  const n = R.length, E = R.filter(x => x.r === 'early'), Lt = R.filter(x => x.r === 'late');
+  const r = {n, days, cover: n ? R.filter(x => x.r === 'in').length / n : null, early: n ? E.length / n : null, late: n ? Lt.length / n : null,
+    earlyMed: E.length ? median(E.map(x => x.d)) : null, lateMed: Lt.length ? median(Lt.map(x => x.d)) : null, recent: R.slice(-10), level: n < STATS_MIN ? 'none' : n < SLEEP_OBS.est ? 'pre' : 'est'};
+  if(FC_CACHE.size > 20) FC_CACHE.clear();
+  FC_CACHE.set(key, {V, L: state.log, n: state.log.length, r});
+  return r;
+}
+const pctS = x => Math.round(x * 100) + '%';
+function fcLine(r, what, noun){
+  if(!r || !r.n) return `${what}: עוד אין מה לבדוק`;
+  return `${what}: ${r.n} ${noun} · ${pctS(r.cover)} נפלו בטווח · ${pctS(r.early)} מוקדם יותר${r.earlyMed != null ? ` (בחציון ${Math.round(r.earlyMed / 60000)} דק׳ לפני)` : ''} · ${pctS(r.late)} מאוחר יותר${r.lateMed != null ? ` (בחציון ${Math.round(r.lateMed / 60000)} דק׳ אחרי)` : ''}${r.n < SLEEP_OBS.est ? ' · מעט נתונים' : ''}`;
+}
+const fcFold = (p, lines) => `<details class="fold stf" data-f="fc-${p}"${FOLD.has('fc-' + p) ? ' open' : ''}><summary>בדיקת תחזיות</summary><div class="fold-b">${lines.concat('כל אירוע נבדק מול הטווח האופייני שהיה ידוע לפני שקרה (רק נתונים מלפניו). 14 הימים האחרונים; מחושב מחדש בכל פעם, לא נשמר').join('<br>')}</div></details>`;
+// The summary's sleep block (STATS2, Kishmish): her day naps by source, with the method and the checks folded.
+function napSumHTML(p, now = Date.now()){
+  if(!PETS[p] || !PETS[p].cycle) return '';
+  const s = napStats(p, now, 14), lv = statsLevel(s.level, s.n);
+  const head = s.level === 'none' ? `תנומות: ${lv}` : `תנומה רגילה: כ־${words(s.med)} · ${lv}`;
+  const split = Object.keys(SO_NAME).filter(k => s.by[k]).map(k => `${SO_NAME[k]} ${s.by[k]}`).join(' · ');
+  return `<div class="card slim napsum"><span><b>${head}</b><small>${s.n} תנומות ביום${s.n ? `, ${ddRange(s.first, s.last)}` : ''} (14 הימים האחרונים)${split ? ' · ' + split : ''}</small>`
+    + statsFold('nap-' + p, [s.n >= STATS_MIN ? `חצי מהתנומות בין ${words(s.q25)} ל־${words(s.q75)}: טווח אופייני, לא תחזית` : '',
+      'מקורות: רישום שלך, שינה מהמצלמה שאישרת, ושינה לפי המצלמה שלא אושרה. דקה שמופיעה בכמה מקורות נספרת פעם אחת (קודם הרישום שלך, אחריו מה שאישרת)',
+      'שינה מהמצלמה שלא אושרה נכללת רק כשהיא הסתיימה, ההתחלה והסוף ידועים בטווח של 15 דק׳, לפחות 15 דק׳, ולא בתקופה שהמצלמה סומנה בה כלא תקינה',
+      'זמן בלי תיעוד לא נספר כשינה ולא כערות; תנומה שעוד נמשכת או שסופה לא ידוע לא נכללת באורך; תנומה שנוגעת בלילה (23:00–05:00) לא נכללת',
+      `עד ${STATS_MIN} תנומות אין "רגיל"; עד ${SLEEP_OBS.est} זו הערכה מקדימה; מ־${SLEEP_OBS.est} דפוס מבוסס. לתיאור ולתכנון בלבד: לא להתראות, לא לשעון ההערה ולא ללמידה`])
+    + fcFold(p, [fcLine(fcCheck(p, 'pee', 14, now), 'פיפי', 'פיפים'), fcLine(fcCheck(p, 'meal', 14, now), 'ארוחות', 'ארוחות'), fcLine(fcCheck(p, 'nap', 14, now), 'תנומות', 'תנומות')])
+    + `</span>${ico('sleep','s')}</div>`;
+}
+function fcSumHTML(p, now = Date.now()){   // a dog without the routine (Kochik): the pee check only
+  const r = fcCheck(p, 'pee', 14, now); if(!r.n) return '';
+  return `<div class="card slim fcsum"><span><b>בדיקת תחזיות</b><small>פיפי: ${r.n} ${r.n === 1 ? 'מרווח' : 'מרווחים'}</small>` + fcFold(p, [fcLine(r, 'פיפי', 'פיפים')]) + `</span>${ico('pee','s')}</div>`;
+}
 function quantile(sorted, q){ const i = (sorted.length-1)*q, lo = Math.floor(i), hi = Math.ceil(i); return sorted[lo] + (sorted[hi]-sorted[lo])*(i-lo); }
 // `state`: "soon" before the window, "now" inside it, "late" after it.
 // v3: the window is `pottyExpect`'s (one reading for the tracking cards, the take-out reminder and planning). While she
@@ -10615,9 +10745,13 @@ function forecastLine(p){
   // where the window comes from, in one short line (the owner asked for it on the card)
   const thin = !f.byAge && fcThin(p, PEE_RHYTHM.days), unc = !coveredSince(p, f.last);
   const src = `<div class="sub hint fcsrc">${f.byAge ? 'לפי הגיל · עוד אין מספיק מרווחים שלה' : `לפי ${f.n} מרווחים מ־${f.days || PEE_RHYTHM.days} הימים האחרונים${f.q ? ' · חצי מהמרווחים שלה בטווח הזה' : ''}`}${thin ? ` · <b>${THIN_NOTE}</b>` : ''}</div>`;
-  if(f.state === 'soon') return `<div class="sub fc">הפיפי הבא צפוי ${span}${why}</div>${src}`;
-  if(f.state === 'now') return `<div class="sub fc ${quiet ? '' : 'now'}"><i></i>הפיפי הבא צפוי עכשיו · עד <bdi dir="ltr">${clock(f.to)}</bdi>${why}</div>${src}`;
-  return `<div class="sub fc past ${quiet || unc ? '' : 'late'}"><i></i>${winPast(f.from, f.to, 'פיפי', unc, p)}${why}</div>${src}`;   // unobserved since the last pee: not "late", unknown
+  // STATS2 (owner 08.12): the window is her TYPICAL interval, not a calibrated prediction; a backtest of the same rule as of each
+  // past pee (fcCheck, 14 d, derived, never stored) is folded from 10 pees, and a frequent early pee is said once, quietly
+  const fc = STATS2 && f.q ? fcCheck(p, 'pee', 14) : null, early = fc && fc.n >= 10 && fc.early >= .25;
+  const src2 = !fc ? src : `<div class="sub hint fcsrc">טווח אופייני (חצי מהמרווחים שלה), לא תחזית מדויקת · ${f.n} מרווחים מ־${f.days || PEE_RHYTHM.days} הימים האחרונים${thin ? ` · <b>${THIN_NOTE}</b>` : ''}${early ? '<br>לעיתים קרובות מוקדם מהטווח' : ''}${fc.n >= 10 ? statsFold('fcp-' + p, [`בדיקה לאחור: ${pctS(fc.cover)} מהפיפים נפלו בטווח · ${pctS(fc.early)} מוקדם יותר${fc.earlyMed != null ? ` (בחציון ${Math.round(fc.earlyMed / 60000)} דק׳ לפני)` : ''}`, `${fc.n} פיפים ב־14 הימים האחרונים, כל אחד מול הטווח שהיה ידוע לפני שקרה`]) : ''}</div>`;
+  if(f.state === 'soon') return `<div class="sub fc">הפיפי הבא צפוי ${span}${why}</div>${src2}`;
+  if(f.state === 'now') return `<div class="sub fc ${quiet ? '' : 'now'}"><i></i>הפיפי הבא צפוי עכשיו · עד <bdi dir="ltr">${clock(f.to)}</bdi>${why}</div>${src2}`;
+  return `<div class="sub fc past ${quiet || unc ? '' : 'late'}"><i></i>${winPast(f.from, f.to, 'פיפי', unc, p)}${why}</div>${src2}`;   // unobserved since the last pee: not "late", unknown
 }
 function forecastWhy(p){   // where the window comes from, in plain words
   const f = peeForecast(p); if(!f) return;
@@ -11136,6 +11270,7 @@ function renderSummary(){
   }
 
   if(P.cycle && !F && sumMode === 'day') h += sleepSumHTML(pet, from);   // LOGIC 32: last night + the day's naps
+  if(STATS2 && !F) h += P.cycle ? napSumHTML(pet, Math.min(to, Date.now())) : fcSumHTML(pet, Math.min(to, Date.now()));   // her usual naps (never the selected period) + the prospective checks
   if(sumMode !== 'month') h += timelineHTML(pet, from, to, F);
   if(P.cycle && (!F || F === 'pee')) h += successHTML(pet, from, to, multi);
   if(P.cycle && !F) h += placesHTML(pet, from, to);
@@ -11334,6 +11469,7 @@ function planCareDur(now){
 // never validates itself; the last PLAN.days days, ≥ WAKE.minNap);
 // with too few, PLAN.nap.fb (an estimate). Replace with a contract when Agent B offers one.
 function planNaps(now){
+  if(STATS2){ const s = napStats('kishmish', now, 14); if(s.n < PLAN.nap.min){ const [lo, mid, hi] = PLAN.nap.fb; return {lo, mid, hi, n: s.n, src: 'estimate'}; } return {lo: s.q25, mid: s.med, hi: s.q75, n: s.n, src: 'learned', level: s.level, by: s.by}; }   // STATS2: reconciled sleepObs naps (non-safety planning)
   const d = learnEpisodes('kishmish', now - PLAN.days*86400000, now, {now}).filter(e => e.src === 'marked' && e.end != null && e.end - e.t >= WAKE.minNap).map(e => e.end - e.t).sort((a,b) => a-b);
   if(d.length < PLAN.nap.min){ const [lo, mid, hi] = PLAN.nap.fb; return {lo, mid, hi, n: d.length, src: 'estimate'}; }
   return {lo: quantile(d, .25), mid: median(d), hi: quantile(d, .75), n: d.length, src: 'learned'};
