@@ -1280,6 +1280,9 @@
   .stf{margin-top:4px;font-size:12.5px} .stf summary{font-size:12.5px}
   .u4gear{background:none;border:1px solid var(--line);border-radius:12px;min-width:40px;min-height:36px;font-size:18px;color:var(--ink);cursor:pointer}
   body.ux4any:not(.u4set) #dsw{display:none}
+  /* iPhone check 08.12 (Mobile Safari, iOS simulator): every small control gets a >= 44 px hit area without moving the layout */
+  body.ux4any :is(#me, #sync, .u4gear, .pl-chip, .lnk, [data-act=help], [data-act=fcwhy], [data-act=addev], .hx-row button, .seg button){position:relative}
+  body.ux4any :is(#me, #sync, .u4gear, .pl-chip, .lnk, [data-act=help], [data-act=fcwhy], [data-act=addev], .hx-row button, .seg button)::after{content:'';position:absolute;inset:min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2))}
   body.u4set #dsw{background:var(--card);border-radius:16px;padding:12px;margin:12px 0}
   body.u4set #dsw::before{content:"הגדרות ואבחון";display:block;font-weight:700;margin-bottom:6px}
   .ux4 .ux-q{padding:8px 10px;margin:8px 0;border-width:2px}
@@ -1303,7 +1306,7 @@
 <div class="wrap">
   <header>
     <div class="brand"><div class="mark" id="mark"></div><h1>קוצ׳יק וקישמיש</h1></div>
-    <div class="hr"><button class="u4gear" id="u4gear" hidden aria-label="הגדרות" aria-expanded="false">⚙</button><button class="me" id="me"></button><button class="sync" id="sync"><i></i><span>טוען…</span></button></div>
+    <div class="hr"><button class="u4gear" id="u4gear" hidden aria-label="הגדרות" aria-expanded="false">⚙︎</button><button class="me" id="me"></button><button class="sync" id="sync"><i></i><span>טוען…</span></button></div>
   </header>
   <div class="seg">
     <button data-pet="kochik">קוצ׳יק</button>
