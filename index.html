@@ -9092,18 +9092,22 @@ function camsCardHTML(){
       ${look}${cap}${pet !== CAMJ_P && (camContext(pet) || {}).loc === 'gravel' ? camsReqHTML() : ''}</span></div>`;
 }
 function camsPaint(){ dogLocPatch();
-  const el = document.querySelector('.camc'); if(!el) return;
-  const t = document.createElement('div'); t.innerHTML = camCardHTML(pet); const n = t.firstElementChild;
-  if(n){ if(n.outerHTML !== el.outerHTML) el.replaceWith(n); } else el.remove();
+  // every slot paints its own dog (the desktop dashboard shows both boards: the selected dog's picture had filled the first slot, Kishmish's)
+  const els = dashOn() ? [...document.querySelectorAll('.dzdog .camc')] : [document.querySelector('.camc')];
+  els.forEach(el => { if(!el) return;
+    const t = document.createElement('div'); t.innerHTML = camCardHTML(camDog(el)); const n = t.firstElementChild;
+    if(n){ if(n.outerHTML !== el.outerHTML) el.replaceWith(n); } else el.remove(); });
   camsRowPatch();
   camsWatch();
 }
 // Inside the crate card's image row: patch only the line on the image and the request line (a whole-row swap made
 // the page jump: scroll anchoring lost its node).
+function camDog(el){ const b = el && el.closest('.dzdog[data-dog]'); return b ? b.dataset.dog : pet; }
 function camsRowPatch(){
-  const c = document.querySelector('.crcam .camc'), row = c && c.closest('.crcam'), img = row && row.querySelector(':scope > .crcam-img');
-  if(!img || pet !== CAMJ_P) return;
-  const t = document.createElement('div'); t.innerHTML = crateCamRowHTML(pet, row.classList.contains('crtop') ? 'img' : undefined); const n = t.querySelector('.crcam'); if(!n) return;
+  const c = dashOn() ? document.querySelector('.dzdog[data-dog="' + CAMJ_P + '"] .crcam .camc') || document.querySelector('.crcam .camc') : document.querySelector('.crcam .camc'),
+    row = c && c.closest('.crcam'), img = row && row.querySelector(':scope > .crcam-img');
+  if(!img || camDog(row) !== CAMJ_P) return;
+  const t = document.createElement('div'); t.innerHTML = crateCamRowHTML(CAMJ_P, row.classList.contains('crtop') ? 'img' : undefined); const n = t.querySelector('.crcam'); if(!n) return;
   const sw = (sel, after) => { const a = row.querySelector(':scope ' + sel), b = n.querySelector(':scope ' + sel);
     if(a && b){ if(a.outerHTML !== b.outerHTML) a.replaceWith(b); } else if(a) a.remove(); else if(b) after.after(b); };
   sw('> .crcam-img > .crcam-ov', img.querySelector('.camc'));
@@ -9111,8 +9115,8 @@ function camsRowPatch(){
   sw('> .camsl', row.querySelector(':scope > .crcam-l:not(.camrq-l):not(.camsl)') || row.querySelector(':scope > .obs') || img);   // the camera's sleep line (logic 19) follows each status
   sw('> .camrq-l', row.querySelector(':scope > .camsl') || row.querySelector(':scope > .crcam-l:not(.camrq-l)') || row.querySelector(':scope > .obs') || img);
 }
-function camsSheet(){
-  const d = camsFor(pet); if(!d) return;
+function camsSheet(p = pet){   // p: the board that was tapped (the desktop dashboard shows both)
+  const d = camsFor(p); if(!d) return;
   if(d.snap){   // a plain frame: its own words, never occupancy
     sh.innerHTML = `<div class="cam-sheet"><h3>${camsSnapTitle(d)} <small class="cam-x">ניסיוני</small></h3>
     <img class="cam-big" src="${camsSrc(d)}" alt="תמונה מהמצלמה">
@@ -9123,7 +9127,7 @@ function camsSheet(){
     <div class="foot">${camsBrightBtn()}${CAMJ.ready ? '<button class="lnk" data-camj="review">מה המצלמה ראתה</button>' : ''}<button class="btn" id="camX">סגירה</button></div></div>`;
     sh.querySelector('#camX').onclick = close; bg.classList.add('show'); return;
   }
-  const seen = obsHTML(pet); if(!seen) return;
+  const seen = obsHTML(p); if(!seen) return;
   sh.innerHTML = `<div class="cam-sheet"><h3>נצפתה לאחרונה <small class="cam-x">ניסיוני · מצב צל</small></h3>
     <img class="cam-big" src="${camsSrc(d)}" alt="תמונה מהמצלמה">
     <div class="cam-meta">${seen}</div>
@@ -9138,7 +9142,7 @@ document.addEventListener('keydown', e => { const d = (e.key === 'Enter' || e.ke
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-cams]'); if(!t) return;
   if(e.target.closest('[data-act=camreq], [data-act=cambright]')) return;   // a button on the card asks for its own thing, not the large view
-  if(t.dataset.cams === 'refresh'){ e.stopPropagation(); camsRefresh(); } else camsSheet();
+  if(t.dataset.cams === 'refresh'){ e.stopPropagation(); camsRefresh(); } else camsSheet(camDog(t));
 });
 // Tap the card: the image large, time, place; the model behind "איך זה מחושב"; "תיוג" one tap further.
 function camSheet(repaint){

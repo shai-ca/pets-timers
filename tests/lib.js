@@ -2673,6 +2673,14 @@ async function dashSuite(w){
     ok(D + 'desktop: Kochik\'s column logs for Kochik', state.log.filter(e => e.p === 'kochik' && e.k === 'water').length === n0 + 1);
     const off = [...document.querySelectorAll('.dzdog *')].filter(x => { const r = x.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; });
     ok(D + 'desktop: nothing beyond the screen', !off.length);
+    // 08.12 bug: the camera repaint filled the FIRST picture slot on the page (Kishmish's column) with the selected dog's picture
+    const cc0 = camCardHTML, cr0 = crateCamRowHTML;
+    camCardHTML = p => `<div class="camc cams" data-tdog="${p}"></div>`;
+    crateCamRowHTML = (p, part) => part === 'img' ? `<div class="crcam crtop"><div class="crcam-img"><div class="camc cams" data-tdog="${p}"></div></div></div>` : cr0(p, part);
+    pet = 'kochik'; render(); await wait(2); camsPaint(); await wait(1);
+    const tk = [...document.querySelectorAll('.dzdog[data-dog=kishmish] [data-tdog]')].map(x => x.dataset.tdog), tc = [...document.querySelectorAll('.dzdog[data-dog=kochik] [data-tdog]')].map(x => x.dataset.tdog);
+    ok(D + 'desktop: each board keeps its own dog\'s picture after a camera repaint [' + tk + ' / ' + tc + ']', tk.length && tk.every(x => x === 'kishmish') && tc.every(x => x === 'kochik'));
+    camCardHTML = cc0; crateCamRowHTML = cr0; pet = 'kishmish'; render(); await wait(1);
   } else {
     const off = [...document.querySelectorAll('.dzdog *')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); });
     ok(D + 'phone: nothing sideways [' + off.slice(0, 3).map(x => x.className).join('|') + ']', !off.length);
