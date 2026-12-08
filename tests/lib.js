@@ -2278,11 +2278,11 @@ async function ux3Suite(w){
   // another button afterwards still asks "מתי?" (the skip is for that tap only)
   const nf = document.querySelector('[data-act=nofood]'); if(nf){ nf.click(); await wait(1); ok(D + 'other buttons keep "מתי?"', sheetOpen()); closeSheet(); }
   // pee + double-tap guard: the guard still asks, and its "yes" logs at now
-  DUP_MS = 120000; const n2 = state.log.length; bar()[1].click(); await wait(1); closeSheet(); closeSheet();
+  DUP_MS = 120000; const n2 = state.log.length, pe0 = state.log.filter(e => e.k === 'pee').length; bar()[1].click(); await wait(1); closeSheet(); closeSheet();
   bar()[1].click(); await wait(1);
   ok(D + 'double tap still asks', sheetOpen() && state.log.length === n2 + 1);
   const yes = document.querySelector('#sheet #ok'); if(yes){ yes.click(); await wait(1); }
-  ok(D + '…and "yes" logs at now with no "מתי?" [' + state.log.filter(e => e.k === 'pee').length + ' ' + (document.getElementById('sheet').textContent || '').slice(0, 60) + ']', state.log.filter(e => e.k === 'pee').length === 3 && !document.querySelector('#sheet .chips.when'));
+  ok(D + '…and "yes" logs at now with no "מתי?" [' + (state.log.filter(e => e.k === 'pee').length - pe0) + ']', state.log.filter(e => e.k === 'pee').length === pe0 + 2 && !document.querySelector('#sheet .chips.when'));
   closeSheet(); closeSheet(); DUP_MS = 0; ASK_WHEN = false;
   // gravel slot: start → "סיום חצץ", same position
   bar()[0].click(); await wait(1); ok(D + 'gravel slot runs in place', lbls()[0] === 'סיום חצץ' && lbls().length === 7);
