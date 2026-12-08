@@ -1303,6 +1303,111 @@
   .u4recent{background:var(--card);border-radius:18px;padding:10px 16px;margin:16px 0} .u4recent h2{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;margin:4px 0}
   body.ux4desk .seg:not(.sm){display:none}
   body.ux4desk .wrap{max-width:1280px}
+  /* ---------- DASH (one dashboard per dog; owner 08.12 night, approved concept) ---------- */
+  body.dash .seg.sm{display:none}                       /* no tabs: history, summary and planning open from the board */
+  body.dash .seg [data-pet].dz-dot::after{content:'';position:absolute;top:6px;inset-inline-end:8px;width:9px;height:9px;border-radius:50%;background:#d03b3b;box-shadow:0 0 0 2px var(--card)}
+  body.dash .seg [data-pet]{position:relative}
+  main.dzm{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+  .dzdog{display:flex;flex-direction:column;gap:10px}
+  .dzdog > *{margin-top:0;margin-bottom:0}
+  /* P0 */
+  .dz-p0s{display:flex;flex-wrap:wrap;gap:6px}
+  .dz-p0{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:500;padding:5px 11px;border-radius:999px;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+  .dz-p0 i{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+  .dz-p0.we1-ready{background:color-mix(in srgb,#0ca30c 12%,var(--card));border-color:color-mix(in srgb,#0ca30c 40%,var(--line))} .dz-p0.we1-ready i{background:#0a8a0a}
+  .dz-p0.we1-wait i{background:#c98a1b} .dz-p0.we1-wait{border-color:color-mix(in srgb,#c98a1b 45%,var(--line))}
+  .dz-p0.we1-unknown{color:var(--muted)} .dz-p0.we1-unknown i{background:transparent;border:1.5px dashed var(--muted)}
+  .dz-alarm{background:#b3261e;color:#fff;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+  .dz-alarm b{font-size:17px} .dz-alarm small{font-size:13.5px;opacity:.95}
+  .dz-alarm .dz-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .dz-alarm .h-btn{background:#fff;color:#7a1712;border:0} .dz-alarm .h-lnk{color:#fff;text-decoration:underline;background:none;border:0}
+  .dz-meds{display:flex;gap:8px;align-items:stretch}
+  .dz-med{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:52px;padding:6px 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+  .dz-med svg{width:22px;height:22px;flex:0 0 auto;color:var(--btn)} .dz-med span{display:flex;flex-direction:column;min-width:0} .dz-med b{font-size:14.5px} .dz-med small{font-size:12.5px;color:var(--muted)}
+  .dz-med.done{background:color-mix(in srgb,#0ca30c 10%,var(--card))} .dz-med.done svg{color:#0a8a0a}
+  .dz-minf{flex:0 0 44px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:20px;cursor:pointer}
+  .dz-meds.off{align-items:center;background:var(--card);border-radius:14px;padding:8px 12px} .dz-meds.off > span:nth-child(2){flex:1;display:flex;flex-direction:column} .dz-meds.off small{color:var(--muted);font-size:12.5px}
+  .dz-mi svg{width:22px;height:22px;color:var(--btn)}
+  /* P1 */
+  .dz-st{background:var(--card);border-radius:20px;overflow:hidden;border:1px solid var(--line)}
+  .dz-st.gv{border:2px solid #2e6b47}
+  .dz-st.asleep .h-state,.dz-st .slpc .h-state{color:var(--sc-lav,#4a4389)}
+  .dz-ph{margin:0} .dz-ph > .card{margin:0;border-radius:0;box-shadow:none;border:0}
+  .dz-ph img{width:100%;max-height:300px;object-fit:cover;display:block}
+  .dz-sb{padding:10px 14px 12px}
+  .dz-sb .h-state{font-size:22px;font-weight:800;margin:2px 0}
+  .dz-run{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;border-top:1px solid var(--line);padding:8px 0 4px;margin-top:8px;font-size:15px}
+  .dz-run > span,.dz-rinf{flex:1;min-width:0} .dz-run small{flex-basis:100%;color:var(--muted);font-size:12.5px}
+  .dz-run [data-since]{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+  .dz-run.gv [data-since]{color:#2e6b47} .dz-run.pl [data-since]{color:#8a4b0f} .night .dz-run.gv [data-since]{color:#7fd6a3} .night .dz-run.pl [data-since]{color:#f2b36b}
+  .dz-rinf{background:none;border:0;color:var(--ink);font:inherit;text-align:start;cursor:pointer;padding:4px 0;min-height:44px}
+  .dz-rinf i{font-style:normal;color:var(--muted);margin-inline-start:6px}
+  .dz-si{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+  .dz-sinf{display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:start;min-height:52px;padding:7px 28px 7px 10px;border-radius:12px;border:1px solid var(--line);background:var(--surf,var(--bg));color:var(--ink);font:inherit;cursor:pointer;position:relative;min-width:0}
+  [dir=rtl] .dz-sinf,.dz-sinf{padding-inline:10px 26px}
+  .dz-sinf small{font-size:12px;color:var(--muted);line-height:1.3} .dz-sinf b{font-size:14.5px;line-height:1.3}
+  .dz-sinf i{position:absolute;inset-inline-end:9px;top:50%;transform:translateY(-50%);font-style:normal;font-size:18px;color:var(--muted)}
+  .dz-sa{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px} .dz-sa .h-btn,.dz-sa .h-lnk{min-height:44px}
+  .dz-incr{margin-top:8px}
+  .dz-ctx{padding:0 14px 12px} .dz-ctx .h-next{margin:0}
+  .dz-st > .h-ask{padding:0 14px 12px}
+  /* P2 — the compact cards: [icon = log][info = history] */
+  .dz-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .dz-m{display:flex;align-items:stretch;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .dz-ic{flex:0 0 60px;position:relative;display:grid;place-items:center;border:0;padding:0;margin:0;background:color-mix(in srgb,var(--btn) 9%,var(--card));color:var(--on-btn,#fff);cursor:pointer;min-height:76px;font:inherit}
+  .dz-d{width:46px;height:46px;border-radius:50%;background:var(--btn);color:var(--on-btn,#fff);display:grid;place-items:center;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+  .dz-d svg{width:26px;height:26px}
+  .dz-p{position:absolute;bottom:9px;inset-inline-end:5px;width:19px;height:19px;border-radius:50%;background:var(--card);color:var(--btn);border:1.5px solid var(--btn);font-size:15px;font-weight:800;line-height:15px;text-align:center}
+  .dz-ic:active .dz-d{transform:scale(.92)} .dz-ic:focus-visible{outline:3px solid var(--btn);outline-offset:-3px}
+  .dz-noic{cursor:default} .dz-noic .dz-d{background:transparent;color:var(--btn);box-shadow:none;border:2px solid var(--btn)}
+  .dz-inf{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:start;background:none;border:0;padding:8px 10px;color:var(--ink);font:inherit;cursor:pointer}
+  .dz-inf:active{background:color-mix(in srgb,var(--ink) 5%,transparent)} .dz-inf:focus-visible{outline:2px solid var(--btn);outline-offset:-2px}
+  .dz-n{display:flex;justify-content:space-between;width:100%;font-size:13px;color:var(--muted);font-weight:600} .dz-n i{font-style:normal;font-size:17px;line-height:1}
+  .dz-v{font-size:16.5px;font-weight:800;line-height:1.25}
+  .dz-s,.dz-c,.dz-x{font-size:12px;color:var(--muted);line-height:1.3;max-width:100%}
+  .dz-s{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .dz-c{font-weight:600;color:var(--ink)} .dz-x{color:var(--btn);font-weight:600}
+  .dz-m.none .dz-v{color:var(--muted);font-weight:500;font-size:14.5px}
+  .dz-m.due{border:2px solid #c98a1b} .dz-m.due .dz-x{color:#9a6510} .night .dz-m.due .dz-x{color:#f0c060}
+  .dz-m.warn{border:2px solid #c98a1b}
+  .dz-m.alert{border:2px solid #d03b3b} .dz-m.alert .dz-v{color:#b3261e} .night .dz-m.alert .dz-v{color:#ff8a80}
+  .dz-m.go{border:2px solid #2e6b47} .dz-m.go .dz-ic{background:color-mix(in srgb,#2e6b47 14%,var(--card))} .dz-m.go .dz-d{background:#2e6b47;color:#fff} .dz-m.go .dz-p{color:#2e6b47;border-color:#2e6b47} .dz-m.go .dz-x{color:#2e6b47}
+  .night .dz-m.go .dz-x{color:#7fd6a3}
+  .dz-m.live .dz-v{color:#2e6b47} .night .dz-m.live .dz-v{color:#7fd6a3}
+  /* P3 under the daily cards (UX4's question card, unchanged) */
+  body.dash .ux-q{margin:0}
+  /* P4 / P5 — small rows */
+  .dz-sec{background:var(--card);border-radius:16px;border:1px solid var(--line);padding:6px 12px 4px}
+  .dz-sec h3{font-size:13.5px;color:var(--muted);margin:4px 0 2px;font-weight:700}
+  .dz-rows{list-style:none;margin:0;padding:0}
+  .dz-r{display:flex;align-items:center;gap:8px;min-height:52px;border-top:1px solid var(--line)} .dz-rows .dz-r:first-child{border-top:0}
+  .dz-ri{flex:0 0 44px;width:44px;height:44px;border-radius:50%;position:relative;display:grid;place-items:center;border:1.5px solid var(--btn);background:none;color:var(--btn);cursor:pointer;padding:0}
+  .dz-ri svg{width:21px;height:21px}
+  .dz-rp{position:absolute;bottom:-2px;inset-inline-end:-3px;width:16px;height:16px;border-radius:50%;background:var(--btn);color:var(--on-btn,#fff);font-size:13px;font-weight:800;line-height:15px;text-align:center}
+  .dz-ri.dz-noic{border-color:transparent;color:var(--muted)}
+  .dz-rinfo{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:start;background:none;border:0;padding:6px 0;color:var(--ink);font:inherit;min-height:44px;position:relative}
+  button.dz-rinfo{cursor:pointer;padding-inline-end:20px} .dz-rinfo b{font-size:14.5px;font-weight:600} .dz-rinfo small{font-size:12.5px;color:var(--muted);line-height:1.3}
+  .dz-rinfo i{position:absolute;inset-inline-end:2px;top:50%;transform:translateY(-50%);font-style:normal;font-size:17px;color:var(--muted)}
+  .dz-r .h-lnk{min-height:44px;flex:0 0 auto}
+  .dz-per,.dz-q{background:var(--card);border-radius:16px;border:1px solid var(--line);padding:2px 12px}
+  .dz-per > summary,.dz-q > summary{min-height:48px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
+  .dz-per > summary small{color:var(--muted);font-size:12.5px;font-weight:400}
+  .dz-q .dz-sec{border:0;padding:0}
+  .dz-links{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 6px;padding:4px 0 8px;font-size:14px;color:var(--muted)}
+  .dz-links .lnk{min-height:44px}
+  /* the behaviour's history */
+  .dz-ht{align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap}
+  .dz-ht .dz-hic{flex:0 0 60px;min-height:60px;border-radius:16px}
+  .dz-htt{display:flex;flex-direction:column;flex:1;min-width:0;font-size:22px;font-weight:800} .dz-htt small{font-size:13px;color:var(--muted);font-weight:500}
+  .dz-hx{display:flex;gap:4px;flex-wrap:wrap} .dz-hx .lnk{min-height:44px}
+  .hx-from{display:inline-flex;align-items:center;gap:6px} .hx-from input{font:inherit;font-size:13px;border:0;background:none;color:inherit;max-width:9.5em}
+  .hx-sub{margin-top:4px}
+  .dz-stats{background:var(--card);border-radius:16px;padding:10px 14px;margin:10px 0;border:1px solid var(--line)}
+  .dz-stats h3{font-size:14px;margin:0 0 4px} .dz-stats .card{margin:6px 0;box-shadow:none;border:1px solid var(--line)}
+  /* desktop: both dogs side by side */
+  .dzdesk .dz-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  .dzdesk{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+  @media (min-width:1000px){ body.dash .calmbar{max-width:1280px;margin-inline:auto} }
   @media (min-width:760px){ .uxbar{left:50%;right:auto;transform:translateX(-50%);width:min(720px,100%);border-radius:18px 18px 0 0;border:1px solid var(--line)} .hx{max-width:760px;margin:0 auto} }
 </style>
 </head>
@@ -9692,15 +9797,18 @@ function uxBarPaint(){
   const g = document.getElementById('u4gear'); if(g){ g.hidden = !u4; g.setAttribute('aria-expanded', String(u4 && U4SET)); }
   document.querySelectorAll('.seg [data-pet]').forEach(b => { if(u4 && !b.querySelector('.u4av')) b.insertAdjacentHTML('afterbegin', `<span class="u4av" aria-hidden="true">${u4Avatar(b.dataset.pet)}</span>`); });
   if(u4) setTimeout(u4AvatarGrab, 400);
+  const dz = dashOn();
+  for(const el of [document.body, document.documentElement]) el.classList.toggle('dash', dz);
+  document.querySelectorAll('.seg [data-pet]').forEach(b => { const p = b.dataset.pet, red = dz && PETS[p] && V && V[p] && (dzMedLate(p) || alerts(p).some(a => !a.calm)); b.classList.toggle('dz-dot', !!red); if(red) b.setAttribute('aria-description', 'דורש תשומת לב'); else b.removeAttribute('aria-description'); });
   const bar = document.getElementById('uxbar'); if(!bar) return;
-  bar.hidden = !on || dk;
+  bar.hidden = !on || dk || dz;
   bar.innerHTML = on ? uxBarItems(pet).join('') : '';
   bar.style.setProperty('--n', on ? bar.children.length : 1);
 }
 // Log at NOW from the bar and from a row's icon: askWhen is skipped once for that tap (and for the double-tap / contradiction
 // question it may raise first). A press of 450 ms or more keeps the "מתי?" sheet. Any other button clears it.
 let UX_PEND = false, UX_DOWN = 0;
-const uxNowBtn = t => t && t.closest && t.closest('#uxbar [data-act], body.ux3 .h-icb, .u4acts [data-act]');
+const uxNowBtn = t => t && t.closest && t.closest('#uxbar [data-act], body.ux3 .h-icb, .u4acts [data-act], body.dash .dz-ic[data-act], body.dash .dz-ri[data-act]');
 document.addEventListener('pointerdown', e => { UX_DOWN = uxNowBtn(e.target) ? Date.now() : 0; }, true);
 document.addEventListener('click', e => {
   const b = uxNowBtn(e.target);
@@ -9733,19 +9841,19 @@ function uxPendRest(p){   // what is not in the top card stays answerable in the
 }
 
 // ---- History (owner 08.12): newest first everywhere, by the event's own time; per behaviour; dog / behaviour / range filters ----
-const HIST = { dog: 'cur', k: 'all', days: 1 };   // memory only: kept while she opens an entry and comes back
+const HIST = { dog: 'cur', k: 'all', days: 1, sub: '' };   // memory only: kept while she opens an entry and comes back
 const HIST_KINDS = [['all', 'הכול'], ['pee', 'פיפי'], ['poop', 'קקי'], ['food', 'אוכל'], ['water', 'מים'], ['sleep', 'שינה'], ['crate', 'כלוב'], ['gravel', 'חצץ'], ['other', 'אחר']];
 const HIST_DAYS = [[1, 'היום'], [3, '3 ימים'], [7, 'שבוע'], [30, 'חודש']];
 const HIST_MAIN = {pee: 1, poop: 1, food: 1, nofood: 1, water: 1, sleep: 1, crate: 1, gravel: 1};
 const HIST_GO = {food: 'food', water: 'water', pee: 'pee', poop: 'poop', gel: 'other', vomit: 'other', play: 'other', cry: 'other', rest: 'sleep', sleep: 'sleep', crate: 'crate', potty: 'gravel', gravel: 'gravel', hist: 'all'};
 const histDogs = () => HIST.dog === 'both' ? ['kishmish', 'kochik'] : [pet];
-const histHas = (k, e) => k === 'all' ? !unlisted(e) || e.k === 'gravel' : k === 'other' ? !HIST_MAIN[e.k] && !/^med/.test(e.k) && !unlisted(e) : k === 'food' ? e.k === 'food' || e.k === 'nofood' : k === 'med' ? /^med/.test(e.k) : e.k === k;
+const histHas = (k, e) => k === 'play' ? e.k === 'play' || e.k === 'playt' : k === 'all' ? !unlisted(e) || e.k === 'gravel' : k === 'other' ? !HIST_MAIN[e.k] && !/^med/.test(e.k) && !unlisted(e) : k === 'food' ? e.k === 'food' || e.k === 'nofood' : k === 'med' ? /^med/.test(e.k) : e.k === k;
 const HIST_XL = {med: 'תרופות', treat: 'חטיף', gel: 'ג׳ל', vomit: 'הקאה', cry: 'בכי', play: 'משחק', playt: 'משחק', none: 'לא עשתה'};
 function histOpen(k){ HIST.k = HIST_GO[k] || 'all'; HIST.dog = 'cur'; if(HIST.k !== 'all' && HIST.days < 7) HIST.days = 7; view = 'hist'; render(); window.scrollTo(0, 0); }
 function histEntries(p, from, to){
-  const now = Date.now(), L = state.log.filter(e => e.p === p && e.t >= from && e.t < to && ITEMS[e.k] && histHas(HIST.k, e));
+  const now = Date.now(), L = state.log.filter(e => e.p === p && e.t >= from && e.t < to && ITEMS[e.k] && histHas(HIST.k, e) && dzSubOk(e));
   const est = (HIST.k === 'sleep' || HIST.k === 'all') && PETS[p].cycle ? (V[p].spans || []).filter(sp => sp.assumed && sp.t <= now && sp.t >= from && sp.t < to).map(sp => ({p, k: 'sleep', t: sp.t, end: sp.end == null ? undefined : sp.end, assumed: true, stay: sp.stay, ...(sp.cam ? {cam: sp.cam} : {})})) : [];
-  return L.concat(est).sort((x, y) => y.t - x.t);   // newest first; by the event's time, never when it was written or confirmed
+  return L.concat(HIST.sub ? [] : est).sort((x, y) => y.t - x.t);   // newest first; by the event's time, never when it was written or confirmed
 }
 const histDur = (L, a, b, now) => L.reduce((s, e) => s + Math.max(0, Math.min(e.end == null ? now : e.end, b) - Math.max(e.t, a)), 0);
 function histDaySum(p, L, a, b, now){
@@ -9759,10 +9867,10 @@ function histHead(p, now){   // one behaviour: the last time, today's count / du
   const t0 = sod(now).getTime(), all = histEntries(p, now - 31 * 86400000, now + 60000), real = all.filter(e => !e.assumed), last = real[0];
   const logged = (a, b) => state.log.some(e => e.p === p && e.t >= a && e.t < b && ITEMS[e.k] && !unlisted(e));   // anything at all recorded for her that day
   const days = [...Array(7)].map((_, i) => { const a = t0 - (6 - i) * 86400000, b = a + 86400000, L = all.filter(e => e.t < b && (e.end == null ? now : e.end) > a);
-    return { a, nd: !logged(a, b) && !L.some(e => (e.end == null ? now : e.end) > a && (ITEMS[e.k] || {}).dur), v: k === 'sleep' || k === 'crate' ? histDur(L, a, b, now) / 3600000 : L.filter(e => e.t >= a).length }; });
+    return { a, L: L.filter(e => e.t >= a), nd: !logged(a, b) && !L.some(e => (e.end == null ? now : e.end) > a && (ITEMS[e.k] || {}).dur), v: k === 'sleep' || k === 'crate' ? histDur(L, a, b, now) / 3600000 : L.filter(e => e.t >= a).length }; });
   const max = Math.max(1, ...days.map(d => d.v)), dur = k === 'sleep' || k === 'crate';
   const today = dur ? (k === 'sleep' ? todayTotal(p, 'sleep') : histDur(all.filter(e => (e.end == null ? now : e.end) > t0), t0, now, now)) : all.filter(e => e.t >= t0).length;
-  const bars = days.map(d => d.nd ? `<i class="nd" style="height:40px" title="${dayLabel(d.a)}: לא נרשם דבר באותו יום (אין נתונים, לא אפס)"><b>–</b><s>${dayLabel(d.a) === 'היום' ? 'היום' : new Date(d.a).toLocaleDateString('he-IL', {weekday: 'narrow'})}</s></i>` : `<i class="${d.v ? '' : 'z'}" style="height:${d.v ? Math.round(6 + 34 * d.v / max) : 2}px" title="${dayLabel(d.a)}: ${dur ? d.v.toFixed(1) + ' ש׳' : d.v}"><b>${dur ? (d.v ? d.v.toFixed(d.v < 10 ? 1 : 0) : '0') : d.v}</b><s>${dayLabel(d.a) === 'היום' ? 'היום' : new Date(d.a).toLocaleDateString('he-IL', {weekday: 'narrow'})}</s></i>`).join('');
+  const bars = days.map(d => d.nd ? `<i class="nd" style="height:40px" title="${dayLabel(d.a)}: לא נרשם דבר באותו יום (אין נתונים, לא אפס)"><b>–</b><s>${dayLabel(d.a) === 'היום' ? 'היום' : new Date(d.a).toLocaleDateString('he-IL', {weekday: 'narrow'})}</s></i>` : `<i class="${d.v ? '' : 'z'}" style="height:${d.v ? Math.round(6 + 34 * d.v / max) : 2}px${dashOn() && d.v && hasWhere(k) ? ';' + dzWhereBg(d.L) : ''}" title="${dayLabel(d.a)}: ${dur ? d.v.toFixed(1) + ' ש׳' : d.v}"><b>${dur ? (d.v ? d.v.toFixed(d.v < 10 ? 1 : 0) : '0') : d.v}</b><s>${dayLabel(d.a) === 'היום' ? 'היום' : new Date(d.a).toLocaleDateString('he-IL', {weekday: 'narrow'})}</s></i>`).join('');
   const lbl = (HIST_KINDS.find(x => x[0] === k) || [0, HIST_XL[k] || (ITEMS[k] || {}).log || k])[1];
   return `<div class="hx-head"><div class="hx-last"><small>${PETS[p].name} · ${lbl} · אחרון שנרשם</small><b>${last ? `${hmDay(last.t)}${hmTime(last.t)}` : 'אין ב־31 הימים האחרונים'}</b>${last ? `<em class="hx-ago">${hmAgo(last.t)}</em>` : ''}</div>`
     + `<div class="hx-today"><small>היום</small><b>${dur ? words(today) : today}</b></div><div class="hx-bars" aria-label="7 הימים האחרונים">${bars}</div></div>`;
@@ -9772,8 +9880,8 @@ function histHTML(){
   const chip = (attr, v, lbl, on) => `<button class="hx-c${on ? ' on' : ''}" data-hx="${attr}" data-v="${v}" aria-pressed="${on}">${lbl}</button>`;
   const dogC = chip('dog', 'cur', PETS[pet].name, HIST.dog === 'cur') + chip('dog', 'both', 'שתיהן', HIST.dog === 'both');
   const kC = HIST_KINDS.concat(HIST_KINDS.some(x => x[0] === HIST.k) ? [] : [[HIST.k, HIST_XL[HIST.k] || (ITEMS[HIST.k] || {}).log || HIST.k]]).map(([v, l]) => chip('k', v, l, HIST.k === v)).join(''), dC = HIST_DAYS.map(([v, l]) => chip('days', v, l, HIST.days === v)).join('');
-  const act = [HIST.dog === 'both' ? 'שתי הכלבות' : '', HIST.k !== 'all' ? (HIST_KINDS.find(x => x[0] === HIST.k) || [0, HIST_XL[HIST.k] || (ITEMS[HIST.k] || {}).log || HIST.k])[1] : '', HIST.days !== 1 ? (HIST_DAYS.find(x => x[0] === HIST.days) || [])[1] : ''].filter(Boolean);
-  const fil = `<div class="hx-f"><div class="hx-row">${dogC}<span class="hx-sep"></span>${dC}</div><div class="hx-row hx-k">${kC}</div>${act.length ? `<div class="hx-act">מסונן: <b>${act.join(' · ')}</b> <button class="lnk" data-hx="clear">ניקוי</button></div>` : ''}</div>`;
+  const act = [HIST.dog === 'both' ? 'שתי הכלבות' : '', HIST.k !== 'all' ? (HIST_KINDS.find(x => x[0] === HIST.k) || [0, HIST_XL[HIST.k] || (ITEMS[HIST.k] || {}).log || HIST.k])[1] : '', HIST.days !== 1 ? (HIST_DAYS.find(x => x[0] === HIST.days) || [0, `${HIST.days} ימים`])[1] : '', HIST.sub ? (DZ_SUB[HIST.sub] || '') : ''].filter(Boolean);
+  const fil = `<div class="hx-f"><div class="hx-row">${dogC}<span class="hx-sep"></span>${dC}${dashOn() ? dzFromHTML(t0) : ''}</div>${dashOn() ? dzSubHTML() : ''}<div class="hx-row hx-k">${kC}</div>${act.length ? `<div class="hx-act">מסונן: <b>${act.join(' · ')}</b> <button class="lnk" data-hx="clear">ניקוי</button></div>` : ''}</div>`;
   let body = '', shown = 0;
   for(let d = 0; d < HIST.days; d++){
     const a = t0 - d * 86400000, b = a + 86400000;
@@ -9788,14 +9896,84 @@ function histHTML(){
   const heads = dogs.length > 1 && ux4On() && HIST.k !== 'all' && HIST.k !== 'other'
     ? `<div class="hx-both"><small class="hx-bt">שתי הכלבות · ${(HIST_KINDS.find(x => x[0] === HIST.k) || [0, HIST_XL[HIST.k] || HIST.k])[1]}</small>${dogs.map(p => histHead(p, now)).join('')}</div>`
     : dogs.map(p => histHead(p, now)).join('');
-  return `<div class="hx"><h2 class="hx-t">היסטוריה<button class="lnk hx-add" data-act="addev">הוספת רישום</button></h2>${fil}${heads}${body || '<div class="empty">אין רישומים בטווח הזה</div>'}</div>`;
+  return `<div class="hx">${dashOn() ? dzHistTitle() : '<h2 class="hx-t">היסטוריה<button class="lnk hx-add" data-act="addev">הוספת רישום</button></h2>'}${fil}${heads}${dashOn() ? dzStatsHTML(dogs) : ''}${body || '<div class="empty">אין רישומים בטווח הזה</div>'}</div>`;
+}
+// ---- DASH: the behaviour's own history screen (owner 08.12 night) — the same history view, plus its log icon, a date picker,
+// type chips, place colours on the pee / poop bars and her statistics (STATS2) for that behaviour. Read only, except the icon.
+const DZ_SUB = { meal: 'ארוחות', bite: 'ביסים', nofood: 'לא אכלה', cam: 'מהמצלמה', acc: 'פספוסים' };
+function dzSubOk(e){
+  if(!HIST.sub || !dashOn()) return true;
+  if(HIST.sub === 'cam') return !!e.cam || /^(cam|gp|auto_)/.test(String(e.id || ''));
+  if(HIST.sub === 'nofood') return e.k === 'nofood';
+  if(HIST.sub === 'meal' || HIST.sub === 'bite') return e.k === 'food' && mealKind(e) === HIST.sub;
+  if(HIST.sub === 'acc') return hasWhere(e.k) && whereCls(e.w) === 'acc';
+  return true;
+}
+function dzSubHTML(){
+  const k = HIST.k, L = k === 'food' ? (PETS[pet].cycle ? ['meal', 'bite', 'nofood', 'cam'] : ['nofood', 'cam']) : k === 'pee' || k === 'poop' ? ['acc', 'cam'] : k === 'all' || k === 'other' ? [] : ['cam'];
+  return L.length ? `<div class="hx-row hx-sub">${L.map(v => `<button class="hx-c${HIST.sub === v ? ' on' : ''}" data-hx="sub" data-v="${v}" aria-pressed="${HIST.sub === v}">${DZ_SUB[v]}</button>`).join('')}</div>` : '';
+}
+function dzFromHTML(t0){
+  const v = new Date(t0 - (HIST.days - 1) * 86400000), iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return `<label class="hx-c hx-from${HIST_DAYS.some(x => x[0] === HIST.days) ? '' : ' on'}">מתאריך<input type="date" data-hxd="1" value="${iso(v)}" max="${iso(new Date(t0))}" aria-label="מתאריך"></label>`;
+}
+document.addEventListener('change', e => {
+  const i = e.target.closest && e.target.closest('input[data-hxd]'); if(!i || !i.value) return;
+  const [y, m, d] = i.value.split('-').map(Number), a = new Date(y, m - 1, d).getTime(), t0 = sod(Date.now()).getTime();
+  HIST.days = Math.max(1, Math.min(366, Math.round((t0 - a) / 86400000) + 1)); render();
+});
+const DZ_WCOL = { out: '#0ca30c', pad: '#fab219', acc: '#d03b3b', unk: '#9a9a9a' };
+function dzWhereBg(L){
+  const c = { out: 0, pad: 0, acc: 0, unk: 0 }; for(const e of L) c[whereCls(e.w)]++;
+  const n = c.out + c.pad + c.acc + c.unk; if(!n) return ''; let at = 0;
+  const stops = ['acc', 'pad', 'unk', 'out'].filter(x => c[x]).map(x => { const a = at; at += c[x] / n * 100; return `${DZ_WCOL[x]} ${a.toFixed(1)}% ${at.toFixed(1)}%`; });
+  return `background:linear-gradient(to top,${stops.join(',')});opacity:1`;
+}
+const DZ_LOG = { pee: ['pt', 'pee'], poop: ['pt', 'poop'], food: ['pt', 'food'], water: ['pt', 'water'], none: ['pt', 'none'], gravel: ['dur', 'gravel'], sleep: ['dur', 'sleep'], crate: ['dur', 'crate'], cry: ['dur', 'cry'],
+  play: ['qplay', 'play'], toy: ['dur', 'toy'], carrier: ['dur', 'carrier'], pen: ['dur', 'pen'], gel: ['pt', 'gel'], vomit: ['pt', 'vomit'], weight: ['pt', 'weight'], treat: ['treat', 'reg'] };
+function dzHistTitle(){
+  const k = HIST.k, one = HIST.dog !== 'both', lbl = k === 'all' ? 'היומן המלא' : (HIST_KINDS.find(x => x[0] === k) || [0, HIST_XL[k] || (ITEMS[k] || {}).log || k])[1];
+  let L = one ? DZ_LOG[k] : null;
+  if(L && (k === 'play' && !qPlayOn(pet) || ((k === 'sleep' || k === 'crate' || k === 'gravel' || k === 'cry' || k === 'toy' || k === 'carrier' || k === 'pen') && !PETS[pet].cycle) || ((k === 'gel' || k === 'vomit') && !PETS[pet].items.includes(k)) || (k === 'treat' && !PETS[pet].treats))) L = null;
+  const run = L && L[0] === 'dur' && (V[pet][L[1]] || {}).start, ic = L ? dzIc(L[0], L[1], k === 'none' ? 'none' : UX_ICON(k === 'play' ? 'play' : k), `${lbl}${run ? ' · ' + (ITEMS[L[1]] || {}).stop : ''}`, 'dz-hic') : '';
+  const extra = [k === 'food' ? `<button class="lnk" data-act="nofood">לא אכלה</button>` : '', `<button class="lnk hx-add" data-act="addev">רישום בשעה אחרת</button>`].filter(Boolean).join('');
+  return `<h2 class="hx-t dz-ht">${ic}<span class="dz-htt">${lbl}<small>${one ? PETS[pet].name : 'שתי הכלבות'}</small></span><span class="dz-hx">${extra}</span></h2>`;
+}
+// her statistics for this behaviour, from the functions the summary and the cards already use (STATS2 kept as it is)
+function dzStatsHTML(dogs){
+  const k = HIST.k; if(k === 'all' || k === 'other' || dogs.length !== 1) return '';
+  const p = dogs[0], P = PETS[p], now = Date.now(), L = [], safe = f => { try { return f() || ''; } catch(e){ return ''; } };
+  if(k === 'pee'){
+    L.push(safe(() => P.cycle ? forecastLine(p) : (x => x && x.from != null ? `<div class="sub fc">הפיפי הבא בערך <bdi dir="ltr">${clock(x.from)}–${clock(x.to)}</bdi></div><div class="sub hint">${x.src === 'learned' ? `לפי ${x.n} מרווחים שלה` : 'לפי הגבול (עוד אין מספיק מרווחים)'}${x.sick ? ' · מרווח קצר יותר אחרי שלשול / הקאה' : ''}</div>` : '')(kochikExpect(now))));
+    L.push(safe(() => { const t = typical(p, 'pee'); return t ? `<div class="sub hint">${t}</div>` : ''; }));
+    L.push(safe(() => holdHint(p)));
+    L.push(safe(() => successHTML(p, sod(now).getTime() - 6 * 86400000, now + 60000)));
+    L.push(safe(() => P.cycle ? '' : fcSumHTML(p, now)));
+  } else if(k === 'poop'){
+    L.push(safe(() => poopLine(p)), safe(() => poopHints(p)), safe(() => { const t = typical(p, 'poop'); return t ? `<div class="sub hint">${t}</div>` : ''; }));
+  } else if(k === 'food'){
+    L.push(safe(() => mealLine(p)));
+    if(P.cycle){ const S = mealSplit(p, sod(now).getTime(), now + 60000), W = mealSplit(p, sod(now).getTime() - 6 * 86400000, now + 60000);
+      L.push(`<div class="sub">היום: ${S.meal} ארוחות · ${S.bite} ביסים · 7 ימים: ${W.meal} ארוחות · ${W.bite} ביסים</div>`);
+      L.push(safe(() => { const g = mealGap(p); return g ? `<div class="sub hint">מרווח רגיל בין ארוחות: ${words(g)} (חציון, 14 ימים)</div>` : ''; }));
+      L.push(safe(() => { const r = fcCheck(p, 'meal', 14, now); return r.n ? fcFold(p, [fcLine(r, 'ארוחות', 'ארוחות')]) : ''; })); }
+  } else if(k === 'sleep'){
+    L.push(safe(() => sleepGoalHTML(p)), safe(() => napSumHTML(p, now)));
+  } else if(k === 'gravel'){
+    L.push(safe(() => gravelRatesHTML(p)), safe(() => { const b = waitBase(p); return b && b.n ? `<div class="sub hint">פיפי בחצץ בדרך כלל תוך ${words(b.ms)} (${b.n} יציאות)${b.short ? ' · מעט נתונים' : ''}</div>` : ''; }), safe(() => successHTML(p, sod(now).getTime() - 6 * 86400000, now + 60000)));
+  } else if(k === 'crate'){
+    L.push(safe(() => { const c = crateSplit(p, sod(now).getTime(), now); return c && (c.sl || c.aw) ? `<div class="sub">היום בכלוב: ישנה ${words(c.sl || 0)} · ערה או לא ידוע ${words(c.aw || 0)}</div>` : ''; }));
+  }
+  const body = L.filter(Boolean).join('');
+  return body ? `<section class="dz-stats"><h3>הקצב שלה</h3>${body}</section>` : '';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-hx]'); if(!b) return;
   const a = b.dataset.hx, v = b.dataset.v;
-  if(a === 'clear'){ HIST.dog = 'cur'; HIST.k = 'all'; HIST.days = 1; }
+  if(a === 'clear'){ HIST.dog = 'cur'; HIST.k = 'all'; HIST.days = 1; HIST.sub = ''; }
+  else if(a === 'sub') HIST.sub = HIST.sub === v ? '' : v;
   else if(a === 'days') HIST.days = +v;
-  else { HIST[a] = v; if(a === 'k' && v !== 'all' && HIST.days === 1) HIST.days = 7; }   // one behaviour: a week by default (the last one is often not today)
+  else { HIST[a] = v; if(a === 'k'){ HIST.sub = ''; if(v !== 'all' && HIST.days === 1) HIST.days = 7; } }   // one behaviour: a week by default (the last one is often not today)
   render();
 });
 // ---------- UX4 (owner 08.12 evening: "less clutter, more useful information at once"; branch ux3, per-phone switch, UX3 kept) ----------
@@ -9955,7 +10133,7 @@ function ux4HomeHTML(night){
 }
 // A card opens ITS behaviour (any kind, not only the chips' kinds); the chip row then shows that kind too.
 const u4SumLink = k => `<button class="card slim u4sl" data-u4="${k}"><span><b>הרישומים עצמם${k !== 'all' ? ' · ' + (HIST_XL[k] || (ITEMS[k] || {}).log || k) : ''}</b><small>בהיסטוריה: רשימה, סינון, תיקון ומחיקה</small></span><i class="u4g" aria-hidden="true">‹</i></button>`;
-function histOpenK(k, both){ HIST.k = k; HIST.dog = both ? 'both' : 'cur'; if(k !== 'all' && HIST.days < 7) HIST.days = 7; if(k === 'all') HIST.days = Math.max(HIST.days, 1); view = 'hist'; U4SET = false; render(); window.scrollTo(0, 0); }
+function histOpenK(k, both){ HIST.k = k; HIST.sub = ''; HIST.dog = both ? 'both' : 'cur'; if(k !== 'all' && HIST.days < 7) HIST.days = 7; if(k === 'all') HIST.days = Math.max(HIST.days, 1); view = 'hist'; U4SET = false; render(); window.scrollTo(0, 0); }
 document.addEventListener('click', e => {   // capture: on the desktop dashboard a button acts for the dog of its own column
   const d = e.target.closest && e.target.closest('[data-dog]');
   if(d && ux4Desk() && PETS[d.dataset.dog]) pet = d.dataset.dog;
@@ -9974,10 +10152,210 @@ document.addEventListener('click', e => {
   U4SET = !U4SET; render(); if(U4SET){ const s = document.getElementById('dsw'); if(s) s.scrollIntoView({ block: 'start' }); }
 });
 
+// ---------- DASH (owner 08.12 night, approved concept "one dashboard per dog"; branch ux3, per-phone switch, UX4 kept as the fallback) ----------
+// One board per dog, ordered by priority (P0 safety · P1 now · P2 daily care · P3 camera questions · P4 secondary · P5
+// periodic · P6 admin links). No logging bar and no tabs: on every card the behaviour's own line icon (a disc with a small
+// "+") is the ONLY thing that logs — at now, a long press keeps "מתי?" (the UX3 path) — and the rest of the card (name, time
+// since, today's count) opens that behaviour's history and never writes. Presentation only: every button carries the
+// existing data-act / data-k, so the guards (double tap, contradiction, outing results), undo, sync and the camera answers
+// are the same code; nothing here reads or changes a model, a threshold or an alarm.
+var DASH = MODE !== 'live';   // preview / sandbox: on; live: off until the owner approves (UX4 one tap away under the gear)
+try { const v = localStorage.getItem(LS_KEY + '-dash'); if(v !== null) DASH = v === '1'; } catch(e){}
+const dashOn = () => !!DASH && ux4On();
+function setDash(on){ DASH = !!on; try { localStorage.setItem(LS_KEY + '-dash', on ? '1' : '0'); } catch(e){} U4SET = false; CALM_DETAIL = false; if(view !== 'now') view = 'now'; render(); window.scrollTo(0, 0); }
+// the log control: the icon disc + a small "+"; the label is for screen readers only (no "הוספה" / "רישום" text on screen)
+const dzIc = (act, k, icon, lbl, cls = '') => `<button class="dz-ic${cls ? ' ' + cls : ''}" data-act="${act}"${k != null ? ` data-k="${k}"` : ''} data-ux="1" aria-label="${lbl} · רישום עכשיו (לחיצה ארוכה: בשעה אחרת)"><span class="dz-d">${ico(icon)}</span><span class="dz-p" aria-hidden="true">+</span></button>`;
+const dzToday = (p, ks) => { const a = sod(Date.now()).getTime(); return state.log.filter(e => e.p === p && ks.includes(e.k) && e.t >= a && e.t <= Date.now() + 60000 && !isTU(e) && !unlisted(e)).length; };
+// One P2 card: [icon = log] [info = history]. `x` = the one insight line (only when useful), `cls` = due / go / alert / live.
+function dzCard(o){
+  const ic = o.ic === false ? `<span class="dz-ic dz-noic" aria-hidden="true"><span class="dz-d">${ico(o.icon)}</span></span>` : dzIc(o.act, o.k, o.icon, o.lbl);
+  return `<li class="dz-m${o.cls ? ' ' + o.cls : ''}" data-dzk="${o.go}">${ic}<button class="dz-inf" data-u4="${o.go}" aria-label="${u4plain(o.lbl)} · ${u4plain(o.val)} · להיסטוריה"><span class="dz-n">${o.lbl}<i aria-hidden="true">‹</i></span>`
+    + `<b class="dz-v">${o.val}</b>${o.sub ? `<small class="dz-s">${o.sub}</small>` : ''}${o.n ? `<small class="dz-c">היום ${o.n}</small>` : ''}${o.x ? `<small class="dz-x">${o.x}</small>` : ''}</button></li>`;
+}
+// the forecast said briefly, only while it means something (asleep / in the crate: no colours, as on the full screen)
+function dzPeeX(p){
+  try {
+    if(!PETS[p].cycle){ const x = kochikExpect(Date.now()), now = Date.now(); if(!x || x.from == null || !coveredSince(p, V[p].pee)) return null;
+      return now < x.from ? { t: `הבא ~${hmTime(x.from)}` } : now <= x.to ? { t: `בטווח · עד ${hmTime(x.to)}`, due: true } : { t: `עבר הטווח (${hmTime(x.to)})`, due: true }; }
+    if(tuNewer(p, 'pee')) return null;
+    const f = peeForecast(p); if(!f || !coveredSince(p, f.last)) return null;
+    const quiet = asleepNow(p) || (V[p].crate || {}).start;
+    if(f.state === 'soon') return { t: `הבא ${hmTime(f.from)}–${hmTime(f.to)}` };
+    if(f.state === 'now') return { t: `בטווח · עד ${hmTime(f.to)}`, due: !quiet };
+    return { t: `הטווח עבר (${hmTime(f.from)}–${hmTime(f.to)})`, due: !quiet };
+  } catch(e){ return null; }
+}
+function dzMealX(p){ try { const g = mealGap(p), last = V[p].food; if(!g || !last || isNight() || asleepNow(p)) return ''; const next = last + g; return Date.now() > next + 3600000 ? '' : `הבאה ~${hmTime(next)}`; } catch(e){ return ''; } }
+function dzPoint(p, k, lbl, al, x){
+  const t = k === 'water' ? V[p].water : V[p][k], now = Date.now();
+  const { tun, unc } = k === 'water' ? { tun: null, unc: t && PETS[p].cycle && !coveredSince(p, t) } : pointRead(p, k, t);
+  const n = dzToday(p, k === 'food' ? ['food'] : [k]), gv = PETS[p].cycle && (V[p].gravel || {}).start && (k === 'pee' || k === 'poop' || k === 'none');
+  const o = { k, go: k, act: 'pt', icon: k === 'none' ? 'none' : UX_ICON(k), lbl, n, cls: [al === 'soft' ? 'warn' : al ? 'alert' : '', gv ? 'go' : ''].filter(Boolean).join(' ') };
+  if(!t && !tun) return dzCard({ ...o, val: 'עוד לא נרשם', cls: o.cls + ' none', x: gv ? 'נרשם ביציאה' : x && x.t });
+  o.val = tun ? 'זמן לא ידוע' : unc ? `${hmDay(t)}${hmTime(t)}` : ITEMS[k] && ITEMS[k].slow ? `לפני ${wordsLong(now - t)}` : hmAgo(t);
+  let sub = tun ? `בין ${hmTime(tun.tu[0])} ל־${hmTime(tun.tu[1])}` : unc ? '<b class="unkc">לא תועד מאז</b>' : `${hmDay(t)}${hmTime(t)}`;
+  if(t && !tun && (k === 'pee' || k === 'poop' || k === 'vomit')) sub += u4strip(whereOf(p, k, t) || '') + u4strip(typeOf(p, k, t) || '');
+  if(k === 'food' && PETS[p].cycle){ const mk = mealKind(state.log.find(e => e.p === p && e.k === 'food' && e.t === t) || {}); if(mk) sub += mk === 'bite' ? ' · ביס' : ' · ארוחה'; if(V[p].bite > (t || 0)) sub += ` · ביס ${hmTime(V[p].bite)}`; }
+  o.sub = sub; o.x = gv ? 'נרשם ביציאה לחצץ' : x ? x.t : '';
+  if(x && x.due && !gv && !o.cls.includes('alert')) o.cls += ' due';
+  if(k === 'food' && PETS[p].cycle){ const S = mealSplit(p, sod(now).getTime(), now + 60000); o.n = S.meal || S.bite ? `${S.meal} ארוחות${S.bite ? ` · ${S.bite} ביסים` : ''}` : 0; }
+  return dzCard(o);
+}
+function dzGravel(p){
+  const S = V[p], now = Date.now(), gv = (S.gravel || {}).start, n = dzToday(p, ['gravel']);
+  if(gv) return dzCard({ k: 'gravel', go: 'gravel', icon: UX_ICON('gravel'), lbl: 'חצץ', ic: false, val: `עכשיו · <span data-since="${gv}">${dur(now - gv)}</span>`, sub: gravelDone(p, gv) || `מ־${hmTime(gv)}`, cls: 'live go', n });
+  const o = lastOuting(p), r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0);
+  const g = Math.max((S.gravel || {}).lastEnd || 0, r, o && o.cam ? o.t : 0), lap = gravelLapseText(p, true);
+  return dzCard({ k: 'gravel', go: 'gravel', act: 'dur', icon: UX_ICON('gravel'), lbl: 'חצץ', val: lap ? u4strip(lap) : g ? hmAgo(g) : 'עוד לא יצאו', sub: o ? (o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : u4strip(o.text)) : '', cls: g ? '' : 'none', n,
+    x: (() => { try { const b = waitBase(p); return b && !b.short && b.n >= 3 ? `פיפי בדרך כלל תוך ${words(b.ms)}` : ''; } catch(e){ return ''; } })() });
+}
+// P0 — safety. Kishmish: the wake alarm's OWN state in its own words (ready / waiting or standby / not working / unknown —
+// never a generic "active"), the CAM3 recorder, the red alerts. Kochik: her medicines. A failure is a red card above all.
+function dzP0(p){
+  const P = PETS[p], out = [];
+  if(P.cycle){
+    const e = wakeE1(p), c3 = typeof CAMJ !== 'undefined' ? CAMJ.cam3 : null, pills = [];
+    if(e && e.st === 'off') out.push(`<section class="dz-alarm" role="alert"><b data-we1="off">${e.txt}</b><small>כדאי לבדוק אותה בעצמך עד שהשעון יחזור לפעול</small></section>`);
+    else if(e) pills.push(`<span class="dz-p0 we1-${e.st}" data-we1="${e.st}"><i aria-hidden="true"></i>${e.txt}</span>`);
+    if(c3 === 'down') out.push(`<section class="dz-alarm" role="alert"><b>מצלמת החצץ (CAM3) לא פועלת</b><small>יציאות לחצץ לא נמדדות אוטומטית; הכפתורים כאן עובדים כרגיל</small></section>`);
+    else if(c3 === 'stale') pills.push(`<span class="dz-p0 we1-unknown"><i aria-hidden="true"></i>מצלמת החצץ לא מעדכנת</span>`);
+    return out.join('') + (pills.length ? `<div class="dz-p0s">${pills.join('')}</div>` : '');
+  }
+  if(!P.meds) return '';
+  const S = V[p], off = (S.medoff || {}).start, m = medsOf(p), h = new Date().getHours();
+  if(off) return `<div class="dz-meds off"><span class="dz-mi">${ico('pill')}</span><span><b>בהפסקת תרופות</b><small>${dayLabel(off) === 'היום' ? '' : dayLabel(off) + ' '}מ־${hmTime(off)} · לפי הווטרינר</small></span><button class="h-btn" data-act="dur" data-k="medoff">חזרה לתרופות</button></div>`;
+  const late = s => !m[s] && h >= (s === 'am' ? 11 : 21), L = ['am', 'pm'].filter(late);
+  if(L.length){ const s = L[L.length - 1], o = s === 'am' ? 'pm' : 'am';
+    return `<section class="dz-alarm dz-medlate" role="alert"><b>${s === 'am' ? 'תרופת בוקר' : 'תרופת ערב'} באיחור</b><small>הייתה צריכה להינתן עד ${s === 'am' ? '11:00' : '21:00'}${m[o] ? ` · ${o === 'am' ? 'בוקר' : 'ערב'} ניתנה ${hmTime(m[o])}` : ''}${L.length > 1 ? ' · גם תרופת הבוקר לא סומנה' : ''}</small>`
+      + `<div class="dz-acts"><button class="h-btn" data-act="med" data-k="${s}">ניתנה עכשיו</button><button class="h-lnk" data-act="medat" data-k="${s}">בשעה אחרת</button><button class="h-lnk" data-act="dur" data-k="medoff">הפסקת תרופות</button></div></section>`; }
+  const slot = (s, l, by) => `<button class="dz-med${m[s] ? ' done' : ''}" data-act="med" data-k="${s}" aria-label="${l}${m[s] ? ' · ניתנה, לשינוי' : ' · ניתנה עכשיו'}">${m[s] ? ico('check') : ico('pill')}<span><b>${l}</b><small>${m[s] ? 'ניתנה ' + hmTime(m[s]) : 'עד ' + by}</small></span></button>`;
+  return `<div class="dz-meds">${slot('am', 'תרופת בוקר', '11:00')}${slot('pm', 'תרופת ערב', '21:00')}<button class="dz-minf" data-u4="med" aria-label="תרופות · להיסטוריה">‹</button></div>`;
+}
+const dzMedLate = p => { if(!PETS[p].meds || !V[p] || (V[p].medoff || {}).start) return false; const m = medsOf(p), h = new Date().getHours(); return (!m.am && h >= 11) || (!m.pm && h >= 21); };
+// P1 — the status card: her photo first, the state in large words, the running timers with the button that stops them, the
+// crate / sleep actions and their histories (the info parts). Sleep and crate are said here only.
+function dzRun(p){
+  const S = V[p], now = Date.now(), L = [];
+  const gv = (S.gravel || {}).start, rt = retry(p), pl = qPlayOn(p) && playRunning(p), cry = (S.cry || {}).start;
+  const row = (cls, lbl, st, btn, sub = '', go = '') => `<div class="dz-run ${cls}">${go ? `<button class="dz-rinf" data-u4="${go}"><b>${lbl}</b> <span data-since="${st}">${dur(now - st)}</span><i aria-hidden="true">‹</i></button>` : `<span><b>${lbl}</b> <span data-since="${st}">${dur(now - st)}</span></span>`}${btn}${sub ? `<small>${sub}</small>` : ''}</div>`;
+  if(rt && !gv) L.push(`<div class="dz-run rt">${retryHead(rt)}</div>`);
+  if(gv) L.push(row('gv', 'בחצץ', gv, `<button class="h-btn" data-act="gboth">פיפי וקקי</button><button class="h-btn" data-act="dur" data-k="gravel">סיום</button>`, [gravelDone(p, gv) || 'פיפי / קקי / לא עשתה בכרטיסים למטה נרשמים ליציאה', gv2LocText(p)].filter(Boolean).join(' · '), 'gravel'));
+  else if(glOpen(p)) L.push(`<div class="dz-run cam">${glHeadHTML(p)}</div>`);
+  if(pl) L.push(row('pl', 'משחק', pl, `<button class="h-btn" data-act="qplay" data-k="play">סיום משחק</button>`, '', 'play'));
+  if(cry) L.push(row('cr', 'בוכה', cry, `<button class="h-btn" data-act="dur" data-k="cry">${ITEMS.cry.stop}</button>`, '', 'cry'));
+  for(const k of ['toy', 'carrier', 'pen', 'away']){ const st = (S[k] || {}).start; if(!st) continue;
+    L.push(k === 'away' ? row('aw', ITEMS.away.log, st, `<button class="h-btn" data-u4go="plan">חזרתי ‹</button>`) : row('x', k === 'toy' ? 'צעצוע תלוי' : ITEMS[k].live || ITEMS[k].lbl, st, `<button class="h-btn" data-act="dur" data-k="${k}">${ITEMS[k].stop}</button>`, '', k)); }
+  return L.join('');
+}
+function dzCrateInfo(p){
+  const d = V[p].crate || {}, now = Date.now(), here = crateHere(p);
+  if(d.start) return { v: `בכלוב <span data-words="${d.start}">${words(now - d.start)}</span>`, s: [`מ־${hmTime(d.start)}`, crateOver(p) ? `<b class="u4late">יותר מ${words(CRATE_MAX)}</b>` : '', u4strip(crateAwakeNote(p) || '')].filter(Boolean).join(' · ') };
+  if(here) return { v: here.fresh ? 'בכלוב לפי המצלמה' : 'כנראה בכלוב', s: here.since ? `מ־${hmTime(here.since)} · לא נרשם` : 'לא נרשם ביומן' };
+  if(crateUnk(p)) return { v: 'לא ידוע אם בכלוב', s: '' };
+  const c = camStayLast(p); if(c) return { v: `יצאה ${hmAgo(c.to)}`, s: 'לפי המצלמה' };
+  return { v: d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'כלוב: עוד לא נרשם', s: d.lastEnd ? `הייתה ${words(d.lastEnd - d.lastStart)}` : '' };
+}
+function dzStatus(p, night){
+  const P = PETS[p];
+  if(!P.cycle){
+    const cam = camCardHTML(p), adv = adviceHTML(p);
+    return `<section class="dz-st k">${cam ? `<div class="dz-ph">${cam}</div>` : ''}<div class="dz-sb"><small class="h-eyebrow">עכשיו · ${P.name}</small>${adv || '<p class="h-state">אין צורך לעשות דבר כרגע</p>'}</div></section>`;
+  }
+  const cs = currentState(p), now = nowAssess(p, true), bits = now.doing.split(' · '), plainB = x => u4plain(x);
+  const saidSleep = bits.find(b => /ישנה/.test(plainB(b))) || '';
+  const scFold = [...bits.slice(1).filter(b => !/ישנה|ערה|נרדמה/.test(plainB(b))), dogLoc(p).status !== 'none' || gravelSeen(p) ? dogLocText(p) : ''].filter(Boolean);
+  const sc = sleepCardHTML(p, scFold, saidSleep ? (/כנראה ישנה|ישנה כנראה/.test(plainB(saidSleep)) ? 'est' : 'plain') : null);
+  const A = { keys: new Set(alerts(p).map(a => a.k)) }, N = hmNext(p, A, '');
+  const cam = camTop(p) && calmPic(p) ? crateCamRowHTML(p, 'img') : '', slot = camTop(p) && !cam ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
+  const S = V[p], sl = S.sleep || {}, d = S.crate || {}, gv = (S.gravel || {}).start, T = todaySleep(p, Date.now()), ci = dzCrateInfo(p);
+  const slRun = !!sl.start && !sleepQuiet(p);
+  const sInfo = `<button class="dz-sinf" data-u4="sleep"><small>שינה</small><b>${T.ms >= 60000 ? `היום ${words(T.ms)}${T.est ? ' (כולל הערכה)' : ''}` : sl.lastEnd ? `התעוררה ${hmAgo(sl.lastEnd)}` : 'עוד לא נרשם היום'}</b><i aria-hidden="true">‹</i></button>`;
+  const cInfo = `<button class="dz-sinf" data-u4="crate"><small>כלוב</small><b>${ci.v}</b>${ci.s ? `<small>${ci.s}</small>` : ''}<i aria-hidden="true">‹</i></button>`;
+  const acts = `<div class="dz-sa">${hmBtn('dur', 'crate', d.start ? ITEMS.crate.stop : ITEMS.crate.start, 'dz-b')}${sc ? '' : hmBtn('dur', 'sleep', slRun ? ITEMS.sleep.stop : ITEMS.sleep.start, 'dz-b') + sleepWakeChip(p, 'h-lnk dz-b')}</div>`;
+  const incr = d.start ? `<div class="incr dz-incr"><span>קיבלה בכלוב:</span><button class="btn" data-act="play" data-k="kong">${PLAY.kong}</button><button class="btn" data-act="play" data-k="lick">${PLAY.lick}</button><button class="btn" data-act="crfood">ארוחה</button></div>` : '';
+  const ask = [nightRecheckHTML(p), doorStateHTML(p), sleepAskHTML(p), stillAsleepHTML(p)].join('');
+  return `<section class="dz-st ${cs.state}${gv ? ' gv' : ''}${sc ? ' scw' : ''}">${cam ? `<div class="dz-ph h-cam">${cam}</div>` : slot}<div class="dz-sb">`
+    + `${sc || `<small class="h-eyebrow">עכשיו · ${P.name}</small>` + hmNowBlock(p, cs, bits)}${sleepExpHTML(p, Date.now(), true, !!sc)}${dzRun(p)}`
+    + `<div class="dz-si">${sInfo}${cInfo}</div>${acts}${incr}</div>${N.gravel ? '' : N.html ? `<div class="dz-ctx">${N.html}</div>` : ''}${ask ? `<div class="h-ask">${ask}</div>` : ''}</section>`;
+}
+// P4 — secondary actions as small rows: a small icon with "+" logs, the text opens the history.
+function dzRow(o){
+  const ic = o.act ? `<button class="dz-ri" data-act="${o.act}"${o.k != null ? ` data-k="${o.k}"` : ''} data-ux="1" aria-label="${u4plain(o.lbl)} · רישום">${ico(o.icon)}<span class="dz-rp" aria-hidden="true">+</span></button>` : `<span class="dz-ri dz-noic" aria-hidden="true">${ico(o.icon)}</span>`;
+  const inf = o.go ? `<button class="dz-rinfo" data-u4="${o.go}"><b>${o.lbl}</b>${o.val ? `<small>${o.val}</small>` : ''}<i aria-hidden="true">‹</i></button>` : `<span class="dz-rinfo"><b>${o.lbl}</b>${o.val ? `<small>${o.val}</small>` : ''}</span>`;
+  return `<li class="dz-r${o.cls ? ' ' + o.cls : ''}">${ic}${inf}${o.sec || ''}</li>`;
+}
+const dzLast = (p, ks) => state.log.filter(e => e.p === p && ks.includes(e.k) && e.t <= Date.now() + 60000).reduce((m, e) => Math.max(m, e.t), 0);
+const dzAgo = t => t ? `${hmAgo(t)} · ${hmDay(t)}${hmTime(t)}` : 'עוד לא נרשם';
+function dzSecondary(p){
+  const P = PETS[p], S = V[p], R = [];
+  if(P.cycle){
+    const pl = playRunning(p), cr = (S.cry || {}).start;
+    if(qPlayOn(p)) R.push(dzRow({ act: pl ? null : 'qplay', k: 'play', icon: iconOf('play'), lbl: 'משחק ואילוף', go: 'play', val: pl ? 'עכשיו (בכרטיס המצב)' : dzAgo(dzLast(p, ['play', 'playt'])) }));
+    R.push(dzRow({ act: cr ? null : 'dur', k: 'cry', icon: 'cry', lbl: 'בכי', go: 'cry', val: cr ? 'עכשיו (בכרטיס המצב)' : dzAgo(dzLast(p, ['cry'])) }));
+    for(const k of ['toy', 'carrier', 'pen']) if(ITEMS[k]){ const on = (S[k] || {}).start; R.push(dzRow({ act: on ? null : 'dur', k, icon: UX_ICON(k), lbl: k === 'toy' ? 'צעצוע תלוי' : ITEMS[k].lbl, go: k, val: on ? 'עכשיו (בכרטיס המצב)' : dzAgo(dzLast(p, [k])) })); }
+    R.push(dzRow({ icon: 'crate', lbl: 'הגדרות כלוב', val: csetText(p), sec: `<button class="h-lnk" data-act="cset">שינוי</button>` }));
+    R.push(dzRow({ icon: 'clock', lbl: 'אני יוצאת', val: 'יצאתי / חזרתי וחלונות פנויים · בתכנון', sec: `<button class="h-lnk" data-u4go="plan">לתכנון ‹</button>` }));
+    const r = routine(p); if(r && !r.brk && !(S.crate || {}).start) R.push(dzRow({ act: 'brk', icon: 'paw', lbl: 'הפסקה בשגרה', val: 'עוצר את השגרה עד הרישום הבא' }));
+    R.push(dzRow({ act: 'nofood', icon: 'food', lbl: 'לא אכלה', go: 'food', val: dzAgo(dzLast(p, ['nofood'])) }));
+    if((S.crate || {}).start) R.push(dzRow({ icon: 'crate', lbl: 'בכלוב', val: 'החלפת כלוב או תיקון שעת הכניסה', sec: `<button class="h-lnk" data-act="swap">החלפת כלוב</button><button class="h-lnk" data-act="edit" data-k="crate">שעת הכניסה</button>` }));
+    if(sleepSaid(p)) R.push(dzRow({ icon: 'sleep', lbl: 'שינה', val: 'תיקון שעת ההירדמות', sec: `<button class="h-lnk" data-act="edit" data-k="sleep">שעת ההירדמות</button>` }));
+    return `<section class="dz-sec"><h3>משחק, העשרה ועוד</h3><ul class="dz-rows">${R.join('')}</ul></section>`;
+  }
+  if(P.items.includes('gel')) R.push(dzRow({ act: 'pt', k: 'gel', icon: iconOf('gel'), lbl: 'ג׳ל לאוזן', go: 'gel', val: V[p].gel ? `לפני ${wordsLong(Date.now() - V[p].gel)} · ${hmDay(V[p].gel)}${hmTime(V[p].gel)}` : 'עוד לא נרשם' }));
+  if(P.items.includes('vomit')) R.push(dzRow({ act: 'pt', k: 'vomit', icon: iconOf('vomit'), lbl: 'הקאה', go: 'vomit', val: V[p].vomit ? `לפני ${wordsLong(Date.now() - V[p].vomit)}${u4strip(typeOf(p, 'vomit', V[p].vomit) || '')}` : 'עוד לא נרשם' }));
+  if(P.treats){ const L = treatsOf(p), last = L[L.length - 1], n = L.filter(e => e.t >= sod(Date.now()).getTime()).length;
+    R.push(dzRow({ act: 'treat', k: 'reg', icon: 'treat', lbl: 'חטיף', go: 'treat', val: last ? `${hmAgo(last.t)} · ${[TREAT[last.q], esc(last.n)].filter(Boolean).join(' · ')}${n ? ` · היום ${n}` : ''}` : 'עוד לא נרשם', sec: `<button class="h-lnk" data-act="treat" data-k="fat">שומני</button>` })); }
+  if(P.meds) R.push(dzRow({ icon: 'pill', lbl: 'תרופות', go: 'med', val: (S.medoff || {}).start ? 'בהפסקה' : 'בוקר וערב · היסטוריה', sec: (S.medoff || {}).start ? '' : `<button class="h-lnk" data-act="dur" data-k="medoff">הפסקת תרופות</button>` }));
+  R.push(dzRow({ act: 'nofood', icon: 'food', lbl: 'לא אכלה', go: 'food', val: dzAgo(dzLast(p, ['nofood'])) }));
+  return `<section class="dz-sec"><h3>בריאות ופינוקים</h3><ul class="dz-rows">${R.join('')}</ul></section>`;
+}
+// P5 — periodic care, folded; its summary line says what is due next.
+function dzPeriodic(p){
+  const P = PETS[p], notes = notesOf(p).filter(e => !e.done).length;
+  const due = P.bath ? ['brush', 'teeth', 'bath', 'flea', 'weight'].filter(k => /bathdue|הגיע הזמן|>עברו |כדאי לשקול שוב/.test(k === 'bath' ? bathLine(p) : groomLine(p, k))).length : 0;
+  const nb = P.bath ? noBathUntil(p) : 0, kg = (state.log.filter(e => e.p === p && e.k === 'weight' && typeof e.kg === 'number').sort((a, b) => b.t - a.t)[0] || {}).kg;
+  const sum = [due ? `${due} לטיפול` : '', nb ? `לא לקלח עד ${dayName(nb)} ${hmTime(nb)}` : '', notes ? `${notes} הערות פתוחות` : ''].filter(Boolean).join(' · ') || 'אין משהו שהגיע זמנו';
+  const R = [P.bath ? dzRow({ icon: 'bath', lbl: 'טיפוח', val: 'מקלחת, פרונטליין, סירוק, שיניים', sec: `<button class="h-lnk" data-calm="go" data-go2="bath">פתיחה ‹</button>` }) : '',
+    dzRow({ act: 'pt', k: 'weight', icon: 'weight', lbl: 'משקל', go: 'weight', val: kg ? `${kg.toFixed(1)} ק״ג` : 'עוד לא נשקלה' }),
+    dzRow({ icon: 'note', lbl: 'הערות לווטרינר', val: notes ? `${notes} פתוחות` : 'אין הערות פתוחות', sec: `<button class="h-lnk" data-calm="go" data-go2="notes">פתיחה ‹</button>` }),
+    dzRow({ icon: 'paw', lbl: 'תאריך לידה וגיל', val: ageText(ageOf(p)), sec: `<button class="h-lnk" data-dz="profile">שינוי</button>` })];
+  return `<details class="fold dz-per" data-f="dzper-${p}"${FOLD.has('dzper-' + p) ? ' open' : ''}><summary><b>טיפול תקופתי</b><small>${sum}</small></summary><div class="fold-b"><ul class="dz-rows">${R.join('')}</ul></div></details>`;
+}
+function dzLinks(p){
+  const L = [`<button class="lnk" data-u4="all" data-both="1">היומן המלא</button>`, `<button class="lnk" data-dz="sum">סיכום ותקופות</button>`, PETS[p].cycle || ux4Desk() ? `<button class="lnk" data-u4go="plan">שגרה ותחזיות</button>` : '',
+    `<button class="lnk" data-act="addev">רישום בשעה אחרת</button>`, typeof camjOn === 'function' && camjOn() ? `<button class="lnk" data-camj="review">סקירת המצלמה</button>` : '', `<button class="lnk" data-act="help">איך זה עובד?</button>`];
+  return `<nav class="dz-links" aria-label="עוד">${L.filter(Boolean).join('<span aria-hidden="true">·</span>')}</nav>`;
+}
+function dzGrid(p){
+  const P = PETS[p], AL = alerts(p), al = new Set(AL.filter(a => !a.calm).map(a => a.k)), soft = new Set(AL.filter(a => a.calm).map(a => a.k));
+  const food = dzPoint(p, 'food', 'אוכל', al.has('food') || (soft.has('food') && 'soft'), P.cycle ? { t: dzMealX(p) } : null);
+  if(!P.cycle) return [dzPoint(p, 'pee', 'פיפי', al.has('pee'), dzPeeX(p)), dzPoint(p, 'poop', 'קקי', al.has('poop')), food, dzPoint(p, 'water', 'מים')];
+  return [dzGravel(p), dzPoint(p, 'pee', 'פיפי', al.has('pee'), dzPeeX(p)), dzPoint(p, 'poop', 'קקי', al.has('poop')), food, dzPoint(p, 'water', 'מים'), dzPoint(p, 'none', 'לא עשתה')];
+}
+function dzDogHTML(p, night){
+  const P = PETS[p], A = P.cycle ? hmAlerts(p).html : '';
+  const th = ux4Desk() ? ` p-${p}${isDark() ? ' night' : ''}${V2 ? ' v2' : ''}` : '';
+  const sec = dzSecondary(p), per = dzPeriodic(p);
+  const quiet = night || dzMedLate(p);   // at night and while a medicine is late, the less urgent groups fold (owner: one big action)
+  return `<div class="u4dog dzdog${th}" data-dog="${p}">${ux4Desk() ? `<h2 class="u4dn"><span class="u4av" aria-hidden="true">${u4Avatar(p)}</span>${P.name}<small>${ageText(ageOf(p))}</small></h2>` : ''}`
+    + `${dzP0(p)}${A}${dzStatus(p, night)}${sprayCardHTML(p)}<ul class="dz-grid${P.cycle ? '' : ' k'}" aria-label="טיפול יומיומי · האייקון רושם, הטקסט פותח היסטוריה">${dzGrid(p).join('')}</ul>`
+    + `${uxQHTML(p)}${uxPendRest(p)}${quiet ? `<details class="fold dz-q" data-f="dzq-${p}"${FOLD.has('dzq-' + p) ? ' open' : ''}><summary>${P.cycle ? 'משחק, העשרה ועוד' : 'בריאות ופינוקים'}</summary><div class="fold-b">${sec}</div></details>` : sec}${per}${dzLinks(p)}</div>`;
+}
+function dashHomeHTML(night){
+  if(!ux4Desk()) return dzDogHTML(pet, night);
+  return `<div class="u4desk dzdesk">${['kishmish', 'kochik'].map(p => dzDogHTML(p, false)).join('')}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-dz]'); if(!b) return;
+  e.preventDefault(); const a = b.dataset.dz;
+  if(a === 'sum'){ view = 'sum'; render(); window.scrollTo(0, 0); }
+  else if(a === 'profile') openProfileSheet(pet);
+});
+
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
   el.hidden = !show;
-  el.innerHTML = show ? `<button class="h-back" data-calm="home">‹ חזרה למסך הבית</button>${ux4On() ? '' : `<button class="h-keep" data-calm="keep" aria-pressed="${calmFull()}">${calmFull() ? '✓ תמיד פרטים' : 'תמיד פרטים'}</button>`}` : '';
+  el.innerHTML = show ? `<button class="h-back" data-calm="home">‹ ${dashOn() ? 'חזרה ללוח' + (ux4Desk() ? '' : ' של ' + PETS[pet].name) : 'חזרה למסך הבית'}</button>${ux4On() ? '' : `<button class="h-keep" data-calm="keep" aria-pressed="${calmFull()}">${calmFull() ? '✓ תמיד פרטים' : 'תמיד פרטים'}</button>`}` : '';
 }
 function calmGo(key){
   if(ux4On()){ if(key === 'bath' || key === 'notes'){ CALM_DETAIL = 'care'; render(); const t = document.getElementById(key === 'bath' ? 'sec-bath' : 'notes'); if(t) t.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); } else u4Plan(); return; }
@@ -9996,7 +10374,7 @@ document.addEventListener('click', e => {
   if(e.target.closest('[data-act]')) return;   // a button inside a row's text ("איפה?") does its own thing
   const a = b.dataset.calm;
   if(a === 'go'){ if(ux3On() && HIST_GO[b.dataset.go2]) histOpen(b.dataset.go2); else calmGo(b.dataset.go2); }
-  else if(a === 'home'){ CALM_DETAIL = false; calmSetFull(false); render(); window.scrollTo(0, 0); }
+  else if(a === 'home'){ CALM_DETAIL = false; calmSetFull(false); if(dashOn()) view = 'now'; render(); window.scrollTo(0, 0); }
   else if(a === 'keep'){ calmSetFull(!calmFull()); CALM_DETAIL = true; render(); }
 });
 
@@ -10074,19 +10452,19 @@ function renderView(){
   const smp = simpleOn(), calm = calmShell(slim), home = calmHomeOn(slim, smp);
   const u4care = ux4On() && view === 'now' && !smp && CALM_DETAIL === 'care', u4v = ux4On() && view === 'now' && !smp && !u4care;   // owner 08.12: UX4 has no deep screen (the routine is in Planning); only grooming / vet notes open their own small screen
   for(const el of [document.body, document.documentElement]){ el.classList.toggle('calmui', calm || u4v); el.classList.toggle('calmhome', home || u4v); }
-  calmBarPaint((calm || u4care) && view === 'now' && !smp && !home && !u4v);
+  calmBarPaint(((calm || u4care) && view === 'now' && !smp && !home && !u4v) || (dashOn() && view !== 'now'));
   document.body.classList.toggle('planv', view === 'plan');   // planning is about both dogs together: no dog selector there (owner, 25.11)   // the colours follow the light (20:00 – sunrise); `night` above is the cut-down screen
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.pet===pet || b.dataset.view===view));
   document.querySelectorAll('.seg button[data-pet]').forEach(b => { b.innerHTML = `${PETS[b.dataset.pet].name}<small class="age">${ageText(ageOf(b.dataset.pet))}</small>`; });
   const smpLink = view === 'now' && PETS[pet].cycle && !night ? `<button class="lnk smp-set" data-act="simple" data-k="${SIMPLE ? 0 : 1}">${SIMPLE ? 'מסך יונתן פעיל · למסך המלא' : 'מסך יונתן · רישום מהיר'}</button><br>` : '';   // the simple screen: Kishmish, by day
-  document.getElementById('dsw').innerHTML = smpLink + `<button class="lnk" data-act="v2">${V2 ? 'עיצוב חדש פעיל · חזרה לעיצוב הקודם' : 'לנסות את העיצוב החדש'}</button>` + (ux3On() ? `<br><button class="lnk" data-act="ux4" data-k="${UX4 ? 0 : 1}">${UX4 ? 'מסך מצומצם (UX4) פעיל · חזרה ל־UX3' : 'לנסות את המסך המצומצם (UX4)'}</button>` : '') + (CALM && V2 && !smp ? `<br><button class="lnk" data-act="ux3" data-k="${UX3 ? 0 : 1}">${UX3 ? 'מסך מהיר (UX3) פעיל · חזרה למסך הקודם' : 'לנסות את המסך המהיר (UX3)'}</button>` : '') + (smp ? '' : camSetLinkHTML());   // camera (experimental): the per-device switch — not on the simple screen
+  document.getElementById('dsw').innerHTML = smpLink + `<button class="lnk" data-act="v2">${V2 ? 'עיצוב חדש פעיל · חזרה לעיצוב הקודם' : 'לנסות את העיצוב החדש'}</button>` + (ux4On() ? `<br><button class="lnk" data-act="dash" data-k="${DASH ? 0 : 1}">${DASH ? 'לוח אחד לכל כלבה פעיל · חזרה ל־UX4' : 'לנסות את הלוח החדש (לוח אחד לכל כלבה)'}</button>` : '') + (ux3On() ? `<br><button class="lnk" data-act="ux4" data-k="${UX4 ? 0 : 1}">${UX4 ? 'מסך מצומצם (UX4) פעיל · חזרה ל־UX3' : 'לנסות את המסך המצומצם (UX4)'}</button>` : '') + (CALM && V2 && !smp ? `<br><button class="lnk" data-act="ux3" data-k="${UX3 ? 0 : 1}">${UX3 ? 'מסך מהיר (UX3) פעיל · חזרה למסך הקודם' : 'לנסות את המסך המהיר (UX3)'}</button>` : '') + (smp ? '' : camSetLinkHTML());   // camera (experimental): the per-device switch — not on the simple screen
   const side = document.getElementById('side'); side.innerHTML = '';
   document.getElementById('main').className = view === 'now' && !slim ? (PETS[pet].cycle ? 'grps' : 'grps solo') : '';
   if(view==='hist' && !ux3On()) view = 'now';
   if(view==='hist'){ document.getElementById('main').className = 'hxm'; document.getElementById('main').innerHTML = histHTML(); return; }
   if(view==='sum'){ document.getElementById('main').innerHTML = renderSummary(); return; }
   if(view==='plan'){ planRender(); return; }   // the planning tab (its block is before the events)
-  if(u4v){ const m = document.getElementById('main'); m.className = 'home u4m' + (ux4Desk() ? ' u4dm' : ''); m.innerHTML = ux4HomeHTML(slim); camsWatch(); camjSub(); return; }   // UX4: one home for day and night
+  if(u4v){ const m = document.getElementById('main'); m.className = 'home u4m' + (ux4Desk() ? ' u4dm' : '') + (dashOn() ? ' dzm' : ''); m.innerHTML = dashOn() ? dashHomeHTML(slim) : ux4HomeHTML(slim); camsWatch(); camjSub(); return; }   // UX4: one home for day and night
   if(smp){ const m = document.getElementById('main'); m.className = 'simple'; m.innerHTML = simpleHTML(pet); camsWatch(); camjSub(); return; }   // "מסך יונתן"
   const P = PETS[pet], S = V[pet], aw = P.cycle ? awakeSince(pet) : 0, af = P.cycle ? awakeFrom(pet) : aw;   // af: the unbroken chain of awake signs (reduced logging)
   let h = '', medHTML = '';
@@ -12025,7 +12403,8 @@ function goSec(key){
 document.getElementById('dsw').addEventListener('click', e => {
   const sm = e.target.closest('[data-act=simple]'); if(sm){ setSimple(sm.dataset.k === '1'); return; }   // "מסך יונתן" on / off (this phone)
   const ux = e.target.closest('[data-act=ux3]'); if(ux){ setUx3(ux.dataset.k === '1'); return; }
-  const u4 = e.target.closest('[data-act=ux4]'); if(u4){ setUx4(u4.dataset.k === '1'); return; }   // UX3 (owner 08.12): this phone only
+  const u4 = e.target.closest('[data-act=ux4]'); if(u4){ setUx4(u4.dataset.k === '1'); return; }
+  const dz = e.target.closest('[data-act=dash]'); if(dz){ setDash(dz.dataset.k === '1'); return; }   // the dashboard (owner 08.12 night): this phone only   // UX3 (owner 08.12): this phone only
   if(!e.target.closest('[data-act=v2]')) return;
   V2 = !V2; try { localStorage.setItem(LS_KEY+'-v2', V2 ? '1' : '0'); } catch(_){}
   render(); window.scrollTo(0, 0);
@@ -12122,6 +12501,7 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='camwake') askWhen(`${PETS[pet].name} · ${ITEMS.sleep.stop} — מתי?`, ts => camWake(pet, ts));
   else if(a==='edit') k === 'weight' ? weightSheet(pet) : openSheet(pet, k);
   else if(a==='med'){ if(medsOf(pet)[k]) openMedSheet(pet, k); else setMed(pet, k, Date.now()); }
+  else if(a==='medat') askWhen(`${PETS[pet].name} · ${ITEMS['med_' + k].log} — מתי?`, ts => setMed(pet, k, ts || Date.now()));   // DASH: a late medicine given earlier
 });
 function showToast(msg, undo){
   lastUndo = undo; document.getElementById('undo').hidden = false;

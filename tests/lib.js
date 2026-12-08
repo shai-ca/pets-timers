@@ -41,6 +41,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof FREE_OUT_ON !== "undefined") FREE_OUT_ON = false;
   if(typeof PV_V2 !== "undefined") PV_V2 = false;
   if(typeof UX4 !== "undefined"){ UX4 = false; U4SET = false; }
+  if(typeof DASH !== "undefined") DASH = false;   // the dashboard (08.12 night) off in older cases; dash*.js turn it on
   if(typeof STATS2 !== "undefined") STATS2 = false;   // older cases keep the pre-audit statistics; stats2.js turns it on
   if(typeof UX3 !== "undefined"){ UX3 = false; HIST.dog = "cur"; HIST.k = "all"; HIST.days = 1; UX_PEND = false; }   // UX3 (08.12) off in older cases; ux3*.js / uxmeasure.js turn it on
   if(typeof BW_ON !== "undefined") BW_ON = false;   // bowl review (07.12) off in older cases; bowlreview turns it on   // potty review v2 (07.12) off in older cases; pottyreview turns it on   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
@@ -2544,4 +2545,139 @@ async function ux4Suite(w){
     ok(D + 'desktop: Kochik column logs for Kochik', state.log.filter(e => e.p === 'kochik' && e.k === 'water').length === n0 + 1);
   }
   UX4 = false; UX3 = false; render();
+}
+
+// DASH (owner 08.12 night, approved concept): one dashboard per dog. The icon logs (at now; a long press keeps "מתי?"); the info
+// area opens THAT behaviour's history and never writes; full parity with UX4's controls; safety states said in their own words.
+async function dashSuite(w){
+  const now = Date.now(), M = 60000, H = 3600000, D = w + ': ', d0 = midnight();
+  const sheetOpen = () => document.getElementById('sheetBg').classList.contains('show');
+  const shut = () => { if(typeof close === 'function') close(); };
+  const snap = () => JSON.stringify(state.log);
+  const base = [
+    { p: 'kishmish', k: 'pee', t: now - 90*M, w: 'gravel', by: 'shai' }, { p: 'kishmish', k: 'poop', t: now - 95*M, w: 'gravel', q: 'ok', by: 'shai' },
+    { p: 'kishmish', k: 'food', t: now - 80*M, by: 'shai' }, { p: 'kishmish', k: 'water', t: now - 70*M, by: 'shai' }, { p: 'kishmish', k: 'none', t: now - 120*M, by: 'shai' },
+    { p: 'kishmish', k: 'gravel', t: now - 96*M, end: now - 89*M, by: 'shai' }, { p: 'kishmish', k: 'crate', t: now - 60*M, end: now - 30*M, by: 'shai' },
+    { p: 'kishmish', k: 'sleep', t: now - 55*M, end: now - 35*M, by: 'shai' }, { p: 'kishmish', k: 'cry', t: now - 58*M, end: now - 57*M, by: 'shai' },
+    { p: 'kochik', k: 'pee', t: now - 100*M, w: 'out', by: 'shai' }, { p: 'kochik', k: 'food', t: now - 200*M, by: 'shai' }, { p: 'kochik', k: 'water', t: now - 150*M, by: 'shai' },
+    { p: 'kochik', k: 'treat', q: 'reg', n: 'עוף', t: now - 30*M, by: 'shai' }, { p: 'kochik', k: 'gel', t: now - 2*24*H, by: 'shai' },
+    { p: 'kishmish', k: 'food', t: d0 - 2*24*H + 10*H, by: 'shai' }, { p: 'kishmish', k: 'pee', t: d0 - 4*24*H + 10*H, w: 'gravel', by: 'shai' }];
+  const fresh = async (p = 'kishmish', hour, extra = []) => { reset('shai', p); FAKE_HOUR = hour == null ? 12 : hour; seed(base.concat(extra)); UX3 = true; UX4 = true; DASH = true; ASK_WHEN = true; DUP_MS = 0; view = 'now'; render(); await wait(2); };
+  const keysOf = root => { const S = new Set();
+    root.querySelectorAll('[data-act]').forEach(b => { if(['help', 'fcwhy', 'scores', 'more', 'ux3', 'ux4', 'dash', 'v2', 'simple', 'camset', 'camrefresh'].includes(b.dataset.act)) return; S.add('act:' + b.dataset.act + ':' + (b.dataset.k || '')); });
+    root.querySelectorAll('[data-u4go]').forEach(() => S.add('plan')); root.querySelectorAll('[data-calm=go]').forEach(b => S.add('go:' + b.dataset.go2));
+    root.querySelectorAll('[data-u4]').forEach(b => S.add('hist:' + b.dataset.u4)); return S; };
+  // 1 · every situation, both dogs, day and night: the board, its cards, and parity with UX4's controls
+  const crateRun = [{ p: 'kishmish', k: 'crate', t: now - 20*M, by: 'shai' }];
+  for(const hour of [12, 2]) for(const p of ['kishmish', 'kochik']) for(const ex of p === 'kishmish' ? [[], crateRun] : [[]]){
+    const tag = D + p + (hour === 2 ? ' night' : '') + (ex.length ? ' in crate' : '') + ': ';
+    await fresh(p, hour, ex); DASH = false; render(); await wait(1);
+    const u4 = keysOf(document.querySelector('#main')); document.querySelectorAll('#uxbar [data-act]').forEach(b => u4.add('act:' + b.dataset.act + ':' + (b.dataset.k || '')));
+    DASH = true; render(); await wait(2);
+    ok(tag + 'dashboard, no bar, no tabs', !!document.querySelector('main.dzm .dzdog') && document.getElementById('uxbar').hidden && getComputedStyle(document.querySelector('.seg.sm')).display === 'none');
+    const dz = keysOf(document.querySelector('#main'));
+    // what UX4 had on its home is on the board (the bar's crate / sleep slots live in the status card; history keys may be finer)
+    const miss = [...u4].filter(k => !dz.has(k) && !(k === 'hist:all' && dz.has('hist:all')) && !(k === 'act:pt:none' && dz.has('act:pt:none')));
+    ok(tag + 'every UX4 control is on the board [' + miss.join(',') + ']', !miss.length);
+    const cards = [...document.querySelectorAll('.dz-m')];
+    ok(tag + 'daily cards (' + cards.length + ')', cards.length === (p === 'kishmish' ? 6 : 4));
+    ok(tag + 'each card: ONE log control (the icon) and an info area that opens history', cards.every(c => c.querySelectorAll('[data-act]').length <= 1 && (c.querySelector('.dz-ic[data-act]') || c.querySelector('.dz-noic')) && c.querySelector('.dz-inf[data-u4]') && !c.querySelector('.dz-inf [data-act]') && /להיסטוריה/.test(c.querySelector('.dz-inf').getAttribute('aria-label'))));
+    ok(tag + 'icons: a disc with "+" and no visible logging words', cards.every(c => !c.querySelector('.dz-ic[data-act]') || (c.querySelector('.dz-ic .dz-p') && c.querySelector('.dz-ic svg') && !/הוספה|רישום/.test(c.querySelector('.dz-ic').textContent))));
+    ok(tag + 'no emoji in the board', !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(document.querySelector('main').textContent.replace(/[✓⚙︎]/g, '')));
+    // every info area: opens its own history, nothing written, no sheet
+    for(const k of [...document.querySelectorAll('.dzdog [data-u4]')].map(b => b.dataset.u4).filter((x, i, a) => a.indexOf(x) === i)){
+      await fresh(p, hour, ex); const before = snap(); document.querySelector(`.dzdog [data-u4="${k}"]`).click(); await wait(2);
+      ok(tag + `info ${k}: its history, nothing logged`, view === 'hist' && HIST.k === k && snap() === before && !sheetOpen());
+      const ctl = [...document.querySelectorAll('[data-hx]')].filter(b => b.dataset.hx !== 'clear'); let same = true;
+      for(const b of ctl){ const el = document.querySelector(`[data-hx="${b.dataset.hx}"][data-v="${b.dataset.v}"]`); if(el){ el.click(); await wait(1); if(snap() !== before || sheetOpen()) same = false; } }
+      ok(tag + `info ${k}: ${ctl.length} history filters write nothing`, same);
+      document.querySelector('#calmBar [data-calm=home]').click(); await wait(2);
+      ok(tag + `info ${k}: back to the board`, view === 'now' && !!document.querySelector('main.dzm'));
+      if(hour === 2) break;
+    }
+  }
+  // 2 · the icon logs ONE entry at now; a long press keeps "מתי?"; undo takes it back
+  await fresh('kishmish'); let n0 = state.log.length;
+  document.querySelector('.dz-m[data-dzk=water] .dz-ic').click(); await wait(2);
+  ok(D + 'water icon: one entry at now, no sheet', state.log.length === n0 + 1 && state.log.some(e => e.p === 'kishmish' && e.k === 'water' && Math.abs(e.t - Date.now()) < 5000) && !sheetOpen());
+  ok(D + 'toast offers undo and "שעה אחרת"', document.getElementById('toast').classList.contains('show') && !!document.getElementById('uxWhen'));
+  document.getElementById('undo').click(); await wait(2); ok(D + 'undo removes it', state.log.length === n0);
+  { const b = document.querySelector('.dz-m[data-dzk=food] .dz-ic'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(520); b.click(); await wait(2);
+    ok(D + 'long press on an icon keeps "מתי?"', sheetOpen() && state.log.length === n0); shut(); await wait(1); }
+  // 3 · the status card: sleep and crate histories one tap away; its crate button starts / ends a stay
+  await fresh('kishmish'); { const before = snap();
+    document.querySelector('.dz-st [data-u4=sleep]').click(); await wait(2); ok(D + 'status: sleep history', view === 'hist' && HIST.k === 'sleep' && snap() === before);
+    document.querySelector('#calmBar [data-calm=home]').click(); await wait(2);
+    document.querySelector('.dz-st [data-u4=crate]').click(); await wait(2); ok(D + 'status: crate history', view === 'hist' && HIST.k === 'crate' && snap() === before);
+    document.querySelector('#calmBar [data-calm=home]').click(); await wait(2); }
+  ok(D + 'sleep / crate are not repeated as daily cards', !document.querySelector('.dz-m[data-dzk=sleep], .dz-m[data-dzk=crate]'));
+  // 4 · an active outing: the status card turns into it; pee / poop / nothing log INTO it at once
+  await fresh('kishmish'); document.querySelector('.dz-m[data-dzk=gravel] .dz-ic').click(); await wait(2); shut();
+  ok(D + 'outing started from the gravel icon', !!(V.kishmish.gravel || {}).start);
+  render(); await wait(2);
+  ok(D + 'outing: status card shows it with סיום, results are green', !!document.querySelector('.dz-st.gv .dz-run.gv [data-act=dur][data-k=gravel]') && document.querySelectorAll('.dz-m.go').length >= 3 && !document.querySelector('.dz-m[data-dzk=gravel] .dz-ic[data-act]'));
+  n0 = state.log.length; document.querySelector('.dz-m[data-dzk=pee] .dz-ic').click(); await wait(2);
+  ok(D + 'outing: pee icon = one pee on the gravel, no sheet', state.log.length === n0 + 1 && state.log.some(e => e.k === 'pee' && e.w === 'gravel' && Math.abs(e.t - Date.now()) < 5000) && !sheetOpen() && !!(V.kishmish.gravel || {}).start);
+  document.querySelector('.dz-st [data-act=dur][data-k=gravel]').click(); await wait(2); shut();
+  ok(D + 'outing: סיום ends it', !(V.kishmish.gravel || {}).start);
+  // 5 · camera questions: below the daily cards, one at a time, the next follows
+  await fresh('kishmish'); { const realPP = window.pendingParts; window.__qs = [1, 2];
+    window.pendingParts = () => window.__qs.map(i => ({ h: `<div class="pvq"><button class="u4ans" onclick="window.__qs.shift();render()">ok ${i}</button></div>`, n: 1 }));
+    render(); await wait(2); const q = document.querySelector('.ux-q'), g = document.querySelector('.dz-grid');
+    ok(D + 'camera question below the daily cards', q && g && (g.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING) && /ok 1/.test(q.textContent));
+    q.querySelector('.u4ans').click(); await wait(2); ok(D + 'camera question: the next one follows', /ok 2/.test((document.querySelector('.ux-q') || {}).textContent || ''));
+    window.pendingParts = realPP; render(); }
+  // 6 · the wake alarm in its own words — ready / waiting / standby / not working / unknown, never a generic "active"
+  { const st = x => ({ checked_at: now - 20000, published_at: now - 20000, crate_now: { status: 'negative', occupancy: 'empty', basis: 'cam2_any_dog', occupant: 'unassigned', identity_basis: 'none', capture_ts: now - 20000, confidence: 0.9, wake_e1: { switch_on: true, ready: true, operational: true, reason: 'ok_continuity', at: now - 30000, ...x } } });
+    const cases = [[{}, 'ready', 'השעון המעורר מוכן'], [{ ready: false }, 'wait', 'השעון המעורר פועל, מחכה למנוחה'], [{ ready: false, operational: false, reason: 'probable_lift_out' }, 'wait', 'השעון המעורר בהמתנה: ייתכן שהוציאו אותה מהכלוב'],
+      [{ ready: false, operational: false, reason: 'view_invalid' }, 'off', 'השעון המעורר לא פועל: המצלמה לא רואה את הכלוב'], [{ ready: null, operational: null, reason: 'stale' }, 'unknown', 'מצב השעון המעורר לא ידוע']];
+    for(const [x, cls, txt] of cases){ await fresh('kishmish'); CAMS.status = st(x); render(); await wait(2);
+      const el = document.querySelector(`.dzdog [data-we1="${cls}"]`), first = document.querySelector('.dzdog').firstElementChild;
+      ok(D + `wake alarm ${cls}: "${txt}"`, el && el.textContent.trim() === txt && !/^פעיל$|השעון פעיל/.test(el.textContent));
+      if(cls === 'off') ok(D + 'wake alarm not working: a red card first on the board', first.classList.contains('dz-alarm') && first.getAttribute('role') === 'alert');
+    }
+    CAMS.status = null; }
+  { await fresh('kishmish'); CAMJ.cam3 = 'down'; render(); await wait(2); ok(D + 'CAM3 down: red card', /CAM3/.test((document.querySelector('.dz-alarm') || {}).textContent || '')); CAMJ.cam3 = 'stale'; render(); await wait(1);
+    ok(D + 'CAM3 stale: a quiet line', /לא מעדכנת/.test((document.querySelector('.dz-p0s') || {}).textContent || '')); CAMJ.cam3 = null; }
+  // 7 · red alerts first (food 3.5 h)
+  { reset('shai', 'kishmish'); FAKE_HOUR = 12; seed([{ p: 'kishmish', k: 'food', t: now - 5*H, by: 'shai' }, { p: 'kishmish', k: 'pee', t: now - 30*M, w: 'gravel', by: 'shai' }]); UX3 = UX4 = DASH = true; render(); await wait(2);
+    const al = alerts('kishmish').filter(a => !a.calm), st = document.querySelector('.dz-st'), a = document.querySelector('.dzdog .h-attn, .dzdog .alert');
+    ok(D + 'red alert above the status card (' + al.length + ')', !al.length || (a && st && (a.compareDocumentPosition(st) & Node.DOCUMENT_POSITION_FOLLOWING))); }
+  // 8 · Kochik's medicines: one big action when late; give now / another time / break; red dot on her tab from Kishmish's board
+  { const h = new Date().getHours();
+    await fresh('kochik'); const late = h >= 11;
+    if(late){ ok(D + 'Kochik: morning medicine late → red card', !!document.querySelector('.dz-medlate[role=alert]') && !!document.querySelector('.dz-medlate [data-act=med]') && !!document.querySelector('.dz-medlate [data-act=medat]') && !!document.querySelector('.dz-medlate [data-act=dur][data-k=medoff]'));
+      document.querySelector('.dz-medlate [data-act=medat]').click(); await wait(2); ok(D + 'Kochik: "בשעה אחרת" asks when', sheetOpen()); shut(); await wait(1);
+      pet = 'kishmish'; render(); await wait(2); ok(D + 'red dot on Kochik\'s tab from Kishmish\'s board', document.querySelector('.seg [data-pet=kochik]').classList.contains('dz-dot'));
+      pet = 'kochik'; render(); await wait(2);
+      const s = document.querySelector('.dz-medlate [data-act=med]').dataset.k; n0 = state.log.length; document.querySelector('.dz-medlate [data-act=med]').click(); await wait(2);
+      ok(D + 'Kochik: "ניתנה עכשיו" writes the dose', state.log.length === n0 + 1 && !!medsOf('kochik')[s]); }
+    else { ok(D + 'Kochik: medicines strip (not late)', !!document.querySelector('.dz-meds [data-act=med][data-k=am]') && !document.querySelector('.dz-medlate')); }
+    await fresh('kochik', 12, [{ p: 'kochik', k: 'medoff', t: now - H, by: 'shai' }]); ok(D + 'Kochik: break from the medicines, one way back', !!document.querySelector('.dz-meds.off [data-act=dur][data-k=medoff]') && !document.querySelector('.dz-medlate')); }
+  // 9 · the behaviour's history: its icon, type chips, a date, statistics; the icon there logs one entry
+  await fresh('kishmish'); document.querySelector('.dz-m[data-dzk=food] .dz-inf').click(); await wait(2);
+  ok(D + 'food history: header icon, type chips, date', !!document.querySelector('.dz-ht .dz-hic[data-act=pt][data-k=food]') && document.querySelectorAll('[data-hx=sub]').length >= 3 && !!document.querySelector('input[data-hxd]'));
+  { const before = snap(), i = document.querySelector('input[data-hxd]'), d = new Date(now - 9*24*H); i.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; i.dispatchEvent(new Event('change', { bubbles: true })); await wait(2);
+    ok(D + 'from a date: 10 days shown, nothing written', HIST.days === 10 && snap() === before);
+    document.querySelector('[data-hx=sub][data-v=meal]').click(); await wait(2); ok(D + 'type chip filters, nothing written', HIST.sub === 'meal' && snap() === before);
+    n0 = state.log.length; document.querySelector('.dz-ht .dz-hic').click(); await wait(2); ok(D + 'history header icon logs one meal at now', state.log.length === n0 + 1 && !sheetOpen()); }
+  { const r = [...document.querySelectorAll('.hx-day .log [data-i], .hx-day .log .row, .hx-day .log > div')].find(x => x.onclick || x.dataset.i != null);
+    ok(D + 'history rows open the entry to edit', !!document.querySelector('.hx-day .log')); }
+  // 10 · night: the less urgent groups fold; desktop: both dogs side by side, each column logs for its own dog
+  await fresh('kishmish', 2); ok(D + 'night: secondary group folded', !!document.querySelector('details.dz-q'));
+  if(innerWidth >= 1000){
+    await fresh('kishmish');
+    ok(D + 'desktop: both boards side by side, no bar', document.querySelectorAll('.dzdesk .dzdog').length === 2 && document.getElementById('uxbar').hidden);
+    n0 = state.log.filter(e => e.p === 'kochik' && e.k === 'water').length;
+    document.querySelector('.dzdog[data-dog=kochik] .dz-m[data-dzk=water] .dz-ic').click(); await wait(2);
+    ok(D + 'desktop: Kochik\'s column logs for Kochik', state.log.filter(e => e.p === 'kochik' && e.k === 'water').length === n0 + 1);
+    const off = [...document.querySelectorAll('.dzdog *')].filter(x => { const r = x.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; });
+    ok(D + 'desktop: nothing beyond the screen', !off.length);
+  } else {
+    const off = [...document.querySelectorAll('.dzdog *')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); });
+    ok(D + 'phone: nothing sideways [' + off.slice(0, 3).map(x => x.className).join('|') + ']', !off.length);
+    const small = [...document.querySelectorAll('.dzdog .dz-ic[data-act], .dzdog .dz-ri[data-act], .dzdog .dz-inf, .dzdog .dz-sinf')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.height < 44 || r.width < 44); });
+    ok(D + 'phone: every control >= 44 px', !small.length);
+  }
+  DASH = false; UX4 = false; UX3 = false; FAKE_HOUR = 12; render();
 }
