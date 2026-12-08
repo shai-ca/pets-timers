@@ -2494,6 +2494,9 @@ async function ux4Suite(w){
   ok(D + 'no visible duplicate of a bar action outside "עוד פעולות" [' + dup.map(b => b.dataset.act + ':' + b.dataset.k).join(',') + ']', !dup.length);
   // rare actions in one fold
   const more = document.querySelector('.u4more'); ok(D + '"עוד פעולות" holds the rare actions', more && !!more.querySelector('[data-act=nofood]') && !!more.querySelector('[data-act=addev]'));
+  { const before = snap(), top = document.querySelector('.u4more [data-calm=go][data-go2=top]'); top.click(); await wait(2);
+    ok(D + '"שגרה ותחזיות" opens the full screen (not the UX4 home again), nothing logged', !document.querySelector('main.u4m') && CALM_DETAIL && snap() === before);
+    CALM_DETAIL = false; render(); await wait(1); }
   // one settings route: hidden until the gear
   const dsw = document.getElementById('dsw'), g = document.getElementById('u4gear');
   ok(D + 'settings hidden in the everyday screen', getComputedStyle(dsw).display === 'none' && g && !g.hidden);

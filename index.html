@@ -9926,7 +9926,8 @@ function ux4DogHTML(p, night){
   const P = PETS[p], ask = P.cycle ? [nightRecheckHTML(p), doorStateHTML(p), sleepAskHTML(p), stillAsleepHTML(p)].join('') : '';
   // the alert cards as on the calm home, without their own log button (the bar logs); "הצעתי, לא אכלה" stays (no other place has it)
   const A = P.cycle ? hmAlerts(p).html.replace(/<button[^>]*data-act="pt"[^>]*>[\s\S]*?<\/button>/g, '') : '';
-  return `<div class="u4dog p-${p}" data-dog="${p}">${ux4Desk() ? `<h2 class="u4dn"><span class="u4av" aria-hidden="true">${u4Avatar(p)}</span>${P.name}<small>${ageText(ageOf(p))}</small></h2>` : ''}${A}${u4Status(p, night)}${uxQHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${sprayCardHTML(p)}`
+  const th = ux4Desk() ? ` p-${p}${isDark() ? ' night' : ''}${V2 ? ' v2' : ''}` : '';   // the theme of the page only when two dogs share it (a nested p- class resets the night tokens)
+  return `<div class="u4dog${th}" data-dog="${p}">${ux4Desk() ? `<h2 class="u4dn"><span class="u4av" aria-hidden="true">${u4Avatar(p)}</span>${P.name}<small>${ageText(ageOf(p))}</small></h2>` : ''}${A}${u4Status(p, night)}${uxQHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${sprayCardHTML(p)}`
     + `${ux4Desk() ? `<div class="u4acts" aria-label="רישום מהיר · ${P.name}">${uxBarItems(p).join('')}</div>` : ''}`
     + `<ul class="u4grid" aria-label="היסטוריה לפי התנהגות">${u4Cards(p, night).join('')}</ul>${u4More(p)}${uxPendRest(p)}</div>`;
 }
@@ -10050,7 +10051,7 @@ function renderView(){
   const night = isNight(), slim = night && !nightFull && view === 'now';   // v3: Kochik has a slim night screen too
   document.body.className = document.documentElement.className = 'p-'+pet + (isDark() ? ' night' : '') + (V2 ? ' v2' : '');
   const smp = simpleOn(), calm = calmShell(slim), home = calmHomeOn(slim, smp);
-  const u4v = ux4On() && view === 'now' && !smp;
+  const u4v = ux4On() && view === 'now' && !smp && !CALM_DETAIL && !calmFull();   // the deep screen ("שגרה ותחזיות") stays reachable from "עוד פעולות"
   for(const el of [document.body, document.documentElement]){ el.classList.toggle('calmui', calm || u4v); el.classList.toggle('calmhome', home || u4v); }
   calmBarPaint(calm && view === 'now' && !smp && !home && !u4v);
   document.body.classList.toggle('planv', view === 'plan');   // planning is about both dogs together: no dog selector there (owner, 25.11)   // the colours follow the light (20:00 – sunrise); `night` above is the cut-down screen
@@ -10064,7 +10065,7 @@ function renderView(){
   if(view==='hist'){ document.getElementById('main').className = 'hxm'; document.getElementById('main').innerHTML = histHTML(); return; }
   if(view==='sum'){ document.getElementById('main').innerHTML = renderSummary(); return; }
   if(view==='plan'){ planRender(); return; }   // the planning tab (its block is before the events)
-  if(ux4On() && !smp){ const m = document.getElementById('main'); m.className = 'home u4m' + (ux4Desk() ? ' u4dm' : ''); m.innerHTML = ux4HomeHTML(slim); camsWatch(); camjSub(); return; }   // UX4: one home for day and night
+  if(u4v){ const m = document.getElementById('main'); m.className = 'home u4m' + (ux4Desk() ? ' u4dm' : ''); m.innerHTML = ux4HomeHTML(slim); camsWatch(); camjSub(); return; }   // UX4: one home for day and night
   if(smp){ const m = document.getElementById('main'); m.className = 'simple'; m.innerHTML = simpleHTML(pet); camsWatch(); camjSub(); return; }   // "מסך יונתן"
   const P = PETS[pet], S = V[pet], aw = P.cycle ? awakeSince(pet) : 0, af = P.cycle ? awakeFrom(pet) : aw;   // af: the unbroken chain of awake signs (reduced logging)
   let h = '', medHTML = '';
