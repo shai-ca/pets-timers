@@ -2372,14 +2372,15 @@ async function uxmRun(steps){
   const sheetOn = () => document.getElementById('sheetBg').classList.contains('show');
   const sig = () => view + '|' + (window.CALM_DETAIL ? 1 : 0) + '|' + (sheetOn() ? document.getElementById('sheet').innerHTML.length : 0);
   let first = true;
-  const tap = async el => {
-    const d = el.closest('details:not([open])'); if(d){ const s = d.querySelector('summary'); await tap(s); }
+  const tap = async (el, look) => {
+    const d = el.tagName !== 'SUMMARY' && el.closest('details:not([open])'); if(d){ const s = d.querySelector('summary'); if(s) await tap(s); }
     let rc = el.getBoundingClientRect();
     if(!el.closest('#sheet, #uxbar, #toast') && getComputedStyle(el.closest('.seg') || el).position !== 'sticky'){
       const top = 60, bot = visH() - 8;
       if(rc.top < top || rc.bottom > bot){ const y = Math.max(0, window.scrollY + rc.top - (top + bot) / 2); r.sc += Math.abs(y - window.scrollY); window.scrollTo(0, y); await wait(1); rc = el.getBoundingClientRect(); }
     }
     if(first){ r.fv = r.sc === 0 ? 1 : 0; r.z = rc.top >= innerHeight / 3 ? 1 : 0; first = false; }
+    if(look) return;   // only read: where it is, no tap
     const s0 = sig(); el.click(); r.taps++; await wait(1); if(sig() !== s0) r.tr++;
   };
   const sheets = async () => {   // finish the sheets a log opens, the way she usually answers: now, on the gravel, normal texture
@@ -2390,7 +2391,7 @@ async function uxmRun(steps){
   };
   for(const st of steps){
     const els = [].concat(st());
-    for(const el of els){ if(!el){ r.miss++; continue; } await tap(el); await sheets(); }
+    for(const el of els){ if(el === 'skip') continue; if(!el){ r.miss++; continue; } if(el.look){ await tap(el.look, true); continue; } await tap(el); await sheets(); }
   }
   r.t = +(1.2 + r.taps * 0.4 + r.tr * 0.9 + (r.sc / innerHeight) * 0.8).toFixed(1);   // KLM-style estimate (seconds)
   if(document.getElementById('sheetBg').classList.contains('show')) close();
@@ -2419,18 +2420,21 @@ async function uxmSuite(ux){
   await go('cam_q', 'kishmish', [q('.uxm-ans')], async () => { window.pendingParts = () => [{ h: '<div class="pvq"><button class="uxm-ans" onclick="window.pendingParts=()=>[];render()">פיפי</button></div>', n: 1 }]; render(); await wait(1); });
   window.pendingParts = realPP;
   // when did each dog last eat / drink: read on the home (no tap); measured as the scroll to the row's value
-  await go('last_food', 'kishmish', [q('.h-row[data-row="food"] .h-v')].map(f => () => { const el = f(); return el; }));
-  W.last_food.taps = 0; W.last_food.tr = 0; W.last_food.t = +(1.2 + (W.last_food.sc / innerHeight) * 0.8).toFixed(1);
+  const lastOf = k => () => { const el = document.querySelector(`.h-row[data-row="${k}"] .h-v`) || [...document.querySelectorAll('#shell .alert, #shell .card.red, #shell .card')].find(x => (k === 'food' ? /אכל|ארוחה/ : /שתת|מים/).test(x.textContent)); return el ? { look: el } : null; };
+  for(const [nm, p, k] of [['last_food', 'kishmish', 'food'], ['last_water', 'kishmish', 'water'], ['k_last_food', 'kochik', 'food'], ['k_last_water', 'kochik', 'water']]){
+    await go(nm, p, [lastOf(k)]); W[nm].t = +(1.2 + (W[nm].sc / innerHeight) * 0.8).toFixed(1);
+  }
+  const info = k => document.querySelector(`.h-row[data-row="${k}"] .h-info`);
+  const histTo = k => [() => info(k) || document.querySelector('.seg [data-view=hist]'), () => view === 'hist' && HIST.k !== k ? document.querySelector(`[data-hx=k][data-v=${k}]`) : 'skip'];
   // all pees today / earlier days
-  await go('hist_pee_today', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=filt][data-k=pee]')] : [q('.h-row[data-row="pee"] .h-info')]);
-  await go('hist_pee_week', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=mode][data-k=week]'), q('[data-act=filt][data-k=pee]')] : [q('.h-row[data-row="pee"] .h-info')]);
-  await go('hist_k_poop', 'kochik', old ? [q('.seg [data-view=sum]'), q('[data-act=mode][data-k=week]'), q('[data-act=filt][data-k=poop]')] : [q('.h-row[data-row="poop"] .h-info')]);
-  await go('hist_sleep', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=filt][data-k=sleep]')] : [q('.seg [data-view=hist]'), q('[data-hx=k][data-v=sleep]')]);
+  await go('hist_pee_today', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=filt][data-k=pee]')] : histTo('pee'));
+  await go('hist_pee_week', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=mode][data-k=week]'), q('[data-act=filt][data-k=pee]')] : histTo('pee'));
+  await go('hist_k_poop', 'kochik', old ? [q('.seg [data-view=sum]'), q('[data-act=mode][data-k=week]'), q('[data-act=filt][data-k=poop]')] : histTo('poop'));
+  await go('hist_sleep', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=filt][data-k=sleep]')] : histTo('sleep'));
   // find and correct yesterday's meal (open its sheet)
   const yFood = () => { const y0 = midnight() - 86400000; return [...document.querySelectorAll('.r[data-e]')].find(r => { const e = state.log[+r.dataset.e]; return e && e.k === 'food' && e.t >= y0 && e.t < y0 + 86400000; }); };
-  await go('fix_entry', 'kishmish', old ? [q('[data-calm=go][data-go2=hist]'), q('[data-act=prevdays]'), yFood] : [q('.h-row[data-row="food"] .h-info'), yFood]);
+  await go('fix_entry', 'kishmish', old ? [q('[data-calm=go][data-go2=hist]'), q('[data-act=prevdays]'), yFood] : [...histTo('food'), yFood]);
   // switching dog from the bottom of a long screen
-  await go('switch', 'kishmish', [q('.seg [data-pet=kochik]')], async () => { window.scrollTo(0, document.body.scrollHeight); await wait(1); });
   W.switch = await (async () => { await fresh('kishmish'); window.scrollTo(0, document.body.scrollHeight); await wait(1); const el = document.querySelector('.seg [data-pet=kochik]'), rc = el.getBoundingClientRect(), vis = rc.top >= 0 && rc.bottom <= innerHeight; const sc = vis ? 0 : window.scrollY; el.click(); return { taps: 1, tr: 1, sc, fv: vis ? 1 : 0, z: 0, miss: 0, t: +(1.2 + 0.4 + 0.9 + (sc / innerHeight) * 0.8).toFixed(1) }; })();
   UX3 = false;
   const enc = Object.entries(W).map(([k, r]) => `${k}:${r.taps},${r.tr},${Math.round(r.sc)},${r.fv}${r.z},${r.t}${r.miss ? '!' + r.miss : ''}`).join(' ');
