@@ -10322,7 +10322,7 @@ function dzPeriodic(p){
   return `<details class="fold dz-per" data-f="dzper-${p}"${FOLD.has('dzper-' + p) ? ' open' : ''}><summary><b>טיפול תקופתי</b><small>${sum}</small></summary><div class="fold-b"><ul class="dz-rows">${R.join('')}</ul></div></details>`;
 }
 function dzLinks(p){
-  const L = [`<button class="lnk" data-u4="all" data-both="1">היומן המלא</button>`, `<button class="lnk" data-dz="sum">סיכום ותקופות</button>`, PETS[p].cycle || ux4Desk() ? `<button class="lnk" data-u4go="plan">שגרה ותחזיות</button>` : '',
+  const L = [`<button class="lnk" data-u4="all" data-both="1">היומן המלא</button>`, `<button class="lnk" data-dz="sum">סיכום ותקופות</button>`, `<button class="lnk" data-u4go="plan">${PETS[p].cycle ? 'שגרה ותחזיות' : 'תחזיות ותכנון'}</button>`,
     `<button class="lnk" data-act="addev">רישום בשעה אחרת</button>`, typeof camjOn === 'function' && camjOn() ? `<button class="lnk" data-camj="review">סקירת המצלמה</button>` : '', `<button class="lnk" data-act="help">איך זה עובד?</button>`];
   return `<nav class="dz-links" aria-label="עוד">${L.filter(Boolean).join('<span aria-hidden="true">·</span>')}</nav>`;
 }
@@ -10343,7 +10343,7 @@ function dzDogHTML(p, night){
 }
 function dashHomeHTML(night){
   if(!ux4Desk()) return dzDogHTML(pet, night);
-  return `<div class="u4desk dzdesk">${['kishmish', 'kochik'].map(p => dzDogHTML(p, false)).join('')}</div>`;
+  return `<div class="u4desk dzdesk">${['kishmish', 'kochik'].map(p => dzDogHTML(p, night)).join('')}</div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-dz]'); if(!b) return;

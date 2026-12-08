@@ -2579,7 +2579,7 @@ async function dashSuite(w){
     // what UX4 had on its home is on the board (the bar's crate / sleep slots live in the status card; history keys may be finer)
     const miss = [...u4].filter(k => !dz.has(k) && !(k === 'hist:all' && dz.has('hist:all')) && !(k === 'act:pt:none' && dz.has('act:pt:none')));
     ok(tag + 'every UX4 control is on the board [' + miss.join(',') + ']', !miss.length);
-    const cards = [...document.querySelectorAll('.dz-m')];
+    const cards = [...document.querySelectorAll(`.dzdog[data-dog=${p}] .dz-m`)];
     ok(tag + 'daily cards (' + cards.length + ')', cards.length === (p === 'kishmish' ? 6 : 4));
     ok(tag + 'each card: ONE log control (the icon) and an info area that opens history', cards.every(c => c.querySelectorAll('[data-act]').length <= 1 && (c.querySelector('.dz-ic[data-act]') || c.querySelector('.dz-noic')) && c.querySelector('.dz-inf[data-u4]') && !c.querySelector('.dz-inf [data-act]') && /להיסטוריה/.test(c.querySelector('.dz-inf').getAttribute('aria-label'))));
     ok(tag + 'icons: a disc with "+" and no visible logging words', cards.every(c => !c.querySelector('.dz-ic[data-act]') || (c.querySelector('.dz-ic .dz-p') && c.querySelector('.dz-ic svg') && !/הוספה|רישום/.test(c.querySelector('.dz-ic').textContent))));
@@ -2598,11 +2598,11 @@ async function dashSuite(w){
   }
   // 2 · the icon logs ONE entry at now; a long press keeps "מתי?"; undo takes it back
   await fresh('kishmish'); let n0 = state.log.length;
-  document.querySelector('.dz-m[data-dzk=water] .dz-ic').click(); await wait(2);
+  document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=water] .dz-ic').click(); await wait(2);
   ok(D + 'water icon: one entry at now, no sheet', state.log.length === n0 + 1 && state.log.some(e => e.p === 'kishmish' && e.k === 'water' && Math.abs(e.t - Date.now()) < 5000) && !sheetOpen());
   ok(D + 'toast offers undo and "שעה אחרת"', document.getElementById('toast').classList.contains('show') && !!document.getElementById('uxWhen'));
   document.getElementById('undo').click(); await wait(2); ok(D + 'undo removes it', state.log.length === n0);
-  { const b = document.querySelector('.dz-m[data-dzk=food] .dz-ic'); b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(520); b.click(); await wait(2);
+  { const q = () => document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=food] .dz-ic'); q().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(520); q().click(); await wait(2);   // the board may repaint while pressed: the same control, re-found
     ok(D + 'long press on an icon keeps "מתי?"', sheetOpen() && state.log.length === n0); shut(); await wait(1); }
   // 3 · the status card: sleep and crate histories one tap away; its crate button starts / ends a stay
   await fresh('kishmish'); { const before = snap();
@@ -2612,11 +2612,11 @@ async function dashSuite(w){
     document.querySelector('#calmBar [data-calm=home]').click(); await wait(2); }
   ok(D + 'sleep / crate are not repeated as daily cards', !document.querySelector('.dz-m[data-dzk=sleep], .dz-m[data-dzk=crate]'));
   // 4 · an active outing: the status card turns into it; pee / poop / nothing log INTO it at once
-  await fresh('kishmish'); document.querySelector('.dz-m[data-dzk=gravel] .dz-ic').click(); await wait(2); shut();
+  await fresh('kishmish'); document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=gravel] .dz-ic').click(); await wait(2); shut();
   ok(D + 'outing started from the gravel icon', !!(V.kishmish.gravel || {}).start);
   render(); await wait(2);
-  ok(D + 'outing: status card shows it with סיום, results are green', !!document.querySelector('.dz-st.gv .dz-run.gv [data-act=dur][data-k=gravel]') && document.querySelectorAll('.dz-m.go').length >= 3 && !document.querySelector('.dz-m[data-dzk=gravel] .dz-ic[data-act]'));
-  n0 = state.log.length; document.querySelector('.dz-m[data-dzk=pee] .dz-ic').click(); await wait(2);
+  ok(D + 'outing: status card shows it with סיום, results are green', !!document.querySelector('.dz-st.gv .dz-run.gv [data-act=dur][data-k=gravel]') && document.querySelectorAll('.dzdog[data-dog=kishmish] .dz-m.go').length >= 3 && !document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=gravel] .dz-ic[data-act]'));
+  n0 = state.log.length; document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=pee] .dz-ic').click(); await wait(2);
   ok(D + 'outing: pee icon = one pee on the gravel, no sheet', state.log.length === n0 + 1 && state.log.some(e => e.k === 'pee' && e.w === 'gravel' && Math.abs(e.t - Date.now()) < 5000) && !sheetOpen() && !!(V.kishmish.gravel || {}).start);
   document.querySelector('.dz-st [data-act=dur][data-k=gravel]').click(); await wait(2); shut();
   ok(D + 'outing: סיום ends it', !(V.kishmish.gravel || {}).start);
@@ -2632,7 +2632,7 @@ async function dashSuite(w){
     const cases = [[{}, 'ready', 'השעון המעורר מוכן'], [{ ready: false }, 'wait', 'השעון המעורר פועל, מחכה למנוחה'], [{ ready: false, operational: false, reason: 'probable_lift_out' }, 'wait', 'השעון המעורר בהמתנה: ייתכן שהוציאו אותה מהכלוב'],
       [{ ready: false, operational: false, reason: 'view_invalid' }, 'off', 'השעון המעורר לא פועל: המצלמה לא רואה את הכלוב'], [{ ready: null, operational: null, reason: 'stale' }, 'unknown', 'מצב השעון המעורר לא ידוע']];
     for(const [x, cls, txt] of cases){ await fresh('kishmish'); CAMS.status = st(x); render(); await wait(2);
-      const el = document.querySelector(`.dzdog [data-we1="${cls}"]`), first = document.querySelector('.dzdog').firstElementChild;
+      const el = document.querySelector(`.dzdog [data-we1="${cls}"]`), first = [...document.querySelector('.dzdog').children].find(x => !x.matches('.u4dn'));
       ok(D + `wake alarm ${cls}: "${txt}"`, el && el.textContent.trim() === txt && !/^פעיל$|השעון פעיל/.test(el.textContent));
       if(cls === 'off') ok(D + 'wake alarm not working: a red card first on the board', first.classList.contains('dz-alarm') && first.getAttribute('role') === 'alert');
     }
@@ -2655,7 +2655,7 @@ async function dashSuite(w){
     else { ok(D + 'Kochik: medicines strip (not late)', !!document.querySelector('.dz-meds [data-act=med][data-k=am]') && !document.querySelector('.dz-medlate')); }
     await fresh('kochik', 12, [{ p: 'kochik', k: 'medoff', t: now - H, by: 'shai' }]); ok(D + 'Kochik: break from the medicines, one way back', !!document.querySelector('.dz-meds.off [data-act=dur][data-k=medoff]') && !document.querySelector('.dz-medlate')); }
   // 9 · the behaviour's history: its icon, type chips, a date, statistics; the icon there logs one entry
-  await fresh('kishmish'); document.querySelector('.dz-m[data-dzk=food] .dz-inf').click(); await wait(2);
+  await fresh('kishmish'); document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=food] .dz-inf').click(); await wait(2);
   ok(D + 'food history: header icon, type chips, date', !!document.querySelector('.dz-ht .dz-hic[data-act=pt][data-k=food]') && document.querySelectorAll('[data-hx=sub]').length >= 3 && !!document.querySelector('input[data-hxd]'));
   { const before = snap(), i = document.querySelector('input[data-hxd]'), d = new Date(now - 9*24*H); i.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; i.dispatchEvent(new Event('change', { bubbles: true })); await wait(2);
     ok(D + 'from a date: 10 days shown, nothing written', HIST.days === 10 && snap() === before);
