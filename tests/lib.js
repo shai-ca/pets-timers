@@ -2615,7 +2615,7 @@ async function dashSuite(w){
   await fresh('kishmish'); document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=gravel] .dz-ic').click(); await wait(2); shut();
   ok(D + 'outing started from the gravel icon', !!(V.kishmish.gravel || {}).start);
   render(); await wait(2);
-  ok(D + 'outing: status card shows it with סיום, results are green', !!document.querySelector('.dz-st.gv .dz-run.gv [data-act=dur][data-k=gravel]') && document.querySelectorAll('.dzdog[data-dog=kishmish] .dz-m.go').length >= 3 && !document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=gravel] .dz-ic[data-act]'));
+  ok(D + 'outing: status card shows it with סיום, results are green', !!document.querySelector('.dz-st.gv .dz-run.gv [data-act=dur][data-k=gravel]') && document.querySelectorAll('.dzdog[data-dog=kishmish] .dz-m.dz-go').length >= 3 && !document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=gravel] .dz-ic[data-act]'));
   n0 = state.log.length; document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=pee] .dz-ic').click(); await wait(2);
   ok(D + 'outing: pee icon = one pee on the gravel, no sheet', state.log.length === n0 + 1 && state.log.some(e => e.k === 'pee' && e.w === 'gravel' && Math.abs(e.t - Date.now()) < 5000) && !sheetOpen() && !!(V.kishmish.gravel || {}).start);
   document.querySelector('.dz-st [data-act=dur][data-k=gravel]').click(); await wait(2); shut();
