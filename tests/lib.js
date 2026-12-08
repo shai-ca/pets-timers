@@ -2496,7 +2496,7 @@ async function ux4Suite(w){
   const more = document.querySelector('.u4more'); ok(D + '"עוד פעולות" holds the rare actions', more && !!more.querySelector('[data-act=nofood]') && !!more.querySelector('[data-act=addev]'));
   { const before = snap(), top = document.querySelector('.u4more [data-u4go=plan]'); top.click(); await wait(2);
     // owner 08.12: no deep screen — the routine and the forecasts are a read-only section of Planning
-    const sec = document.getElementById('plroutine'), acts = sec ? [...sec.querySelectorAll('[data-act]')].map(x => x.dataset.act).filter(x => x !== 'help' && x !== 'scores') : ['missing'];
+    const sec = document.getElementById('plroutine'), acts = sec ? [...sec.querySelectorAll('[data-act]')].map(x => x.dataset.act).filter(x => !['help', 'scores', 'fcwhy', 'duex'].includes(x))   // explanations + this phone's own "hide"; none writes the list (checked by tapping them below) : ['missing'];
     ok(D + '"שגרה ותחזיות" opens Planning\'s routine section, nothing logged', view === 'plan' && !!sec && !!sec.querySelector('.cycle, .flow, svg') && !CALM_DETAIL && snap() === before);
     ok(D + 'the routine in Planning has no logging control [' + acts.join(',') + ']', !acts.length && !sec.querySelector('[data-go]'));
     for(const x of sec.querySelectorAll('button, [data-act=scores]')){ x.click(); await wait(1); if(typeof close === "function") close(); }
