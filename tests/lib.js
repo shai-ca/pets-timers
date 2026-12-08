@@ -2282,7 +2282,7 @@ async function ux3Suite(w){
   bar()[1].click(); await wait(1);
   ok(D + 'double tap still asks', sheetOpen() && state.log.length === n2 + 1);
   const yes = document.querySelector('#sheet #ok'); if(yes){ yes.click(); await wait(1); }
-  ok(D + '…and "yes" logs at now with no "מתי?"', state.log.filter(e => e.k === 'pee').length === 3 && !document.querySelector('#sheet .chips.when'));
+  ok(D + '…and "yes" logs at now with no "מתי?" [' + state.log.filter(e => e.k === 'pee').length + ' ' + (document.getElementById('sheet').textContent || '').slice(0, 60) + ']', state.log.filter(e => e.k === 'pee').length === 3 && !document.querySelector('#sheet .chips.when'));
   closeSheet(); closeSheet(); DUP_MS = 0; ASK_WHEN = false;
   // gravel slot: start → "סיום חצץ", same position
   bar()[0].click(); await wait(1); ok(D + 'gravel slot runs in place', lbls()[0] === 'סיום חצץ' && lbls().length === 7);
