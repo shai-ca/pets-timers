@@ -41,6 +41,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof FREE_OUT_ON !== "undefined") FREE_OUT_ON = false;
   if(typeof PV_V2 !== "undefined") PV_V2 = false;
   if(typeof UX4 !== "undefined"){ UX4 = false; U4SET = false; }
+  if(typeof STATS2 !== "undefined") STATS2 = false;   // older cases keep the pre-audit statistics; stats2.js turns it on
   if(typeof UX3 !== "undefined"){ UX3 = false; HIST.dog = "cur"; HIST.k = "all"; HIST.days = 1; UX_PEND = false; }   // UX3 (08.12) off in older cases; ux3*.js / uxmeasure.js turn it on
   if(typeof BW_ON !== "undefined") BW_ON = false;   // bowl review (07.12) off in older cases; bowlreview turns it on   // potty review v2 (07.12) off in older cases; pottyreview turns it on   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
   if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
