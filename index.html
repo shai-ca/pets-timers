@@ -1188,6 +1188,7 @@
 .cq-wrap{position:relative;display:inline-block;max-width:100%}.cq-wrap .cq-img{display:block}.cq-roi{position:absolute;border:2px solid #fab219;border-radius:4px;pointer-events:none}
 
   /* ---------- UX3 (owner 08.12) ---------- */
+  .ux-nlast{display:block;width:100%;text-align:start;font:inherit;font-size:14px;color:var(--muted);cursor:pointer;border:0}
   .uxbar{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
   .uxbar[hidden]{display:none}
   .ux-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:4px 2px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:11.5px;line-height:1.15;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
@@ -9174,10 +9175,12 @@ function simpleBoth(p, w){
 function nightCardsHTML(p, tileOf, gravelRow){
   const drink = waterRowHTML(p).replace('class="card slim water"', 'class="card slim water nightw"');
   const head = what => `<div class="card slim nightc"><span><b>מצב לילה</b><small>${what} · עד 06:00</small></span><button class="btn" data-act="nightfull">להציג הכול</button></div>`;
-  if(!PETS[p].cycle) return head('פיפי, קקי, שתייה והקאה') + tileOf('pee') + tileOf('poop') + drink + tileOf('vomit');
+  // UX3 (owner 08.12): the last meal and drink of THIS dog, one quiet line (food alerts are silent at night); tap = that history
+  const lastL = ux3On() ? (() => { const f = V[p].food, w = V[p].water; return `<button class="card slim ux-nlast" data-calm="go" data-go2="food"><span>${f ? `אכלה לאחרונה ${hmDay(f)}${hmTime(f)}` : 'עוד לא נרשמה ארוחה'}${w ? ` · שתתה ${hmDay(w)}${hmTime(w)}` : ''}</span></button>`; })() : '';
+  if(!PETS[p].cycle) return head('פיפי, קקי, שתייה והקאה') + lastL + tileOf('pee') + tileOf('poop') + drink + tileOf('vomit');
   const cr = V[p].cry || {};
   const sx = sleepExpHTML(p) + wakeE1HTML(p);
-  return head('כלוב, חצץ, פיפי, קקי ושתייה') + (sx ? `<div class="card slim nightsx">${sx}</div>` : '') +
+  return head('כלוב, חצץ, פיפי, קקי ושתייה') + (sx ? `<div class="card slim nightsx">${sx}</div>` : '') + lastL +
     tileOf('crate') + gravelRow + tileOf('pee') + tileOf('poop') + drink +
     `<div class="card slim cryrow ${cr.start ? 'on' : ''}"><span><b>${cr.start ? 'בוכה כבר' : 'בוכה?'}</b>${cr.start ? `<small data-since="${cr.start}">${dur(Date.now()-cr.start)}</small>` : ''}</span><button class="btn" data-act="dur" data-k="cry">${cr.start ? ITEMS.cry.stop : ITEMS.cry.start}</button></div>`;
 }
