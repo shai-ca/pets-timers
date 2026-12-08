@@ -1281,8 +1281,8 @@
   .u4gear{background:none;border:1px solid var(--line);border-radius:12px;min-width:40px;min-height:36px;font-size:18px;color:var(--ink);cursor:pointer}
   body.ux4any:not(.u4set) #dsw{display:none}
   /* iPhone check 08.12 (Mobile Safari, iOS simulator): every small control gets a >= 44 px hit area without moving the layout */
-  body.ux4any :is(#me, #sync, .u4gear, .pl-chip, .lnk, [data-act=help], [data-act=fcwhy], [data-act=addev], .hx-row button, .seg button){position:relative}
-  body.ux4any :is(#me, #sync, .u4gear, .pl-chip, .lnk, [data-act=help], [data-act=fcwhy], [data-act=addev], .hx-row button, .seg button)::after{content:'';position:absolute;inset:min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2))}
+  body.ux4any :is(#me, #sync, .u4gear, .pl-chip, .lnk, [data-act=help], [data-act=fcwhy], [data-act=addev], .hx-row button, .hx-c, .seg button, .u4care .card button, .ux-q button, .plr button){position:relative}
+  body.ux4any :is(#me, #sync, .u4gear, .pl-chip, .lnk, [data-act=help], [data-act=fcwhy], [data-act=addev], .hx-row button, .hx-c, .seg button, .u4care .card button, .ux-q button, .plr button)::after{content:'';position:absolute;inset:min(0px, calc((100% - 44px) / 2)) min(0px, calc((100% - 44px) / 2))}
   body.u4set #dsw{background:var(--card);border-radius:16px;padding:12px;margin:12px 0}
   body.u4set #dsw::before{content:"הגדרות ואבחון";display:block;font-weight:700;margin-bottom:6px}
   .ux4 .ux-q{padding:8px 10px;margin:8px 0;border-width:2px}
@@ -7957,7 +7957,8 @@ function sxHidden(p, now = Date.now()){
 // {switch_on, ready, operational, reason, at = the alarm's own tick}. DISPLAY ONLY — one line; never merged with the older
 // night / day alarm, never read by anything else. Unknown when the status write is > 6 min old, the tick > 180 s before that
 // write, or ready / operational null. Reason codes in plain words.
-const WE1_WHY = [[/^(view_invalid|occluded|hidden)/, 'המצלמה לא רואה את הכלוב'], [/^motion_(stale|dead)/, 'אין נתוני תנועה'], [/^occupancy_(stale|unknown)/, 'אין נתוני תפוסה'], [/^identity_/, 'לא מזוהה שקישמיש בכלוב'], [/^detector_out_disagrees/, 'אי־התאמה בין הגלאים']];
+const WE1_LIFT = { probable_lift_out: 'ייתכן שהוציאו אותה מהכלוב', lift_out_unconfirmed: 'לא ברור איפה קישמיש' };   // SLEEP b5e2316 (owner-approved 08.12): standby / not operational after she vanished from the crate
+const WE1_WHY = [[/^probable_lift_out/, WE1_LIFT.probable_lift_out], [/^lift_out_unconfirmed/, WE1_LIFT.lift_out_unconfirmed], [/^(view_invalid|occluded|hidden)/, 'המצלמה לא רואה את הכלוב'], [/^motion_(stale|dead)/, 'אין נתוני תנועה'], [/^occupancy_(stale|unknown)/, 'אין נתוני תפוסה'], [/^identity_/, 'לא מזוהה שקישמיש בכלוב'], [/^detector_out_disagrees/, 'אי־התאמה בין הגלאים']];
 function wakeE1(p, now = Date.now()){
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
   const x = CAMS.status.crate_now.wake_e1; if(!x || typeof x !== 'object') return null;
@@ -7966,6 +7967,7 @@ function wakeE1(p, now = Date.now()){
   if(!fresh) return { st: 'unknown', txt: 'מצב השעון המעורר לא ידוע' };
   const r = typeof x.reason === 'string' ? x.reason : '', why = x.switch_on === false ? 'כבוי' : ((WE1_WHY.find(([re]) => re.test(r)) || [])[1] || 'תקלה');
   if(x.ready) return { st: 'ready', txt: 'השעון המעורר מוכן' };
+  if(WE1_LIFT[r]) return { st: r === 'probable_lift_out' ? 'wait' : 'off', txt: (r === 'probable_lift_out' ? 'השעון המעורר בהמתנה: ' : 'השעון המעורר לא פועל: ') + WE1_LIFT[r] };
   if(x.operational) return { st: 'wait', txt: 'השעון המעורר פועל, מחכה למנוחה' };
   return { st: 'off', txt: 'השעון המעורר לא פועל: ' + why };
 }

@@ -16,6 +16,9 @@
       l = await show(st(E({ ready: false, operational: false, reason: 'view_invalid' }))); ok(D + 'not working, reason in words [' + l.join('|') + ']', l[0] === 'השעון המעורר לא פועל: המצלמה לא רואה את הכלוב');
       l = await show(st(E({ ready: false, operational: false, reason: 'identity_unassigned' }))); ok(D + 'identity reason', l[0] === 'השעון המעורר לא פועל: לא מזוהה שקישמיש בכלוב');
       l = await show(st(E({ ready: false, operational: false, reason: 'weird_code' }))); ok(D + 'unknown code → generic, never raw [' + l.join('|') + ']', l[0] === 'השעון המעורר לא פועל: תקלה' && !l[0].includes('weird'));
+      // SLEEP b5e2316 (08.12): lift-out reasons in words, standby or not operational, never the raw code
+      l = await show(st(E({ ready: false, operational: true, reason: 'probable_lift_out' }))); ok(D + 'probable_lift_out (standby) [' + l.join('|') + ']', l[0] === 'השעון המעורר בהמתנה: ייתכן שהוציאו אותה מהכלוב');
+      l = await show(st(E({ ready: false, operational: false, reason: 'lift_out_unconfirmed' }))); ok(D + 'lift_out_unconfirmed (not operational) [' + l.join('|') + ']', l[0] === 'השעון המעורר לא פועל: לא ברור איפה קישמיש' && !l[0].includes('lift'));
       l = await show(st(E({ ready: null, operational: null, reason: 'status stale' }))); ok(D + 'null → unknown, never ready', l[0] === 'מצב השעון המעורר לא ידוע');
       l = await show(st(E({ at: now - 20000 - 200000 }))); ok(D + 'tick > 180 s before the write → unknown', l[0] === 'מצב השעון המעורר לא ידוע');
       l = await show(st(E(), 400000)); ok(D + 'status write > 6 min old → unknown', l[0] === 'מצב השעון המעורר לא ידוע');
