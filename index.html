@@ -9694,7 +9694,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-hx]'); if(!b) return;
   const a = b.dataset.hx, v = b.dataset.v;
   if(a === 'clear'){ HIST.dog = 'cur'; HIST.k = 'all'; HIST.days = 1; }
-  else if(a === 'days') HIST.days = +v; else HIST[a] = v;
+  else if(a === 'days') HIST.days = +v;
+  else { HIST[a] = v; if(a === 'k' && v !== 'all' && HIST.days === 1) HIST.days = 7; }   // one behaviour: a week by default (the last one is often not today)
   render();
 });
 function calmBarPaint(show){
@@ -9921,7 +9922,7 @@ function renderView(){
           <span class="rt-a"><button class="go" data-act="dur" data-k="gravel">${ITEMS.gravel.start}</button>${qPlayOn(pet) && !slim ? '<button class="btn" data-act="qplay" data-k="play">משחק</button>' : ''}<button class="btn" data-act="pt" data-k="none">לא עשתה</button></span></div>`);   // §18c: the visit's question is in "ממתין לאימות" at the bottom (owner 02.12)
     gravelTop = gravelRow + gravelRatesHTML(pet);   // the calm success line stays directly under the gravel card
     if(home){ const m = document.getElementById('main'); m.className = 'home'; m.innerHTML = homeHTML(pet, { gravelCard: gravelRow }); camsWatch(); camjSub(); return; }
-    if(slim){ camsWatch(); camjSub(); /* owner 05.12: the camera's state inputs (events / status) start here too, as on every other screen — the door and crate reading no longer wait for the minute tick */ side.innerHTML = alertsHTML(pet) + nightRecheckHTML(pet) + sleepAskHTML(pet); /* v3 validation S5: no advice line on the slim night screen */ document.getElementById('main').innerHTML = nightCardsHTML(pet, tileOf, gravelRow) + pendingHTML(pet); return; }
+    if(slim){ camsWatch(); camjSub(); /* owner 05.12: the camera's state inputs (events / status) start here too, as on every other screen — the door and crate reading no longer wait for the minute tick */ side.innerHTML = alertsHTML(pet) + nightRecheckHTML(pet) + sleepAskHTML(pet); /* v3 validation S5: no advice line on the slim night screen */ document.getElementById('main').innerHTML = (ux3On() ? uxQHTML(pet) : '') + nightCardsHTML(pet, tileOf, gravelRow) + (ux3On() ? uxPendRest(pet) : pendingHTML(pet)); return; }
     h += sec('1', 'כלוב', tap.includes('crate'), tileOf('crate'), 'crate');
     const pottySec = sec('2 · 5', 'צרכים', tap.includes('pee') || !!rt, tileOf('pee') + tileOf('poop'), 'potty');   // Logic 35: the gravel card itself is the first thing of the side column, above the camera photo
     // Just woken up or out of the crate: on a phone the potty tiles come to the top of the page, above the wheel.

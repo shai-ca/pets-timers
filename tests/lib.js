@@ -2402,19 +2402,21 @@ async function uxmSuite(ux){
   const night = isNight();
   const fresh = async (p = 'kishmish') => { reset('shai', p); FAKE_HOUR = new Date().getHours(); seed(uxmSeed()); UX3 = ux; ASK_WHEN = true; DUP_MS = 0; render(); await wait(2); };
   const old = !ux, kb = k => q(`#uxbar [data-k="${k}"]`);
-  const rowIc = k => q(`.h-row[data-row="${k}"] .h-icb, .card [data-act=pt][data-k="${k}"], [data-act=pt][data-k="${k}"]`);
+  let full = false;   // the old slim night screen: what it lacks is one "להציג הכול" away
+  const orFull = f => [() => { full = false; const el = f(); if(el) return 'skip'; const nf = document.querySelector('[data-act=nightfull]'); if(nf) full = true; return nf; }, () => f() || null];
+  const rowIc0 = k => q(`.h-row[data-row="${k}"] .h-icb, .card [data-act=pt][data-k="${k}"], [data-act=pt][data-k="${k}"]`), rowIc = k => orFull(rowIc0(k));
   const W = {};
   const go = async (name, p, steps, pre) => { await fresh(p); if(pre) await pre(); W[name] = await uxmRun(steps); };
   // logging
-  await go('pee', 'kishmish', [old ? rowIc('pee') : kb('pee')]);
-  await go('poop', 'kishmish', [old ? rowIc('poop') : kb('poop')]);
-  await go('food', 'kishmish', [old ? rowIc('food') : kb('food')]);
-  await go('water', 'kishmish', [old ? rowIc('water') : kb('water')]);
+  await go('pee', 'kishmish', old ? rowIc('pee') : [kb('pee')]);
+  await go('poop', 'kishmish', old ? rowIc('poop') : [kb('poop')]);
+  await go('food', 'kishmish', old ? rowIc('food') : [kb('food')]);
+  await go('water', 'kishmish', old ? rowIc('water') : [kb('water')]);
   await go('out', 'kishmish', old ? [q('[data-act=dur][data-k=gravel]'), q('.card.gravel [data-k=pee], [data-act=pt][data-k=pee]'), q('.card.gravel [data-act=dur][data-k=gravel], [data-act=dur][data-k=gravel]')] : [kb('gravel'), kb('pee'), kb('gravel')]);
   await go('none_crate', 'kishmish', old ? [q('[data-act=pt][data-k=none]'), q('[data-act=dur][data-k=crate]')] : [kb('none'), kb('crate')]);
-  await go('k_pee', 'kochik', [old ? rowIc('pee') : kb('pee')]);
-  await go('k_water', 'kochik', [old ? rowIc('water') : kb('water')]);
-  await go('k_med', 'kochik', [old ? q('[data-act=med]') : q('#uxbar [data-act=med]')]);
+  await go('k_pee', 'kochik', old ? rowIc('pee') : [kb('pee')]);
+  await go('k_water', 'kochik', old ? rowIc('water') : [kb('water')]);
+  await go('k_med', 'kochik', old ? orFull(q('[data-act=med]')) : [q('#uxbar [data-act=med]')]);
   // a camera question (the same stub card in both designs)
   const realPP = window.pendingParts;
   await go('cam_q', 'kishmish', [q('.uxm-ans')], async () => { window.pendingParts = () => [{ h: '<div class="pvq"><button class="uxm-ans" onclick="window.pendingParts=()=>[];render()">פיפי</button></div>', n: 1 }]; render(); await wait(1); });
@@ -2422,7 +2424,8 @@ async function uxmSuite(ux){
   // when did each dog last eat / drink: read on the home (no tap); measured as the scroll to the row's value
   const lastOf = k => () => { const el = document.querySelector(`.h-row[data-row="${k}"] .h-v`) || [...document.querySelectorAll('#shell .alert, #shell .card.red, #shell .card')].find(x => (k === 'food' ? /אכל|ארוחה/ : /שתת|מים/).test(x.textContent)); return el ? { look: el } : null; };
   for(const [nm, p, k] of [['last_food', 'kishmish', 'food'], ['last_water', 'kishmish', 'water'], ['k_last_food', 'kochik', 'food'], ['k_last_water', 'kochik', 'water']]){
-    await go(nm, p, [lastOf(k)]); W[nm].t = +(1.2 + (W[nm].sc / innerHeight) * 0.8).toFixed(1);
+    const steps = [() => lastOf(k)() ? 'skip' : (old ? document.querySelector('[data-act=nightfull]') : document.querySelector('.seg [data-view=hist]')), () => !old && view === 'hist' ? document.querySelector(`[data-hx=k][data-v=${k}]`) : 'skip', () => view === 'hist' ? { look: document.querySelector('.hx-last') } : lastOf(k)()];
+    await go(nm, p, steps); W[nm].t = +(1.2 + W[nm].taps * 0.4 + W[nm].tr * 0.9 + (W[nm].sc / innerHeight) * 0.8).toFixed(1);
   }
   const info = k => document.querySelector(`.h-row[data-row="${k}"] .h-info`);
   const histTo = k => [() => info(k) || document.querySelector('.seg [data-view=hist]'), () => view === 'hist' && HIST.k !== k ? document.querySelector(`[data-hx=k][data-v=${k}]`) : 'skip'];
@@ -2433,7 +2436,7 @@ async function uxmSuite(ux){
   await go('hist_sleep', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=filt][data-k=sleep]')] : histTo('sleep'));
   // find and correct yesterday's meal (open its sheet)
   const yFood = () => { const y0 = midnight() - 86400000; return [...document.querySelectorAll('.r[data-e]')].find(r => { const e = state.log[+r.dataset.e]; return e && e.k === 'food' && e.t >= y0 && e.t < y0 + 86400000; }); };
-  await go('fix_entry', 'kishmish', old ? [q('[data-calm=go][data-go2=hist]'), q('[data-act=prevdays]'), yFood] : [...histTo('food'), yFood]);
+  await go('fix_entry', 'kishmish', old ? [...orFull(q('[data-calm=go][data-go2=hist], [data-act=prevdays]')), () => view === 'now' && !document.querySelector('.h') && !yFood() ? document.querySelector('[data-act=prevdays]') || 'skip' : 'skip', yFood] : [...histTo('food'), yFood]);
   // switching dog from the bottom of a long screen
   W.switch = await (async () => { await fresh('kishmish'); window.scrollTo(0, document.body.scrollHeight); await wait(1); const el = document.querySelector('.seg [data-pet=kochik]'), rc = el.getBoundingClientRect(), vis = rc.top >= 0 && rc.bottom <= innerHeight; const sc = vis ? 0 : window.scrollY; el.click(); return { taps: 1, tr: 1, sc, fv: vis ? 1 : 0, z: 0, miss: 0, t: +(1.2 + 0.4 + 0.9 + (sc / innerHeight) * 0.8).toFixed(1) }; })();
   UX3 = false;
