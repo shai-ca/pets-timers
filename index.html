@@ -1363,7 +1363,8 @@
   .dz-inf{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:start;background:none;border:0;padding:8px 10px;color:var(--ink);font:inherit;cursor:pointer}
   .dz-inf:active{background:color-mix(in srgb,var(--ink) 5%,transparent)} .dz-inf:focus-visible{outline:2px solid var(--btn);outline-offset:-2px}
   .dz-n{display:flex;justify-content:space-between;width:100%;font-size:13px;color:var(--muted);font-weight:600} .dz-n i{font-style:normal;font-size:17px;line-height:1}
-  .dz-v{font-size:16.5px;font-weight:800;line-height:1.25}
+  .dz-v{font-size:16.5px;font-weight:800;line-height:1.25;overflow-wrap:anywhere;max-width:100%} .dz-inf{overflow:hidden} .dz-m.live .dz-v{font-size:15px}
+  .dz-s,.dz-x{overflow-wrap:anywhere}
   .dz-s,.dz-c,.dz-x{font-size:12px;color:var(--muted);line-height:1.3;max-width:100%}
   .dz-s{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .dz-c{font-weight:600;color:var(--ink)} .dz-x{color:var(--btn);font-weight:600}
@@ -1399,7 +1400,7 @@
   .dz-ht{align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap}
   .dz-ht .dz-hic{flex:0 0 60px;min-height:60px;border-radius:16px}
   .dz-htt{display:flex;flex-direction:column;flex:1;min-width:0;font-size:22px;font-weight:800} .dz-htt small{font-size:13px;color:var(--muted);font-weight:500}
-  .dz-hx{display:flex;gap:4px;flex-wrap:wrap} .dz-hx .lnk{min-height:44px}
+  .dz-hx{display:flex;gap:4px 16px;flex-wrap:wrap;flex-basis:100%} .dz-hx .lnk{min-height:44px}
   .hx-from{display:inline-flex;align-items:center;gap:6px} .hx-from input{font:inherit;font-size:13px;border:0;background:none;color:inherit;max-width:9.5em}
   .hx-sub{margin-top:4px}
   .dz-stats{background:var(--card);border-radius:16px;padding:10px 14px;margin:10px 0;border:1px solid var(--line)}
@@ -9935,7 +9936,7 @@ function dzHistTitle(){
   const k = HIST.k, one = HIST.dog !== 'both', lbl = k === 'all' ? 'היומן המלא' : (HIST_KINDS.find(x => x[0] === k) || [0, HIST_XL[k] || (ITEMS[k] || {}).log || k])[1];
   let L = one ? DZ_LOG[k] : null;
   if(L && (k === 'play' && !qPlayOn(pet) || ((k === 'sleep' || k === 'crate' || k === 'gravel' || k === 'cry' || k === 'toy' || k === 'carrier' || k === 'pen') && !PETS[pet].cycle) || ((k === 'gel' || k === 'vomit') && !PETS[pet].items.includes(k)) || (k === 'treat' && !PETS[pet].treats))) L = null;
-  const run = L && L[0] === 'dur' && (V[pet][L[1]] || {}).start, ic = L ? dzIc(L[0], L[1], k === 'none' ? 'none' : UX_ICON(k === 'play' ? 'play' : k), `${lbl}${run ? ' · ' + (ITEMS[L[1]] || {}).stop : ''}`, 'dz-hic') : '';
+  const run = L && L[0] === 'dur' && (V[pet][L[1]] || {}).start, ic = L ? dzIc(L[0], L[1], k === 'none' ? 'none' : (k === 'gravel' ? 'paw' : UX_ICON(k === 'play' ? 'play' : k)), `${lbl}${run ? ' · ' + (ITEMS[L[1]] || {}).stop : ''}`, 'dz-hic') : '';
   const extra = [k === 'food' ? `<button class="lnk" data-act="nofood">לא אכלה</button>` : '', `<button class="lnk hx-add" data-act="addev">רישום בשעה אחרת</button>`].filter(Boolean).join('');
   return `<h2 class="hx-t dz-ht">${ic}<span class="dz-htt">${lbl}<small>${one ? PETS[pet].name : 'שתי הכלבות'}</small></span><span class="dz-hx">${extra}</span></h2>`;
 }
@@ -10203,10 +10204,10 @@ function dzPoint(p, k, lbl, al, x){
 }
 function dzGravel(p){
   const S = V[p], now = Date.now(), gv = (S.gravel || {}).start, n = dzToday(p, ['gravel']);
-  if(gv) return dzCard({ k: 'gravel', go: 'gravel', icon: UX_ICON('gravel'), lbl: 'חצץ', ic: false, val: `עכשיו · <span data-since="${gv}">${dur(now - gv)}</span>`, sub: gravelDone(p, gv) || `מ־${hmTime(gv)}`, cls: 'live go', n });
+  if(gv) return dzCard({ k: 'gravel', go: 'gravel', icon: 'paw', lbl: 'חצץ', ic: false, val: `עכשיו · <span data-since="${gv}">${dur(now - gv)}</span>`, sub: gravelDone(p, gv) || `מ־${hmTime(gv)}`, cls: 'live go', n });
   const o = lastOuting(p), r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0);
   const g = Math.max((S.gravel || {}).lastEnd || 0, r, o && o.cam ? o.t : 0), lap = gravelLapseText(p, true);
-  return dzCard({ k: 'gravel', go: 'gravel', act: 'dur', icon: UX_ICON('gravel'), lbl: 'חצץ', val: lap ? u4strip(lap) : g ? hmAgo(g) : 'עוד לא יצאו', sub: o ? (o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : u4strip(o.text)) : '', cls: g ? '' : 'none', n,
+  return dzCard({ k: 'gravel', go: 'gravel', act: 'dur', icon: 'paw', lbl: 'חצץ', val: lap ? u4strip(lap) : g ? hmAgo(g) : 'עוד לא יצאו', sub: o ? (o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : u4strip(o.text)) : '', cls: g ? '' : 'none', n,
     x: (() => { try { const b = waitBase(p); return b && !b.short && b.n >= 3 ? `פיפי בדרך כלל תוך ${words(b.ms)}` : ''; } catch(e){ return ''; } })() });
 }
 // P0 — safety. Kishmish: the wake alarm's OWN state in its own words (ready / waiting or standby / not working / unknown —
