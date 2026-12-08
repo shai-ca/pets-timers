@@ -2494,9 +2494,20 @@ async function ux4Suite(w){
   ok(D + 'no visible duplicate of a bar action outside "עוד פעולות" [' + dup.map(b => b.dataset.act + ':' + b.dataset.k).join(',') + ']', !dup.length);
   // rare actions in one fold
   const more = document.querySelector('.u4more'); ok(D + '"עוד פעולות" holds the rare actions', more && !!more.querySelector('[data-act=nofood]') && !!more.querySelector('[data-act=addev]'));
-  { const before = snap(), top = document.querySelector('.u4more [data-calm=go][data-go2=top]'); top.click(); await wait(2);
-    ok(D + '"שגרה ותחזיות" opens the full screen (not the UX4 home again), nothing logged', !document.querySelector('main.u4m') && CALM_DETAIL && snap() === before);
-    CALM_DETAIL = false; render(); await wait(1); }
+  { const before = snap(), top = document.querySelector('.u4more [data-u4go=plan]'); top.click(); await wait(2);
+    // owner 08.12: no deep screen — the routine and the forecasts are a read-only section of Planning
+    const sec = document.getElementById('plroutine'), acts = sec ? [...sec.querySelectorAll('[data-act]')].map(x => x.dataset.act).filter(x => x !== 'help' && x !== 'scores') : ['missing'];
+    ok(D + '"שגרה ותחזיות" opens Planning\'s routine section, nothing logged', view === 'plan' && !!sec && !!sec.querySelector('.cycle, .flow, svg') && !CALM_DETAIL && snap() === before);
+    ok(D + 'the routine in Planning has no logging control [' + acts.join(',') + ']', !acts.length && !sec.querySelector('[data-go]'));
+    for(const x of sec.querySelectorAll('button, [data-act=scores]')){ x.click(); await wait(1); if(typeof close === "function") close(); }
+    ok(D + 'tapping everything in the routine section writes nothing', snap() === before);
+    view = 'now'; render(); await wait(1);
+    ok(D + '"הפסקה בשגרה" moved to "עוד פעולות" when the routine can be paused', !routine('kishmish') || routine('kishmish').brk || (V.kishmish.crate || {}).start || !!document.querySelector('.u4more [data-act=brk]'));
+    const cg = document.querySelector('.u4more [data-calm=go][data-go2=bath]');
+    if(cg){ cg.click(); await wait(2);
+      ok(D + '"טיפוח" opens only grooming + notes, with a way back', CALM_DETAIL === 'care' && !!document.querySelector('#main #sec-bath') && !!document.querySelector('#main #notes') && !document.querySelector('#main [data-act=pt][data-k=pee]') && !document.querySelector('#side [data-act]') && !!document.querySelector('#calmBar [data-calm=home]') && snap() === before);
+      document.querySelector('#calmBar [data-calm=home]').click(); await wait(2); }
+    ok(D + 'back on the UX4 home', !!document.querySelector('main.u4m') && !CALM_DETAIL); }
   // one settings route: hidden until the gear
   const dsw = document.getElementById('dsw'), g = document.getElementById('u4gear');
   ok(D + 'settings hidden in the everyday screen', getComputedStyle(dsw).display === 'none' && g && !g.hidden);

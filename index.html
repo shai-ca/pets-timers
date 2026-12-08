@@ -627,6 +627,9 @@
   .night .pl-chip{background:var(--surf)}
   .pl-chip.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
   /* the hero: the one thing to know when opening the tab */
+  .plr-sec{display:grid;gap:12px;margin-bottom:12px} .plr{padding:14px 16px} .plr-h{margin:0 0 8px;font-size:16px}
+  .plf{display:grid;grid-template-columns:4.5em 1fr;gap:8px;padding:8px 0;border-top:1px solid var(--line,rgba(0,0,0,.08))} .plf:first-of-type{border-top:0} .plf>b{font-size:14px;padding-top:2px} .plf>div{min-width:0}
+  @media (min-width:1000px){ .plr-sec{grid-template-columns:1fr 1fr} .plr-sec>.plr:last-child{grid-column:1/-1} }
   .pl-hero{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;padding:18px}
   .pl-hero.now{background:var(--pl-free-soft);border-color:color-mix(in srgb,var(--pl-free) 55%,transparent)}
   .pl-eye{font-size:12.5px;color:var(--muted);letter-spacing:.02em}
@@ -9900,8 +9903,11 @@ function u4More(p){
     if(P.items.includes('vomit')) a.push(b('pt', 'vomit', ITEMS.vomit.btn));
     if(P.meds) a.push(b('dur', 'medoff', (S.medoff || {}).start ? 'חזרה לתרופות' : 'הפסקת תרופות'));
   }
+  if(P.cycle){ const r = routine(p); if(r && !r.brk && !(S.crate || {}).start) a.push(b('brk', null, 'הפסקה בשגרה')); }   // the wheel is read-only in Planning, so its one button lives here
   a.push(b('addev', null, 'הוספת רישום בשעה אחרת'));
-  const go = [nav('top', P.cycle ? 'שגרה ותחזיות' : 'כל הפרטים'), P.bath ? nav('bath', 'טיפוח') : '', nav('notes', 'הערות לווטרינר')].join('');
+  // owner 08.12: no deep screen under UX4 — the routine and the forecasts are a section of Planning; grooming and the vet
+  // notes open a small "care" screen of their own (`CALM_DETAIL = 'care'`)
+  const go = [`<button class="u4a nav" data-u4go="plan">שגרה ותחזיות ‹</button>`, P.bath ? nav('bath', 'טיפוח') : '', nav('notes', 'הערות לווטרינר')].join('');
   const ext = P.cycle ? crateToyHTML(p) + crateExtrasHTML(p, false) : '';
   return `<details class="fold u4more" data-f="u4more-${p}"${FOLD.has('u4more-' + p) ? ' open' : ''}><summary>עוד פעולות</summary><div class="fold-b"><div class="u4as">${a.join('')}</div>${ext}<div class="u4as u4nav">${go}</div></div></details>`;
 }
@@ -9949,6 +9955,11 @@ document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest('[data-u4]'); if(!c) return;
   e.preventDefault(); histOpenK(c.dataset.u4, !!c.dataset.both);
 });
+function u4Plan(){ CALM_DETAIL = false; view = 'plan'; U4SET = false; render(); const t = document.getElementById('plroutine'); if(t) t.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); }
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('[data-u4go]'); if(!c) return;
+  e.preventDefault(); u4Plan();
+});
 document.addEventListener('click', e => {
   const g = e.target.closest && e.target.closest('#u4gear'); if(!g) return;
   U4SET = !U4SET; render(); if(U4SET){ const s = document.getElementById('dsw'); if(s) s.scrollIntoView({ block: 'start' }); }
@@ -9957,9 +9968,10 @@ document.addEventListener('click', e => {
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
   el.hidden = !show;
-  el.innerHTML = show ? `<button class="h-back" data-calm="home">‹ חזרה למסך הבית</button><button class="h-keep" data-calm="keep" aria-pressed="${calmFull()}">${calmFull() ? '✓ תמיד פרטים' : 'תמיד פרטים'}</button>` : '';
+  el.innerHTML = show ? `<button class="h-back" data-calm="home">‹ חזרה למסך הבית</button>${ux4On() ? '' : `<button class="h-keep" data-calm="keep" aria-pressed="${calmFull()}">${calmFull() ? '✓ תמיד פרטים' : 'תמיד פרטים'}</button>`}` : '';
 }
 function calmGo(key){
+  if(ux4On()){ if(key === 'bath' || key === 'notes'){ CALM_DETAIL = 'care'; render(); const t = document.getElementById(key === 'bath' ? 'sec-bath' : 'notes'); if(t) t.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); } else u4Plan(); return; }
   CALM_DETAIL = true; render();
   if(key === 'top'){ window.scrollTo(0, 0); return; }
   const card = {food: 'pt', pee: 'pt', poop: 'pt', gel: 'pt', vomit: 'pt'}[key];
@@ -10051,9 +10063,9 @@ function renderView(){
   const night = isNight(), slim = night && !nightFull && view === 'now';   // v3: Kochik has a slim night screen too
   document.body.className = document.documentElement.className = 'p-'+pet + (isDark() ? ' night' : '') + (V2 ? ' v2' : '');
   const smp = simpleOn(), calm = calmShell(slim), home = calmHomeOn(slim, smp);
-  const u4v = ux4On() && view === 'now' && !smp && !CALM_DETAIL && !calmFull();   // the deep screen ("שגרה ותחזיות") stays reachable from "עוד פעולות"
+  const u4care = ux4On() && view === 'now' && !smp && CALM_DETAIL === 'care', u4v = ux4On() && view === 'now' && !smp && !u4care;   // owner 08.12: UX4 has no deep screen (the routine is in Planning); only grooming / vet notes open their own small screen
   for(const el of [document.body, document.documentElement]){ el.classList.toggle('calmui', calm || u4v); el.classList.toggle('calmhome', home || u4v); }
-  calmBarPaint(calm && view === 'now' && !smp && !home && !u4v);
+  calmBarPaint((calm || u4care) && view === 'now' && !smp && !home && !u4v);
   document.body.classList.toggle('planv', view === 'plan');   // planning is about both dogs together: no dog selector there (owner, 25.11)   // the colours follow the light (20:00 – sunrise); `night` above is the cut-down screen
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.pet===pet || b.dataset.view===view));
   document.querySelectorAll('.seg button[data-pet]').forEach(b => { b.innerHTML = `${PETS[b.dataset.pet].name}<small class="age">${ageText(ageOf(b.dataset.pet))}</small>`; });
@@ -10148,6 +10160,9 @@ function renderView(){
     }
     return h;
   };
+  if(u4care){ side.innerHTML = ''; const m = document.getElementById('main'); m.className = 'u4care';   // UX4: grooming + vet notes, nothing else
+    m.innerHTML = sprayCardHTML(pet) + (P.bath ? sec('', 'טיפוח', false, groomTiles(), 'bath') : '') + `<div id="notes">${noteCardHTML(pet)}</div>`;
+    if(noteFocus){ const ni = document.getElementById('noteIn'); if(ni){ ni.focus(); ni.setSelectionRange(ni.value.length, ni.value.length); } } return; }
   if(!P.cycle && home){ const m = document.getElementById('main'); m.className = 'home'; m.innerHTML = homeHTML(pet, { medHTML }); camsWatch(); camjSub(); return; }
   if(!P.cycle && slim){ document.getElementById('main').innerHTML = nightCardsHTML(pet, tileOf, ''); return; }   // v3: Kochik's night screen
   if(!P.cycle){
@@ -11730,12 +11745,29 @@ function planRemindHTML(){
   try { const pf = peeForecast(p); if(pf) L.push(`פיפי צפוי ${at(pf.from)}–${at(pf.to)}`); } catch(_){}
   return `<section class="pl-sec pl-rem"><h3>תזכורות שגרה</h3>${L.length ? L.map(x => `<p>${x}</p>`).join('') : '<p>אין תזכורת פעילה</p>'}<p class="pl-n">לא מוצגות במסך הבית</p></section>`;
 }
+// UX4 (owner 08.12): the routine wheel and every forecast live HERE, read-only — Planning is about what comes next; the
+// home bar is the one place that logs. The wheel's own buttons ("הפסקה בשגרה" → "עוד פעולות", "לא נרדמה" → the sleep card)
+// and its jumps to the old screen's tiles are left out; "איך זה עובד?" stays (it only explains).
+function planRoutineHTML(){
+  if(!ux4On()) return '';
+  const k = 'kishmish', h = '<h3 class="plr-h">', strip = x => x.replace(/<button\b[^>]*data-act="(?:brk|notasleep)"[^>]*>[\s\S]*?<\/button>/g, '').replace(/ data-go="[^"]*"/g, '');
+  const row = (lbl, body) => body ? `<div class="plf"><b>${lbl}</b><div>${body}</div></div>` : '';
+  const ke = kochikExpect(Date.now()) || {}, kr = ke.from != null ? `<div class="sub fc">הפיפי הבא בסביבות <bdi dir="ltr">${clock(ke.from)}</bdi>, לכל המאוחר <bdi dir="ltr">${clock(ke.to)}</bdi>${ke.src === 'learned' ? ` · לפי ${ke.n} מרווחים` : ' · לפי הכלל הכללי, עוד אין מספיק נתונים'}${ke.sick ? ' · קצר יותר אחרי שלשול או הקאה' : ''}</div>` : '';
+  const kd = ke.drinkFrom != null && ke.drinkTo > Date.now() ? `<div class="sub fc">שתתה: כדאי פיפי בין <bdi dir="ltr">${clock(ke.drinkFrom)}</bdi> ל־<bdi dir="ltr">${clock(ke.drinkTo)}</bdi></div>` : '';
+  return `<section id="plroutine" class="plr-sec">
+    <div class="card plr">${h}${PETS[k].name} · השגרה עכשיו</h3>${strip(cycleHTML(k))}</div>
+    <div class="card plr plfc">${h}${PETS[k].name} · תחזיות</h3>
+      ${row('פיפי', peeCardLines(k))}${row('קקי', poopLine(k) + gaugeHTML(poopWindow(k), 'לחלון', 'הקקי האחרון ב־'))}${row('ארוחה', mealLine(k) + gaugeHTML(mealWindow(k), 'לארוחה', 'הארוחה האחרונה ב־'))}${row('שינה', gaugeHTML(sleepWindow(k), 'לשינה', 'ערה מ־') + sleepGoalHTML(k))}${row('חצץ', gravelRatesHTML(k))}
+      ${scoresHTML(k)}</div>
+    <div class="card plr plfc">${h}${PETS.kochik.name} · תחזיות</h3>${row('פיפי', kr + kd) || '<p class="sub">עוד אין פיפי רשום להעריך ממנו</p>'}</div>
+  </section>`;
+}
 function planHTML(){
-  const now = Date.now(), Ms = [planBuild(0), planBuild(1)], M = Ms[planDay ? 1 : 0];
+  const now = Date.now(), Ms = [planBuild(0), planBuild(1)], M = Ms[planDay ? 1 : 0], u4 = ux4On();
   const cal = []; planLast = {cal};
   const ics = (it, cls) => { cal.push(it); return `<button class="pl-ics ${cls || ''}" data-pl="ics" data-i="${cal.length - 1}" aria-label="הוספה ללוח השנה" title="הוספה ללוח השנה">${ico('plus', 's')}<span>ללוח השנה</span></button>`; };
   const dayChips = `<span class="pl-tabs"><button class="pl-chip ${planDay ? '' : 'on'}" data-pl="day" data-v="0">היום</button><button class="pl-chip ${planDay ? 'on' : ''}" data-pl="day" data-v="1">מחר</button></span>`;
-  if(M.from >= M.to) return `<div class="card pl-hero none"><div class="pl-top"><small class="pl-eye">תכנון</small>${dayChips}</div><div class="pl-empty">לילה. התכנון של היום נגמר ב־22:30. אפשר לראות את מחר.</div></div>${planAwayHTML()}`;
+  if(M.from >= M.to) return `<div class="card pl-hero none"><div class="pl-top"><small class="pl-eye">תכנון</small>${dayChips}</div><div class="pl-empty">לילה. התכנון של היום נגמר ב־22:30. אפשר לראות את מחר.</div></div>${planDay ? '' : planRoutineHTML()}${planAwayHTML()}`;
   const lv = planLevels(M), ln = planLanes(M), fut = x => x.b > (M.day ? M.from : now);
   const left = x => x.b - Math.max(x.a, M.day ? x.a : now), span = (x, a, b) => plSpanX(x, a, b);
   const outs = lv.filter(x => x.k === 'free' && fut(x)), homes = lv.filter(x => x.k === 'home' && fut(x)), unss = lv.filter(x => x.k === 'uns' && fut(x) && left(x) >= PLAN.minWin), sups = lv.filter(x => x.k === 'sup' && fut(x) && left(x) >= 10*PL_M);
@@ -11779,14 +11811,14 @@ function planHTML(){
     return `<li class="pl-w ${isF ? 'pl-card free' : x.k}${isLong(x) ? ' longest' : ''}"><div class="pl-wt">${span(x, a, x.b)}<span>${plDur(x.b - a)}</span></div>
       <div class="pl-wm"><span class="pl-badge ${x.k}">${BADGE[x.k]}</span>${short ? '<span class="pl-badge short">קצר</span>' : ''}<span class="pl-cert ${x.conf || ''}">${isF ? PL_CONF[x.conf] : plCert(x)}</span>${isLong(x) ? '<span class="pl-long">הרצף הארוך</span>' : ''}</div>
       <small>${isF ? 'נגמר כי ' + x.f.endWhy : x.what + ' · ' + x.why}${x.k === 'home' ? after(x) : ''}</small>${isF ? `<small class="pl-do">${esc(desc)}</small>` : ''}
-      ${ics({kind: x.k, a, b: x.b, title: isF ? 'זמן פנוי: אפשר לצאת' : x.k === 'home' ? 'זמן פנוי בבית' : x.k === 'uns' ? 'זמן פנוי, ייתכן שיפריעו' : 'זמן שקט (בהשגחה)', desc: (isF ? planCal({free: [x.f], needs: []})[0].desc : x.why)})}</li>`; };
+      ${u4 && (x.k === 'uns' || x.k === 'sup') ? '' : ics({kind: x.k, a, b: x.b, title: isF ? 'זמן פנוי: אפשר לצאת' : x.k === 'home' ? 'זמן פנוי בבית' : x.k === 'uns' ? 'זמן פנוי, ייתכן שיפריעו' : 'זמן שקט (בהשגחה)', desc: (isF ? planCal({free: [x.f], needs: []})[0].desc : x.why)})}</li>`; };   // UX4 audit (08.12): a calendar button only where a window is worth booking (out / free at home); the day's tasks share one
   const wins = outs.concat(homes, unss, sups).sort((x, y) => x.a - y.a);
   const list = `<div class="card pl-list"><b class="pl-h">החלונות שלי</b>${wins.length ? `<ul>${wins.map(row).join('')}</ul>` : '<p class="pl-empty">אין חלונות שקטים צפויים.</p>'}</div>`;
   const tasks = M.needs.filter(n => n.b > (M.day ? M.from : now)).map(n => ({a: n.a, b: n.b, dog: n.dog, what: n.title.replace(/^[^:]+:\s*/, ''), why: n.why, kind: n.kind, late: n.late, combo: n.combo, far: !!M.day || n.a >= now + PLAN.far}))
     .concat(M.marks.filter(m => m.t > (M.day ? M.from : now)).map(m => ({a: m.t, b: m.t + 15*PL_M, dog: 'kochik', what: 'ארוחה (לפי הרגל, מעט נתונים)', why: m.tip, kind: 'meal', soft: true}))).sort((x, y) => x.a - y.a);
-  const cr = tasks.map(x => `<li class="${x.dog}${x.soft ? ' soft' : ''}"><span class="pl-td">${PL_DOG[x.dog]}</span>${span(x, x.a, x.b)} ${x.what}${x.late ? ' <em>באיחור</em>' : ''}${x.combo ? ' <small>אפשר לשלב</small>' : ''}${ics({kind: x.kind, a: x.a, b: x.b, title: `${PL_DOG[x.dog]}: ${x.what}`, desc: x.why}, 'mini')}</li>`).join('');
+  const cr = tasks.map(x => `<li class="${x.dog}${x.soft ? ' soft' : ''}"><span class="pl-td">${PL_DOG[x.dog]}</span>${span(x, x.a, x.b)} ${x.what}${x.late ? ' <em>באיחור</em>' : ''}${x.combo ? ' <small>אפשר לשלב</small>' : ''}${u4 ? '' : ics({kind: x.kind, a: x.a, b: x.b, title: `${PL_DOG[x.dog]}: ${x.what}`, desc: x.why}, 'mini')}</li>`).join('');
   const allCal = planCal(M);
-  const careList = tasks.length ? `<details class="card pl-care" open><summary>המשימות שלי ${M.day ? 'מחר' : 'בהמשך היום'} (${tasks.length})</summary><ul>${cr}</ul>${allCal.length ? `<button class="lnk" data-pl="icsall">כל ${planDay ? 'מחר' : 'היום'} ללוח השנה (${allCal.length})</button>` : ''}</details>` : '';
+  const careList = tasks.length ? `<details class="card pl-care"${u4 ? '' : ' open'}><summary>המשימות שלי ${M.day ? 'מחר' : 'בהמשך היום'} (${tasks.length})</summary><ul>${cr}</ul>${allCal.length ? `<button class="lnk" data-pl="icsall">כל ${planDay ? 'מחר' : 'היום'} ללוח השנה (${allCal.length})</button>` : ''}</details>` : '';
   const want = `<div class="card pl-want"><b>אני רוצה לצאת</b><div class="pl-tabs">${PLAN.wants.map(m => `<button class="pl-chip ${!planCustom && planWant === m ? 'on' : ''}" data-pl="want" data-v="${m}">${m < 60 ? m + ' דק׳' : m === 60 ? 'שעה' : m === 120 ? 'שעתיים' : m / 60 + ' שעות'}</button>`).join('')}
     <input id="plWant" type="text" inputmode="numeric" placeholder="דקות" aria-label="כמה דקות" value="${esc(planCustom)}"></div>${planWantHTML(Ms)}</div>`;
   const kg = M.kg, du = M.dur, aw = M.away;
@@ -11797,7 +11829,7 @@ function planHTML(){
     <small><b>אפשר לצאת</b> = יותר מחמיר מפנוי בבית, אף פעם לא רק לפי תחזית שינה: קישמיש ישנה בכלוב אחרי פיפי בחצץ, וגם כבר נשארה לבד בבית רגועה. ${aw.enough ? `עד עכשיו: ${aw.n} פעמים בשבועיים האחרונים, אז חלון עד כ־${words(aw.cap)}.` : `עדיין אין מספיק ניסיון לבד (${aw.n} פעמים רגועה מחוץ לבית בשבועיים).`} נספר רק "יצאתי מהבית" עם "רגועה"; בלי תשובה או "לא יודעת" — לא נספר, וגם היעדר בכי רשום לא נחשב רגועה.</small>
     <small><b>ניסיון לבד, כל מצב בנפרד</b> (שבועיים): ${['room', 'home', 'other'].map(c => { const e = aw.by[c]; return `${PL_AWAY_EV[c]}: ${e.n ? `${e.n} פעמים, ${e.calm} רגועה${e.calm ? `, הכי ארוך רגועה ${words(e.longestCalm)}, האחרונה לפני ${words(e.recency)}` : ''}` : 'עוד אין'}`; }).join(' · ')}. רק "לבד בבית" נחשב ליציאה מהבית; "עם מישהו אחר" מראה עצמאות ממך, לא יכולת להישאר לבד.</small>
     <small><b>${PL_PRE}</b>: "כנראה בלי הפרעה" נגמר בתחילת הטווח שבו היא עשויה להתעורר, ובסבבים הבאים מתחיל רק אחרי שאי-הוודאות של הסבב הקודם עברה; השאר "ייתכן שיפריעו". התעוררות שקטה בכלוב, שתייה לבד או בכי שנרגע אינם טיפול. בבדיקה על 23–25.11 רוב החלונות הרחוקים נקטעו, ולכן עוד אין מספיק ימים לכייל — זה יתעדכן עם עוד נתונים.</small></details>`;
-  return top + planAwayHTML() + tl + list + careList + want + info;
+  return top + (planDay ? '' : planRoutineHTML()) + planAwayHTML() + tl + list + careList + want + info;
 }
 function planRender(){
   const main = document.getElementById('main'), f = document.activeElement && document.activeElement.id === 'plWant';
