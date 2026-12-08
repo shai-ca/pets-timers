@@ -11058,7 +11058,7 @@ function successOf(p, a, b){
   let all = 0, good = 0;
   let un = 0;
   for(const e of state.log) if(e.p===p && e.k==='pee' && inPeriod(e, a, b)){ if(STATS2 && !e.w){ un++; continue; } all++; if(e.w === 'gravel' || e.w === 'out') good++; }   // STATS2: a pee with no place marked is unknown, not a miss
-  return {all, good, un, pct: all ? Math.round(good/all*100) : null};
+  return STATS2 ? {all, good, un, pct: all ? Math.round(good/all*100) : null} : {all, good, pct: all ? Math.round(good/all*100) : null};
 }
 function successHTML(p, from, to, multi){
   const tot = successOf(p, from, to);
