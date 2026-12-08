@@ -2602,8 +2602,8 @@ async function dashSuite(w){
   ok(D + 'water icon: one entry at now, no sheet', state.log.length === n0 + 1 && state.log.some(e => e.p === 'kishmish' && e.k === 'water' && Math.abs(e.t - Date.now()) < 5000) && !sheetOpen());
   ok(D + 'toast offers undo and "שעה אחרת"', document.getElementById('toast').classList.contains('show') && !!document.getElementById('uxWhen'));
   document.getElementById('undo').click(); await wait(2); ok(D + 'undo removes it', state.log.length === n0);
-  { const q = () => document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=food] .dz-ic'); q().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); await wait(520); q().click(); await wait(2);   // the board may repaint while pressed: the same control, re-found
-    ok(D + 'long press on an icon keeps "מתי?"', sheetOpen() && state.log.length === n0); shut(); await wait(1); }
+  { const q = () => document.querySelector('.dzdog[data-dog=kishmish] .dz-m[data-dzk=food] .dz-ic'); q().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); UX_DOWN -= 600; q().click(); await wait(2);   // as ux3calm: a press of 600 ms
+    ok(D + `long press on an icon keeps "מתי?" [${sheetOpen()} ${state.log.length - n0} ${UX_PEND}]`, sheetOpen() && state.log.length === n0); shut(); await wait(1); }
   // 3 · the status card: sleep and crate histories one tap away; its crate button starts / ends a stay
   await fresh('kishmish'); { const before = snap();
     document.querySelector('.dz-st [data-u4=sleep]').click(); await wait(2); ok(D + 'status: sleep history', view === 'hist' && HIST.k === 'sleep' && snap() === before);
