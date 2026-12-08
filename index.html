@@ -1210,7 +1210,7 @@
   .hx{padding:4px 0 12px} .hx-t{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;margin:6px 2px 8px}
   .hx-f{padding:2px 0 6px;border-bottom:1px solid var(--line)} .hx-sep{flex:0 0 1px;background:var(--line);margin:4px 2px}
   .calmhome .ux-q{order:1}
-  .hx-row{display:flex;gap:6px;overflow-x:auto;padding:3px 0;scrollbar-width:none} .hx-row::-webkit-scrollbar{display:none}
+  .hx-row{display:flex;flex-wrap:wrap;gap:6px;padding:3px 0}   /* owner 08.12: chips wrap (they were clipped off the edge) */
   .hx-c{flex:0 0 auto;min-height:36px;padding:6px 12px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
   .hx-c.on{background:var(--btn);color:var(--on-btn,#fff);border-color:var(--btn)}
   .hx-act{font-size:13px;color:var(--muted);padding-top:4px}
@@ -1225,6 +1225,62 @@
   .hx-day .log{background:var(--card);border-radius:14px;padding:2px 14px}
   .hx-dog{font-size:11.5px;color:var(--muted);margin-top:6px}
   main.hxm{display:block}
+
+  /* ---------- UX4 (compact; owner 08.12 evening) ---------- */
+  main.u4m{display:block}
+  .u4dog{min-width:0}
+  .u4now{background:var(--card);border-radius:18px;padding:10px 14px 8px;margin:8px 0}
+  .u4now.scw{padding-bottom:10px}
+  .u4hd{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .u4av{flex:0 0 auto;width:30px;height:30px;border-radius:50%;overflow:hidden;display:inline-grid;place-items:center;background:color-mix(in srgb,var(--btn) 14%,transparent);color:var(--btn)}
+  .u4av svg{width:18px;height:18px} .u4av img{width:100%;height:100%;object-fit:cover}
+  .ux4any .seg [data-pet]{display:inline-flex;align-items:center;justify-content:center;gap:6px} .ux4any .seg [data-pet] .u4av{width:24px;height:24px}
+  .ux4any .seg [data-pet] small.age{display:none}
+  .u4now .h-state{font-size:19px;margin:2px 0}
+  .u4now .h-sub{margin:1px 0;font-size:14px}
+  .u4cam{margin-top:8px}
+  .u4cam>.card.camc{display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);column-gap:10px;row-gap:0;align-items:start;margin:0;padding:6px;box-shadow:none;border:1px solid var(--line)}
+  .u4cam>.card.camc>.cam-th{grid-column:1;grid-row:1/span 9}
+  .u4cam>.card.camc>:not(.cam-th){grid-column:2;min-width:0}
+  .u4cam>.card.camc>.cam-b{display:flex;flex-direction:column;gap:2px;padding:0;font-size:12.5px;line-height:1.35}
+  .u4r{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;border-top:1px solid var(--line);padding:7px 0 3px;margin-top:6px;font-size:14.5px}
+  .u4r small{flex-basis:100%;color:var(--muted);font-size:12.5px} .u4r .btn{min-height:40px}
+  .u4r.on b{color:var(--btn)}
+  .u4grid{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .u4c{position:relative;width:100%;height:100%;min-height:88px;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"i l n" "v v v" "s s g";align-items:center;gap:2px 6px;text-align:start;
+    background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:9px 10px 8px;font:inherit;cursor:pointer}
+  .u4c:active{transform:scale(.98)} .u4c:focus-visible{outline:2px solid var(--btn);outline-offset:2px}
+  .u4i{grid-area:i;color:var(--btn);display:inline-grid} .u4i svg{width:20px;height:20px}
+  .u4l{grid-area:l;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .u4n{grid-area:n;font-size:11.5px;color:var(--muted);background:var(--seg,var(--line));border-radius:9px;padding:1px 7px;white-space:nowrap}
+  .u4v{grid-area:v;font-size:17px;font-weight:700;line-height:1.2}
+  .u4s{grid-area:s;font-size:12px;color:var(--muted);line-height:1.3;min-width:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .u4g{grid-area:g;font-style:normal;font-size:20px;line-height:1;color:var(--muted);align-self:end}
+  .u4c.live{border:2px solid var(--btn)} .u4c.alert{border:2px solid #d03b3b} .u4c.alert .u4v,.u4late{color:#d03b3b}
+  .night .u4c.alert .u4v,.night .u4late{color:#ff8a80}
+  .u4c.none .u4v{color:var(--muted);font-weight:500;font-size:15px}
+  .u4more{margin:6px 0} .u4as{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}
+  .u4a{min-height:40px;padding:6px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surf,var(--card));color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+  .u4a.nav{background:none;color:var(--btn)}
+  .u4acts{display:flex;gap:4px;background:var(--card);border-radius:14px;padding:4px;margin:8px 0} .u4acts .ux-b{flex:1;min-width:0}
+  .u4gear{background:none;border:1px solid var(--line);border-radius:12px;min-width:40px;min-height:36px;font-size:18px;color:var(--ink);cursor:pointer}
+  body.ux4any:not(.u4set) #dsw{display:none}
+  body.u4set #dsw{background:var(--card);border-radius:16px;padding:12px;margin:12px 0}
+  body.u4set #dsw::before{content:"הגדרות ואבחון";display:block;font-weight:700;margin-bottom:6px}
+  .ux4 .ux-q{padding:8px 10px;margin:8px 0;border-width:2px}
+  .ux4 .ux-q .h-eyebrow{margin-bottom:2px}
+  .ux4 .ux-q img,.ux4 .ux-q video{max-height:132px;width:auto;max-width:100%;object-fit:contain}
+  .ux4 .ux-q button{min-height:40px}
+  .hx-bars i.nd{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 7px);opacity:1;border:1px dashed var(--muted)}
+  .hx-bars i.nd b{color:var(--muted)} .hx-bars i.z{background:var(--muted);opacity:.6}
+  .hx-both{background:var(--card);border-radius:16px;padding:8px 0 2px;margin:10px 0} .hx-both .hx-head{margin:0 0 6px;background:none}
+  .hx-bt{display:block;padding:0 12px;color:var(--muted);font-size:13px}
+  .u4desk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+  .u4desk .u4dog{background:var(--acc-soft,transparent);border-radius:20px;padding:6px 12px 10px}
+  .u4desk .u4grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .u4recent{background:var(--card);border-radius:18px;padding:10px 16px;margin:16px 0} .u4recent h2{display:flex;justify-content:space-between;align-items:baseline;font-size:17px;margin:4px 0}
+  body.ux4desk .seg:not(.sm){display:none}
+  body.ux4desk .wrap{max-width:1280px}
   @media (min-width:760px){ .uxbar{left:50%;right:auto;transform:translateX(-50%);width:min(720px,100%);border-radius:18px 18px 0 0;border:1px solid var(--line)} .hx{max-width:760px;margin:0 auto} }
 </style>
 </head>
@@ -1232,7 +1288,7 @@
 <div class="wrap">
   <header>
     <div class="brand"><div class="mark" id="mark"></div><h1>קוצ׳יק וקישמיש</h1></div>
-    <div class="hr"><button class="me" id="me"></button><button class="sync" id="sync"><i></i><span>טוען…</span></button></div>
+    <div class="hr"><button class="u4gear" id="u4gear" hidden aria-label="הגדרות" aria-expanded="false">⚙</button><button class="me" id="me"></button><button class="sync" id="sync"><i></i><span>טוען…</span></button></div>
   </header>
   <div class="seg">
     <button data-pet="kochik">קוצ׳יק</button>
@@ -9605,15 +9661,20 @@ function uxBarPaint(){
   const on = ux3On() && (view === 'now' || view === 'hist');
   for(const el of [document.body, document.documentElement]) el.classList.toggle('ux3', on);
   document.querySelectorAll('.seg [data-view=hist]').forEach(b => { b.hidden = !ux3On(); });
+  const u4 = ux4On(), dk = u4 && ux4Desk() && view === 'now';
+  for(const el of [document.body, document.documentElement]){ el.classList.toggle('ux4', u4 && on); el.classList.toggle('ux4desk', dk); el.classList.toggle('u4set', u4 && U4SET); el.classList.toggle('ux4any', u4); }
+  const g = document.getElementById('u4gear'); if(g){ g.hidden = !u4; g.setAttribute('aria-expanded', String(u4 && U4SET)); }
+  document.querySelectorAll('.seg [data-pet]').forEach(b => { if(u4 && !b.querySelector('.u4av')) b.insertAdjacentHTML('afterbegin', `<span class="u4av" aria-hidden="true">${u4Avatar(b.dataset.pet)}</span>`); });
+  if(u4) setTimeout(u4AvatarGrab, 400);
   const bar = document.getElementById('uxbar'); if(!bar) return;
-  bar.hidden = !on;
+  bar.hidden = !on || dk;
   bar.innerHTML = on ? uxBarItems(pet).join('') : '';
   bar.style.setProperty('--n', on ? bar.children.length : 1);
 }
 // Log at NOW from the bar and from a row's icon: askWhen is skipped once for that tap (and for the double-tap / contradiction
 // question it may raise first). A press of 450 ms or more keeps the "מתי?" sheet. Any other button clears it.
 let UX_PEND = false, UX_DOWN = 0;
-const uxNowBtn = t => t && t.closest && t.closest('#uxbar [data-act], body.ux3 .h-icb');
+const uxNowBtn = t => t && t.closest && t.closest('#uxbar [data-act], body.ux3 .h-icb, .u4acts [data-act]');
 document.addEventListener('pointerdown', e => { UX_DOWN = uxNowBtn(e.target) ? Date.now() : 0; }, true);
 document.addEventListener('click', e => {
   const b = uxNowBtn(e.target);
@@ -9652,7 +9713,8 @@ const HIST_DAYS = [[1, 'היום'], [3, '3 ימים'], [7, 'שבוע'], [30, 'ח
 const HIST_MAIN = {pee: 1, poop: 1, food: 1, nofood: 1, water: 1, sleep: 1, crate: 1, gravel: 1};
 const HIST_GO = {food: 'food', water: 'water', pee: 'pee', poop: 'poop', gel: 'other', vomit: 'other', play: 'other', cry: 'other', rest: 'sleep', sleep: 'sleep', crate: 'crate', potty: 'gravel', gravel: 'gravel', hist: 'all'};
 const histDogs = () => HIST.dog === 'both' ? ['kishmish', 'kochik'] : [pet];
-const histHas = (k, e) => k === 'all' ? !unlisted(e) || e.k === 'gravel' : k === 'other' ? !HIST_MAIN[e.k] && !unlisted(e) : k === 'food' ? e.k === 'food' || e.k === 'nofood' : e.k === k;
+const histHas = (k, e) => k === 'all' ? !unlisted(e) || e.k === 'gravel' : k === 'other' ? !HIST_MAIN[e.k] && !/^med/.test(e.k) && !unlisted(e) : k === 'food' ? e.k === 'food' || e.k === 'nofood' : k === 'med' ? /^med/.test(e.k) : e.k === k;
+const HIST_XL = {med: 'תרופות', treat: 'חטיף', gel: 'ג׳ל', vomit: 'הקאה', cry: 'בכי', play: 'משחק', playt: 'משחק', none: 'לא עשתה'};
 function histOpen(k){ HIST.k = HIST_GO[k] || 'all'; HIST.dog = 'cur'; if(HIST.k !== 'all' && HIST.days < 7) HIST.days = 7; view = 'hist'; render(); window.scrollTo(0, 0); }
 function histEntries(p, from, to){
   const now = Date.now(), L = state.log.filter(e => e.p === p && e.t >= from && e.t < to && ITEMS[e.k] && histHas(HIST.k, e));
@@ -9669,12 +9731,13 @@ function histDaySum(p, L, a, b, now){
 function histHead(p, now){   // one behaviour: the last time, today's count / duration, the last 7 days
   const k = HIST.k; if(k === 'all' || k === 'other') return '';
   const t0 = sod(now).getTime(), all = histEntries(p, now - 31 * 86400000, now + 60000), real = all.filter(e => !e.assumed), last = real[0];
+  const logged = (a, b) => state.log.some(e => e.p === p && e.t >= a && e.t < b && ITEMS[e.k] && !unlisted(e));   // anything at all recorded for her that day
   const days = [...Array(7)].map((_, i) => { const a = t0 - (6 - i) * 86400000, b = a + 86400000, L = all.filter(e => e.t < b && (e.end == null ? now : e.end) > a);
-    return { a, v: k === 'sleep' || k === 'crate' ? histDur(L, a, b, now) / 3600000 : L.filter(e => e.t >= a).length }; });
+    return { a, nd: !L.length && !logged(a, b), v: k === 'sleep' || k === 'crate' ? histDur(L, a, b, now) / 3600000 : L.filter(e => e.t >= a).length }; });
   const max = Math.max(1, ...days.map(d => d.v)), dur = k === 'sleep' || k === 'crate';
   const today = dur ? (k === 'sleep' ? todayTotal(p, 'sleep') : histDur(all.filter(e => (e.end == null ? now : e.end) > t0), t0, now, now)) : all.filter(e => e.t >= t0).length;
-  const bars = days.map(d => `<i style="height:${Math.round(6 + 34 * d.v / max)}px" title="${dayLabel(d.a)}: ${dur ? d.v.toFixed(1) + ' ש׳' : d.v}"><b>${dur ? (d.v ? d.v.toFixed(d.v < 10 ? 1 : 0) : '') : d.v || ''}</b><s>${dayLabel(d.a) === 'היום' ? 'היום' : new Date(d.a).toLocaleDateString('he-IL', {weekday: 'narrow'})}</s></i>`).join('');
-  const lbl = (HIST_KINDS.find(x => x[0] === k) || [])[1];
+  const bars = days.map(d => d.nd ? `<i class="nd" style="height:40px" title="${dayLabel(d.a)}: לא נרשם דבר באותו יום (אין נתונים, לא אפס)"><b>–</b><s>${dayLabel(d.a) === 'היום' ? 'היום' : new Date(d.a).toLocaleDateString('he-IL', {weekday: 'narrow'})}</s></i>` : `<i class="${d.v ? '' : 'z'}" style="height:${d.v ? Math.round(6 + 34 * d.v / max) : 2}px" title="${dayLabel(d.a)}: ${dur ? d.v.toFixed(1) + ' ש׳' : d.v}"><b>${dur ? (d.v ? d.v.toFixed(d.v < 10 ? 1 : 0) : '0') : d.v}</b><s>${dayLabel(d.a) === 'היום' ? 'היום' : new Date(d.a).toLocaleDateString('he-IL', {weekday: 'narrow'})}</s></i>`).join('');
+  const lbl = (HIST_KINDS.find(x => x[0] === k) || [0, HIST_XL[k] || (ITEMS[k] || {}).log || k])[1];
   return `<div class="hx-head"><div class="hx-last"><small>${PETS[p].name} · ${lbl} · אחרון שנרשם</small><b>${last ? `${hmDay(last.t)}${hmTime(last.t)}` : 'אין ב־31 הימים האחרונים'}</b>${last ? `<em class="hx-ago">${hmAgo(last.t)}</em>` : ''}</div>`
     + `<div class="hx-today"><small>היום</small><b>${dur ? words(today) : today}</b></div><div class="hx-bars" aria-label="7 הימים האחרונים">${bars}</div></div>`;
 }
@@ -9682,8 +9745,8 @@ function histHTML(){
   const now = Date.now(), t0 = sod(now).getTime(), dogs = histDogs(), from = t0 - (HIST.days - 1) * 86400000;
   const chip = (attr, v, lbl, on) => `<button class="hx-c${on ? ' on' : ''}" data-hx="${attr}" data-v="${v}" aria-pressed="${on}">${lbl}</button>`;
   const dogC = chip('dog', 'cur', PETS[pet].name, HIST.dog === 'cur') + chip('dog', 'both', 'שתיהן', HIST.dog === 'both');
-  const kC = HIST_KINDS.map(([v, l]) => chip('k', v, l, HIST.k === v)).join(''), dC = HIST_DAYS.map(([v, l]) => chip('days', v, l, HIST.days === v)).join('');
-  const act = [HIST.dog === 'both' ? 'שתי הכלבות' : '', HIST.k !== 'all' ? (HIST_KINDS.find(x => x[0] === HIST.k) || [])[1] : '', HIST.days !== 1 ? (HIST_DAYS.find(x => x[0] === HIST.days) || [])[1] : ''].filter(Boolean);
+  const kC = HIST_KINDS.concat(HIST_KINDS.some(x => x[0] === HIST.k) ? [] : [[HIST.k, HIST_XL[HIST.k] || (ITEMS[HIST.k] || {}).log || HIST.k]]).map(([v, l]) => chip('k', v, l, HIST.k === v)).join(''), dC = HIST_DAYS.map(([v, l]) => chip('days', v, l, HIST.days === v)).join('');
+  const act = [HIST.dog === 'both' ? 'שתי הכלבות' : '', HIST.k !== 'all' ? (HIST_KINDS.find(x => x[0] === HIST.k) || [0, HIST_XL[HIST.k] || (ITEMS[HIST.k] || {}).log || HIST.k])[1] : '', HIST.days !== 1 ? (HIST_DAYS.find(x => x[0] === HIST.days) || [])[1] : ''].filter(Boolean);
   const fil = `<div class="hx-f"><div class="hx-row">${dogC}<span class="hx-sep"></span>${dC}</div><div class="hx-row hx-k">${kC}</div>${act.length ? `<div class="hx-act">מסונן: <b>${act.join(' · ')}</b> <button class="lnk" data-hx="clear">ניקוי</button></div>` : ''}</div>`;
   let body = '', shown = 0;
   for(let d = 0; d < HIST.days; d++){
@@ -9696,7 +9759,9 @@ function histHTML(){
     body += `<section class="hx-day"><h3><b>${dayLabel(a) === 'היום' || dayLabel(a) === 'אתמול' ? dayLabel(a) : dayName(a) + ' ' + dayLabel(a)}</b>${sum ? `<span>${sum}</span>` : ''}</h3><div class="log">${list.map(({ e, p }) => (dogs.length > 1 ? `<div class="hx-dog d-${p}">${PETS[p].name}</div>` : '') + logRow(e)).join('')}</div></section>`;
     if(shown >= 400){ body += '<div class="empty">מוצגים 400 הרישומים האחרונים · לצמצם את הטווח</div>'; break; }
   }
-  const heads = dogs.map(p => histHead(p, now)).join('');
+  const heads = dogs.length > 1 && ux4On() && HIST.k !== 'all' && HIST.k !== 'other'
+    ? `<div class="hx-both"><small class="hx-bt">שתי הכלבות · ${(HIST_KINDS.find(x => x[0] === HIST.k) || [0, HIST_XL[HIST.k] || HIST.k])[1]}</small>${dogs.map(p => histHead(p, now)).join('')}</div>`
+    : dogs.map(p => histHead(p, now)).join('');
   return `<div class="hx"><h2 class="hx-t">היסטוריה<button class="lnk hx-add" data-act="addev">הוספת רישום</button></h2>${fil}${heads}${body || '<div class="empty">אין רישומים בטווח הזה</div>'}</div>`;
 }
 document.addEventListener('click', e => {
@@ -9707,6 +9772,170 @@ document.addEventListener('click', e => {
   else { HIST[a] = v; if(a === 'k' && v !== 'all' && HIST.days === 1) HIST.days = 7; }   // one behaviour: a week by default (the last one is often not today)
   render();
 });
+// ---------- UX4 (owner 08.12 evening: "less clutter, more useful information at once"; branch ux3, per-phone switch, UX3 kept) ----------
+// ONE responsibility per area: the bar LOGS (the only quick logging place); the status card says what is happening now (state,
+// running timers, the wake alarm line, red alerts); the metric cards are NAVIGATION ONLY — a whole card opens that behaviour's
+// history and never writes (no data-act anywhere inside it); history lists / edits / deletes; summary = aggregates; settings =
+// one route (the header's gear). Rare actions sit in one "עוד פעולות" fold. Nothing here changes data, models or alarms: every
+// action button keeps its existing data-act / data-k, so the same guards, undo and sync apply.
+var UX4 = MODE !== 'live';   // preview / sandbox: on (UX3 stays one tap away in settings); live: off until she approves
+try { const v = localStorage.getItem(LS_KEY + '-ux4'); if(v !== null) UX4 = v === '1'; } catch(e){}
+const ux4On = () => !!UX4 && ux3On();
+function setUx4(on){ UX4 = !!on; try { localStorage.setItem(LS_KEY + '-ux4', on ? '1' : '0'); } catch(e){} U4SET = false; render(); window.scrollTo(0, 0); }
+let U4SET = false;   // the settings panel is open (this session)
+const U4_DESK = typeof matchMedia === 'function' ? matchMedia('(min-width:1000px)') : null;
+const ux4Desk = () => ux4On() && !!(U4_DESK && U4_DESK.matches) && !isPhone();
+if(U4_DESK && U4_DESK.addEventListener) U4_DESK.addEventListener('change', () => { if(ux4On()) render(); });
+const u4plain = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const u4strip = s => String(s || '').replace(/ · <button[\s\S]*?<\/button>/g, '').replace(/<button[\s\S]*?<\/button>/g, '');
+const U4_AV = {};   // the dog's newest attributed photo, for the avatar (memory only; copied from her own photo block after a paint)
+function u4Avatar(p){ return U4_AV[p] ? `<img src="${U4_AV[p]}" alt="">` : ico('paw'); }
+function u4AvatarGrab(){   // a small copy (the camera revokes its blob URLs when a newer picture comes)
+  document.querySelectorAll('#shell .h-cam img').forEach(img => {
+    if(!img.complete || !img.naturalWidth) return;
+    const d = img.closest('[data-dog]'), p = d ? d.dataset.dog : pet;
+    try { const c = document.createElement('canvas'), w = 96, h = Math.round(96 * img.naturalHeight / img.naturalWidth) || 96; c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h); const u = c.toDataURL('image/jpeg', .8); if(u.length > 200 && U4_AV[p] !== u){ U4_AV[p] = u;
+        document.querySelectorAll(`[data-dog="${p}"] .u4av, .seg [data-pet="${p}"] .u4av`).forEach(a => { a.innerHTML = `<img src="${u}" alt="">`; }); } } catch(e){}
+  });
+}
+// The navigation card: the WHOLE card is one button whose only action is opening the history (data-u4); a chevron says so.
+function u4Card(k, lbl, val, sub, cls = '', go = k, badge = ''){
+  return `<li><button class="u4c${cls ? ' ' + cls : ''}" data-u4="${go}" aria-label="${u4plain(lbl)} · ${u4plain(val)} · להיסטוריה"><span class="u4i">${ico(iconOf(k) === 'med' ? 'pill' : iconOf(k))}</span>`
+    + `<span class="u4l">${lbl}</span>${badge ? `<span class="u4n">${badge}</span>` : ''}<b class="u4v">${val}</b>${sub ? `<small class="u4s">${sub}</small>` : ''}<i class="u4g" aria-hidden="true">‹</i></button></li>`;
+}
+const u4Today = (p, k) => { const a = sod(Date.now()).getTime(); return state.log.filter(e => e.p === p && e.k === k && e.t >= a && !isTU(e)).length; };
+function u4Point(p, k, lbl, al){
+  const t = k === 'water' ? V[p].water : V[p][k], now = Date.now();
+  const { tun, unc } = k === 'water' ? { tun: null, unc: t && PETS[p].cycle && !coveredSince(p, t) } : pointRead(p, k, t);
+  const n = u4Today(p, k), badge = n ? `היום ${n}` : '';
+  if(!t && !tun) return u4Card(k, lbl, 'עוד לא נרשם', '', 'none', k, badge);
+  const val = tun ? 'זמן לא ידוע' : unc ? `${hmDay(t)}${hmTime(t)}` : ITEMS[k] && ITEMS[k].slow ? `לפני ${wordsLong(now - t)}` : hmAgo(t);
+  let sub = tun ? `בין ${hmTime(tun.tu[0])} ל־${hmTime(tun.tu[1])}` : unc ? 'לא תועד מאז' : `${hmDay(t)}${hmTime(t)}`;
+  if(t && !tun && (k === 'pee' || k === 'poop' || k === 'vomit')) sub += u4strip(whereOf(p, k, t) || '') + u4strip(typeOf(p, k, t) || '');
+  if(k === 'food' && PETS[p].cycle && V[p].bite > (V[p].food || 0)) sub += ` · ביס ${hmTime(V[p].bite)}`;
+  return u4Card(k, lbl, val, sub, al ? 'alert' : '', k, badge);
+}
+function u4Cards(p, night){
+  const P = PETS[p], S = V[p], now = Date.now(), al = new Set(alerts(p).filter(a => !a.calm).map(a => a.k)), out = [];
+  if(P.meds){
+    const off = (S.medoff || {}).start, m = medsOf(p), h = new Date().getHours(), late = !off && ((!m.am && h >= 11) || (!m.pm && h >= 21));
+    const st = s => m[s] ? `✓ ${hmTime(m[s])}` : (s === 'am' ? h >= 11 : h >= 21) ? '<b class="u4late">לא ניתנה</b>' : '—';
+    out.push(u4Card('pill', 'תרופות', off ? 'בהפסקה' : m.am && m.pm ? 'שתיהן ניתנו' : late ? 'באיחור' : !m.am ? 'בוקר עד 11:00' : 'ערב עד 21:00', off ? `מ־${hmDay(off)}${hmTime(off)}` : `בוקר ${st('am')} · ערב ${st('pm')}`, late ? 'alert' : off ? 'none' : '', 'med'));
+  }
+  if(!P.cycle){
+    for(const [k, l] of night ? [['pee', 'פיפי'], ['poop', 'קקי'], ['water', 'שתייה'], ['vomit', 'הקאה']] : [['pee', 'פיפי'], ['poop', 'קקי'], ['food', 'אוכל'], ['water', 'שתייה'], ['treat', 'חטיף'], ['gel', 'ג׳ל לאוזן'], ['vomit', 'הקאה']]){
+      if(k === 'treat'){ if(!P.treats) continue; const L = treatsOf(p), last = L[L.length - 1], n = L.filter(e => e.t >= sod(now).getTime()).length;
+        out.push(u4Card('treat', 'חטיף', last ? hmAgo(last.t) : 'עוד לא נרשם', last ? `${hmDay(last.t)}${hmTime(last.t)} · ${[TREAT[last.q], esc(last.n)].filter(Boolean).join(' · ')}` : '', last ? '' : 'none', 'treat', n ? `היום ${n}` : '')); continue; }
+      if(!P.items.includes(k) && k !== 'water') continue;
+      out.push(u4Point(p, k, l, al.has(k)));
+    }
+    return out;
+  }
+  const gv = (S.gravel || {}).start, cr = S.crate || {}, sl = S.sleep || {};
+  const gravel = () => {
+    if(gv) return u4Card('gravel', 'חצץ', `עכשיו · <span data-since="${gv}">${dur(now - gv)}</span>`, gravelDone(p, gv) || `מ־${hmTime(gv)}`, 'live', 'gravel');
+    const o = lastOuting(p), r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0);
+    const g = Math.max((S.gravel || {}).lastEnd || 0, r, o && o.cam ? o.t : 0);
+    return u4Card('gravel', 'חצץ', g ? hmAgo(g) : 'עוד לא יצאו', o ? (o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : u4strip(o.text)) : '', g ? '' : 'none', 'gravel', u4Today(p, 'gravel') ? `היום ${u4Today(p, 'gravel')}` : '');
+  };
+  const sleep = () => {
+    const se = camSleepEst(p, now), T = todaySleep(p, now), tot = T.ms >= 60000 ? `היום ${words(T.ms)}${T.est ? ' (כולל הערכה)' : ''}` : '';
+    if(sl.start && !sl.quiet) return u4Card('sleep', sl.assumed ? 'כנראה ישנה' : 'ישנה', `<span data-words="${sl.start}">${words(now - sl.start)}</span>`, [`מ־${hmTime(sl.start)}`, tot].filter(Boolean).join(' · '), 'live', 'sleep');
+    if(se) return u4Card('sleep', 'כנראה ישנה', `<span data-words="${se.since}">${words(now - se.since)}</span>`, ['הערכת מצלמה', tot].filter(Boolean).join(' · '), 'live', 'sleep');
+    return u4Card('sleep', 'שינה', tot ? tot.replace(/^היום /, '') + ' היום' : sl.lastEnd ? `התעוררה ${hmAgo(sl.lastEnd)}` : 'עוד לא נרשם', sl.lastEnd ? `התעוררה ב־${hmDay(sl.lastEnd)}${hmTime(sl.lastEnd)}` : '', tot || sl.lastEnd ? '' : 'none', 'sleep');
+  };
+  const crate = () => {
+    if(cr.start) return u4Card('crate', 'בכלוב', `<span data-words="${cr.start}">${words(now - cr.start)}</span>`, `מ־${hmTime(cr.start)}${crateOver(p) ? ` · <b class="u4late">יותר מ${words(CRATE_MAX)}</b>` : ''}`, crateOver(p) ? 'live alert' : 'live', 'crate');
+    const here = crateHere(p);
+    if(here) return u4Card('crate', here.fresh ? 'בכלוב' : 'כנראה בכלוב', here.since ? `מ־${hmTime(here.since)}` : 'עכשיו', 'לפי המצלמה · לא נרשם', 'live', 'crate');
+    return u4Card('crate', 'כלוב', cr.lastEnd ? `יצאה ${hmAgo(cr.lastEnd)}` : 'עוד לא נרשם', cr.lastEnd ? `הייתה ${words(cr.lastEnd - cr.lastStart)}` : '', cr.lastEnd ? '' : 'none', 'crate');
+  };
+  if(night) out.push(crate(), sleep(), u4Point(p, 'pee', 'פיפי', al.has('pee')), u4Point(p, 'poop', 'קקי', al.has('poop')), gravel(), u4Point(p, 'water', 'שתייה'));
+  else out.push(u4Point(p, 'pee', 'פיפי', al.has('pee')), u4Point(p, 'poop', 'קקי', al.has('poop')), u4Point(p, 'food', 'אוכל', al.has('food')), u4Point(p, 'water', 'שתייה'), gravel(), sleep(), crate());
+  const cry = S.cry || {}; if(cry.start || cry.lastEnd > sod(now).getTime()) out.push(u4Card('cry', cry.start ? 'בוכה' : 'בכי', cry.start ? `<span data-since="${cry.start}">${dur(now - cry.start)}</span>` : hmAgo(cry.lastEnd), cry.start ? `מ־${hmTime(cry.start)}` : '', cry.start ? 'live' : '', 'cry'));
+  return out;
+}
+// Running timers that the bar cannot stop (play, crying) keep their one stop button here; a retry keeps its countdown and ×.
+function u4Run(p){
+  const S = V[p], now = Date.now(), L = [];
+  if(!PETS[p].cycle) return '';
+  const gv = (S.gravel || {}).start, rt = retry(p), pl = qPlayOn(p) && playRunning(p), cry = (S.cry || {}).start;
+  if(rt && !gv) L.push(`<div class="u4r rt">${retryHead(rt)}</div>`);
+  if(gv) L.push(`<div class="u4r on"><span><b>בחצץ</b> <span data-since="${gv}">${dur(now - gv)}</span></span><small>${gravelDone(p, gv) || 'פיפי / קקי בסרגל נרשמים בחצץ · "סיום חצץ" סוגר'}${gv2LocText(p) ? ' · ' + gv2LocText(p) : ''}</small></div>`);
+  else if(glOpen(p)) L.push(`<div class="u4r cam">${glHeadHTML(p)}</div>`);
+  if(pl) L.push(`<div class="u4r on"><span><b>משחק</b> <span data-since="${pl}">${dur(now - pl)}</span></span><button class="btn" data-act="qplay" data-k="play">סיום משחק</button></div>`);
+  if(cry) L.push(`<div class="u4r on cry"><span><b>בוכה</b> <span data-since="${cry}">${dur(now - cry)}</span></span><button class="btn" data-act="dur" data-k="cry">${ITEMS.cry.stop}</button></div>`);
+  return L.join('');
+}
+// Rare and secondary actions — one fold, each button the same data-act as before (so "מתי?" still asks for these).
+function u4More(p){
+  const P = PETS[p], S = V[p], b = (act, k, l) => `<button class="u4a" data-act="${act}"${k != null ? ` data-k="${k}"` : ''}>${l}</button>`, a = [];
+  const nav = (go, l) => `<button class="u4a nav" data-calm="go" data-go2="${go}">${l} ‹</button>`;
+  if(P.cycle){
+    const sl = S.sleep || {}, cr = S.crate || {};
+    a.push(b('nofood', null, 'לא אכלה'));
+    if(!(sl.start && !sl.quiet)) a.push(b('dur', 'sleep', ITEMS.sleep.start));
+    if(!(S.cry || {}).start) a.push(b('dur', 'cry', ITEMS.cry.start));
+    if(qPlayOn(p) && !playRunning(p)) a.push(b('qplay', 'play', 'משחק'));
+    if(cr.start) a.push(b('play', 'kong', PLAY.kong), b('play', 'lick', PLAY.lick), b('crfood', null, 'ארוחה בכלוב'), b('swap', null, 'החלפת כלוב'), b('edit', 'crate', 'שעת הכניסה'));
+    if(sl.start && !sl.quiet) a.push(b('edit', 'sleep', 'שעת ההירדמות'));
+  } else {
+    if(P.treats) a.push(b('treat', 'reg', 'חטיף רגיל'), b('treat', 'fat', 'חטיף שומני'));
+    if(P.items.includes('gel')) a.push(b('pt', 'gel', ITEMS.gel.btn));
+    if(P.items.includes('vomit')) a.push(b('pt', 'vomit', ITEMS.vomit.btn));
+    if(P.meds) a.push(b('dur', 'medoff', (S.medoff || {}).start ? 'חזרה לתרופות' : 'הפסקת תרופות'));
+  }
+  a.push(b('addev', null, 'הוספת רישום בשעה אחרת'));
+  const go = [nav('top', P.cycle ? 'שגרה ותחזיות' : 'כל הפרטים'), P.bath ? nav('bath', 'טיפוח') : '', nav('notes', 'הערות לווטרינר')].join('');
+  const ext = P.cycle ? crateToyHTML(p) + crateExtrasHTML(p, false) : '';
+  return `<details class="fold u4more" data-f="u4more-${p}"${FOLD.has('u4more-' + p) ? ' open' : ''}><summary>עוד פעולות</summary><div class="fold-b"><div class="u4as">${a.join('')}</div>${ext}<div class="u4as u4nav">${go}</div></div></details>`;
+}
+// The status card: what is happening now. Kishmish: the calm "now" block (or the sleep card while she sleeps), the wake alarm
+// line, a passed wake-by, the running timers; Kochik: her calm line and the medicine card stay in the grid.
+function u4Status(p, night){
+  const P = PETS[p], av = `<span class="u4av" aria-hidden="true">${u4Avatar(p)}</span>`;
+  if(!P.cycle){
+    const adv = adviceHTML(p);
+    return `<section class="h-now u4now k"><div class="u4hd">${av}<small class="h-eyebrow">עכשיו · ${P.name}</small></div>${adv || '<p class="h-sub">אין צורך לעשות דבר כרגע</p>'}</section>`;
+  }
+  const cs = currentState(p), now = nowAssess(p, true), bits = now.doing.split(' · ');
+  const plainB = x => u4plain(x), saidSleep = bits.find(b => /ישנה/.test(plainB(b))) || '';
+  const scFold = [...bits.slice(1).filter(b => !/ישנה|ערה|נרדמה/.test(plainB(b))), dogLoc(p).status !== 'none' || gravelSeen(p) ? dogLocText(p) : ''].filter(Boolean);
+  const sc = sleepCardHTML(p, scFold, saidSleep ? (/כנראה ישנה|ישנה כנראה/.test(plainB(saidSleep)) ? 'est' : 'plain') : null);
+  const A = { keys: new Set(alerts(p).map(a => a.k)) }, N = hmNext(p, A, '');
+  const cam = camTop(p) && calmPic(p) ? crateCamRowHTML(p, 'img') : '', slot = camTop(p) && !cam ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
+  return `<section class="h-now u4now ${cs.state}${sc ? ' scw' : ''}"><div class="u4hd">${av}<small class="h-eyebrow">עכשיו · ${P.name}</small></div>${sc || hmNowBlock(p, cs, bits)}`
+    + `${sleepExpHTML(p, Date.now(), true, !!sc)}${wakeE1HTML(p)}${N.gravel ? '' : N.html}${u4Run(p)}${cam ? `<div class="h-cam u4cam">${cam}</div>` : slot}</section>`;
+}
+function ux4DogHTML(p, night){
+  const P = PETS[p], ask = P.cycle ? [nightRecheckHTML(p), doorStateHTML(p), sleepAskHTML(p), stillAsleepHTML(p)].join('') : '';
+  return `<div class="u4dog p-${p}" data-dog="${p}">${alertsHTML(p)}${u4Status(p, night)}${uxQHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${sprayCardHTML(p)}`
+    + `${ux4Desk() ? `<div class="u4acts" aria-label="רישום מהיר · ${P.name}">${uxBarItems(p).join('')}</div>` : ''}`
+    + `<ul class="u4grid" aria-label="היסטוריה לפי התנהגות">${u4Cards(p, night).join('')}</ul>${u4More(p)}${uxPendRest(p)}</div>`;
+}
+function ux4HomeHTML(night){
+  if(!ux4Desk()) return ux4DogHTML(pet, night);
+  // desktop (owner 08.12): both dogs side by side, each with its quick actions, and the combined latest history under them
+  const now = Date.now(), rows = state.log.filter(e => ITEMS[e.k] && !unlisted(e) && e.t <= now + 60000 && e.t > now - 2 * DAY).sort((x, y) => y.t - x.t).slice(0, 14);
+  return `<div class="u4desk">${['kishmish', 'kochik'].map(p => ux4DogHTML(p, night && false)).join('')}</div>`
+    + `<section class="u4recent"><h2>אחרונים · שתי הכלבות<button class="lnk" data-u4="all" data-both="1">לכל ההיסטוריה ‹</button></h2><div class="log">${rows.map(e => `<div class="hx-dog d-${e.p}">${PETS[e.p].name}</div>` + logRow(e)).join('') || '<div class="empty">אין רישומים ביומיים האחרונים</div>'}</div></section>`;
+}
+// A card opens ITS behaviour (any kind, not only the chips' kinds); the chip row then shows that kind too.
+function histOpenK(k, both){ HIST.k = k; HIST.dog = both ? 'both' : 'cur'; if(k !== 'all' && HIST.days < 7) HIST.days = 7; if(k === 'all') HIST.days = Math.max(HIST.days, 1); view = 'hist'; U4SET = false; render(); window.scrollTo(0, 0); }
+document.addEventListener('click', e => {   // capture: on the desktop dashboard a button acts for the dog of its own column
+  const d = e.target.closest && e.target.closest('[data-dog]');
+  if(d && ux4Desk() && PETS[d.dataset.dog]) pet = d.dataset.dog;
+}, true);
+document.addEventListener('click', e => {
+  const c = e.target.closest && e.target.closest('[data-u4]'); if(!c) return;
+  e.preventDefault(); histOpenK(c.dataset.u4, !!c.dataset.both);
+});
+document.addEventListener('click', e => {
+  const g = e.target.closest && e.target.closest('#u4gear'); if(!g) return;
+  U4SET = !U4SET; render(); if(U4SET){ const s = document.getElementById('dsw'); if(s) s.scrollIntoView({ block: 'start' }); }
+});
+
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
   el.hidden = !show;
@@ -9804,19 +10033,21 @@ function renderView(){
   const night = isNight(), slim = night && !nightFull && view === 'now';   // v3: Kochik has a slim night screen too
   document.body.className = document.documentElement.className = 'p-'+pet + (isDark() ? ' night' : '') + (V2 ? ' v2' : '');
   const smp = simpleOn(), calm = calmShell(slim), home = calmHomeOn(slim, smp);
-  for(const el of [document.body, document.documentElement]){ el.classList.toggle('calmui', calm); el.classList.toggle('calmhome', home); }
-  calmBarPaint(calm && view === 'now' && !smp && !home);
+  const u4v = ux4On() && view === 'now' && !smp;
+  for(const el of [document.body, document.documentElement]){ el.classList.toggle('calmui', calm || u4v); el.classList.toggle('calmhome', home || u4v); }
+  calmBarPaint(calm && view === 'now' && !smp && !home && !u4v);
   document.body.classList.toggle('planv', view === 'plan');   // planning is about both dogs together: no dog selector there (owner, 25.11)   // the colours follow the light (20:00 – sunrise); `night` above is the cut-down screen
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.pet===pet || b.dataset.view===view));
   document.querySelectorAll('.seg button[data-pet]').forEach(b => { b.innerHTML = `${PETS[b.dataset.pet].name}<small class="age">${ageText(ageOf(b.dataset.pet))}</small>`; });
   const smpLink = view === 'now' && PETS[pet].cycle && !night ? `<button class="lnk smp-set" data-act="simple" data-k="${SIMPLE ? 0 : 1}">${SIMPLE ? 'מסך יונתן פעיל · למסך המלא' : 'מסך יונתן · רישום מהיר'}</button><br>` : '';   // the simple screen: Kishmish, by day
-  document.getElementById('dsw').innerHTML = smpLink + `<button class="lnk" data-act="v2">${V2 ? 'עיצוב חדש פעיל · חזרה לעיצוב הקודם' : 'לנסות את העיצוב החדש'}</button>` + (CALM && V2 && !smp ? `<br><button class="lnk" data-act="ux3" data-k="${UX3 ? 0 : 1}">${UX3 ? 'מסך מהיר (UX3) פעיל · חזרה למסך הקודם' : 'לנסות את המסך המהיר (UX3)'}</button>` : '') + (smp ? '' : camSetLinkHTML());   // camera (experimental): the per-device switch — not on the simple screen
+  document.getElementById('dsw').innerHTML = smpLink + `<button class="lnk" data-act="v2">${V2 ? 'עיצוב חדש פעיל · חזרה לעיצוב הקודם' : 'לנסות את העיצוב החדש'}</button>` + (ux3On() ? `<br><button class="lnk" data-act="ux4" data-k="${UX4 ? 0 : 1}">${UX4 ? 'מסך מצומצם (UX4) פעיל · חזרה ל־UX3' : 'לנסות את המסך המצומצם (UX4)'}</button>` : '') + (CALM && V2 && !smp ? `<br><button class="lnk" data-act="ux3" data-k="${UX3 ? 0 : 1}">${UX3 ? 'מסך מהיר (UX3) פעיל · חזרה למסך הקודם' : 'לנסות את המסך המהיר (UX3)'}</button>` : '') + (smp ? '' : camSetLinkHTML());   // camera (experimental): the per-device switch — not on the simple screen
   const side = document.getElementById('side'); side.innerHTML = '';
   document.getElementById('main').className = view === 'now' && !slim ? (PETS[pet].cycle ? 'grps' : 'grps solo') : '';
   if(view==='hist' && !ux3On()) view = 'now';
   if(view==='hist'){ document.getElementById('main').className = 'hxm'; document.getElementById('main').innerHTML = histHTML(); return; }
   if(view==='sum'){ document.getElementById('main').innerHTML = renderSummary(); return; }
   if(view==='plan'){ planRender(); return; }   // the planning tab (its block is before the events)
+  if(ux4On() && !smp){ const m = document.getElementById('main'); m.className = 'home u4m' + (ux4Desk() ? ' u4dm' : ''); m.innerHTML = ux4HomeHTML(slim); camsWatch(); camjSub(); return; }   // UX4: one home for day and night
   if(smp){ const m = document.getElementById('main'); m.className = 'simple'; m.innerHTML = simpleHTML(pet); camsWatch(); camjSub(); return; }   // "מסך יונתן"
   const P = PETS[pet], S = V[pet], aw = P.cycle ? awakeSince(pet) : 0, af = P.cycle ? awakeFrom(pet) : aw;   // af: the unbroken chain of awake signs (reduced logging)
   let h = '', medHTML = '';
@@ -11561,7 +11792,8 @@ function goSec(key){
 }
 document.getElementById('dsw').addEventListener('click', e => {
   const sm = e.target.closest('[data-act=simple]'); if(sm){ setSimple(sm.dataset.k === '1'); return; }   // "מסך יונתן" on / off (this phone)
-  const ux = e.target.closest('[data-act=ux3]'); if(ux){ setUx3(ux.dataset.k === '1'); return; }   // UX3 (owner 08.12): this phone only
+  const ux = e.target.closest('[data-act=ux3]'); if(ux){ setUx3(ux.dataset.k === '1'); return; }
+  const u4 = e.target.closest('[data-act=ux4]'); if(u4){ setUx4(u4.dataset.k === '1'); return; }   // UX3 (owner 08.12): this phone only
   if(!e.target.closest('[data-act=v2]')) return;
   V2 = !V2; try { localStorage.setItem(LS_KEY+'-v2', V2 ? '1' : '0'); } catch(_){}
   render(); window.scrollTo(0, 0);

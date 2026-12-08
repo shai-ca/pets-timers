@@ -40,6 +40,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof SLEEP_MON_NOTE !== "undefined") SLEEP_MON_NOTE = false;
   if(typeof FREE_OUT_ON !== "undefined") FREE_OUT_ON = false;
   if(typeof PV_V2 !== "undefined") PV_V2 = false;
+  if(typeof UX4 !== "undefined"){ UX4 = false; U4SET = false; }
   if(typeof UX3 !== "undefined"){ UX3 = false; HIST.dog = "cur"; HIST.k = "all"; HIST.days = 1; UX_PEND = false; }   // UX3 (08.12) off in older cases; ux3*.js / uxmeasure.js turn it on
   if(typeof BW_ON !== "undefined") BW_ON = false;   // bowl review (07.12) off in older cases; bowlreview turns it on   // potty review v2 (07.12) off in older cases; pottyreview turns it on   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
   if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
@@ -2401,8 +2402,8 @@ async function uxmRun(steps){
 async function uxmSuite(ux){
   const q = s => () => document.querySelector(s);
   const night = isNight();
-  const fresh = async (p = 'kishmish') => { reset('shai', p); FAKE_HOUR = new Date().getHours(); seed(uxmSeed()); UX3 = ux; ASK_WHEN = true; DUP_MS = 0; render(); await wait(2); };
-  const old = !ux, kb = k => q(`#uxbar [data-k="${k}"]`);
+  const fresh = async (p = 'kishmish') => { reset('shai', p); FAKE_HOUR = new Date().getHours(); seed(uxmSeed()); UX3 = !!ux; UX4 = ux === 2; ASK_WHEN = true; DUP_MS = 0; render(); await wait(2); };
+  const old = !ux, kb = k => () => document.querySelector(`#uxbar:not([hidden]) [data-k="${k}"]`) || document.querySelector(`.u4dog[data-dog="${pet}"] .u4acts [data-k="${k}"]`);
   let full = false;   // the old slim night screen: what it lacks is one "להציג הכול" away
   const orFull = f => [() => { full = false; const el = f(); if(el) return 'skip'; const nf = document.querySelector('[data-act=nightfull]'); if(nf) full = true; return nf; }, () => f() || null];
   const rowIc0 = k => q(`.h-row[data-row="${k}"] .h-icb, .card [data-act=pt][data-k="${k}"], [data-act=pt][data-k="${k}"]`), rowIc = k => orFull(rowIc0(k));
@@ -2417,18 +2418,18 @@ async function uxmSuite(ux){
   await go('none_crate', 'kishmish', old ? [q('[data-act=pt][data-k=none]'), q('[data-act=dur][data-k=crate]')] : [kb('none'), kb('crate')]);
   await go('k_pee', 'kochik', old ? rowIc('pee') : [kb('pee')]);
   await go('k_water', 'kochik', old ? rowIc('water') : [kb('water')]);
-  await go('k_med', 'kochik', old ? orFull(q('[data-act=med]')) : [q('#uxbar [data-act=med]')]);
+  await go('k_med', 'kochik', old ? orFull(q('[data-act=med]')) : [() => document.querySelector('#uxbar:not([hidden]) [data-act=med]') || document.querySelector('.u4dog[data-dog=kochik] .u4acts [data-act=med]')]);
   // a camera question (the same stub card in both designs)
   const realPP = window.pendingParts;
   await go('cam_q', 'kishmish', [q('.uxm-ans')], async () => { window.pendingParts = () => [{ h: '<div class="pvq"><button class="uxm-ans" onclick="window.pendingParts=()=>[];render()">פיפי</button></div>', n: 1 }]; render(); await wait(1); });
   window.pendingParts = realPP;
   // when did each dog last eat / drink: read on the home (no tap); measured as the scroll to the row's value
-  const lastOf = k => () => { const el = document.querySelector(`.h-row[data-row="${k}"] .h-v`) || [...document.querySelectorAll('#shell .alert, #shell .card.red, #shell .card')].find(x => (k === 'food' ? /אכל|ארוחה/ : /שתת|מים/).test(x.textContent)); return el ? { look: el } : null; };
+  const lastOf = k => () => { const el = document.querySelector(`.u4dog[data-dog="${pet}"] .u4c[data-u4="${k}"] .u4v`) || document.querySelector(`.h-row[data-row="${k}"] .h-v`) || [...document.querySelectorAll('#shell .alert, #shell .card.red, #shell .card')].find(x => (k === 'food' ? /אכל|ארוחה/ : /שתת|מים/).test(x.textContent)); return el ? { look: el } : null; };
   for(const [nm, p, k] of [['last_food', 'kishmish', 'food'], ['last_water', 'kishmish', 'water'], ['k_last_food', 'kochik', 'food'], ['k_last_water', 'kochik', 'water']]){
     const steps = [() => lastOf(k)() ? 'skip' : (old ? document.querySelector('[data-act=nightfull]') : document.querySelector('.seg [data-view=hist]')), () => !old && view === 'hist' ? document.querySelector(`[data-hx=k][data-v=${k}]`) : 'skip', () => view === 'hist' ? { look: document.querySelector('.hx-last') } : lastOf(k)()];
     await go(nm, p, steps); W[nm].t = +(1.2 + W[nm].taps * 0.4 + W[nm].tr * 0.9 + (W[nm].sc / innerHeight) * 0.8).toFixed(1);
   }
-  const info = k => document.querySelector(`.h-row[data-row="${k}"] .h-info`);
+  const info = k => document.querySelector(`.h-row[data-row="${k}"] .h-info`) || document.querySelector(`.u4dog[data-dog="${pet}"] .u4c[data-u4="${k}"]`);
   const histTo = k => [() => info(k) || document.querySelector('.seg [data-view=hist]'), () => view === 'hist' && HIST.k !== k ? document.querySelector(`[data-hx=k][data-v=${k}]`) : 'skip'];
   // all pees today / earlier days
   await go('hist_pee_today', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=filt][data-k=pee]')] : histTo('pee'));
@@ -2439,9 +2440,93 @@ async function uxmSuite(ux){
   const yFood = () => { const y0 = midnight() - 86400000; return [...document.querySelectorAll('.r[data-e]')].find(r => { const e = state.log[+r.dataset.e]; return e && e.k === 'food' && e.t >= y0 && e.t < y0 + 86400000; }); };
   await go('fix_entry', 'kishmish', old ? [...orFull(q('[data-calm=go][data-go2=hist], [data-act=prevdays]')), () => view === 'now' && !document.querySelector('.h') && !yFood() ? document.querySelector('[data-act=prevdays]') || 'skip' : 'skip', yFood] : [...histTo('food'), yFood]);
   // switching dog from the bottom of a long screen
-  W.switch = await (async () => { await fresh('kishmish'); window.scrollTo(0, document.body.scrollHeight); await wait(1); const el = document.querySelector('.seg [data-pet=kochik]'), rc = el.getBoundingClientRect(), vis = rc.top >= 0 && rc.bottom <= innerHeight; const sc = vis ? 0 : window.scrollY; el.click(); return { taps: 1, tr: 1, sc, fv: vis ? 1 : 0, z: 0, miss: 0, t: +(1.2 + 0.4 + 0.9 + (sc / innerHeight) * 0.8).toFixed(1) }; })();
-  UX3 = false;
+  W.switch = await (async () => { await fresh('kishmish'); if(typeof ux4Desk === 'function' && ux4Desk()) return { taps: 0, tr: 0, sc: 0, fv: 1, z: 0, miss: 0, t: 1.2 }; window.scrollTo(0, document.body.scrollHeight); await wait(1); const el = document.querySelector('.seg [data-pet=kochik]'), rc = el.getBoundingClientRect(), vis = rc.top >= 0 && rc.bottom <= innerHeight; const sc = vis ? 0 : window.scrollY; el.click(); return { taps: 1, tr: 1, sc, fv: vis ? 1 : 0, z: 0, miss: 0, t: +(1.2 + 0.4 + 0.9 + (sc / innerHeight) * 0.8).toFixed(1) }; })();
+  UX3 = false; UX4 = false;
   const enc = Object.entries(W).map(([k, r]) => `${k}:${r.taps},${r.tr},${Math.round(r.sc)},${r.fv}${r.z},${r.t}${r.miss ? '!' + r.miss : ''}`).join(' ');
   ok('all targets found', Object.values(W).every(r => !r.miss));
   return (night ? 'N ' : 'D ') + innerWidth + ' ' + enc;
+}
+
+// UX4 (owner 08.12 evening): metric cards navigate only (never log), one settings route, history fixes, desktop dashboard.
+async function ux4Suite(w){
+  const now = Date.now(), M = 60000, H = 3600000, D = w + ': ';
+  const sheetOpen = () => document.getElementById('sheetBg').classList.contains('show');
+  const snap = () => JSON.stringify(state.log);
+  const d0 = midnight();
+  const base = [
+    { p: 'kishmish', k: 'pee', t: now - 90*M, w: 'gravel', by: 'shai' }, { p: 'kishmish', k: 'poop', t: now - 95*M, w: 'gravel', by: 'shai' },
+    { p: 'kishmish', k: 'food', t: now - 80*M, by: 'shai' }, { p: 'kishmish', k: 'water', t: now - 70*M, by: 'shai' },
+    { p: 'kishmish', k: 'gravel', t: now - 96*M, end: now - 89*M, by: 'shai' }, { p: 'kishmish', k: 'crate', t: now - 60*M, end: now - 30*M, by: 'shai' },
+    { p: 'kishmish', k: 'sleep', t: now - 55*M, end: now - 35*M, by: 'shai' },
+    { p: 'kochik', k: 'pee', t: now - 100*M, w: 'out', by: 'shai' }, { p: 'kochik', k: 'food', t: now - 200*M, by: 'shai' }, { p: 'kochik', k: 'med_am', t: d0 + 8*H, by: 'shai' },
+    // two days ago: something logged for Kishmish but no pee (an observed zero); three days ago: nothing at all (no data)
+    { p: 'kishmish', k: 'food', t: d0 - 2*24*H + 10*H, by: 'shai' }, { p: 'kishmish', k: 'pee', t: d0 - 4*24*H + 10*H, w: 'gravel', by: 'shai' }];
+  const fresh = async (p = 'kishmish', hour) => { reset('shai', p); if(hour != null) FAKE_HOUR = hour; seed(base); UX3 = true; UX4 = true; ASK_WHEN = true; DUP_MS = 0; render(); await wait(2); };
+  for(const hour of [null, 2]) for(const p of ['kishmish', 'kochik']){
+    await fresh(p, hour); const tag = D + p + (hour === 2 ? ' night' : '') + ': ';
+    ok(tag + 'UX4 home', !!document.querySelector('main.u4m .u4grid'));
+    const cards = [...document.querySelectorAll('.u4c')];
+    ok(tag + 'metric cards (' + cards.length + ')', cards.length >= 5);
+    ok(tag + 'no logging control inside or around any card', cards.every(c => !c.querySelector('[data-act],[data-pv],[data-bw],[data-camans]') && !(c.parentElement.closest('[data-act]'))));
+    ok(tag + 'every card says it opens history', cards.every(c => /להיסטוריה/.test(c.getAttribute('aria-label')) && c.querySelector('.u4g')));
+    const keys = cards.map(c => c.dataset.u4);
+    for(const k of keys){
+      await fresh(p, hour); const before = snap(), c = document.querySelector(`.u4c[data-u4="${k}"]`);
+      c.click(); await wait(2);
+      ok(tag + `card ${k}: opens its history, nothing logged`, view === 'hist' && HIST.k === k && snap() === before && !sheetOpen());
+      // every history control: tapping it changes no data
+      const ctl = [...document.querySelectorAll('[data-hx]')].filter(b => b.dataset.hx !== 'clear');
+      let same = true; for(const b of ctl){ const el = document.querySelector(`[data-hx="${b.dataset.hx}"][data-v="${b.dataset.v}"]`); if(el){ el.click(); await wait(1); if(snap() !== before || sheetOpen()) same = false; } }
+      const cl = document.querySelector('[data-hx=clear]'); if(cl){ cl.click(); await wait(1); }
+      ok(tag + `card ${k}: ${ctl.length} history controls create nothing`, same && snap() === before);
+      if(hour === 2) break;   // at night one card is enough (the same component)
+    }
+  }
+  // the bar is still the one quick logging place: one tap = one entry at now
+  await fresh('kishmish'); let n0 = state.log.length;
+  const wb = document.querySelector('#uxbar:not([hidden]) [data-act=pt][data-k=water]') || document.querySelector('.u4dog[data-dog=kishmish] .u4acts [data-k=water]');
+  wb.click(); await wait(2); ok(D + 'water from the bar: one entry at now', state.log.length === n0 + 1 && Math.abs(state.log[state.log.length - 1].t - Date.now()) < 5000 && !sheetOpen());
+  // the main content has no duplicate of a bar action (the bar logs; the cards navigate)
+  await fresh('kishmish');
+  const barKeys = new Set([...document.querySelectorAll('#uxbar [data-act], .u4acts [data-act]')].map(b => b.dataset.act + ':' + b.dataset.k));
+  const dup = [...document.querySelectorAll('#main [data-act]')].filter(b => !b.closest('.u4acts') && !b.closest('.u4more') && barKeys.has(b.dataset.act + ':' + b.dataset.k) && b.offsetParent);
+  ok(D + 'no visible duplicate of a bar action outside "עוד פעולות" [' + dup.map(b => b.dataset.act + ':' + b.dataset.k).join(',') + ']', !dup.length);
+  // rare actions in one fold
+  const more = document.querySelector('.u4more'); ok(D + '"עוד פעולות" holds the rare actions', more && !!more.querySelector('[data-act=nofood]') && !!more.querySelector('[data-act=addev]'));
+  // one settings route: hidden until the gear
+  const dsw = document.getElementById('dsw'), g = document.getElementById('u4gear');
+  ok(D + 'settings hidden in the everyday screen', getComputedStyle(dsw).display === 'none' && g && !g.hidden);
+  g.click(); await wait(2); ok(D + 'gear opens settings (design switches there)', getComputedStyle(document.getElementById('dsw')).display !== 'none' && !!document.querySelector('#dsw [data-act=ux4]'));
+  document.getElementById('u4gear').click(); await wait(1);
+  // history: zero vs missing; chips inside the screen; both dogs one header
+  await fresh('kishmish'); document.querySelector('.u4c[data-u4=pee]').click(); await wait(2);
+  const bars = [...document.querySelectorAll('.hx-bars i')];
+  const day = i => bars[i];   // ltr: oldest first, today last
+  ok(D + 'pee bars: 3 days ago = no data (hatched), 2 days ago = 0', day(3) && day(3).classList.contains('nd') && day(4) && day(4).classList.contains('z') && /0/.test(day(4).querySelector('b').textContent));
+  const off = [...document.querySelectorAll('.hx-c')].filter(c => { const r = c.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; });
+  ok(D + 'every filter chip inside the screen', !off.length);
+  document.querySelector('[data-hx=dog][data-v=both]').click(); await wait(2);
+  const hb = document.querySelector('.hx-both');
+  ok(D + 'both dogs: one combined header naming both', hb && /שתי הכלבות/.test(hb.textContent) && hb.querySelectorAll('.hx-head').length === 2 && /קישמיש/.test(hb.textContent) && /קוצ/.test(hb.textContent));
+  // Kochik: the medicine card is in the grid; safety lines kept
+  await fresh('kochik'); ok(D + 'Kochik: medicine card in the grid', !!document.querySelector('.u4c[data-u4=med]') && /תרופות/.test(document.querySelector('.u4c[data-u4=med]').textContent));
+  await fresh('kishmish'); const e1 = typeof wakeE1HTML === 'function' ? wakeE1HTML('kishmish') : '';
+  ok(D + 'wake alarm line shown when there is one', !e1 || document.querySelector('.u4now').innerHTML.includes(e1.slice(0, 40)));
+  const al = alerts('kishmish').filter(a => !a.calm); ok(D + 'red alerts kept (' + al.length + ')', document.querySelectorAll('#main .u4dog > .alert, #main .u4dog > .card.alert, #main .u4dog > [class*=alert]').length >= al.length || !al.length);
+  // the camera question: compact card, the next one follows
+  const realPP = window.pendingParts; let qs = [1, 2];
+  window.pendingParts = () => qs.map(i => ({ h: `<div class="pvq"><button class="u4ans" onclick="window.__qs.shift();render()">ok ${i}</button></div>`, n: 1 }));
+  window.__qs = qs; render(); await wait(2);
+  ok(D + 'camera question: first on the card', /ok 1/.test((document.querySelector('.ux-q') || {}).textContent || ''));
+  document.querySelector('.ux-q .u4ans').click(); await wait(2);
+  ok(D + 'camera question: the next one follows', /ok 2/.test((document.querySelector('.ux-q') || {}).textContent || ''));
+  window.pendingParts = realPP;
+  if(innerWidth >= 1000){
+    await fresh('kishmish');
+    ok(D + 'desktop: both dogs side by side, bar hidden', document.querySelectorAll('.u4desk .u4dog').length === 2 && document.getElementById('uxbar').hidden && !!document.querySelector('.u4recent'));
+    n0 = state.log.filter(e => e.p === 'kochik' && e.k === 'water').length;
+    document.querySelector('.u4dog[data-dog=kochik] .u4acts [data-k=water]').click(); await wait(2);
+    ok(D + 'desktop: Kochik column logs for Kochik', state.log.filter(e => e.p === 'kochik' && e.k === 'water').length === n0 + 1);
+  }
+  UX4 = false; UX3 = false; render();
 }
