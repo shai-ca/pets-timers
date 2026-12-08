@@ -9766,7 +9766,7 @@ function homeHTML(p, parts){
 // a long press keeps the "מתי?" sheet), a sticky dog switch, the newest camera question as one card at the top (the next one
 // follows by itself), and a history view (newest first, per behaviour, filters kept). Presentation only: every button keeps
 // the existing data-act / data-k, so logging, guards (double tap, contradiction), undo and sync are the same code.
-var UX3 = MODE !== 'live';   // live: off until the owner approves (her own phone can switch it on); preview / sandbox: on
+var UX3 = true;   // owner 08.12 night: approved for production with the dashboard (a phone can still switch back under the gear)
 try { const v = localStorage.getItem(LS_KEY + '-ux3'); if(v !== null) UX3 = v === '1'; } catch(e){}
 const ux3On = () => !!UX3 && CALM && V2 && !simpleOn();
 function setUx3(on){ UX3 = !!on; try { localStorage.setItem(LS_KEY + '-ux3', on ? '1' : '0'); } catch(e){} if(!on && view === 'hist') view = 'now'; render(); window.scrollTo(0, 0); }
@@ -9984,7 +9984,7 @@ document.addEventListener('click', e => {
 // history and never writes (no data-act anywhere inside it); history lists / edits / deletes; summary = aggregates; settings =
 // one route (the header's gear). Rare actions sit in one "עוד פעולות" fold. Nothing here changes data, models or alarms: every
 // action button keeps its existing data-act / data-k, so the same guards, undo and sync apply.
-var UX4 = MODE !== 'live';   // preview / sandbox: on (UX3 stays one tap away in settings); live: off until she approves
+var UX4 = true;   // owner 08.12 night: approved for production (the dashboard's fallback, one tap away under the gear)
 try { const v = localStorage.getItem(LS_KEY + '-ux4'); if(v !== null) UX4 = v === '1'; } catch(e){}
 const ux4On = () => !!UX4 && ux3On();
 function setUx4(on){ UX4 = !!on; try { localStorage.setItem(LS_KEY + '-ux4', on ? '1' : '0'); } catch(e){} U4SET = false; render(); window.scrollTo(0, 0); }
@@ -10161,7 +10161,7 @@ document.addEventListener('click', e => {
 // since, today's count) opens that behaviour's history and never writes. Presentation only: every button carries the
 // existing data-act / data-k, so the guards (double tap, contradiction, outing results), undo, sync and the camera answers
 // are the same code; nothing here reads or changes a model, a threshold or an alarm.
-var DASH = MODE !== 'live';   // preview / sandbox: on; live: off until the owner approves (UX4 one tap away under the gear)
+var DASH = true;   // owner 08.12 night: "אפשר להעלות לפרודקשן" — on everywhere; UX4 one tap away under the gear
 try { const v = localStorage.getItem(LS_KEY + '-dash'); if(v !== null) DASH = v === '1'; } catch(e){}
 const dashOn = () => !!DASH && ux4On();
 function setDash(on){ DASH = !!on; try { localStorage.setItem(LS_KEY + '-dash', on ? '1' : '0'); } catch(e){} U4SET = false; CALM_DETAIL = false; if(view !== 'now') view = 'now'; render(); window.scrollTo(0, 0); }
