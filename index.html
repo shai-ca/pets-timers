@@ -1198,18 +1198,24 @@
   .ux-b.on{background:var(--btn);color:var(--on-btn,#fff)} .ux-b.late{color:#d03b3b;font-weight:700} .ux-b.done{color:var(--muted)}
   body.ux3 .wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   body.ux3 .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
-  body.ux3 .seg:not(.sm){position:sticky;top:0;z-index:40;background:var(--bg);margin-top:0;padding-top:4px;padding-bottom:4px}
+  body.ux3 .seg:not(.sm){position:sticky;top:calc(env(safe-area-inset-top) + 4px);z-index:40;box-shadow:0 0 0 6px var(--bg),0 6px 10px -4px rgba(0,0,0,.12)}
+  @media (max-width:759px){   /* the action bar takes the bottom; the rarely used view tabs move to the top, under the dog switch */
+    body.ux3.calmui{padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
+    body.ux3.calmui .seg.sm{position:static;margin:8px 0 0;padding:3px;border-radius:14px;border-top:0;background:var(--seg);backdrop-filter:none;-webkit-backdrop-filter:none}
+    body.ux3.calmui .seg.sm button{min-height:38px;font-size:14px}
+  }
   #toastMore button{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:6px}
   .ux-q{background:var(--card);border-radius:16px;padding:10px 12px;margin:10px 0;border:2px solid var(--btn)}
   .ux-q .h-eyebrow{display:block;margin-bottom:4px}
   .hx{padding:4px 0 12px} .hx-t{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;margin:6px 2px 8px}
-  .hx-f{position:sticky;top:52px;z-index:30;background:var(--bg);padding:4px 0 6px;border-bottom:1px solid var(--line)}
+  .hx-f{padding:2px 0 6px;border-bottom:1px solid var(--line)} .hx-sep{flex:0 0 1px;background:var(--line);margin:4px 2px}
+  .calmhome .ux-q{order:1}
   .hx-row{display:flex;gap:6px;overflow-x:auto;padding:3px 0;scrollbar-width:none} .hx-row::-webkit-scrollbar{display:none}
   .hx-c{flex:0 0 auto;min-height:36px;padding:6px 12px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
   .hx-c.on{background:var(--btn);color:var(--on-btn,#fff);border-color:var(--btn)}
   .hx-act{font-size:13px;color:var(--muted);padding-top:4px}
   .hx-head{display:grid;grid-template-columns:1fr auto;gap:6px 12px;background:var(--card);border-radius:16px;padding:12px;margin:10px 0}
-  .hx-last small,.hx-today small{display:block;color:var(--muted);font-size:12.5px} .hx-last b{font-size:22px} .hx-last span{display:block;color:var(--muted);font-size:13px}
+  .hx-last small,.hx-today small{display:block;color:var(--muted);font-size:12.5px} .hx-last b{font-size:22px} .hx-last .hx-ago{display:block;font-style:normal;color:var(--muted);font-size:13px}
   .hx-today{text-align:left} .hx-today b{font-size:20px}
   .hx-bars{grid-column:1/-1;display:flex;align-items:flex-end;gap:6px;height:62px;direction:ltr}
   .hx-bars i{flex:1;position:relative;background:var(--btn);opacity:.75;border-radius:4px 4px 0 0;font-style:normal}
@@ -9583,7 +9589,7 @@ function uxBarItems(p){
   const S = V[p] || {};
   if(PETS[p].cycle){
     const g = (S.gravel || {}).start, c = (S.crate || {}).start;
-    return [g ? uxB('dur', 'gravel', UX_ICON('gravel'), 'סיום חצץ', 'on') : uxB('dur', 'gravel', UX_ICON('gravel'), 'יצאנו לחצץ'),
+    return [g ? uxB('dur', 'gravel', UX_ICON('gravel'), 'סיום חצץ', 'on') : uxB('dur', 'gravel', UX_ICON('gravel'), 'יצאנו'),
       uxB('pt', 'pee', 'pee', 'פיפי'), uxB('pt', 'poop', 'poop', 'קקי'), uxB('pt', 'none', 'none', 'לא עשתה'),
       uxB('pt', 'food', 'food', 'אכלה'), uxB('pt', 'water', 'water', 'שתתה'),
       c ? uxB('dur', 'crate', 'crate', 'יצאה', 'on') : uxB('dur', 'crate', 'crate', 'לכלוב')];
@@ -9669,7 +9675,7 @@ function histHead(p, now){   // one behaviour: the last time, today's count / du
   const today = dur ? (k === 'sleep' ? todayTotal(p, 'sleep') : histDur(all.filter(e => (e.end == null ? now : e.end) > t0), t0, now, now)) : all.filter(e => e.t >= t0).length;
   const bars = days.map(d => `<i style="height:${Math.round(6 + 34 * d.v / max)}px" title="${dayLabel(d.a)}: ${dur ? d.v.toFixed(1) + ' ש׳' : d.v}"><b>${dur ? (d.v ? d.v.toFixed(d.v < 10 ? 1 : 0) : '') : d.v || ''}</b><s>${dayLabel(d.a) === 'היום' ? 'היום' : new Date(d.a).toLocaleDateString('he-IL', {weekday: 'narrow'})}</s></i>`).join('');
   const lbl = (HIST_KINDS.find(x => x[0] === k) || [])[1];
-  return `<div class="hx-head"><div class="hx-last"><small>${PETS[p].name} · ${lbl} · אחרון שנרשם</small><b>${last ? `${hmDay(last.t)}${hmTime(last.t)}` : 'אין ב־31 הימים האחרונים'}</b>${last ? `<span>${hmAgo(last.t)}</span>` : ''}</div>`
+  return `<div class="hx-head"><div class="hx-last"><small>${PETS[p].name} · ${lbl} · אחרון שנרשם</small><b>${last ? `${hmDay(last.t)}${hmTime(last.t)}` : 'אין ב־31 הימים האחרונים'}</b>${last ? `<em class="hx-ago">${hmAgo(last.t)}</em>` : ''}</div>`
     + `<div class="hx-today"><small>היום</small><b>${dur ? words(today) : today}</b></div><div class="hx-bars" aria-label="7 הימים האחרונים">${bars}</div></div>`;
 }
 function histHTML(){
@@ -9678,7 +9684,7 @@ function histHTML(){
   const dogC = chip('dog', 'cur', PETS[pet].name, HIST.dog === 'cur') + chip('dog', 'both', 'שתיהן', HIST.dog === 'both');
   const kC = HIST_KINDS.map(([v, l]) => chip('k', v, l, HIST.k === v)).join(''), dC = HIST_DAYS.map(([v, l]) => chip('days', v, l, HIST.days === v)).join('');
   const act = [HIST.dog === 'both' ? 'שתי הכלבות' : '', HIST.k !== 'all' ? (HIST_KINDS.find(x => x[0] === HIST.k) || [])[1] : '', HIST.days !== 1 ? (HIST_DAYS.find(x => x[0] === HIST.days) || [])[1] : ''].filter(Boolean);
-  const fil = `<div class="hx-f"><div class="hx-row">${dogC}</div><div class="hx-row hx-k">${kC}</div><div class="hx-row">${dC}</div>${act.length ? `<div class="hx-act">מסונן: <b>${act.join(' · ')}</b> <button class="lnk" data-hx="clear">ניקוי</button></div>` : ''}</div>`;
+  const fil = `<div class="hx-f"><div class="hx-row">${dogC}<span class="hx-sep"></span>${dC}</div><div class="hx-row hx-k">${kC}</div>${act.length ? `<div class="hx-act">מסונן: <b>${act.join(' · ')}</b> <button class="lnk" data-hx="clear">ניקוי</button></div>` : ''}</div>`;
   let body = '', shown = 0;
   for(let d = 0; d < HIST.days; d++){
     const a = t0 - d * 86400000, b = a + 86400000;

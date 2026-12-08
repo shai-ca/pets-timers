@@ -2249,7 +2249,7 @@ async function ux3Suite(w){
   const closeSheet = () => { if(typeof close === 'function') close(); };
   const base = [{ p: 'kishmish', k: 'pee', t: now - 90*M, w: 'gravel', by: 'shai' }, { p: 'kishmish', k: 'food', t: now - 80*M, by: 'shai' }, { p: 'kochik', k: 'pee', t: now - 100*M, w: 'out', by: 'shai' }];
   reset('shai', 'kishmish'); seed(base); UX3 = true; render(); await wait(2);
-  ok(D + 'bar shown, Kishmish slots [' + lbls().join('|') + ']', lbls().join('|') === 'יצאנו לחצץ|פיפי|קקי|לא עשתה|אכלה|שתתה|לכלוב');
+  ok(D + 'bar shown, Kishmish slots [' + lbls().join('|') + ']', lbls().join('|') === 'יצאנו|פיפי|קקי|לא עשתה|אכלה|שתתה|לכלוב');
   ok(D + 'body.ux3', document.body.classList.contains('ux3'));
   ok(D + 'history tab shown', !document.querySelector('.seg [data-view=hist]').hidden);
   const sg = getComputedStyle(document.querySelector('.seg:not(.sm)')); ok(D + 'dog switch sticky', sg.position === 'sticky');
@@ -2286,7 +2286,8 @@ async function ux3Suite(w){
   closeSheet(); closeSheet(); DUP_MS = 0; ASK_WHEN = false;
   // gravel slot: start → "סיום חצץ", same position
   bar()[0].click(); await wait(1); ok(D + 'gravel slot runs in place', lbls()[0] === 'סיום חצץ' && lbls().length === 7);
-  bar()[0].click(); await wait(1); ok(D + '…and ends in place', lbls()[0] === 'יצאנו לחצץ');
+  bar()[0].click(); await wait(1); ok(D + '…and ends in place', lbls()[0] === 'יצאנו');
+  { const t = document.querySelector('.seg.sm').getBoundingClientRect(), b = document.getElementById('uxbar').getBoundingClientRect(); ok(D + 'view tabs not under the bar', t.bottom <= b.top || t.top >= b.bottom); }
   // camera question: newest on top, the next follows by itself, the rest still in the fold
   const real = window.pendingParts; let Q = [{ h: '<div id="q1">A</div>', n: 1 }, { h: '<div id="q2">B</div>', n: 2 }];
   window.pendingParts = () => Q; render(); await wait(1);
