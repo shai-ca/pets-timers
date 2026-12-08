@@ -40,6 +40,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof SLEEP_MON_NOTE !== "undefined") SLEEP_MON_NOTE = false;
   if(typeof FREE_OUT_ON !== "undefined") FREE_OUT_ON = false;
   if(typeof PV_V2 !== "undefined") PV_V2 = false;
+  if(typeof UX3 !== "undefined"){ UX3 = false; HIST.dog = "cur"; HIST.k = "all"; HIST.days = 1; UX_PEND = false; }   // UX3 (08.12) off in older cases; ux3*.js / uxmeasure.js turn it on
   if(typeof BW_ON !== "undefined") BW_ON = false;   // bowl review (07.12) off in older cases; bowlreview turns it on   // potty review v2 (07.12) off in older cases; pottyreview turns it on   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
   if(typeof GP_GAPMAN_FROM !== 'undefined') GP_GAPMAN_FROM = Infinity;   // gap close of her own outings off in older cases; gravel1857 turns it on
   if(typeof GV2 !== 'undefined') GV2 = null;   // camera/gravel_live v2 (memory only)   // automatic gravel outings for any visit; gravel1204's §9 moves it
@@ -2237,4 +2238,118 @@ async function dogCropSuite(){
     ok(Dm + '…visible again: reopen', !!subs.obs_kishmish_latest_v2);
   }
   CAM_FEATURES.dogCrop = false; dcStop(); DC.doc = {};
+}
+
+// ---- UX3 (owner 08.12) ----
+async function ux3Suite(w){
+  const now = Date.now(), M = 60000, D = w + ': ';
+  const bar = () => [...document.querySelectorAll('#uxbar .ux-b')];
+  const lbls = () => bar().map(b => b.textContent.trim());
+  const sheetOpen = () => document.getElementById('sheetBg').classList.contains('show');
+  const closeSheet = () => { if(typeof close === 'function') close(); };
+  const base = [{ p: 'kishmish', k: 'pee', t: now - 90*M, w: 'gravel', by: 'shai' }, { p: 'kishmish', k: 'food', t: now - 80*M, by: 'shai' }, { p: 'kochik', k: 'pee', t: now - 100*M, w: 'out', by: 'shai' }];
+  reset('shai', 'kishmish'); seed(base); UX3 = true; render(); await wait(2);
+  ok(D + 'bar shown, Kishmish slots [' + lbls().join('|') + ']', lbls().join('|') === 'יצאנו לחצץ|פיפי|קקי|לא עשתה|אכלה|שתתה|לכלוב');
+  ok(D + 'body.ux3', document.body.classList.contains('ux3'));
+  ok(D + 'history tab shown', !document.querySelector('.seg [data-view=hist]').hidden);
+  const sg = getComputedStyle(document.querySelector('.seg:not(.sm)')); ok(D + 'dog switch sticky', sg.position === 'sticky');
+  const bb = document.getElementById('uxbar').getBoundingClientRect(); ok(D + 'bar at the bottom of the screen', Math.abs(bb.bottom - innerHeight) < 2 && bb.height >= 52);
+  ok(D + 'every slot at least 44 px', bar().every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.width >= 44; }));
+  const pad = parseFloat(getComputedStyle(document.querySelector('.wrap')).paddingBottom); ok(D + 'content padded above the bar (' + pad + ' ≥ ' + Math.round(bb.height) + ')', pad >= bb.height);
+  window.scrollTo(0, document.body.scrollHeight); await wait(1);
+  const hit = [...document.querySelectorAll('#shell button, #dsw button')].filter(b => b.offsetParent && !b.closest('#uxbar')).map(b => b.getBoundingClientRect()).filter(r => r.height).pop();
+  ok(D + 'the last control above the bar when scrolled down', !hit || hit.bottom <= document.getElementById('uxbar').getBoundingClientRect().top + 1);
+  window.scrollTo(0, 0);
+  // log at NOW with "מתי?" switched on (as in production): one tap
+  ASK_WHEN = true; const n0 = state.log.length;
+  bar()[5].click(); await wait(1);
+  const wtr = state.log.filter(e => e.k === 'water' && e.p === 'kishmish').pop();
+  ok(D + 'bar "שתתה" logs at once, at now', state.log.length === n0 + 1 && wtr && Math.abs(wtr.t - Date.now()) < 5000 && !sheetOpen());
+  ok(D + 'toast offers "שעה אחרת"', !!document.querySelector('#toastMore #uxWhen'));
+  document.querySelector('#uxWhen').click(); await wait(1);
+  ok(D + '"שעה אחרת" opens that entry\'s sheet', sheetOpen() && /שתתה|מים/.test(document.getElementById('sheet').textContent)); closeSheet();
+  // a long press keeps the "מתי?" sheet
+  const pb = bar()[4]; pb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); UX_DOWN -= 600; pb.click(); await wait(1);
+  ok(D + 'long press → "מתי?"', sheetOpen() && !!document.querySelector('#sheet .chips.when')); closeSheet(); UX_PEND = false;
+  // a row's own icon logs at now too
+  const n1 = state.log.length, ic = document.querySelector('.h-row[data-row="poop"] .h-icb'); ic.click(); await wait(1);
+  ok(D + 'row icon logs at now (then asks where)', state.log.length === n1 + 1 && state.log.some(e => e.k === 'poop' && Date.now() - e.t < 5000));
+  closeSheet(); closeSheet();
+  // another button afterwards still asks "מתי?" (the skip is for that tap only)
+  const nf = document.querySelector('[data-act=nofood]'); if(nf){ nf.click(); await wait(1); ok(D + 'other buttons keep "מתי?"', sheetOpen()); closeSheet(); }
+  // pee + double-tap guard: the guard still asks, and its "yes" logs at now
+  DUP_MS = 120000; const n2 = state.log.length; bar()[1].click(); await wait(1); closeSheet(); closeSheet();
+  bar()[1].click(); await wait(1);
+  ok(D + 'double tap still asks', sheetOpen() && state.log.length === n2 + 1);
+  const yes = document.querySelector('#sheet #ok'); if(yes){ yes.click(); await wait(1); }
+  ok(D + '…and "yes" logs at now with no "מתי?"', state.log.filter(e => e.k === 'pee').length === 3 && !document.querySelector('#sheet .chips.when'));
+  closeSheet(); closeSheet(); DUP_MS = 0; ASK_WHEN = false;
+  // gravel slot: start → "סיום חצץ", same position
+  bar()[0].click(); await wait(1); ok(D + 'gravel slot runs in place', lbls()[0] === 'סיום חצץ' && lbls().length === 7);
+  bar()[0].click(); await wait(1); ok(D + '…and ends in place', lbls()[0] === 'יצאנו לחצץ');
+  // camera question: newest on top, the next follows by itself, the rest still in the fold
+  const real = window.pendingParts; let Q = [{ h: '<div id="q1">A</div>', n: 1 }, { h: '<div id="q2">B</div>', n: 2 }];
+  window.pendingParts = () => Q; render(); await wait(1);
+  const top = document.querySelector('.ux-q'); ok(D + 'question card on top with q1', top && top.querySelector('#q1') && !top.querySelector('#q2') && /3 שאלות/.test(top.textContent));
+  ok(D + 'the rest stays in the fold', /עוד ממתין לאימות · 2/.test(document.body.textContent) && !!document.querySelector('.pend-fold #q2'));
+  const qy = top.getBoundingClientRect().top, ry = document.querySelector('.h-row').getBoundingClientRect().top;
+  if(w === 'phone') ok(D + 'question above the rows (' + Math.round(qy) + ' < ' + Math.round(ry) + ')', qy < ry);
+  Q = [{ h: '<div id="q2">B</div>', n: 2 }]; render(); await wait(1);
+  ok(D + 'after an answer the next one is on top', !!document.querySelector('.ux-q #q2') && !document.querySelector('.pend-fold'));
+  Q = []; render(); await wait(1); ok(D + 'nothing pending → no card', !document.querySelector('.ux-q'));
+  window.pendingParts = real;
+  // Kochik: her bar, her medicine
+  pet = 'kochik'; render(); await wait(1);
+  ok(D + 'Kochik slots [' + lbls().join('|') + ']', /^פיפי\|קקי\|אכלה\|שתתה\|תרופת (בוקר|ערב)$/.test(lbls().join('|')));
+  const nm = state.log.length; bar()[4].click(); await wait(1);
+  ok(D + 'medicine from the bar', state.log.length === nm + 1 && /^med_/.test(state.log[state.log.length - 1].k));
+  ok(D + 'dog switch: one tap, bar follows', (document.querySelector('.seg [data-pet=kishmish]').click(), lbls().length === 7));
+  // the switch back: no bar, the old fold, same data
+  const L = JSON.stringify(state.log); setUx3(false); await wait(1);
+  ok(D + 'off: no bar, no history tab', document.getElementById('uxbar').hidden && document.querySelector('.seg [data-view=hist]').hidden && !document.body.classList.contains('ux3'));
+  ok(D + 'switching designs changes no data', JSON.stringify(state.log) === L);
+  ASK_WHEN = true; const n3 = state.log.length; document.querySelector('.h-row[data-row="water"] .h-icb').click(); await wait(1);
+  ok(D + 'off: the icon asks "מתי?" as before', sheetOpen() && state.log.length === n3); closeSheet(); ASK_WHEN = false;
+  localStorage.removeItem(LS_KEY + '-ux3'); UX3 = false;
+}
+async function ux3HistSuite(w){
+  const now = Date.now(), M = 60000, H = 3600000, D = w + ': ', t0 = midnight();
+  const L = [];
+  for(let d = 0; d < 5; d++) for(const h of [1, 3, 5]){ const t = Math.min(now - 5*M, t0 - d*86400000 + (8 + h*2)*H); if(t < now) { L.push({ p: 'kishmish', k: 'pee', t, w: 'gravel', by: 'shai' }); L.push({ p: 'kishmish', k: 'food', t: t + 10*M, by: 'shai' }); L.push({ p: 'kochik', k: 'pee', t: t + 20*M, w: 'out', by: 'shai' }); } }
+  L.push({ p: 'kishmish', k: 'poop', t: now - 30*M, w: 'gravel', by: 'shai' });
+  const late = { id: 'cam:sug:x1:kishmish:pee', p: 'kishmish', k: 'pee', t: now - 45*M, w: 'gravel', by: 'shai', cam: { src: 'camera_visit', ok: 'confirmed' } };   // confirmed just now, happened 45 min ago
+  reset('shai', 'kishmish'); seed(L.concat([late])); UX3 = true; render(); await wait(1);
+  const rowsT = () => [...document.querySelectorAll('.hx .r[data-e]')].map(r => state.log[+r.dataset.e]).map(e => e.t);
+  const desc = a => a.every((t, i) => i === 0 || a[i - 1] >= t);
+  document.querySelector('.h-row[data-row="pee"] .h-info').click(); await wait(1);
+  ok(D + 'row label → pee history in one tap', view === 'hist' && HIST.k === 'pee' && !!document.querySelector('.hx'));
+  const T = rowsT(); ok(D + 'only pees, newest first (' + T.length + ')', T.length > 5 && desc(T) && [...document.querySelectorAll('.hx .r[data-e]')].every(r => state.log[+r.dataset.e].k === 'pee'));
+  const days = [...document.querySelectorAll('.hx-day h3 b')].map(b => b.textContent); ok(D + 'days newest first [' + days.slice(0, 2).join('|') + ']', days[0] === 'היום' && (days.length < 2 || days[1].includes('אתמול')));
+  ok(D + 'the late-confirmed camera pee sits at its own time', T.includes(late.t) && desc(T));
+  const hd = document.querySelector('.hx-head'); ok(D + 'header: last pee + today + 7 bars', hd && /אחרון שנרשם/.test(hd.textContent) && hd.querySelectorAll('.hx-bars i').length === 7);
+  ok(D + 'range widened to a week for one behaviour', HIST.days === 7);
+  ok(D + 'active filter shown with "ניקוי"', /מסונן:/.test(document.querySelector('.hx-f').textContent) && !!document.querySelector('[data-hx=clear]'));
+  // open an entry and come back: filters kept
+  document.querySelector('.hx .r[data-e]').click(); await wait(1);
+  ok(D + 'entry sheet opens', document.getElementById('sheetBg').classList.contains('show')); close(); render(); await wait(1);
+  ok(D + 'filters kept after the entry', view === 'hist' && HIST.k === 'pee' && HIST.days === 7);
+  // both dogs
+  document.querySelector('[data-hx=dog][data-v=both]').click(); await wait(1);
+  const ps = new Set([...document.querySelectorAll('.hx .r[data-e]')].map(r => state.log[+r.dataset.e].p)); ok(D + 'both dogs listed', ps.has('kishmish') && ps.has('kochik') && desc(rowsT()));
+  ok(D + 'one header per dog', document.querySelectorAll('.hx-head').length === 2);
+  // all kinds, today
+  document.querySelector('[data-hx=clear]').click(); await wait(1);
+  ok(D + 'cleared', HIST.dog === 'cur' && HIST.k === 'all' && HIST.days === 1 && !document.querySelector('[data-hx=clear]'));
+  const T2 = rowsT(); ok(D + 'today, all kinds, newest first', T2.length && desc(T2) && T2.every(t => t >= t0));
+  // the dog switch stays at hand while scrolling history
+  window.scrollTo(0, 2000); await wait(1); const sr = document.querySelector('.seg:not(.sm)').getBoundingClientRect(); ok(D + 'dog switch visible while scrolled (' + Math.round(sr.top) + ')', sr.top >= -1 && sr.top < 80);
+  window.scrollTo(0, 0);
+  // switching dog keeps the history view and its filters
+  HIST.k = 'pee'; document.querySelector('.seg [data-pet=kochik]').click(); await wait(1);
+  ok(D + 'dog switch inside history keeps the view', view === 'hist' && HIST.k === 'pee' && [...document.querySelectorAll('.hx .r[data-e]')].every(r => state.log[+r.dataset.e].p === 'kochik'));
+  ok(D + 'bar follows the dog in history', document.querySelectorAll('#uxbar .ux-b').length === 5);
+  // the round view: newest first inside a round as well
+  pet = 'kishmish'; view = 'now'; render(); const g = groupedHTML('kishmish', t0, t0 + 86400000), box = document.createElement('div'); box.innerHTML = g;
+  const rt = [...box.querySelectorAll('.r[data-e]')].map(r => state.log[+r.dataset.e].t); ok(D + 'round view newest first', desc(rt));
+  UX3 = false; view = 'now'; render();
 }

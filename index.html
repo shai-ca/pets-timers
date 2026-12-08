@@ -1186,6 +1186,39 @@
 .slo{font-size:12.5px;color:var(--muted);margin-top:3px} .s7{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0} .s7 th,.s7 td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line, #ddd)}
 .pfo{display:inline}.pfo summary{display:inline;cursor:pointer;text-decoration:underline}
 .cq-wrap{position:relative;display:inline-block;max-width:100%}.cq-wrap .cq-img{display:block}.cq-roi{position:absolute;border:2px solid #fab219;border-radius:4px;pointer-events:none}
+
+  /* ---------- UX3 (owner 08.12) ---------- */
+  .uxbar{position:fixed;left:0;right:0;bottom:0;z-index:45;display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:2px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.08)}
+  .uxbar[hidden]{display:none}
+  .ux-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;padding:4px 2px;border:0;border-radius:12px;background:transparent;color:var(--ink);font:inherit;font-size:11.5px;line-height:1.15;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  .ux-b svg{width:26px;height:26px}
+  .ux-b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .ux-b:active{background:var(--seg,var(--line))}
+  .ux-b.on{background:var(--btn);color:var(--on-btn,#fff)} .ux-b.late{color:#d03b3b;font-weight:700} .ux-b.done{color:var(--muted)}
+  body.ux3 .wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  body.ux3 .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+  body.ux3 .seg:not(.sm){position:sticky;top:0;z-index:40;background:var(--bg);margin-top:0;padding-top:4px;padding-bottom:4px}
+  #toastMore button{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:6px}
+  .ux-q{background:var(--card);border-radius:16px;padding:10px 12px;margin:10px 0;border:2px solid var(--btn)}
+  .ux-q .h-eyebrow{display:block;margin-bottom:4px}
+  .hx{padding:4px 0 12px} .hx-t{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;margin:6px 2px 8px}
+  .hx-f{position:sticky;top:52px;z-index:30;background:var(--bg);padding:4px 0 6px;border-bottom:1px solid var(--line)}
+  .hx-row{display:flex;gap:6px;overflow-x:auto;padding:3px 0;scrollbar-width:none} .hx-row::-webkit-scrollbar{display:none}
+  .hx-c{flex:0 0 auto;min-height:36px;padding:6px 12px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+  .hx-c.on{background:var(--btn);color:var(--on-btn,#fff);border-color:var(--btn)}
+  .hx-act{font-size:13px;color:var(--muted);padding-top:4px}
+  .hx-head{display:grid;grid-template-columns:1fr auto;gap:6px 12px;background:var(--card);border-radius:16px;padding:12px;margin:10px 0}
+  .hx-last small,.hx-today small{display:block;color:var(--muted);font-size:12.5px} .hx-last b{font-size:22px} .hx-last span{display:block;color:var(--muted);font-size:13px}
+  .hx-today{text-align:left} .hx-today b{font-size:20px}
+  .hx-bars{grid-column:1/-1;display:flex;align-items:flex-end;gap:6px;height:62px;direction:ltr}
+  .hx-bars i{flex:1;position:relative;background:var(--btn);opacity:.75;border-radius:4px 4px 0 0;font-style:normal}
+  .hx-bars i b{position:absolute;top:-15px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--ink);font-weight:400}
+  .hx-bars i s{position:absolute;bottom:-15px;left:0;right:0;text-align:center;font-size:10px;color:var(--muted);text-decoration:none}
+  .hx-day{margin:14px 0 0} .hx-day h3{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:15px;margin:0 2px 4px} .hx-day h3 span{font-weight:400;font-size:13px;color:var(--muted)}
+  .hx-day .log{background:var(--card);border-radius:14px;padding:2px 14px}
+  .hx-dog{font-size:11.5px;color:var(--muted);margin-top:6px}
+  main.hxm{display:block}
+  @media (min-width:760px){ .uxbar{left:50%;right:auto;transform:translateX(-50%);width:min(720px,100%);border-radius:18px 18px 0 0;border:1px solid var(--line)} .hx{max-width:760px;margin:0 auto} }
 </style>
 </head>
 <body>
@@ -1202,12 +1235,13 @@
     <button data-view="now">מעקב</button>
     <button data-view="sum">סיכום</button>
     <button data-view="plan">תכנון</button>
+    <button data-view="hist" hidden>היסטוריה</button>
   </div>
   <div class="calmbar" id="calmBar" hidden></div>
-  <div class="shell" id="shell"><aside id="side"></aside><main id="main"></main></div>
+  <div class="shell" id="shell"><aside id="side"></aside><main id="main"></main><nav class="uxbar" id="uxbar" hidden aria-label="רישום מהיר"></nav></div>
   <div class="dsw" id="dsw"></div>
 </div>
-<div class="toast" id="toast"><span id="toastMsg"></span><button id="undo">ביטול</button><div class="tw" id="toastWhere"></div></div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="undo">ביטול</button><div class="tw" id="toastWhere"></div><span class="tw2" id="toastMore"></span></div>
 <div class="bg" id="sheetBg"><div class="sheet" id="sheet"></div></div>
 <div class="gate" id="gate" hidden></div>
 
@@ -2625,7 +2659,7 @@ let fb = null;   // { auth, signIn(), signOut() } once Firebase has loaded
     // the shared camera card only (camera/latest, camera/status): its own listener, opened while the card is on screen
     camDoc: (name, onData, onErr, meta) => F.onSnapshot(F.doc(store, 'camera', name), meta ? {includeMetadataChanges:true} : {}, snap => onData(snap.exists() ? snap.data() : null, snap.metadata.fromCache), onErr),   // meta: also hear the server confirming an unchanged cached copy
     camGet: name => F.getDocFromServer(F.doc(store, 'camera', name)).then(s => s.exists() ? s.data() : null),
-    camMerge: (name, data) => F.setDoc(F.doc(store, 'camera', name), data, { merge: true }),   // camera/feedback only (decisions)
+    camMerge: (name, data) => MODE !== 'live' ? Promise.reject({ code: 'preview' }) : F.setDoc(F.doc(store, 'camera', name), data, { merge: true }),   // camera/feedback only (decisions)
     // camera/snapshot_request only ({requested_at, by}, CAMERA-API §16): a production write, refused outside live mode
     camReq: data => MODE !== 'live' ? Promise.reject({ code: 'preview' }) : F.setDoc(F.doc(store, 'camera', 'snapshot_request'), data)
   };
@@ -2712,8 +2746,9 @@ function modeBanner(){
   if(MODE === 'live'){ if(b) b.remove(); return; }
   if(!b){ b = document.createElement('div'); b.id = 'modebar'; document.body.prepend(b); }
   b.setAttribute('style', 'position:sticky;top:0;z-index:50;background:#fab219;color:#000;font-size:13px;padding:3px 12px;text-align:center');
-  b.innerHTML = MODE === 'sandbox' ? `ארגז חול · לא נשמר · <button id="sbReset" style="font:inherit;background:none;border:0;text-decoration:underline;color:inherit;cursor:pointer">איפוס</button>` : 'תצוגה מקדימה · לא נשמר';
+  b.innerHTML = MODE === 'sandbox' ? `ארגז חול · לא נשמר · <button id="sbReset" style="font:inherit;background:none;border:0;text-decoration:underline;color:inherit;cursor:pointer">איפוס</button>` : `תצוגה מקדימה · לא נשמר · <button id="pvReset" style="font:inherit;background:none;border:0;text-decoration:underline;color:inherit;cursor:pointer">איפוס</button>`;
   const r = b.querySelector('#sbReset'); if(r) r.onclick = sandboxReset;
+  const pr = b.querySelector('#pvReset'); if(pr) pr.onclick = () => { try { localStorage.removeItem(LS_DATA + '-preview'); } catch(e){} location.reload(); };   // UX3 review (owner 08.12): drop what was tried here
 }
 applyMode(detectMode());
 
@@ -3879,7 +3914,7 @@ function camOkd(p, t){ const e = state.log.find(x => x.p===p && x.t===t && (x.k=
 // often cannot tap at that very minute. `go(ts)` gets a time, or nothing for "now".
 let ASK_WHEN = true;
 function askWhen(title, go, extra, unk){   // `extra`: something to ask in the same sheet, above the times (a treat's name); `unk` {p, k}: offer "לא ידוע מתי"
-  if(!ASK_WHEN){ go(); return; }
+  if(!ASK_WHEN || (UX_PEND && ux3On())){ UX_PEND = false; go(); return; }
   sheet(title, (extra || '') + chips([0,5,10,15,20,30,60,120,180]).replace('class="chips"', 'class="chips when"') + `<div class="sub" style="margin:4px 0 8px">או ביום ובשעה:</div>${dayPick()}<label class="field">בשעה ${timeField("tIn", nowStr())}</label>`
     + (unk ? `<div class="sub" style="margin-top:10px"><button class="lnk" id="tuGo">לא ידוע מתי</button></div>` : ''),
     cancelBtn, () => { const v = timeVal('tIn'); if(!v) return; close(); const ts = timeToTs(v); go(Date.now() - ts < 60000 ? undefined : ts); },
@@ -4893,7 +4928,7 @@ function groupedHTML(p, from, to){
     if(OUT_KINDS[e.k] && e.w !== 'crate'){ const r = rs.find(r => r.t <= e.t && min(r.t) === min(e.t)); if(r) return r.t - 1; }
     return e.t;
   };
-  const rows = ev => ev.length ? ev.map(logRow).join('') : `<div class="empty">אין רישומים</div>`;
+  const rows = ev => ev.length ? (ux3On() ? ev.slice().reverse() : ev).map(logRow).join('') : `<div class="empty">אין רישומים</div>`;   // UX3 (owner 08.12): newest first inside a round too
   for(const r of rs.slice().reverse())
     parts.push(`<div class="rd"><div class="rd-h"><b>${roundName(r)}</b><span>התחיל ב־<bdi dir="ltr">${clock(r.t)}</bdi> · ${r.end ? 'נמשך '+words(r.end-r.t) : 'עכשיו'}</span></div>${V2 ? roundBar(p, r, to) : ''}${camRowsHTML(p, r.t, Math.min(r.end || to, to))}${rows(all.filter(e => at(e) >= r.t && at(e) < Math.min(r.end || Infinity, to)))}</div>`);
   // What began before this day and ran on into it (last night's crate stay and the sleep in it) is listed too, at
@@ -6250,7 +6285,7 @@ function camjSub(){
   // snapshot, so the gate stayed shut on her phone — no camera crate / pen time, no camera crate status, no questions. Now the
   // listener also hears the server's confirmation (includeMetadataChanges), and an offline phone takes its cached answers
   // in after CAMJ_FB_WAIT.
-  if(!CAMJ.unsubF && MODE === 'live'){ CAMJ.unsubF = fb.camDoc('feedback', (d, cache) => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; if(!cache) camjAnsReady(); else if(!CAMJ.fbT) CAMJ.fbT = setTimeout(camjAnsReady, CAMJ_FB_WAIT); camjPaint(); }, () => { CAMJ.unsubF = () => {}; camjAnsReady(); }, true); }   // no access yet: decisions stay on this device
+  if(!CAMJ.unsubF){ CAMJ.unsubF = fb.camDoc('feedback', (d, cache) => { CAMJ.fb = d && d.decisions && typeof d.decisions === 'object' ? d.decisions : {}; if(!cache) camjAnsReady(); else if(!CAMJ.fbT) CAMJ.fbT = setTimeout(camjAnsReady, CAMJ_FB_WAIT); camjPaint(); }, () => { CAMJ.unsubF = () => {}; camjAnsReady(); }, true); }   // no access yet: decisions stay on this device
 }
 // what in camera/status can change the state (not checked_at alone: the freshness is re-read by the minute tick)
 // Latency on THIS phone (owner 06.12 evening: "measure the actual end-to-end latency at each stage … app rendering"): per
@@ -9148,7 +9183,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); try { dcLoad(); } catch(e){} doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelReconcileAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} try { bwDedupAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { try { uxBarPaint(); } catch(e){} proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); try { dcLoad(); } catch(e){} doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelReconcileAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} try { bwDedupAuto(); } catch(e){} } }
 // THE FULL SCREEN, LESS PROSE (owner 03.12: "an engineering dashboard rather than a personal pet-care app"; the full view
 // offers more functionality, not more prose). Presentation only, after every render of the new design's tracking view:
 // each tile keeps its title, value, first line, warnings, forecast bar and every button; its other lines move, unchanged,
@@ -9504,7 +9539,7 @@ function homeHTML(p, parts){
     const extra = [P.items.includes('gel') ? hmPoint(p, 'gel', 'ג׳ל לאוזן', hmBtn('pt', 'gel', ITEMS.gel.btn)) : '', P.items.includes('vomit') ? hmPoint(p, 'vomit', 'הקאה', hmBtn('pt', 'vomit', ITEMS.vomit.btn)) : ''];
     // Her picture right under the pee / poop rows (owner, 01.12): on a phone it was below the fold at the very bottom.
     const cam = camCardHTML(p) ? `<div class="h-cam">${camCardHTML(p)}</div>` : '', pi = rows.findIndex(r => /data-row="poop"/.test(r)), cut = pi < 0 ? rows.length : pi + 1;
-    return `<div class="h">${hmCol('h-a', `${sprayCardHTML(p)}${parts.medHTML}${adviceHTML(p)}`)}${hmCol('h-b', list(rows.slice(0, cut)) + cam + list(rows.slice(cut)) + list(extra))}${hmMore(p)}${pendingHTML(p)}</div>`;
+    return `<div class="h">${hmCol('h-a', `${sprayCardHTML(p)}${parts.medHTML}${ux3On() ? uxQHTML(p) : ''}${adviceHTML(p)}`)}${hmCol('h-b', list(rows.slice(0, cut)) + cam + list(rows.slice(cut)) + list(extra))}${hmMore(p)}${ux3On() ? uxPendRest(p) : pendingHTML(p)}</div>`;
   }
   const A = hmAlerts(p), cs = currentState(p), now = nowAssess(p, true);
   // owner 05.12: the photo block only with a valid image attributed to HER; otherwise only the 1 px watched slot (its listeners)
@@ -9525,8 +9560,143 @@ function homeHTML(p, parts){
     qPlayOn(p) ? hmPlay(p) : '',
     sc ? '' : hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake, state: saidState })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p, true) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}${sleepExpHTML(p, Date.now(), true, !!sc)}${wakeE1HTML(p)}</section>${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}${sleepExpHTML(p, Date.now(), true, !!sc)}${wakeE1HTML(p)}</section>${ux3On() ? uxQHTML(p) : ''}${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${ux3On() ? uxPendRest(p) : pendingHTML(p)}</div>`;
 }
+// ---------- UX3 (owner 08.12, approved plan; branch ux3, per-phone switch, old design kept) ----------
+// From her own journal (22.11–07.12): 76 manual logs a day, 84 % logged within 2 minutes, 24 % of consecutive logs switch dog.
+// So: ONE stable action bar at the bottom (thumb zone, iPhone safe area) whose icon logs at NOW (the toast offers "שעה אחרת";
+// a long press keeps the "מתי?" sheet), a sticky dog switch, the newest camera question as one card at the top (the next one
+// follows by itself), and a history view (newest first, per behaviour, filters kept). Presentation only: every button keeps
+// the existing data-act / data-k, so logging, guards (double tap, contradiction), undo and sync are the same code.
+var UX3 = MODE !== 'live';   // live: off until the owner approves (her own phone can switch it on); preview / sandbox: on
+try { const v = localStorage.getItem(LS_KEY + '-ux3'); if(v !== null) UX3 = v === '1'; } catch(e){}
+const ux3On = () => !!UX3 && CALM && V2 && !simpleOn();
+function setUx3(on){ UX3 = !!on; try { localStorage.setItem(LS_KEY + '-ux3', on ? '1' : '0'); } catch(e){} if(!on && view === 'hist') view = 'now'; render(); window.scrollTo(0, 0); }
+const UX_ICON = k => ICONS[iconOf(k)] ? iconOf(k) : 'paw';
+const uxB = (act, k, icon, lbl, cls = '') => `<button class="ux-b${cls ? ' ' + cls : ''}" data-act="${act}" data-k="${k}" data-ux="1" aria-label="${lbl}">${ico(icon)}<span>${lbl}</span></button>`;
+// The bar never rearranges: the same slots in the same order on every screen of that dog; a slot only says its own state
+// (the gravel slot "סיום" while the outing runs, the crate slot "יצאה" while she is in by the list, the medicine slot its dose).
+function uxBarItems(p){
+  const S = V[p] || {};
+  if(PETS[p].cycle){
+    const g = (S.gravel || {}).start, c = (S.crate || {}).start;
+    return [g ? uxB('dur', 'gravel', UX_ICON('gravel'), 'סיום חצץ', 'on') : uxB('dur', 'gravel', UX_ICON('gravel'), 'יצאנו לחצץ'),
+      uxB('pt', 'pee', 'pee', 'פיפי'), uxB('pt', 'poop', 'poop', 'קקי'), uxB('pt', 'none', 'none', 'לא עשתה'),
+      uxB('pt', 'food', 'food', 'אכלה'), uxB('pt', 'water', 'water', 'שתתה'),
+      c ? uxB('dur', 'crate', 'crate', 'יצאה', 'on') : uxB('dur', 'crate', 'crate', 'לכלוב')];
+  }
+  const out = [uxB('pt', 'pee', 'pee', 'פיפי'), uxB('pt', 'poop', 'poop', 'קקי'), uxB('pt', 'food', 'food', 'אכלה'), uxB('pt', 'water', 'water', 'שתתה')];
+  if(PETS[p].meds && !(S.medoff || {}).start){   // care first (owner 08.12): Kochik's medicine one tap away
+    const m = medsOf(p), s = !m.am ? 'am' : 'pm', late = !m[s] && new Date().getHours() >= (s === 'am' ? 11 : 21);
+    out.push(uxB('med', s, 'pill', m.am && m.pm ? 'תרופות ✓' : s === 'am' ? 'תרופת בוקר' : 'תרופת ערב', m.am && m.pm ? 'done' : late ? 'late' : ''));
+  }
+  return out;
+}
+function uxBarPaint(){
+  const on = ux3On() && (view === 'now' || view === 'hist');
+  for(const el of [document.body, document.documentElement]) el.classList.toggle('ux3', on);
+  document.querySelectorAll('.seg [data-view=hist]').forEach(b => { b.hidden = !ux3On(); });
+  const bar = document.getElementById('uxbar'); if(!bar) return;
+  bar.hidden = !on;
+  bar.innerHTML = on ? uxBarItems(pet).join('') : '';
+  bar.style.setProperty('--n', on ? bar.children.length : 1);
+}
+// Log at NOW from the bar and from a row's icon: askWhen is skipped once for that tap (and for the double-tap / contradiction
+// question it may raise first). A press of 450 ms or more keeps the "מתי?" sheet. Any other button clears it.
+let UX_PEND = false, UX_DOWN = 0;
+const uxNowBtn = t => t && t.closest && t.closest('#uxbar [data-act], body.ux3 .h-icb');
+document.addEventListener('pointerdown', e => { UX_DOWN = uxNowBtn(e.target) ? Date.now() : 0; }, true);
+document.addEventListener('click', e => {
+  const b = uxNowBtn(e.target);
+  if(b && ux3On()){ UX_PEND = !(UX_DOWN && Date.now() - UX_DOWN >= 450); UX_DOWN = 0; return; }
+  if(e.target.closest && e.target.closest('[data-act], [data-pv], [data-bw], [data-camans]') && !e.target.closest('#sheet')) UX_PEND = false;
+}, true);
+document.addEventListener('contextmenu', e => { if(uxNowBtn(e.target)) e.preventDefault(); });
+// The toast after a log: "שעה אחרת" opens the new entry's own sheet (time, place, delete) — the same edit path as history.
+function uxToastMore(undo){
+  const tw = document.getElementById('toastMore'); if(!tw) return; tw.innerHTML = '';
+  if(!ux3On() || !undo || !undo.before || !undo.after) return;
+  const had = new Set(undo.before.log.map(e => e.id)), add = undo.after.log.filter(e => !had.has(e.id) && !unlisted(e) && ITEMS[e.k]);
+  const e = add.sort((x, y) => y.t - x.t)[0]; if(!e) return;
+  tw.innerHTML = `<button id="uxWhen" data-id="${esc(e.id)}">שעה אחרת</button>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#uxWhen'); if(!b) return;
+  const i = state.log.findIndex(x => x.id === b.dataset.id); document.getElementById('toast').classList.remove('show');
+  if(i >= 0) openEntrySheet(i);
+});
+// The camera's questions: the newest one as a card at the top (owner 08.12); answering re-renders and the next one takes its place.
+function uxQHTML(p){
+  const L = pendingParts(p); if(!L.length) return '';
+  const n = L.reduce((s, x) => s + x.n, 0);
+  return `<section class="ux-q" aria-label="שאלה מהמצלמה"><small class="h-eyebrow">מהמצלמה · ${n === 1 ? 'שאלה אחת' : n + ' שאלות'}</small>${L[0].h}</section>`;
+}
+function uxPendRest(p){   // what is not in the top card stays answerable in the old fold at the bottom
+  const L = pendingParts(p).slice(1); if(!L.length) return '';
+  return fold('pend', `עוד ממתין לאימות · ${L.reduce((s, x) => s + x.n, 0)}`, `<div class="h-ask pendb">${L.map(x => x.h).join('')}</div>`, 'pend-fold');
+}
+
+// ---- History (owner 08.12): newest first everywhere, by the event's own time; per behaviour; dog / behaviour / range filters ----
+const HIST = { dog: 'cur', k: 'all', days: 1 };   // memory only: kept while she opens an entry and comes back
+const HIST_KINDS = [['all', 'הכול'], ['pee', 'פיפי'], ['poop', 'קקי'], ['food', 'אוכל'], ['water', 'מים'], ['sleep', 'שינה'], ['crate', 'כלוב'], ['gravel', 'חצץ'], ['other', 'אחר']];
+const HIST_DAYS = [[1, 'היום'], [3, '3 ימים'], [7, 'שבוע'], [30, 'חודש']];
+const HIST_MAIN = {pee: 1, poop: 1, food: 1, nofood: 1, water: 1, sleep: 1, crate: 1, gravel: 1};
+const HIST_GO = {food: 'food', water: 'water', pee: 'pee', poop: 'poop', gel: 'other', vomit: 'other', play: 'other', cry: 'other', rest: 'sleep', sleep: 'sleep', crate: 'crate', potty: 'gravel', gravel: 'gravel', hist: 'all'};
+const histDogs = () => HIST.dog === 'both' ? ['kishmish', 'kochik'] : [pet];
+const histHas = (k, e) => k === 'all' ? !unlisted(e) || e.k === 'gravel' : k === 'other' ? !HIST_MAIN[e.k] && !unlisted(e) : k === 'food' ? e.k === 'food' || e.k === 'nofood' : e.k === k;
+function histOpen(k){ HIST.k = HIST_GO[k] || 'all'; HIST.dog = 'cur'; if(HIST.k !== 'all' && HIST.days < 7) HIST.days = 7; view = 'hist'; render(); window.scrollTo(0, 0); }
+function histEntries(p, from, to){
+  const now = Date.now(), L = state.log.filter(e => e.p === p && e.t >= from && e.t < to && ITEMS[e.k] && histHas(HIST.k, e));
+  const est = (HIST.k === 'sleep' || HIST.k === 'all') && PETS[p].cycle ? (V[p].spans || []).filter(sp => sp.assumed && sp.t <= now && sp.t >= from && sp.t < to).map(sp => ({p, k: 'sleep', t: sp.t, end: sp.end == null ? undefined : sp.end, assumed: true, stay: sp.stay, ...(sp.cam ? {cam: sp.cam} : {})})) : [];
+  return L.concat(est).sort((x, y) => y.t - x.t);   // newest first; by the event's time, never when it was written or confirmed
+}
+const histDur = (L, a, b, now) => L.reduce((s, e) => s + Math.max(0, Math.min(e.end == null ? now : e.end, b) - Math.max(e.t, a)), 0);
+function histDaySum(p, L, a, b, now){
+  const n = k => L.filter(e => e.k === k).length, k = HIST.k;
+  if(k === 'sleep' || k === 'crate') return L.length ? `${k === 'sleep' ? 'שינה' : 'בכלוב'} ${words(histDur(L, a, b, now))}` : '';
+  if(k !== 'all') return L.length ? `${L.length} ${L.length === 1 ? 'רישום' : 'רישומים'}` : '';
+  return [['pee', 'פיפי'], ['poop', 'קקי'], ['food', 'אכלה'], ['water', 'שתתה']].map(([x, l]) => n(x) ? `${l} ${n(x)}` : '').filter(Boolean).join(' · ');
+}
+function histHead(p, now){   // one behaviour: the last time, today's count / duration, the last 7 days
+  const k = HIST.k; if(k === 'all' || k === 'other') return '';
+  const t0 = sod(now).getTime(), all = histEntries(p, now - 31 * 86400000, now + 60000), real = all.filter(e => !e.assumed), last = real[0];
+  const days = [...Array(7)].map((_, i) => { const a = t0 - (6 - i) * 86400000, b = a + 86400000, L = all.filter(e => e.t < b && (e.end == null ? now : e.end) > a);
+    return { a, v: k === 'sleep' || k === 'crate' ? histDur(L, a, b, now) / 3600000 : L.filter(e => e.t >= a).length }; });
+  const max = Math.max(1, ...days.map(d => d.v)), dur = k === 'sleep' || k === 'crate';
+  const today = dur ? (k === 'sleep' ? todayTotal(p, 'sleep') : histDur(all.filter(e => (e.end == null ? now : e.end) > t0), t0, now, now)) : all.filter(e => e.t >= t0).length;
+  const bars = days.map(d => `<i style="height:${Math.round(6 + 34 * d.v / max)}px" title="${dayLabel(d.a)}: ${dur ? d.v.toFixed(1) + ' ש׳' : d.v}"><b>${dur ? (d.v ? d.v.toFixed(d.v < 10 ? 1 : 0) : '') : d.v || ''}</b><s>${dayLabel(d.a) === 'היום' ? 'היום' : new Date(d.a).toLocaleDateString('he-IL', {weekday: 'narrow'})}</s></i>`).join('');
+  const lbl = (HIST_KINDS.find(x => x[0] === k) || [])[1];
+  return `<div class="hx-head"><div class="hx-last"><small>${PETS[p].name} · ${lbl} · אחרון שנרשם</small><b>${last ? `${hmDay(last.t)}${hmTime(last.t)}` : 'אין ב־31 הימים האחרונים'}</b>${last ? `<span>${hmAgo(last.t)}</span>` : ''}</div>`
+    + `<div class="hx-today"><small>היום</small><b>${dur ? words(today) : today}</b></div><div class="hx-bars" aria-label="7 הימים האחרונים">${bars}</div></div>`;
+}
+function histHTML(){
+  const now = Date.now(), t0 = sod(now).getTime(), dogs = histDogs(), from = t0 - (HIST.days - 1) * 86400000;
+  const chip = (attr, v, lbl, on) => `<button class="hx-c${on ? ' on' : ''}" data-hx="${attr}" data-v="${v}" aria-pressed="${on}">${lbl}</button>`;
+  const dogC = chip('dog', 'cur', PETS[pet].name, HIST.dog === 'cur') + chip('dog', 'both', 'שתיהן', HIST.dog === 'both');
+  const kC = HIST_KINDS.map(([v, l]) => chip('k', v, l, HIST.k === v)).join(''), dC = HIST_DAYS.map(([v, l]) => chip('days', v, l, HIST.days === v)).join('');
+  const act = [HIST.dog === 'both' ? 'שתי הכלבות' : '', HIST.k !== 'all' ? (HIST_KINDS.find(x => x[0] === HIST.k) || [])[1] : '', HIST.days !== 1 ? (HIST_DAYS.find(x => x[0] === HIST.days) || [])[1] : ''].filter(Boolean);
+  const fil = `<div class="hx-f"><div class="hx-row">${dogC}</div><div class="hx-row hx-k">${kC}</div><div class="hx-row">${dC}</div>${act.length ? `<div class="hx-act">מסונן: <b>${act.join(' · ')}</b> <button class="lnk" data-hx="clear">ניקוי</button></div>` : ''}</div>`;
+  let body = '', shown = 0;
+  for(let d = 0; d < HIST.days; d++){
+    const a = t0 - d * 86400000, b = a + 86400000;
+    const per = dogs.map(p => ({ p, L: histEntries(p, a, b) })).filter(x => x.L.length);
+    if(!per.length) continue;
+    const rows = dogs.length > 1 ? per.flatMap(x => x.L.map(e => ({ e, p: x.p }))).sort((x, y) => y.e.t - x.e.t) : per[0].L.map(e => ({ e, p: per[0].p }));
+    const cap = Math.max(0, 400 - shown), list = rows.slice(0, cap); shown += list.length;
+    const sum = per.map(x => { const s = histDaySum(x.p, x.L, a, b, now); return s ? (dogs.length > 1 ? `${PETS[x.p].name}: ` : '') + s : ''; }).filter(Boolean).join(' · ');
+    body += `<section class="hx-day"><h3><b>${dayLabel(a) === 'היום' || dayLabel(a) === 'אתמול' ? dayLabel(a) : dayName(a) + ' ' + dayLabel(a)}</b>${sum ? `<span>${sum}</span>` : ''}</h3><div class="log">${list.map(({ e, p }) => (dogs.length > 1 ? `<div class="hx-dog d-${p}">${PETS[p].name}</div>` : '') + logRow(e)).join('')}</div></section>`;
+    if(shown >= 400){ body += '<div class="empty">מוצגים 400 הרישומים האחרונים · לצמצם את הטווח</div>'; break; }
+  }
+  const heads = dogs.map(p => histHead(p, now)).join('');
+  return `<div class="hx"><h2 class="hx-t">היסטוריה<button class="lnk hx-add" data-act="addev">הוספת רישום</button></h2>${fil}${heads}${body || '<div class="empty">אין רישומים בטווח הזה</div>'}</div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-hx]'); if(!b) return;
+  const a = b.dataset.hx, v = b.dataset.v;
+  if(a === 'clear'){ HIST.dog = 'cur'; HIST.k = 'all'; HIST.days = 1; }
+  else if(a === 'days') HIST.days = +v; else HIST[a] = v;
+  render();
+});
 function calmBarPaint(show){
   const el = document.getElementById('calmBar'); if(!el) return;
   el.hidden = !show;
@@ -9547,7 +9717,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-calm]'); if(!b) return;
   if(e.target.closest('[data-act]')) return;   // a button inside a row's text ("איפה?") does its own thing
   const a = b.dataset.calm;
-  if(a === 'go') calmGo(b.dataset.go2);
+  if(a === 'go'){ if(ux3On() && HIST_GO[b.dataset.go2]) histOpen(b.dataset.go2); else calmGo(b.dataset.go2); }
   else if(a === 'home'){ CALM_DETAIL = false; calmSetFull(false); render(); window.scrollTo(0, 0); }
   else if(a === 'keep'){ calmSetFull(!calmFull()); CALM_DETAIL = true; render(); }
 });
@@ -9630,9 +9800,11 @@ function renderView(){
   document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.pet===pet || b.dataset.view===view));
   document.querySelectorAll('.seg button[data-pet]').forEach(b => { b.innerHTML = `${PETS[b.dataset.pet].name}<small class="age">${ageText(ageOf(b.dataset.pet))}</small>`; });
   const smpLink = view === 'now' && PETS[pet].cycle && !night ? `<button class="lnk smp-set" data-act="simple" data-k="${SIMPLE ? 0 : 1}">${SIMPLE ? 'מסך יונתן פעיל · למסך המלא' : 'מסך יונתן · רישום מהיר'}</button><br>` : '';   // the simple screen: Kishmish, by day
-  document.getElementById('dsw').innerHTML = smpLink + `<button class="lnk" data-act="v2">${V2 ? 'עיצוב חדש פעיל · חזרה לעיצוב הקודם' : 'לנסות את העיצוב החדש'}</button>` + (smp ? '' : camSetLinkHTML());   // camera (experimental): the per-device switch — not on the simple screen
+  document.getElementById('dsw').innerHTML = smpLink + `<button class="lnk" data-act="v2">${V2 ? 'עיצוב חדש פעיל · חזרה לעיצוב הקודם' : 'לנסות את העיצוב החדש'}</button>` + (CALM && V2 && !smp ? `<br><button class="lnk" data-act="ux3" data-k="${UX3 ? 0 : 1}">${UX3 ? 'מסך מהיר (UX3) פעיל · חזרה למסך הקודם' : 'לנסות את המסך המהיר (UX3)'}</button>` : '') + (smp ? '' : camSetLinkHTML());   // camera (experimental): the per-device switch — not on the simple screen
   const side = document.getElementById('side'); side.innerHTML = '';
   document.getElementById('main').className = view === 'now' && !slim ? (PETS[pet].cycle ? 'grps' : 'grps solo') : '';
+  if(view==='hist' && !ux3On()) view = 'now';
+  if(view==='hist'){ document.getElementById('main').className = 'hxm'; document.getElementById('main').innerHTML = histHTML(); return; }
   if(view==='sum'){ document.getElementById('main').innerHTML = renderSummary(); return; }
   if(view==='plan'){ planRender(); return; }   // the planning tab (its block is before the events)
   if(smp){ const m = document.getElementById('main'); m.className = 'simple'; m.innerHTML = simpleHTML(pet); camsWatch(); camjSub(); return; }   // "מסך יונתן"
@@ -11379,6 +11551,7 @@ function goSec(key){
 }
 document.getElementById('dsw').addEventListener('click', e => {
   const sm = e.target.closest('[data-act=simple]'); if(sm){ setSimple(sm.dataset.k === '1'); return; }   // "מסך יונתן" on / off (this phone)
+  const ux = e.target.closest('[data-act=ux3]'); if(ux){ setUx3(ux.dataset.k === '1'); return; }   // UX3 (owner 08.12): this phone only
   if(!e.target.closest('[data-act=v2]')) return;
   V2 = !V2; try { localStorage.setItem(LS_KEY+'-v2', V2 ? '1' : '0'); } catch(_){}
   render(); window.scrollTo(0, 0);
@@ -11480,6 +11653,7 @@ function showToast(msg, undo){
   lastUndo = undo; document.getElementById('undo').hidden = false;
   document.getElementById('toastMsg').textContent = msg;
   document.getElementById('toastWhere').innerHTML = '';
+  uxToastMore(undo);
   const t = document.getElementById('toast'); t.classList.add('show');
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>{ t.classList.remove('show'); lastUndo=null; }, 6000);
 }
