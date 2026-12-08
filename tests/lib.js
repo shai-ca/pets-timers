@@ -2353,3 +2353,87 @@ async function ux3HistSuite(w){
   const rt = [...box.querySelectorAll('.r[data-e]')].map(r => state.log[+r.dataset.e].t); ok(D + 'round view newest first', desc(rt));
   UX3 = false; view = 'now'; render();
 }
+
+// ---- UX3 measurement (owner 08.12): a TIMES-ONLY replica of her 30 hours before 06.12 17:00 (kind, minutes before, end, place,
+// texture; no names, no notes), replayed relative to now; then each workflow is done by real clicks and measured. ----
+const UXM_DAY = [["ki","gravel",1747,1745,0,0],["ki","pee",1746,null,"gravel",0],["ki","food",1745,null,0,0],["ki","gravel",1720,1715,0,0],["ki","gravel",1680,1679,0,0],["ki","pee",1679,null,0,0],["ki","water",1665,null,0,0],["ki","food",1664,null,0,0],["ko","pee",1625,null,"gravel",0],["ki","gravel",1613,1613,0,0],["ki","pee",1613,null,"gravel",0],["ko","water",1610,null,0,0],["ki","food",1597,null,0,0],["ki","food",1595,null,0,0],["ki","food",1593,null,0,0],["ki","gravel",1591,1588,0,0],["ko","food",1578,null,0,0],["ko","pee",1551,null,"gravel",0],["ki","gravel",1529,1524,0,0],["ki","poop",1524,null,"gravel",0],["ki","gravel",1511,1509,0,0],["ki","none",1509,null,"gravel",0],["ki","water",1507,null,0,0],["ki","water",1495,null,0,0],["ki","food",1495,null,0,0],["ki","crate",1492,1485,0,0],["ki","food",1489,null,0,0],["ki","food",1486,null,0,0],["ki","pee",1485,null,"pad",0],["ki","water",1475,null,0,0],["ki","crate",1474,1473,0,0],["ki","gravel",1472,1470,0,0],["ki","pee",1470,null,"gravel",0],["ko","pee",1466,null,"gravel",0],["ki","crate",1432,1396,0,0],["ko","water",1397,null,0,0],["ki","food",1397,null,0,0],["ki","water",1397,null,0,0],["ki","gravel",1396,1395,0,0],["ki","pee",1395,null,0,0],["ko","poop",1394,null,"gravel","ok"],["ko","water",1388,null,0,0],["ko","food",1386,null,0,0],["ki","crate",1378,1376,0,0],["ki","food",1370,null,0,0],["ki","gravel",1361,1359,0,0],["ki","none",1359,null,0,0],["ki","water",1333,null,0,0],["ko","pee",1332,null,"gravel",0],["ki","gravel",1329,1327,0,0],["ki","pee",1327,null,"gravel",0],["ki","water",1324,null,0,0],["ki","crate",1322,1316,0,0],["ki","water",1246,null,0,0],["ko","water",1233,null,0,0],["ko","pee",1231,null,"gravel",0],["ki","gravel",1230,1230,0,0],["ki","pee",1230,null,"gravel",0],["ki","crate",1220,1216,0,0],["ki","gravel",1207,1206,0,0],["ki","none",1205,null,0,0],["ki","poop",1200,null,"floor","ok"],["ki","water",1185,null,0,0],["ki","sleep",1158,1123,0,0],["ki","sleep",1106,1079,0,0],["ki","sleep",1066,1052,0,0],["ki","gravel",1052,1052,0,0],["ki","pee",1052,null,"gravel",0],["ki","food",1046,null,0,0],["ki","sleep",1015,818,0,0],["ki","sleep",794,729,0,0],["ki","gravel",727,726,0,0],["ki","pee",727,null,"gravel",0],["ki","water",724,null,0,0],["ki","sleep",691,638,0,0],["ki","gravel",638,637,0,0],["ki","none",638,null,0,0],["ko","pee",637,null,"gravel",0],["ki","gravel",574,574,0,0],["ki","none",574,null,0,0],["ki","gravel",571,569,0,0],["ki","poop",569,null,"gravel","ok"],["ki","food",562,null,0,0],["ki","crate",562,558,0,0],["ki","water",553,null,0,0],["ki","food",551,null,0,0],["ki","crate",549,548,0,0],["ki","food",545,null,0,0],["ki","crate",545,544,0,0],["ki","crate",532,529,0,0],["ki","pee",530,null,"gravel",0],["ki","crate",528,523,0,0],["ki","water",502,null,0,0],["ki","gravel",442,441,0,0],["ki","pee",440,null,"gravel",0],["ki","water",440,null,0,0],["ki","water",404,null,0,0],["ko","pee",403,null,"gravel",0],["ki","pee",401,null,"pad",0],["ki","gravel",400,396,0,0],["ki","pee",396,null,"gravel",0],["ki","crate",395,331,0,0],["ko","food",389,null,0,0],["ko","water",389,null,0,0],["ki","water",331,null,0,0],["ki","gravel",330,330,0,0],["ki","pee",330,null,"gravel",0],["ko","med_am",326,null,0,0],["ko","med_pm",326,null,0,0],["ki","gravel",269,269,0,0],["ki","pee",269,null,"gravel",0],["ki","food",260,null,0,0],["ko","poop",259,null,"gravel","ok"],["ko","pee",258,null,"gravel",0],["ki","crate",258,256,0,0],["ko","food",257,null,0,0],["ko","water",255,null,0,0],["ki","water",248,null,0,0],["ki","water",204,null,0,0],["ki","gravel",144,144,0,0],["ki","pee",144,null,"gravel",0],["ko","water",133,null,0,0],["ki","gravel",119,118,0,0],["ki","pee",118,null,"gravel",0],["ki","water",115,null,0,0],["ko","pee",104,null,"gravel",0],["ki","gravel",3,1,0,0],["ki","pee",2,null,"gravel",0],["ki","poop",0,null,"crate","hard"]];
+function uxmSeed(){
+  const now = Date.now(), P = {ki: 'kishmish', ko: 'kochik'};
+  return UXM_DAY.map(([p, k, a, b, w, q]) => { const e = { p: P[p], k, t: now - a * 60000, by: 'shai' }; if(ITEMS[k] && ITEMS[k].dur){ if(b != null) e.end = now - b * 60000; } if(w) e.w = w; if(q) e.q = q; return e; });
+}
+// One workflow = a list of steps; a step is a function returning the element to tap (or an array: tap them in order). The driver
+// scrolls only when the target is outside the visible area (above the bar when there is one), counts every tap (incl. the
+// sheets' own: "עכשיו", the place, the texture), every screen / sheet change, the scroll in px, whether the first target was in
+// the first viewport, and whether it sat in the thumb zone (lower two thirds). Time: a keystroke-level ESTIMATE, not measured.
+async function uxmRun(steps){
+  window.scrollTo(0, 0); await wait(1);
+  const r = { taps: 0, tr: 0, sc: 0, fv: 1, z: 1, miss: 0 };
+  const visH = () => { const b = document.getElementById('uxbar'); return b && !b.hidden ? b.getBoundingClientRect().top : innerHeight; };
+  const sheetOn = () => document.getElementById('sheetBg').classList.contains('show');
+  const sig = () => view + '|' + (window.CALM_DETAIL ? 1 : 0) + '|' + (sheetOn() ? document.getElementById('sheet').innerHTML.length : 0);
+  let first = true;
+  const tap = async el => {
+    const d = el.closest('details:not([open])'); if(d){ const s = d.querySelector('summary'); await tap(s); }
+    let rc = el.getBoundingClientRect();
+    if(!el.closest('#sheet, #uxbar, #toast') && getComputedStyle(el.closest('.seg') || el).position !== 'sticky'){
+      const top = 60, bot = visH() - 8;
+      if(rc.top < top || rc.bottom > bot){ const y = Math.max(0, window.scrollY + rc.top - (top + bot) / 2); r.sc += Math.abs(y - window.scrollY); window.scrollTo(0, y); await wait(1); rc = el.getBoundingClientRect(); }
+    }
+    if(first){ r.fv = r.sc === 0 ? 1 : 0; r.z = rc.top >= innerHeight / 3 ? 1 : 0; first = false; }
+    const s0 = sig(); el.click(); r.taps++; await wait(1); if(sig() !== s0) r.tr++;
+  };
+  const sheets = async () => {   // finish the sheets a log opens, the way she usually answers: now, on the gravel, normal texture
+    for(let i = 0; i < 6 && document.getElementById('sheetBg').classList.contains('show'); i++){
+      const sh = document.getElementById('sheet'), b = sh.querySelector('[data-m="0"]') || sh.querySelector('[data-w=gravel]') || sh.querySelector('[data-q=ok], [data-q=reg], [data-q]') || sh.querySelector('#ok');
+      if(!b) break; await tap(b);
+    }
+  };
+  for(const st of steps){
+    const els = [].concat(st());
+    for(const el of els){ if(!el){ r.miss++; continue; } await tap(el); await sheets(); }
+  }
+  r.t = +(1.2 + r.taps * 0.4 + r.tr * 0.9 + (r.sc / innerHeight) * 0.8).toFixed(1);   // KLM-style estimate (seconds)
+  if(document.getElementById('sheetBg').classList.contains('show')) close();
+  return r;
+}
+async function uxmSuite(ux){
+  const q = s => () => document.querySelector(s);
+  const night = isNight();
+  const fresh = async (p = 'kishmish') => { reset('shai', p); FAKE_HOUR = new Date().getHours(); seed(uxmSeed()); UX3 = ux; ASK_WHEN = true; DUP_MS = 0; render(); await wait(2); };
+  const old = !ux, kb = k => q(`#uxbar [data-k="${k}"]`);
+  const rowIc = k => q(`.h-row[data-row="${k}"] .h-icb, .card [data-act=pt][data-k="${k}"], [data-act=pt][data-k="${k}"]`);
+  const W = {};
+  const go = async (name, p, steps, pre) => { await fresh(p); if(pre) await pre(); W[name] = await uxmRun(steps); };
+  // logging
+  await go('pee', 'kishmish', [old ? rowIc('pee') : kb('pee')]);
+  await go('poop', 'kishmish', [old ? rowIc('poop') : kb('poop')]);
+  await go('food', 'kishmish', [old ? rowIc('food') : kb('food')]);
+  await go('water', 'kishmish', [old ? rowIc('water') : kb('water')]);
+  await go('out', 'kishmish', old ? [q('[data-act=dur][data-k=gravel]'), q('.card.gravel [data-k=pee], [data-act=pt][data-k=pee]'), q('.card.gravel [data-act=dur][data-k=gravel], [data-act=dur][data-k=gravel]')] : [kb('gravel'), kb('pee'), kb('gravel')]);
+  await go('none_crate', 'kishmish', old ? [q('[data-act=pt][data-k=none]'), q('[data-act=dur][data-k=crate]')] : [kb('none'), kb('crate')]);
+  await go('k_pee', 'kochik', [old ? rowIc('pee') : kb('pee')]);
+  await go('k_water', 'kochik', [old ? rowIc('water') : kb('water')]);
+  await go('k_med', 'kochik', [old ? q('[data-act=med]') : q('#uxbar [data-act=med]')]);
+  // a camera question (the same stub card in both designs)
+  const realPP = window.pendingParts;
+  await go('cam_q', 'kishmish', [q('.uxm-ans')], async () => { window.pendingParts = () => [{ h: '<div class="pvq"><button class="uxm-ans" onclick="window.pendingParts=()=>[];render()">פיפי</button></div>', n: 1 }]; render(); await wait(1); });
+  window.pendingParts = realPP;
+  // when did each dog last eat / drink: read on the home (no tap); measured as the scroll to the row's value
+  await go('last_food', 'kishmish', [q('.h-row[data-row="food"] .h-v')].map(f => () => { const el = f(); return el; }));
+  W.last_food.taps = 0; W.last_food.tr = 0; W.last_food.t = +(1.2 + (W.last_food.sc / innerHeight) * 0.8).toFixed(1);
+  // all pees today / earlier days
+  await go('hist_pee_today', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=filt][data-k=pee]')] : [q('.h-row[data-row="pee"] .h-info')]);
+  await go('hist_pee_week', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=mode][data-k=week]'), q('[data-act=filt][data-k=pee]')] : [q('.h-row[data-row="pee"] .h-info')]);
+  await go('hist_k_poop', 'kochik', old ? [q('.seg [data-view=sum]'), q('[data-act=mode][data-k=week]'), q('[data-act=filt][data-k=poop]')] : [q('.h-row[data-row="poop"] .h-info')]);
+  await go('hist_sleep', 'kishmish', old ? [q('.seg [data-view=sum]'), q('[data-act=filt][data-k=sleep]')] : [q('.seg [data-view=hist]'), q('[data-hx=k][data-v=sleep]')]);
+  // find and correct yesterday's meal (open its sheet)
+  const yFood = () => { const y0 = midnight() - 86400000; return [...document.querySelectorAll('.r[data-e]')].find(r => { const e = state.log[+r.dataset.e]; return e && e.k === 'food' && e.t >= y0 && e.t < y0 + 86400000; }); };
+  await go('fix_entry', 'kishmish', old ? [q('[data-calm=go][data-go2=hist]'), q('[data-act=prevdays]'), yFood] : [q('.h-row[data-row="food"] .h-info'), yFood]);
+  // switching dog from the bottom of a long screen
+  await go('switch', 'kishmish', [q('.seg [data-pet=kochik]')], async () => { window.scrollTo(0, document.body.scrollHeight); await wait(1); });
+  W.switch = await (async () => { await fresh('kishmish'); window.scrollTo(0, document.body.scrollHeight); await wait(1); const el = document.querySelector('.seg [data-pet=kochik]'), rc = el.getBoundingClientRect(), vis = rc.top >= 0 && rc.bottom <= innerHeight; const sc = vis ? 0 : window.scrollY; el.click(); return { taps: 1, tr: 1, sc, fv: vis ? 1 : 0, z: 0, miss: 0, t: +(1.2 + 0.4 + 0.9 + (sc / innerHeight) * 0.8).toFixed(1) }; })();
+  UX3 = false;
+  const enc = Object.entries(W).map(([k, r]) => `${k}:${r.taps},${r.tr},${Math.round(r.sc)},${r.fv}${r.z},${r.t}${r.miss ? '!' + r.miss : ''}`).join(' ');
+  ok('all targets found', Object.values(W).every(r => !r.miss));
+  return (night ? 'N ' : 'D ') + innerWidth + ' ' + enc;
+}
