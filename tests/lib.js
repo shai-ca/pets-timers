@@ -2761,6 +2761,8 @@ async function pvSharedSuite(w){
   ok(D + 'pee without a dog: nothing written', JSON.stringify(state.log) === L0);
   document.querySelector('[data-pvq="' + U.id + '"] [data-pvdog=kochik]').click();
   await wait(3);   // her pee mark stayed; choosing the dog saves it (no save button)
+  ok(D + 'choosing the dog saved her pee; the question stays open for the other mark', !!document.querySelector('[data-pvq="' + U.id + '"] [data-pvt=pee].sel'));
+  PV_KEEP[U.id] = Date.now() - 1; render(); await wait(2);   // …until its 2 minutes pass
   ok(D + 'Kochik pee written once [' + own(U.id, 'kochik') + ']', own(U.id, 'kochik') === 'pee' && own(U.id, 'kishmish') === '');
   const dU = camjDec('sug:' + U.id); ok(D + 'one decision with the dog', !!dU && dU.d === 'pee' && dU.dog === 'kochik' && !!dU.by);
   ok(D + 'gone everywhere', !document.querySelector('[data-pvq="' + U.id + '"]') && (pet = 'kochik', render(), !document.querySelector('[data-pvq="' + U.id + '"]')));
