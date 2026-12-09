@@ -97,15 +97,18 @@
       await show('kishmish'); const b = document.querySelector(`.bwq[data-bwq="${R.id}"] [data-bw="drink"]`); if(b) b.click(); await wait(3);
       const w = state.log.filter(e => e.id === 'cam:bw:' + R.id);
       ok('answered: one water entry at the ORIGINAL time', w.length === 1 && w[0].t === old);
-      ok('the water card names the last RECORDED drink, never "since"', /שתייה אחרונה שנרשמה/.test(document.body.textContent) || !document.querySelector('.u4c, .dzc')); }
+      }
     // 9. CAMERA 09.12 (0b20d37): bowl place status — lost → "not located since HH:MM · unknown" on her food / water cards; stale → unknown
-    await fresh(); { UX3 = UX4 = DASH = true; seed([{ p: 'kishmish', k: 'water', t: T - 27*HOUR, by: 'shai' }, { p: 'kishmish', k: 'food', t: T - 3*HOUR, by: 'shai' }]);
-      const BP = (st, pub) => { CAMJ.rawE = { schema: 'cam-events/1', published_at: pub, events: [{ event_id: 'bowlplace_kishmish_pair', kind: 'bowl_place_status', place: 'kishmish_pair', dog: 'kishmish', state: st, since_ms: T - 95*MIN, source: 'camera_bowl_localization', validated: false }] }; render(); };
-      BP('lost_not_found', Date.now()); await wait(2); let tx = document.body.textContent;
-      ok('lost: "הקערות של קישמיש לא אותרו מאז HH:MM · אכילה ושתייה לא ידועות" [' + ((tx.match(/.{0,40}(אותרו|מים).{0,60}/) || [''])[0]) + '|' + JSON.stringify(bowlPlace('kishmish')) + '|' + DASH + ']', /הקערות של קישמיש לא אותרו מאז \d\d:\d\d · אכילה ושתייה לא ידועות/.test(tx) && !/לא שתתה מאז/.test(tx));
-      BP('localized', Date.now()); await wait(2); ok('localized: no line', !/לא אותרו/.test(document.body.textContent));
-      BP('lost_not_found', Date.now() - 30*MIN); await wait(2); tx = document.body.textContent; ok('a stale events doc: "status unknown", never the old state', /מצב הקערות לא ידוע עכשיו/.test(tx) && !/לא אותרו/.test(tx));
-      CAMJ.rawE = null; UX3 = UX4 = DASH = false; }
+    // (this page has no calm layer, so the dashboard cards are read from dzPoint itself)
+    await fresh(); { seed([{ p: 'kishmish', k: 'water', t: T - 27*HOUR, by: 'shai' }, { p: 'kishmish', k: 'food', t: T - 3*HOUR, by: 'shai' }]); render(); await wait(2);
+      const BP = st_pub => { CAMJ.rawE = { schema: 'cam-events/1', published_at: st_pub[1], events: [{ event_id: 'bowlplace_kishmish_pair', kind: 'bowl_place_status', place: 'kishmish_pair', dog: 'kishmish', state: st_pub[0], since_ms: T - 95*MIN, source: 'camera_bowl_localization', validated: false }] }; return dzPoint('kishmish', 'water', 'מים') + dzPoint('kishmish', 'food', 'אוכל'); };
+      let h = BP(['lost_not_found', Date.now()]);
+      ok('lost: both cards say "הקערות של קישמיש לא אותרו מאז … · אכילה ושתייה לא ידועות"', (h.match(/הקערות של קישמיש לא אותרו מאז [^·<]*\d\d:\d\d · אכילה ושתייה לא ידועות/g) || []).length === 2 && !/לא שתתה מאז/.test(h));
+      h = BP(['localized', Date.now()]); ok('localized: no line', !/לא אותרו|מצב הקערות/.test(h));
+      h = BP(['lost_not_found', Date.now() - 30*MIN]); ok('a stale events doc: "status unknown", never the old state', /מצב הקערות לא ידוע עכשיו/.test(h) && !/לא אותרו/.test(h));
+      h = BP(['unknown', Date.now()]); ok('state unknown: "status unknown"', /מצב הקערות לא ידוע עכשיו/.test(h));
+      ok('the water card names the last RECORDED drink, never "since"', /שתייה אחרונה שנרשמה/.test(h) && /לא ידוע אם שתתה מאז/.test(h));
+      CAMJ.rawE = null; }
     MODE = 'live'; done();
   } catch(e){ crashed(e); }
 })();
