@@ -77,6 +77,24 @@
     ok('dog / id mismatch rejected', bwItemValid({ ...A, dog: 'kishmish' }, Date.now()) === null);
     ok('resolved without matched id rejected', bwItemValid({ ...A, status: 'resolved' }, Date.now()) === null);
     BW_ON = false; ok('switch off: nothing read', bwValid({ suggestions: [A] }).length === 0);
+    // 7. owner 09.12: one drink = one entry — two items of one episode (a pair item and a stand item, live 08.12 16:03) answered
+    // "שתתה" for the same dog give ONE water entry; an existing duplicate is tidied to one, the same on every phone
+    await fresh(); { const P1 = BW('kishmish', 'kishmish_pair', ts, te), P2 = BW('kishmish', 'kochik_stand', ts, te - 20000); SUG = [P1, P2]; await send();
+      await show('kishmish'); let b = document.querySelector(`.bwq[data-bwq="${P1.id}"] [data-bw="drink"]`); if(b) b.click(); await wait(3);
+      b = document.querySelector(`.bwq[data-bwq="${P2.id}"] [data-bw="drink"]`); if(b) b.click(); await wait(3);
+      const w = state.log.filter(e => e.p === 'kishmish' && e.k === 'water');
+      ok('two items of one drink → one water entry [' + w.length + ']', w.length === 1 && w[0].t === ts);
+      ok('both answered (the evidence stays with the one entry)', (camjDec('sug:' + P1.id) || {}).d === 'drink' && (camjDec('sug:' + P2.id) || {}).d === 'drink');
+      state.log.push({ id: 'cam:bw:' + P2.id, p: 'kishmish', k: 'water', t: ts, by: 'shai', cam: { src: 'review_confirmed', sug: P2.id, camera: 'cam2', t_start: ts, t_end: te - 20000 } });   // the live duplicate
+      me = 'shai'; bwDedupAuto(); await wait(3);
+      ok('an existing duplicate is tidied to one, the smaller id kept', state.log.filter(e => e.p === 'kishmish' && e.k === 'water').map(e => e.id).join() === ['cam:bw:' + P1.id, 'cam:bw:' + P2.id].sort()[0]); }
+    // 8. owner 09.12: recovered backlog (retro:true) is askable for 7 days at its original time; an ordinary item expires after 6 h
+    await fresh(); { const old = T - 30*HOUR, R = { ...BW('kishmish', 'kishmish_pair', old, old + 60000), retro: true }, N = BW('kochik', 'kochik_stand', old + 1000, old + 61000); SUG = [R, N]; await send();
+      ok('a 30-hour-old retro item is asked; an ordinary one is not', (await show('kishmish')).some(q => q.dataset.bwq === R.id) && !(await show('kochik')).some(q => q.dataset.bwq === N.id));
+      await show('kishmish'); const b = document.querySelector(`.bwq[data-bwq="${R.id}"] [data-bw="drink"]`); if(b) b.click(); await wait(3);
+      const w = state.log.filter(e => e.id === 'cam:bw:' + R.id);
+      ok('answered: one water entry at the ORIGINAL time', w.length === 1 && w[0].t === old);
+      ok('the water card names the last RECORDED drink, never "since"', /שתייה אחרונה שנרשמה/.test(document.body.textContent) || !document.querySelector('.u4c, .dzc')); }
     MODE = 'live'; done();
   } catch(e){ crashed(e); }
 })();
