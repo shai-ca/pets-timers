@@ -8844,7 +8844,11 @@ const dcNum = (x, lo, hi) => typeof x === 'number' && isFinite(x) && x >= lo && 
 function dcJpeg(im, max){ let b64 = null, n = 0; try { b64 = im && im.toBase64 ? im.toBase64() : null; n = im && im.toUint8Array ? im.toUint8Array().length : 0; } catch(x){ return null; }
   return b64 && n >= 1 && n <= max && /^\/9j\//.test(b64) ? { b64, n } : null; }
 // photos CAMERA withdrew (07.12 20:03 / 20:10: a seated person labelled 'dog' and named Kishmish); never shown, by image hash
-var CAM_BAD_SHA = new Set(['e04213f9b715250b', '6cf7f71ed0ccd820']);
+var CAM_BAD_SHA = new Set(['e04213f9b715250b', '6cf7f71ed0ccd820', '10f14288c258517e']);   // 09.12: the 17:19 toy crop (CAMERA e9e7a57)
+// CAMERA's retract list (09.12): camera/status `retracted_sha` = up to 100 sha256_16 strings of photos withdrawn after publication
+// (the rules forbid deleting camera/obs_* or replacing it with an older capture) — such a photo is never shown, on any phone.
+const camRetracted = sha => { try { const r = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.retracted_sha; return Array.isArray(r) && r.length <= 100 && r.some(x => typeof x === 'string' && /^[0-9a-f]{16}$/.test(x) && x === sha); } catch(e){ return false; } };
+CAM_BAD_SHA.has = (orig => function(sha){ return orig.call(this, sha) || camRetracted(sha); })(CAM_BAD_SHA.has);
 function dcValid(d, dog, now = Date.now()){
   if(!d || typeof d !== 'object' || CAM_BAD_SHA.has(d.sha256_16)) return null;
   const k = Object.keys(d); if(k.length !== DC_KEYS.length || !DC_KEYS.every(x => k.includes(x))) return null;
