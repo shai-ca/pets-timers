@@ -2691,6 +2691,11 @@ async function dashSuite(w){
     const tk = [...document.querySelectorAll('.dzdog[data-dog=kishmish] [data-tdog]')].map(x => x.dataset.tdog), tc = [...document.querySelectorAll('.dzdog[data-dog=kochik] [data-tdog]')].map(x => x.dataset.tdog);
     ok(D + 'desktop: each board keeps its own dog\'s picture after a camera repaint [' + tk + ' / ' + tc + ']', tk.length && tk.every(x => x === 'kishmish') && tc.every(x => x === 'kochik'));
     camCardHTML = cc0; crateCamRowHTML = cr0; pet = 'kishmish'; render(); await wait(1);
+    // 09.12 bug: the care screen (after a bath) squeezed grooming into a sliver on a wide screen
+    CALM_DETAIL = 'care'; render(); await wait(2);
+    const gb = document.getElementById('sec-bath'), gw = gb ? gb.getBoundingClientRect().width : 0, gc = gb ? [...gb.querySelectorAll('.card')].map(c => c.getBoundingClientRect().width) : [];
+    ok(D + 'desktop: grooming uses the width, every card readable [' + Math.round(gw) + ' / ' + gc.map(Math.round) + ']', gw > innerWidth * 0.5 && gc.length && gc.every(w => w >= 200));
+    CALM_DETAIL = false; render(); await wait(1);
   } else {
     const off = [...document.querySelectorAll('.dzdog *')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); });
     ok(D + 'phone: nothing sideways [' + off.slice(0, 3).map(x => x.className).join('|') + ']', !off.length);
