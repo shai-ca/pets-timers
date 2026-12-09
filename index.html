@@ -6561,7 +6561,8 @@ function pvItemValid(g, now){
   if(g.test === true && !CAMJ_TEST_OK) return null;
   const m = typeof g.id === 'string' && (g.test === true ? /^pv_cam3_(\d{10,14})_(kishmish|kochik|unknown)(?:_e(\d{1,2}))?(?:_TEST)?$/ : /^pv_cam3_(\d{10,14})_(kishmish|kochik|unknown)(?:_e(\d{1,2}))?$/).exec(g.id); if(!m) return null;   // "_TEST": the camera's fixtures only
   const evn = m[3] != null ? +m[3] : null; if(evn != null && !PV_V2) return null;   // _e<n>: one distinct event of an outing (potty review), its own window
-  const dog = g.dog === null || g.dog === undefined ? null : g.dog;
+  // potty_review/1 publishes an unidentified visit as dog:"unknown" (string) — the same as no dog (09.12: every such item had been dropped)
+  const dog = g.dog === null || g.dog === undefined || g.dog === 'unknown' ? null : g.dog;
   if(dog !== null && !PV_DOGS.includes(dog)) return null;
   if(m[2] !== (dog || 'unknown')) return null;                                    // the id names the dog (or "unknown")
   if(!['reliable', 'ask'].includes(g.identity_confidence) || (dog === null && g.identity_confidence !== 'ask')) return null;   // no dog = ask (a row per dog); 'ask' with a dog = that dog's row, identity unsure (the camera publishes one item per dog)
@@ -6657,16 +6658,19 @@ const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a 
 // potty review (owner 07.12): one question — which dog (the model's dog preselected, tentative; none when unidentified) and
 // pee / poop / didn't go / unsure. The dog choice is this phone's, until she answers.
 const PV_ANS4 = ['pee', 'poop', 'none', 'unsure'], PV_SEL = {};
+// an unidentified visit (owner 09.12): which dog + pee / poop / both / didn't go / false detection / unsure, one shared question
+const PV_ANSU = ['pee', 'poop', 'both', 'none', 'not_visit', 'unsure'], PV_ANSU_LBL = { not_visit: 'זיהוי שגוי' };
+const PV_NODOG = { unsure: 1, not_visit: 1 };   // answers that need no dog
 const pvSelDog = x => Object.prototype.hasOwnProperty.call(PV_SEL, x.id) ? PV_SEL[x.id] : x.dog || null;
 function pvQ2HTML(x, cls = 'card slim pvq'){
   const sel = pvSelDog(x), f = pvFlags(x);
   const dogs = PV_DOGS.map(d => `<button class="${d === sel ? 'sel' : ''}" data-pvdog="${d}" data-id="${esc(x.id)}" aria-pressed="${d === sel}">${PETS[d].name}</button>`).join('');
-  const btns = PV_ANS4.map(a => `<button class="${a === 'unsure' ? 'lnk' : a === 'none' ? 'btn' : 'go'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${sel || ''}">${PV_ANS[a]}</button>`).join('');
+  const btns = (x.dog ? PV_ANS4 : PV_ANSU).map(a => `<button class="${a === 'unsure' || a === 'not_visit' ? 'lnk' : a === 'none' ? 'btn' : 'go'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${sel || ''}">${(!x.dog && PV_ANSU_LBL[a]) || PV_ANS[a]}</button>`).join('');
   return `<div class="${cls}" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · ${x.dog ? 'מה היה?' : 'איזו כלבה ומה היה?'}</b><small>${x.dog ? `${PETS[x.dog].name} · ${x.ask || x.prob ? OBS_MODEL + ' · ' : ''}אפשר לתקן` : 'המצלמה לא זיהתה איזו כלבה'}${f && x.dog ? ' · ' + f : ''} · לא נרשם עד שעונים</small>${cqHTML(x)}${pvClip(x)}</span>
     <span class="chips pv-dog">${dogs}</span><span class="rt-a pv-a">${btns}</span></div>`;
 }
-function pvRowHTML(p){
-  const rows = pvRows(p); if(!rows.length) return '';
+function pvRowHTML(p, rows = pvRows(p)){
+  if(!rows.length) return '';
   if(PV_V2){ const more = rows.length - 1; return pvQ2HTML(rows[0]).replace(/<\/div>$/, `${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} ביקורים לשאלה</button>` : ''}</div>`); }
   const x = rows[0], more = rows.length - 1, f = pvFlags(x);
   return `<div class="card slim pvq" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?</b><small>${x.ask ? `${PETS[p].name}? ` : x.prob ? `${PETS[p].name} · ${OBS_MODEL} · ` : ''}${f ? f + ' · ' : ''}לא נרשם עד שעונים</small>${cqHTML(x)}${pvClip(x)}</span>
@@ -6702,7 +6706,7 @@ function pvMake(x, dog, ans, who){
 // the same answer again (another phone, a repeated rid) changes nothing.
 function pvAnswer(id, dog, ans, meta){
   const x = CAMJ.pv.find(i => i.id === id); if(!x || !PV_ANS[ans]) return;
-  if(PV_V2 && !PV_DOGS.includes(dog) && ans === 'unsure'){ camjDecide(pvKey(x, null), 'unsure', { ...(meta || {}) }); setState(state); camjLast = ''; render(); if(!(meta && meta.quiet)) showToast(`ביקור בחצץ ${clock(x.t_start)}: ${PV_ANS.unsure}`); return; }
+  if(PV_V2 && !PV_DOGS.includes(dog) && PV_NODOG[ans]){ const L = (!x.dog && PV_ANSU_LBL[ans]) || PV_ANS[ans]; camjDecide(pvKey(x, null), ans, { ...(meta || {}) }); setState(state); camjLast = ''; render(); if(!(meta && meta.quiet)) showToast(`ביקור בחצץ ${clock(x.t_start)}: ${L}`); return; }
   if(!PV_DOGS.includes(dog) || (x.dog && dog !== x.dog && !PV_V2 && !(meta && meta.by === 'research_ui'))) return;   // potty review: she may correct the routed dog   // a known dog's row answers for her (the research UI may name the other dog)
   const who = (meta && meta.by) || me, key = pvKey(x, dog), d = ans === 'dismiss' ? 'dismissed' : ans, old = camjDec(key);
   const oldDog = old && old.d !== 'undone' ? old.dog || x.dog || dog : null;
@@ -6741,7 +6745,7 @@ document.addEventListener('click', e => {
   e.stopPropagation();
   if(c){ document.getElementById('toast').classList.remove('show'); const [id, dog] = c.dataset.pvchg.split('|'); pvChangeSheet(id, dog); return; }
   if(!me){ openUserSheet(() => b.click()); return; }
-  if(PV_V2 && !b.dataset.dog && b.dataset.pv !== 'unsure'){ showToast('קודם לבחור איזו כלבה'); return; }
+  if(PV_V2 && !b.dataset.dog && !PV_NODOG[b.dataset.pv]){ showToast('קודם לבחור איזו כלבה'); return; }
   if(b.closest('.pvchg')){ close(); pvAnswer(b.dataset.id, b.dataset.dog, b.dataset.pv); return; }
   const inRv = bg.classList.contains('show') && sh.querySelector('.cam-sheet');
   pvAnswer(b.dataset.id, b.dataset.dog, b.dataset.pv); if(inRv) camjReview();
@@ -8235,7 +8239,8 @@ function pendingParts(p){
     // owner 03.12: routine sleep detections are never asked about (no confirmation question); still answerable in the review sheet
     add(tfixCardHTML(p), tfixPending().length ? 1 : 0);
   }
-  add(pvRowHTML(p), pvRows(p).length);
+  const pvL = pvRows(p).filter(x => !(x.dog == null && pvShared()));   // desktop: an unidentified visit is ONE shared card above both boards (dzSharedQ)
+  add(pvRowHTML(p, pvL), pvL.length);
   add(bwRowHTML(p), bwRows(p).length);
   return out;
 }
@@ -10361,9 +10366,19 @@ function dzDogHTML(p, night){
     + `${dzP0(p)}${A}${dzStatus(p, night)}${sprayCardHTML(p)}<ul class="dz-grid${P.cycle ? '' : ' k'}" aria-label="טיפול יומיומי · האייקון רושם, הטקסט פותח היסטוריה">${dzGrid(p).join('')}</ul>`
     + `${uxQHTML(p)}${uxPendRest(p)}${quiet ? `<details class="fold dz-q" data-f="dzq-${p}"${FOLD.has('dzq-' + p) ? ' open' : ''}><summary>${P.cycle ? 'משחק, העשרה ועוד' : 'בריאות ופינוקים'}</summary><div class="fold-b">${sec}</div></details>` : sec}${per}${dzLinks(p)}</div>`;
 }
+// owner 09.12: a gravel visit the camera could not attribute is ONE question for both dogs — on the desktop one card above the
+// two boards (never a copy under each); on a phone the open board carries it (pvRows), and an answer clears it everywhere.
+const pvShared = () => PV_V2 && typeof dashOn === 'function' && dashOn() && ux4Desk();
+function dzSharedQ(){
+  if(!pvShared()) return '';
+  const L = [...new Map(PV_DOGS.flatMap(d => pvRows(d)).filter(x => x.dog == null).map(x => [x.id, x])).values()].sort((a, b) => b.t_start - a.t_start);
+  if(!L.length) return '';
+  const more = L.length - 1;
+  return `<section class="ux-q dz-shared" aria-label="שאלה מהמצלמה, לשתי הכלבות"><small class="h-eyebrow">מהמצלמה · לא זוהה איזו כלבה</small>${pvQ2HTML(L[0]).replace(/<\/div>$/, `${more > 0 ? `<button class="lnk camj-rv" data-camj="review">עוד ${more} ביקורים לשאלה</button>` : ''}</div>`)}</section>`;
+}
 function dashHomeHTML(night){
   if(!ux4Desk()) return dzDogHTML(pet, night);
-  return `<div class="u4desk dzdesk">${['kishmish', 'kochik'].map(p => dzDogHTML(p, night)).join('')}</div>`;
+  return `${dzSharedQ()}<div class="u4desk dzdesk">${['kishmish', 'kochik'].map(p => dzDogHTML(p, night)).join('')}</div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-dz]'); if(!b) return;

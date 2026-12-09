@@ -2704,3 +2704,62 @@ async function dashSuite(w){
   }
   DASH = false; UX4 = false; UX3 = false; FAKE_HOUR = 12; render();
 }
+
+// Unidentified gravel visits (owner 09.12): CAMERA's live shape (dog:"unknown", identity_basis 'unknown_dog') is read; ONE shared
+// question (desktop: one card above both boards, never under each; phone: the open board), its image and time; dog + pee / poop /
+// both / didn't go / false detection / unsure; an answer clears it everywhere, writes once, and a repeat writes nothing more.
+async function pvSharedSuite(w){
+  const D = w + ': ', desk = w === '1280', subs = {}, MIN = 60000;
+  let T = Date.now(), SUG = [];
+  const PVU = (ts, te, o = {}) => ({ id: `pv_cam3_${ts}_unknown`, kind: 'potty_visit', status: 'active', source: 'camera_visit', dog: 'unknown', identity_confidence: 'ask', identity_basis: 'unknown_dog',
+    probable_dog: null, identity_p: null, t_start: ts, t_end: te, duration_s: (te - ts) / 1000, onset_ts: null, visit_id: 'v3_' + ts, clip: { cam: 'cam3', t: ts, before: 15, after: (te - ts) / 1000 + 10 },
+    ir: false, uncertain: true, lighting: 'day', evidence: { slot: 'cq_10', sha256_16: '3e3a16653200018e' }, ...o });
+  const PVK = (ts, te) => ({ ...PVU(ts, te), id: `pv_cam3_${ts}_kishmish`, dog: 'kishmish', identity_confidence: 'reliable', identity_basis: 'model_probable', evidence: {} });
+  const send = async () => { if(subs[camjSugDoc()]) subs[camjSugDoc()]({ schema: 'cam-suggestions/1', suggestions: SUG, published_at: Date.now(), enabled: true }, false); await wait(3); render(); await wait(2); };
+  const fresh = async () => { reset('shai'); PV_V2 = true; PV_ASK_DOG = ['kochik', 'kishmish']; for(const k in PV_SEL) delete PV_SEL[k]; close();
+    fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
+    CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null;
+    CAM_PRES = []; DUP_MS = 0; T = Date.now(); SUG = [];
+    seed([{ p: 'kishmish', k: 'pee', t: T - 3*3600000, w: 'gravel', by: 'shai' }, { p: 'kochik', k: 'pee', t: T - 3*3600000, w: 'out', by: 'shai' }]);
+    serverSeen = true; UX3 = true; UX4 = true; DASH = true; pet = 'kishmish'; view = 'now'; render(); await wait(2); };
+  const Q = () => [...document.querySelectorAll('.pvq')].filter(q => q.offsetParent !== null || !desk);
+  const tap = a => { const b = document.querySelector(`.pvq [data-pv="${a}"]`); if(b) b.click(); return !!b; };
+  const chip = d => { const b = document.querySelector(`.pvq [data-pvdog="${d}"]`); if(b) b.click(); return !!b; };
+  const own = (id, dog) => state.log.filter(e => (e.id || '').startsWith(`cam:sug:${id}:${dog}:`)).map(e => e.k).sort().join();
+
+  // 1. the live 16:10 shape is valid and asked
+  await fresh(); const ts = T - 20*MIN, te = ts + 137000, U = PVU(ts, te);
+  ok(D + 'dog:"unknown" accepted as unidentified', !!pvItemValid(U, Date.now()) && pvItemValid(U, Date.now()).dog === null);
+  ok(D + 'a dog other than the two / "unknown" stays rejected', pvItemValid({ ...U, dog: 'rex' }, Date.now()) === null && pvItemValid({ ...U, identity_confidence: 'reliable' }, Date.now()) === null);
+  SUG = [U, PVK(T - 50*MIN, T - 49*MIN)]; await send();
+  if(desk){
+    ok(D + 'one shared card above the boards', document.querySelectorAll('.dz-shared .pvq').length === 1 && !document.querySelector('.dzdog [data-pvq="' + U.id + '"]'));
+    ok(D + 'shared card precedes both boards', !!document.querySelector('.dz-shared + .dzdesk'));
+    ok(D + 'the named visit stays on its own board', document.querySelectorAll('.dzdog[data-dog=kishmish] [data-pvq="' + PVK(T - 50*MIN, 0).id + '"]').length === 1);
+  } else {
+    ok(D + 'phone: on the open board, once', document.querySelectorAll('[data-pvq="' + U.id + '"]').length === 1);
+    pet = 'kochik'; render(); await wait(2); ok(D + 'phone: Kochik\'s board too (same question)', document.querySelectorAll('[data-pvq="' + U.id + '"]').length === 1); pet = 'kishmish'; render(); await wait(2);
+  }
+  const q = document.querySelector('[data-pvq="' + U.id + '"]');
+  ok(D + 'time shown [' + (q && q.textContent.replace(/\s+/g, ' ').slice(0, 90)) + ']', !!q && q.textContent.includes(clock(ts)) && /איזו כלבה ומה היה/.test(q.textContent));
+  ok(D + 'six answers', !!q && [...q.querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === 'pee,poop,both,none,not_visit,unsure' && /זיהוי שגוי/.test(q.textContent));
+  ok(D + 'no dog preselected', !!q && !q.querySelector('[data-pvdog].sel'));
+  // 2. pee without a dog writes nothing; Kochik + pee writes one entry and clears it everywhere
+  const L0 = JSON.stringify(state.log); document.querySelector('[data-pvq="' + U.id + '"] [data-pv=pee]').click(); await wait(3);
+  ok(D + 'pee without a dog: nothing written', JSON.stringify(state.log) === L0);
+  document.querySelector('[data-pvq="' + U.id + '"] [data-pvdog=kochik]').click(); document.querySelector('[data-pvq="' + U.id + '"] [data-pv=pee]').click(); await wait(3);
+  ok(D + 'Kochik pee written once [' + own(U.id, 'kochik') + ']', own(U.id, 'kochik') === 'pee' && own(U.id, 'kishmish') === '');
+  const dU = camjDec('sug:' + U.id); ok(D + 'one decision with the dog', !!dU && dU.d === 'pee' && dU.dog === 'kochik' && !!dU.by);
+  ok(D + 'gone everywhere', !document.querySelector('[data-pvq="' + U.id + '"]') && (pet = 'kochik', render(), !document.querySelector('[data-pvq="' + U.id + '"]')));
+  pet = 'kishmish'; await send(); ok(D + 'republished item: not asked again, nothing added', !document.querySelector('[data-pvq="' + U.id + '"]') && own(U.id, 'kochik') === 'pee');
+  // 3. both, false detection, unsure
+  await fresh(); SUG = [U]; await send(); chip('kishmish'); tap('both'); await wait(3);
+  ok(D + 'both → pee + poop (+ her outing) [' + own(U.id, 'kishmish') + ']', own(U.id, 'kishmish') === 'gravel,pee,poop'); close();
+  await fresh(); SUG = [U]; await send(); const L1 = JSON.stringify(state.log); tap('not_visit'); await wait(3);
+  ok(D + 'false detection with no dog: the decision only', JSON.stringify(state.log) === L1 && (camjDec('sug:' + U.id) || {}).d === 'not_visit' && !document.querySelector('[data-pvq="' + U.id + '"]'));
+  await fresh(); SUG = [U]; await send(); const L2 = JSON.stringify(state.log); tap('unsure'); await wait(3);
+  ok(D + 'unsure: the decision only', JSON.stringify(state.log) === L2 && (camjDec('sug:' + U.id) || {}).d === 'unsure');
+  // 4. a logged pee of either dog answers it (no question, no duplicate)
+  await fresh(); commit('pee', () => state.log.push({ id: 'm1', p: 'kochik', k: 'pee', t: ts + 30000, w: 'gravel', by: 'shai' })); SUG = [U]; await send();
+  ok(D + 'covered by her entry: not asked', !document.querySelector('[data-pvq="' + U.id + '"]'));
+}
