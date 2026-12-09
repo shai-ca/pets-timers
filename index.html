@@ -6631,7 +6631,7 @@ function pvRows(p, now = Date.now()){
   if(!PETS[p]) return [];
   // owner, 01.12 / 02.12: a dog in PV_ASK_DOG is asked only when the camera named her reliably (Kishmish's reliable visit may
   // also have started her gravel timer, glAuto — an outing without a result is reused by the answer). A visit of unknown /
-  // uncertain identity gets no question on a dog's screen; it stays answerable in the review (`pvUnsure`).
+  // uncertain identity: SUPERSEDED (07.12 PV_V2, 09.12 owner) — one shared question, see pvShared / dzSharedQ.
   if(PV_ASK_DOG && !PV_ASK_DOG.includes(p)) return [];
   // potty review (owner 07.12): routed to the model's dog (tentative, she can correct it); an unidentified one on both screens
   if(PV_V2) return CAMJ.pv.filter(x => !x.resolved && !x.rvw && (x.dog ? x.dog === p : true) && pvLive(x, now) && !pvDecAny(x) && !pvCov2(x)).sort((a, b) => b.t_start - a.t_start);
