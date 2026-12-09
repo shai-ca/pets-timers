@@ -31,7 +31,7 @@
     await fresh(); const ts = T - 4*MIN, te = ts + 70000, A = PV('kishmish', ts, te); SUG = [A, { ...A }]; const L0 = L(); await send();
     let q = await show('kishmish');
     ok('routed: one question on her screen (duplicate item once) [' + q.length + ']', q.length === 1);
-    ok('answers: pee / poop toggles (saved at once), then לא עשתה / לא בטוחה: ' + [...q[0].querySelectorAll('[data-pvt],[data-pv]')].map(b => b.textContent).join(','), [...q[0].querySelectorAll('[data-pvt]')].map(b => b.dataset.pvt).join() === 'pee,poop' && [...q[0].querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === 'none,unsure' && !q[0].querySelector('.pvsave'));
+    ok('answers: pee / poop toggles + שמירה, then לא עשתה / לא בטוחה: ' + [...q[0].querySelectorAll('[data-pvt],[data-pv]')].map(b => b.textContent).join(','), [...q[0].querySelectorAll('[data-pvt]')].map(b => b.dataset.pvt).join() === 'pee,poop' && [...q[0].querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === ',none,unsure');
     ok('her chip preselected, tentative wording [' + q[0].textContent.replace(/\s+/g, ' ').slice(0, 160) + ']', !!q[0].querySelector('[data-pvdog=kishmish].sel') && /זיהוי מודל, לא מאומת/.test(q[0].textContent) && /אפשר לתקן/.test(q[0].textContent));
     ok('not on Kochik\'s screen', (await show('kochik')).length === 0);
     ok('nothing written without an answer', L() === L0);
