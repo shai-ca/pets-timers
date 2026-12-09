@@ -6634,7 +6634,7 @@ function pvRows(p, now = Date.now()){
   // uncertain identity: SUPERSEDED (07.12 PV_V2, 09.12 owner) — one shared question, see pvShared / dzSharedQ.
   if(PV_ASK_DOG && !PV_ASK_DOG.includes(p)) return [];
   // potty review (owner 07.12): routed to the model's dog (tentative, she can correct it); an unidentified one on both screens
-  if(PV_V2) return CAMJ.pv.filter(x => !x.rvw && (x.dog ? x.dog === p : true) && (PV_KEEP[x.id] > now ? (pvDecAny(x)?.dog || x.dog || p) === p : !x.resolved && pvLive(x, now) && !pvDecAny(x) && !pvCov2(x))).sort((a, b) => b.t_start - a.t_start);
+  if(PV_V2) return CAMJ.pv.filter(x => !x.rvw && (x.dog ? x.dog === p : true) && (PV_KEEP[x.id] > now ? true : !x.resolved && pvLive(x, now) && !pvDecAny(x) && !pvCov2(x))).sort((a, b) => b.t_start - a.t_start);
   return CAMJ.pv.filter(x => (PV_ASK_DOG ? x.dog === p && !x.ask : x.dog === p || !x.dog) && pvLive(x, now) && !pvDec(x, p) && !pvCovered(x, p))
     .sort((a, b) => b.t_start - a.t_start);
 }
