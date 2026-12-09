@@ -4772,8 +4772,13 @@ const cnAnyDog = cn => { const w = cnWho(cn); return w !== null && w !== CAMJ_P;
 const CN_IDW = { anchor_continuity: 'זיהוי לפי רצף מתצפית', cross_camera_transition: 'זוהתה במעבר מהחצץ (הסקה)', identity_model: 'זיהוי מודל, לא מאומת', night_assumed: 'הנחה (לילה), לא זוהתה' };   // night_assumed (CAMERA 06.12 22:05): IR, in the crate by continuity — never 'identified'
 const crateDogUnk = (now = Date.now()) => { const cn = typeof CAMS !== 'undefined' && CAMS.status && CAMS.status.crate_now; return !!(cn && cnAnyDog(cn) && cn.status === 'positive' && cnCurrent(cn, now)) ? cn : null; };
 // the crate camera exists but cannot say now (uncertain / unavailable / unassigned-and-blind / silent) — her place is unknown too (owner 06.12)
-const crateUnk = p => p === CAMJ_P && (crateDogUnk() || (typeof camCrateBlind === 'function' && camCrateBlind()));
-const crateUnkText = () => { const dg = crateDogUnk(); return dg ? crateDogText(dg) : 'המצלמה לא יכולה לקבוע עכשיו'; };
+// CAMERA 09.12 (4d23523; her 19:04 lift-out was missed): a fresh crate_now with hidden_why 'door_closed_abrupt' = the crate looked empty
+// right after an abrupt change — possibly taken out. Never positive; said as unknown with both times, never as "in" or "out".
+const crateLift = () => { const st = typeof CAMS !== 'undefined' && CAMS.status, cn = st && st.crate_now, n = v => typeof v === 'number' && isFinite(v) && v > 0;
+  return cn && cn.hidden_why === 'door_closed_abrupt' && n(cn.since_ms) && cn.status !== 'positive' && typeof cnCurrent === 'function' && cnCurrent(cn, Date.now()) ? cn : null; };
+const crateUnk = p => p === CAMJ_P && (!!crateLift() || crateDogUnk() || (typeof camCrateBlind === 'function' && camCrateBlind()));
+const crateUnkText = () => { const L = crateLift(); if(L) return `ייתכן שהוציאו אותה ב־${clock(L.since_ms)}${typeof L.last_seen_ms === 'number' && L.last_seen_ms > 0 ? ` · נראתה לאחרונה בכלוב ב־${clock(L.last_seen_ms)}` : ''} · לפי המצלמה, לא מאומת`;
+  const dg = crateDogUnk(); return dg ? crateDogText(dg) : 'המצלמה לא יכולה לקבוע עכשיו'; };
 const crateDogText = cn => { const w = cnWho(cn); return w && PETS[w] ? `לפי המצלמה ${PETS[w].name} בכלוב` : 'המצלמה רואה כלבה בכלוב, לא אומת מי'; };
 const cnIdText = cn => { const b = cn && cnWho(cn) === CAMJ_P ? cn.identity_basis : null; return b === 'anchor_continuity' ? ' · זוהתה לפי רצף מאז שזוהתה' : b === 'cross_camera_transition' ? ' · זוהתה במעבר מהחצץ (הסקה)' : b === 'model_probable' || b === 'identity_model' ? ' · ' + OBS_MODEL : b === 'night_assumed' ? ' · ' + CN_IDW.night_assumed : ''; };
 function cnOcc(cn){
@@ -10343,6 +10348,17 @@ function dzPeeX(p){
   } catch(e){ return null; }
 }
 function dzMealX(p){ try { const g = mealGap(p), last = V[p].food; if(!g || !last || isNight() || asleepNow(p)) return ''; const next = last + g; return Date.now() > next + 3600000 ? '' : `הבאה ~${hmTime(next)}`; } catch(e){ return ''; } }
+// CAMERA 09.12 (0b20d37): is this dog's bowl watched? camera/events items kind 'bowl_place_status' {place, dog, state, since_ms}.
+// lost_* → "her bowls not located since HH:MM · eating and drinking unknown"; 'unknown' or a stale events doc → "bowl status unknown".
+// Display only: never a question, an entry or "did not eat / drink".
+function bowlPlace(p){
+  const d = typeof CAMJ !== 'undefined' && CAMJ.rawE; if(!d || !Array.isArray(d.events)) return null;
+  const x = d.events.find(e => e && e.kind === 'bowl_place_status' && e.dog === p); if(!x) return null;
+  const stale = !(typeof d.published_at === 'number' && Date.now() - d.published_at <= 10*60000);
+  if(stale || x.state === 'unknown') return { txt: 'מצב הקערות לא ידוע עכשיו' };
+  if(/^lost_/.test(String(x.state))) return { txt: `הקערות של ${PETS[p].name} לא אותרו${typeof x.since_ms === 'number' && x.since_ms > 0 ? ` מאז ${dayLabel(x.since_ms) === 'היום' ? '' : dayLabel(x.since_ms) + ' '}${clock(x.since_ms)}` : ''} · אכילה ושתייה לא ידועות` };
+  return null;
+}
 function dzPoint(p, k, lbl, al, x){
   const t = k === 'water' ? V[p].water : V[p][k], now = Date.now();
   const { tun, unc } = k === 'water' ? { tun: null, unc: t && PETS[p].cycle && !coveredSince(p, t) } : pointRead(p, k, t);
@@ -10356,6 +10372,7 @@ function dzPoint(p, k, lbl, al, x){
   // owner 09.12 ("Kishmish has not drunk since yesterday"): drinking is seen only when someone logs it or the bowl camera's question
   // is answered — a missing entry is NOT "she did not drink". The card names the last RECORDED drink, never an elapsed "since".
   if(k === 'water' && t && !tun){ o.val = `${hmDay(t)}${hmTime(t)}`; sub = now - t > 2*3600000 ? 'שתייה אחרונה שנרשמה · <b class="unkc">לא ידוע אם שתתה מאז</b>' : 'שתייה אחרונה שנרשמה'; }
+  if((k === 'water' || k === 'food') && bowlPlace(p)) sub += ` · <b class="unkc">${bowlPlace(p).txt}</b>`;
   o.sub = sub; o.x = gv ? 'נרשם ביציאה לחצץ' : x ? x.t : '';
   if(x && x.due && !gv && !o.cls.includes('dz-al')) o.cls += ' dz-due';
   if(k === 'food' && PETS[p].cycle){ const S = mealSplit(p, sod(now).getTime(), now + 60000); o.n = S.meal || S.bite ? `${S.meal} ארוחות${S.bite ? ` · ${S.bite} ביסים` : ''}` : 0; }
@@ -10415,7 +10432,7 @@ function dzCrateInfo(p){
   const d = V[p].crate || {}, now = Date.now(), here = crateHere(p);
   if(d.start) return { v: `בכלוב <span data-words="${d.start}">${words(now - d.start)}</span>`, s: [`מ־${hmTime(d.start)}`, crateOver(p) ? `<b class="u4late">יותר מ${words(CRATE_MAX)}</b>` : '', u4strip(crateAwakeNote(p) || '')].filter(Boolean).join(' · ') };
   if(here) return { v: here.fresh ? 'בכלוב לפי המצלמה' : 'כנראה בכלוב', s: here.since ? `מ־${hmTime(here.since)} · לא נרשם` : 'לא נרשם ביומן' };
-  if(crateUnk(p)) return { v: 'לא ידוע אם בכלוב', s: '' };
+  if(crateUnk(p)) return { v: 'לא ידוע אם בכלוב', s: crateLift() ? crateUnkText() : '' };
   const c = camStayLast(p); if(c) return { v: `יצאה ${hmAgo(c.to)}`, s: 'לפי המצלמה' };
   return { v: d.lastEnd ? `יצאה ${hmAgo(d.lastEnd)}` : 'כלוב: עוד לא נרשם', s: d.lastEnd ? `הייתה ${words(d.lastEnd - d.lastStart)}` : '' };
 }

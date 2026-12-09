@@ -1586,6 +1586,10 @@ async function homeConsSuite(W){
       { const HD = OC('positive', 'kishmish', 'anchor_continuity'); Object.assign(HD.crate_now, { occupancy_confirmed: false, visibility: 'hidden', continuity: { last_seen_ms: T(25) }, reason: 'by continuity: in the crate, not visible (covered); no exit seen' });
         const rh = await run(D + 'occupant Kishmish, hidden (not confirmed)', { log: W3, cn: HD, occ: true }), sh = document.getElementById('shell').textContent;
         ok(D + '…hidden: "probably in the crate, not seen since …, not confirmed", never a plain observed "in the crate" [' + head() + ' | ' + (sh.match(/.{0,30}לא נראית.{0,40}/) || [''])[0] + ']', rh.cs.state === 'in_crate' && !rh.cs.fresh && /כנראה בכלוב/.test(sh) && /לא נראית/.test(sh) && /לא מאומת/.test(sh) && !/(^|[^ה])בכלוב · זיהוי/.test(sh)); }
+      // CAMERA 09.12 (4d23523): "possibly lifted out" — uncertain, hidden_why door_closed_abrupt with its times → unknown, both times said
+      { const LF = OC('uncertain', 'unassigned', 'none'); Object.assign(LF.crate_now, { hidden_why: 'door_closed_abrupt', since_ms: T(12), last_seen_ms: T(14), occupancy: 'unknown' });
+        const rl = await run(D + 'possibly lifted out', { log: W3, cn: LF, occ: true }), sl = document.getElementById('shell').textContent;
+        ok(D + '…possibly lifted out: unknown, "ייתכן שהוציאו אותה ב־…", never in / out [' + head() + ' | ' + (sl.match(/.{0,20}ייתכן שהוציאו.{0,50}/) || [''])[0] + ']', rl.cs.state !== 'in_crate' && /ייתכן שהוציאו אותה ב־/.test(sl) && /נראתה לאחרונה בכלוב/.test(sl) && /לא ידוע אם (היא )?בכלוב/.test(sl)); }
       const NA = OC('positive', 'kishmish', 'night_assumed'); Object.assign(NA.crate_now, { confidence: null, reason: 'night (IR): in the crate by continuity' });
       const r22 = await run(D + 'occupant Kishmish, night_assumed (CAMERA 22:05)', { log: W3, cn: NA, occ: true });
       ok(D + '…night_assumed: in the crate, said as assumed, never identified [' + nowTxt() + ']', r22.cs.state === 'in_crate' && /הנחה \(לילה\), לא זוהתה/.test(document.getElementById('shell').textContent) && !/זיהוי לפי המצלמה/.test(document.getElementById('shell').textContent));
