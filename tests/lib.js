@@ -15,6 +15,7 @@ function use(s, b){ state = s; if(b !== undefined) base = b; if(typeof setState 
 window.camjAnsBy = (b, a) => { if(!b) throw new Error('no "הייתה בכלוב" button'); const inRv = !!b.closest('.cam-sheet'); camjSetAnswer(b.dataset.ev, a); if(inRv) camjReview(); };
 function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof HOME_POTTY_ADVICE !== 'undefined') HOME_POTTY_ADVICE = true;   // owner 05.12: off in production; the advice logic stays tested (homecons runs it off)
+  if(typeof SX_LAST !== 'undefined') SX_LAST = null;   // owner 09.12: the last current CAM2 sleep reading is per page; each case starts without one
   PEN_PAD_FROM = 0;   // the pen pad counts as installed whatever the simulated hour; penroutine.js sets its own date
   if(typeof FOLD !== 'undefined'){ FOLD.clear(); if(!window.KEEP_FOLDS) ['crate','potty','play','food','rest','bath','notes','hist','cycle','pottyd'].forEach(f => FOLD.add(f)); }   // behaviour tests see every section open; tests/cases/hierarchy.js checks the real closed default
   if(typeof obsReset === 'function') obsReset();

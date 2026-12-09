@@ -8033,6 +8033,10 @@ function napsAll(p, now = Date.now()){
 // validated / used by an alarm / not Kishmish → nothing. Said plainly: "כנראה ישנה מ־HH:MM · <elapsed>" / "כנראה ערה" /
 // "לא ידוע" — "כנראה" is what sets it apart from her own journal sleep; experimental / night / rule / basis stay in data-* only.
 const SX_STATE = { asleep: 'כנראה ישנה', stirring: 'כנראה ישנה', awake: 'כנראה ערה', unknown: 'לא ידוע' };
+// SLEEP 09.12: 'awake' with why in_crate_not_yet_asleep = observed in the crate, not yet 5 still minutes (settling) — said as a fact
+const SX_SETTLING = 'בכלוב, עוד לא נרדמה', SX_FRESH = 180000;
+let SX_LAST = null;   // the last current CAM2 reading on this page (memory only): {state, t = its observed_at}
+const sxLastText = l => l ? ` · ידוע לאחרונה: ${l.state === 'awake' ? (l.why === 'in_crate_not_yet_asleep' ? 'עוד לא נרדמה' : 'ערה') : 'ישנה'} ב־<bdi dir="ltr">${clock(l.t)}</bdi>` : '';
 function sleepExp(p, now = Date.now()){
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
   const x = CAMS.status.crate_now.sleep_cam2_experimental;
@@ -8043,11 +8047,19 @@ function sleepExp(p, now = Date.now()){
   const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);
   if(!w || now - w > 360000) return null;
   if(x.validated === true) return null;   // this reader is for the unvalidated estimate only; used_by_alarm is provenance (SLEEP 06.12: its CAM2 wake alarm reads E1) and the display stays
-  return { state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '', cont: x.continuity === true && x.state !== 'unknown' };   // e1-prov-5: held through a blocked view
+  // owner 09.12 (direct): stale evidence is never said as now. SLEEP's rule: current only when state ≠ unknown, observed_at is a
+  // number, at − observed_at ≤ 180 s, continuity !== true and the block itself is fresh (now − at ≤ SX_FRESH). Otherwise
+  // state 'unknown' with the last CURRENT reading this page saw (`SX_LAST`, memory only) as "ידוע לאחרונה".
+  const cur = x.state !== 'unknown' && typeof x.observed_at === 'number' && x.at - x.observed_at <= 180000 && x.continuity !== true && now - x.at <= SX_FRESH;
+  if(cur && (x.state === 'asleep' || x.state === 'awake' || x.state === 'stirring')) SX_LAST = { state: x.state, t: x.observed_at, why: x.why || '' };
+  if(!cur) return { state: 'unknown', since: null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '', cont: false, last: SX_LAST && SX_LAST.t <= now ? SX_LAST : null };
+  return { why: typeof x.why === 'string' ? x.why : '', state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '', cont: x.continuity === true && x.state !== 'unknown' };   // e1-prov-5: held through a blocked view
 }
 const sxKey = st => { const x = st && st.crate_now && st.crate_now.sleep_cam2_experimental; return x && typeof x === 'object' ? [x.state, x.since].join('/') : ''; };
 function sleepExpText(x, now = Date.now()){
   const sl = x.state === 'asleep' || x.state === 'stirring';
+  if(x.state === 'unknown') return (x.last ? 'לא ידוע עכשיו' : SX_STATE.unknown) + sxLastText(x.last);
+  if(x.state === 'awake' && x.why === 'in_crate_not_yet_asleep') return SX_SETTLING;
   return SX_STATE[x.state] + (sl && x.since ? ` מ־<bdi dir="ltr">${clock(x.since)}</bdi> · <span data-words="${x.since}">${words(now - x.since)}</span>` : '') + (x.cont ? ' · לפי המשכיות' : '');   // owner 06.12: inferred by continuity is marked
 }
 // owner 07.12 (direct, approved after the 06→07.12 night audit): when NO sleep source is live — no sleep on her list or a
@@ -8084,7 +8096,8 @@ function wakeE1(p, now = Date.now()){
   const x = CAMS.status.crate_now.wake_e1; if(!x || typeof x !== 'object') return null;
   const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);
   const fresh = x.reason !== 'stale' && x.reason !== 'no_status' && !!w && now - w <= 360000 && typeof x.at === 'number' && w - x.at <= 180000 && x.at <= now + 60000 && typeof x.ready === 'boolean' && typeof x.operational === 'boolean';
-  if(!fresh) return { st: 'unknown', txt: 'מצב השעון המעורר לא ידוע' };
+  if(!fresh){ const lk = typeof x.at === 'number' && x.at <= now + 60000 && typeof x.operational === 'boolean' ? ` · ידוע לאחרונה: ${x.ready ? 'מוכן' : x.operational ? 'פועל' : 'לא פועל'} ב־<bdi dir="ltr">${clock(x.at)}</bdi>` : '';
+    return { st: 'unknown', txt: (lk ? 'מצב השעון המעורר לא ידוע עכשיו' : 'מצב השעון המעורר לא ידוע') + lk }; }
   const r = typeof x.reason === 'string' ? x.reason : '', why = x.switch_on === false ? 'כבוי' : ((WE1_WHY.find(([re]) => re.test(r)) || [])[1] || 'תקלה');
   if(x.ready) return { st: 'ready', txt: 'השעון המעורר מוכן' };
   if(WE1_LIFT[r]) return { st: r === 'probable_lift_out' ? 'wait' : 'off', txt: (r === 'probable_lift_out' ? 'השעון המעורר בהמתנה: ' : 'השעון המעורר לא פועל: ') + WE1_LIFT[r] };
@@ -8094,7 +8107,8 @@ function wakeE1(p, now = Date.now()){
 const wakeE1HTML = (p, now = Date.now()) => { const e = wakeE1(p, now); return e ? `<div class="crcam-l we1 we1-${e.st}" data-we1="${e.st}">${e.txt}</div>` : ''; };
 function sleepExpHTML(p, now = Date.now(), lbl = true, card = false){
   const hid = sxHidden(p, now);
-  if(sleepMonOff(p, now)) return hid ? `<div class="crcam-l sxl smoff" data-sx="hidden">${SX_HID_UNK}</div>` : `<div class="crcam-l sxl smoff" data-sx="off">${SLEEP_MON_TXT}</div>`;
+  if(sleepMonOff(p, now)){ const lx = sleepExp(p, now), lt = lx && lx.last ? sxLastText(lx.last) : '';
+    return hid ? `<div class="crcam-l sxl smoff" data-sx="hidden">${SX_HID_UNK}${lt}</div>` : `<div class="crcam-l sxl smoff" data-sx="off">${SLEEP_MON_TXT}${lt}</div>`; }
   const x = sleepExp(p, now); if(!x) return '';
   if(card){ const e = typeof camSleepEst === 'function' ? camSleepEst(p, now) : null; if(e && e.e1) return ''; }   // calm: said once, the sleep card carries it
   const t = hid && x.state === 'unknown' ? SX_HID_UNK : sleepExpText(x, now) + (hid && x.state !== 'awake' ? ' · ' + SX_HID : '');
@@ -12893,15 +12907,36 @@ if(!me) openUserSheet();
 // Owner 02.12 (Hosting traffic): the routine check reads only version.json (~100 B, written by deploy.sh on every
 // deploy). The full page (~290 KB) is fetched once after start-up to tie this page to a version.json, then only when
 // version.json changes, is missing or cannot be read (preview, old address) — the decision itself is unchanged.
+// What may hold back a reload (owner 09.12: an open sheet must not block an update forever; never lose typed input, never
+// interrupt her mid-action). 'save' = a save in flight / unsent; 'edited' = a text field she changed (the page offers a
+// refresh button and waits); 'busy' = a sheet / toast / focused field with an interaction in the last UPD_IDLE; '' = reload.
+const UPD_IDLE = 90000; let updAct = Date.now();
+['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { updAct = Date.now(); }, { capture: true, passive: true }));
+const updEdited = () => [...document.querySelectorAll('input, textarea')].some(el => !['hidden', 'checkbox', 'radio', 'button', 'submit'].includes(el.type) && el.value !== el.defaultValue);
+function updBlock(now = Date.now()){
+  if(writing || dirty) return 'save';
+  if(updEdited()) return 'edited';
+  const open = bg.classList.contains('show') || document.getElementById('toast').classList.contains('show') || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+  return open && now - updAct < UPD_IDLE ? 'busy' : '';
+}
+function updNote(show){
+  let el = document.getElementById('updNote');
+  if(!show){ if(el) el.remove(); return; }
+  if(el) return;
+  el = document.createElement('button'); el.id = 'updNote'; el.type = 'button'; el.textContent = 'גרסה חדשה · לרענן אחרי השמירה';
+  el.style.cssText = 'position:fixed;z-index:60;left:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:10px 14px;border-radius:12px;border:0;background:var(--btn);color:var(--on-btn);font:inherit;font-size:14px';
+  el.onclick = () => location.replace(location.pathname + (MODE === 'sandbox' ? '?sandbox&v=' : '?v=') + Date.now());
+  document.body.appendChild(el);
+}
 (function selfUpdate(){
   if(!/^https?:$/.test(location.protocol)) return;
   const mine = [document.currentScript, document.querySelector('style')].map(el => el ? el.textContent.trim() : '');
   const KEY = LS_KEY+'-reloaded';
   let last = 0, pending = false, known = null;   // known: the version.json text this exact page was checked against
-  const busy = () => writing || dirty || bg.classList.contains('show') || document.getElementById('toast').classList.contains('show')
-    || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
   function reload(){
-    if(busy()){ setTimeout(reload, 4000); return; }
+    const why = updBlock();
+    updNote(why === 'edited');   // typed text is never thrown away: she gets a quiet "refresh" button instead
+    if(why){ setTimeout(reload, 4000); return; }
     try { sessionStorage.setItem(KEY, String(Date.now())); } catch(e){}
     location.replace(location.pathname + (MODE === 'sandbox' ? '?sandbox&v=' : '?v=') + Date.now());
   }

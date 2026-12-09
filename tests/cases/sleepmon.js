@@ -7,7 +7,7 @@
   try {
     const now = Date.now(), M = 60000, p = 'kishmish', TXT = 'ניטור השינה לא זמין כרגע';
     const cn = (x, age = 20000) => ({ checked_at: now - age, published_at: now - age, crate_now: { status: 'positive', occupancy: 'occupied', basis: 'cam2_any_dog', occupant: 'unassigned', identity_basis: 'none', capture_ts: now - age, confidence: 0.99, reason: null, ...(x ? { sleep_cam2_experimental: x } : {}) } });
-    const SX = (o = {}) => ({ state: 'asleep', since: now - 25*M, confidence: 0.7, rule: 'E-SLP-CAM2-1/e1-prov-5-continuity', why: 'still', night: true, validated: false, used_by_alarm: true, at: now - 30000, ...o });
+    const SX = (o = {}) => ({ state: 'asleep', since: now - 25*M, confidence: 0.7, rule: 'E-SLP-CAM2-1/e1-prov-5-continuity', why: 'still', night: true, validated: false, used_by_alarm: true, at: now - 30000, observed_at: now - 90000, ...o });
     const LOG = [{ p, k: 'water', t: now - 70*M, by: 'shai' }, { p, k: 'pee', t: now - 80*M, w: 'gravel', by: 'shai' }];
     const offs = () => [...document.querySelectorAll('[data-sx=off]')];
     for(const calm of [true, false]){
