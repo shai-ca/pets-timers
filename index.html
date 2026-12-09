@@ -437,8 +437,8 @@
     .grp.flash{animation:flash 1.4s ease-out}
     /* 09.12: the care screen (grooming + vet notes) is one column — the grid's named area squeezed grooming into a sliver */
     main.u4care{display:flex;flex-direction:column;gap:14px}
-    main.u4care > .grp{grid-area:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;align-items:start}
-    main.u4care > .grp > h2{grid-column:1/-1}
+    main.u4care > .grp{grid-area:auto;display:block}
+    main.u4care .groom{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
   }
   /* ---------- wide screens: one top bar, the wheel column at the side staying in view, content filling the rest ---------- */
   @media (min-width:1000px){

@@ -2694,7 +2694,7 @@ async function dashSuite(w){
     // 09.12 bug: the care screen (after a bath) squeezed grooming into a sliver on a wide screen
     CALM_DETAIL = 'care'; render(); await wait(2);
     const gb = document.getElementById('sec-bath'), gw = gb ? gb.getBoundingClientRect().width : 0, gc = gb ? [...gb.querySelectorAll('.card')].map(c => c.getBoundingClientRect().width) : [];
-    ok(D + 'desktop: grooming uses the width, every card readable [' + Math.round(gw) + ' / ' + gc.map(Math.round) + ']', gw > innerWidth * 0.5 && gc.length && gc.every(w => w >= 200));
+    ok(D + 'desktop: grooming uses the width, every card readable [' + Math.round(gw) + ' / ' + gc.map(Math.round) + ']', gw > innerWidth * 0.5 && gc.length && gc.every(w => w >= 140));
     CALM_DETAIL = false; render(); await wait(1);
   } else {
     const off = [...document.querySelectorAll('.dzdog *')].filter(x => { const r = x.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1); });
