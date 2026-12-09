@@ -5770,8 +5770,8 @@ function camPrivHTML(p){
 }
 function camPaint(){   // repaint just the card and the setting link (never `render`, never the list)
   const sl = document.querySelector('#dsw [data-cam=set]'); if(sl) sl.textContent = camSetText();
-  const el = document.querySelector('.camc'); if(!el) return;
-  const t = document.createElement('div'); t.innerHTML = camCardHTML(pet); if(t.firstElementChild) el.replaceWith(t.firstElementChild); else el.remove();
+  if(!document.querySelector('.camc')) return;
+  camSlotsPaint();   // 09.12: each board its own dog (the Mac's private service had put the selected dog's photo in Kishmish's column)
   camsWatch();
   const s = sh.querySelector('.cam-main'); if(s && bg.classList.contains('show')) camSheet(true);
 }
@@ -9093,16 +9093,21 @@ function camsCardHTML(){
       ${look}${cap}${pet !== CAMJ_P && (camContext(pet) || {}).loc === 'gravel' ? camsReqHTML() : ''}</span></div>`;
 }
 function camsPaint(){ dogLocPatch();
-  // every slot paints its own dog (the desktop dashboard shows both boards: the selected dog's picture had filled the first slot, Kishmish's)
-  const els = dashOn() ? [...document.querySelectorAll('.dzdog .camc')] : [document.querySelector('.camc')];
-  els.forEach(el => { if(!el) return;
-    const t = document.createElement('div'); t.innerHTML = camCardHTML(camDog(el)); const n = t.firstElementChild;
-    if(n){ if(n.outerHTML !== el.outerHTML) el.replaceWith(n); } else el.remove(); });
+  if(!document.querySelector('.camc')) return;
+  camSlotsPaint();
   camsRowPatch();
   camsWatch();
 }
 // Inside the crate card's image row: patch only the line on the image and the request line (a whole-row swap made
 // the page jump: scroll anchoring lost its node).
+// every picture slot paints its own dog: the desktop dashboard shows both boards (08.12: the selected dog's picture had filled the
+// first slot on the page, Kishmish's)
+function camSlotsPaint(){
+  const els = dashOn() ? [...document.querySelectorAll('.dzdog .camc')] : [document.querySelector('.camc')];
+  els.forEach(el => { if(!el) return;
+    const t = document.createElement('div'); t.innerHTML = camCardHTML(camDog(el)); const n = t.firstElementChild;
+    if(n){ if(n.outerHTML !== el.outerHTML) el.replaceWith(n); } else el.remove(); });
+}
 function camDog(el){ const b = el && el.closest('.dzdog[data-dog]'); return b ? b.dataset.dog : pet; }
 function camsRowPatch(){
   const c = dashOn() ? document.querySelector('.dzdog[data-dog="' + CAMJ_P + '"] .crcam .camc') || document.querySelector('.crcam .camc') : document.querySelector('.crcam .camc'),

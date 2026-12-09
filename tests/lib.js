@@ -2683,6 +2683,11 @@ async function dashSuite(w){
     camCardHTML = p => `<div class="camc cams" data-tdog="${p}"></div>`;
     crateCamRowHTML = (p, part) => part === 'img' ? `<div class="crcam crtop"><div class="crcam-img"><div class="camc cams" data-tdog="${p}"></div></div></div>` : cr0(p, part);
     pet = 'kochik'; render(); await wait(2); camsPaint(); await wait(1);
+    const tk0 = [...document.querySelectorAll('.dzdog[data-dog=kishmish] [data-tdog]')].map(x => x.dataset.tdog);
+    render(); await wait(2); camPaint(); await wait(1);
+    const tk1 = [...document.querySelectorAll('.dzdog[data-dog=kishmish] [data-tdog]')].map(x => x.dataset.tdog);
+    ok(D + 'desktop: the private service\'s repaint keeps each board\'s own dog too [' + tk1 + ']', tk1.length && tk1.every(x => x === 'kishmish'));
+    render(); await wait(2); camsPaint(); await wait(1);
     const tk = [...document.querySelectorAll('.dzdog[data-dog=kishmish] [data-tdog]')].map(x => x.dataset.tdog), tc = [...document.querySelectorAll('.dzdog[data-dog=kochik] [data-tdog]')].map(x => x.dataset.tdog);
     ok(D + 'desktop: each board keeps its own dog\'s picture after a camera repaint [' + tk + ' / ' + tc + ']', tk.length && tk.every(x => x === 'kishmish') && tc.every(x => x === 'kochik'));
     camCardHTML = cc0; crateCamRowHTML = cr0; pet = 'kishmish'; render(); await wait(1);
