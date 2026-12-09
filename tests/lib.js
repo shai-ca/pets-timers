@@ -2864,7 +2864,7 @@ async function pvSplitSuite(w){
     ok(D + 'matched to a pee: "גם קקי" offered, no "גם פיפי"', !!b && !f.querySelector('[data-pvadd="' + K.id + '|kochik|pee"]'));
     if(b) b.click(); await wait(3); close();
     const pp = state.log.filter(e => e.p === 'kochik' && e.k === 'poop'), pe = state.log.filter(e => e.p === 'kochik' && e.k === 'pee');
-    ok(D + 'one poop added at her pee\'s time, on the gravel, linked to the visit; still one pee', pp.length === 1 && pp[0].id === `cam:sug:${K.id}:kochik:poop` && pp[0].t === t0 + 15000 && pp[0].w === 'gravel' && pp[0].cam && pp[0].cam.in === 'sug:' + K.id && pe.length === 1);
+    ok(D + 'one poop added at her pee\'s time, on the gravel, linked to the visit; still one pee [' + JSON.stringify(pp.map(e => [e.id, e.t - t0, e.w])) + ' pees ' + pe.length + ']', pp.length === 1 && pp[0].id === `cam:sug:${K.id}:kochik:poop` && pp[0].t === t0 + 15000 && pp[0].w === 'gravel' && pp[0].cam && pp[0].cam.in === 'sug:' + K.id && pe.length === 1);
     camjReview(); await wait(2); const f2 = document.querySelector('.cam-sheet [data-cjd="pvr"]');
     ok(D + 'after it: nothing more to add for Kochik', !!f2 && !f2.querySelector('[data-pvadd^="' + K.id + '|"]')); pvAddKind(K.id, 'kochik', 'poop'); await wait(2);
     ok(D + 'adding again changes nothing', state.log.filter(e => e.p === 'kochik' && e.k === 'poop').length === 1); close(); }
