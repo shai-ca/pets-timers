@@ -3,7 +3,7 @@
   "areas": {
     "camera": ["latency", "cam*","obs*","pv*","pottyvisit","pottyreview","bowlreview","ux4bowl","wakee1","badsha","gravel*","door*","crateocc","inc0135","crateyes","calmnight","slimcam","inc0733","locut","locutw","camouts","camoutsw","inc1530","inc1530w","inc1548","inc1548w","homecons","homeconsw","crateorphan","eatprod","fcclip","startflash","evcloud*","evidence","dogassoc*","cratepic0446","crtoy*","sleepdoor*","penroutine", "pending*","state1912","sleepest","napsplit","sleepcard*","dogcrop*"],
     "play": ["play*","drink3","extras"],
-    "layout": ["dash*", "*calm*","*w","*_desktop","*_phone","pvlayout*","kochikpicpos","dogscreens*","layout","layoutm","camaspect*","camrowlayout","kochikcard*","ui3","inventory","listonly","simple*"],
+    "layout": ["dash*", "updblock", "*calm*","*w","*_desktop","*_phone","pvlayout*","kochikpicpos","dogscreens*","layout","layoutm","camaspect*","camrowlayout","kochikcard*","ui3","inventory","listonly","simple*"],
     "sleep": ["sleep*","wake*","stillasleep", "asksave","notasleep","awakeunk","crate2","crateactive","crateocc","cratepotty","cry","episodes","ribbon","scores","dayaxes","nonecrate","morning2711*","night*"],
     "potty": ["retry*","rhythm","pottyforecast","nonecrate","cratepotty","aftermeal*","unknowntime","tu*","nightretry","nightpotty","gravel*","rates","lastouting","forecast","gauges","routine","guidance","contradict","meals","mealstep","bath","grooming","improve","flows","when"],
     "planning": ["planning*"],
