@@ -2763,3 +2763,42 @@ async function pvSharedSuite(w){
   await fresh(); commit('pee', () => state.log.push({ id: 'm1', p: 'kochik', k: 'pee', t: ts + 30000, w: 'gravel', by: 'shai' })); SUG = [U]; await send();
   ok(D + 'covered by her entry: not asked', !document.querySelector('[data-pvq="' + U.id + '"]'));
 }
+
+// Replay of the live 09.12 16:10 incident (times only, shifted to now): CAMERA's unidentified item exactly as published, the
+// resolved items of the day, and the journal entries around it. The question must be visible on the first screen of the board.
+async function pv1610Suite(w){
+  const D = w + ': ', desk = w === '1280', subs = {}, now = Date.now(), base = now - 25*60000;   // 16:10:08 → now − 25 min
+  const sh = ms => base + ms;   // ms relative to 16:10:08.507
+  const U = { validated: false, evidence: { slot: 'cq_10', potty_review: 'fallback_unscored', fallback_s: 600.0, sha256_16: '3e3a16653200018e' }, model_version: ['cam3-live-7'],
+    lo: sh(0), identity_basis: 'unknown_dog', elimination_type: 'unknown', visit_ids: ['v3_x_137'], hi: sh(136682), id: `pv_cam3_${sh(0)}_unknown`, status: 'active',
+    clip: { t: sh(0), paths: ['x.mkv'], after: 147.0, cam: 'cam3', before: 15.0 }, uncertain: true, lighting: 'day', review_mode: 'potty_review/1', t_end: sh(136682), onset_ts: null,
+    probable_dog: null, ir: false, identity_confidence: 'ask', t_start: sh(0), options: ['pee', 'poop', 'both', 'none', 'not_visit', 'unsure', 'dismiss'],
+    uncertain_reasons: ['unlogged visit: no journal entry of either dog'], camera: 'cam3', duration_s: 136.7, visit_id: 'v3_x_137', dog: 'unknown', source: 'camera_visit', identity_p: null,
+    episode_id: 'v3_x_137', ts: sh(0), kind: 'potty_visit', note: 'the camera saw a gravel visit; it does NOT know what happened' };
+  const K38 = sh(-1906758);   // 15:38:21.749
+  const R = (dog, t, mid) => ({ id: `pv_cam3_${t}_${dog}`, kind: 'potty_visit', status: 'resolved', source: 'camera_visit', dog, identity_confidence: 'reliable', identity_basis: 'model_probable',
+    t_start: t, t_end: t + 38000, duration_s: 38, onset_ts: null, visit_id: 'v3_' + t, clip: { cam: 'cam3', t, before: 0, after: 58 }, ir: false, uncertain: true, lighting: 'day', matched_entry_id: mid, evidence: { slot: 'cq_3', sha256_16: '479e6e12ec35ba86' } });
+  const kPee = `cam:sug:pv_cam3_${K38}_kishmish:kishmish:pee`;
+  const SUG = [U, R('kishmish', K38, kPee), R('kochik', sh(-8253011), 'cam:sug:x:kochik:pee')];
+  const log = [{ id: 'gp:gp_v3_k38', p: 'kishmish', k: 'gravel', t: K38, end: K38 + 37250, cam: { ok: 'model', prob: 1, vis: 'gp_v3_k38', it: K38, ilo: K38, ihi: K38 + 38000 } },
+    { id: kPee, p: 'kishmish', k: 'pee', t: K38 + 37250, w: 'gravel', cam: { src: 'camera_visit', ok: 'shai', it: K38, ilo: K38, ihi: K38 + 38000, vis: 'v3_k38' } },
+    { id: 'cam:sug:x:kochik:pee', p: 'kochik', k: 'pee', t: sh(-8253011) + 20000, w: 'gravel', by: 'shai' },
+    { id: 'cam:bw:a', p: 'kochik', k: 'water', t: sh(46500), by: 'shai', cam: { src: 'review' } }, { id: 'cam:bw:b', p: 'kochik', k: 'water', t: sh(86500), by: 'shai', cam: { src: 'review' } },
+    { id: 'f1', p: 'kishmish', k: 'food', t: sh(591500), by: 'shai' }, { id: 'c1', p: 'kishmish', k: 'crate', t: sh(1270000), by: 'shai' }];
+  reset('shai'); PV_V2 = true; PV_ASK_DOG = ['kochik', 'kishmish']; close();
+  fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
+  CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null;
+  CAM_PRES = []; DUP_MS = 0; seed(log); serverSeen = true; UX3 = true; UX4 = true; DASH = true; pet = 'kishmish'; view = 'now'; render(); await wait(2);
+  if(subs[camjSugDoc()]) subs[camjSugDoc()]({ schema: 'cam-suggestions/1', suggestions: SUG, published_at: now - 60000, enabled: true, disabled: false }, false);
+  await wait(3); render(); await wait(2);
+  ok(D + 'the live item is read [' + CAMJ.pv.map(x => x.id.slice(-8) + ':' + (x.dog || '-')).join() + ']', CAMJ.pv.some(x => x.id === U.id && x.dog === null));
+  ok(D + 'not covered by her journal', !pvMatch(CAMJ.pv.find(x => x.id === U.id)));
+  const where = () => { const q = document.querySelector('[data-pvq="' + U.id + '"]'); if(!q) return 'none';
+    const r = q.getBoundingClientRect(); return (q.closest('.dz-shared') ? 'shared' : q.closest('.ux-q') ? 'top' : q.closest('details') ? (q.closest('details').open ? 'fold-open' : 'fold-closed') : 'other') + '@' + Math.round(r.top + scrollY); };
+  if(desk){ const w1 = where(); ok(D + 'desktop: one shared card, in the first screen [' + w1 + ']', /^shared@/.test(w1) && +w1.split('@')[1] < 800 && document.querySelectorAll('[data-pvq="' + U.id + '"]').length === 1); }
+  else for(const p of ['kochik', 'kishmish']){ pet = p; render(); await wait(2); const w1 = where();
+    ok(D + p + ' board: asked in the camera card at the top, not folded [' + w1 + ']', /^top@/.test(w1)); }
+  pet = 'kishmish'; render(); await wait(1);
+  const q = document.querySelector('[data-pvq="' + U.id + '"]'); q.querySelector('[data-pvdog=kochik]').click(); document.querySelector('[data-pvq="' + U.id + '"] [data-pv=pee]').click(); await wait(3);
+  ok(D + 'answered: Kochik pee once, question gone', state.log.filter(e => (e.id || '').startsWith(`cam:sug:${U.id}:kochik:`)).map(e => e.k).join() === 'pee' && !document.querySelector('[data-pvq="' + U.id + '"]'));
+}
