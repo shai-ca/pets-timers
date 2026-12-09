@@ -6575,7 +6575,7 @@ function pvItemValid(g, now){
   const on = pvNum(g.onset_ts) && g.onset_ts >= g.t_start && g.onset_ts <= g.t_end ? g.onset_ts : null;
   return { id: g.id, dog, ask: g.identity_confidence === 'ask', ...(g.identity_basis === 'model_probable' && g.identity_confidence === 'reliable' ? { prob: true } : {}), t_start: g.t_start, t_end: g.t_end, duration_s: g.duration_s, onset_ts: on, visit_id: g.visit_id || null,
     clip: { cam: 'cam3', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) }, ir: g.ir, uncertain: g.uncertain || g.ir, lighting: g.lighting,
-    published_at: null, ...(evn != null ? { ev: evn, base: 'pv_cam3_' + m[1] + '_' + m[2] } : {}), ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}), ...(g.clip_basis === 'segment_start' && typeof g.parent_visit_id === 'string' ? { cb: 'segment_start' } : {}), evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
+    published_at: null, ...(evn != null ? { ev: evn, base: 'pv_cam3_' + m[1] + '_' + m[2] } : {}), ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}), evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
 }
 function pvValid(d){
   if(!d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];   // the same kill switch as every suggestion
@@ -7564,12 +7564,7 @@ function clipFor(x){
   return c;
 }
 // The evidence block of one event: the image (as before) + the clip affordance / player / its state.
-// CAMERA 09.12 (93931c6): a per-dog sub-visit with no detected moment gets the first 20 s of HER OWN segment — said so under the video
 function camjClipHTML(x, end){
-  const h = camjClipHTML0(x, end);
-  return x && x.cb === 'segment_start' && x.fclip && /data-clip/.test(h) ? h + `<small class="cam-dim cjv-basis">תחילת הביקור, לא רגע מזוהה</small>` : h;
-}
-function camjClipHTML0(x, end){
   const img = camjImgHTML(x, end), fl = x && x.fclip && x.cqid && fb && fb.camGet ? x.fclip : null;
   const c = fl ? { key: 'fc:' + x.cqid + ':' + fl.sha } : clipFor(x); if(!c) return img;
   if(fl) FC_REG[c.key] = { x, L: fl };
