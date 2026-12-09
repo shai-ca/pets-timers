@@ -2867,4 +2867,38 @@ async function pvSplitSuite(w){
   await send([{ ...S, status: 'resolved', matched_entry_id: 'mk' }, PAR]); camjReview(); await wait(2);
   { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'); ok(D + 'Kishmish\'s visit matched to a Kochik entry is flagged', !!f && /הרישום של כלבה אחרת/.test(f.textContent)); }
   close();
+  // CAMERA 09.12 (9cdb904): evidence.clip.basis + evidence.review_clip (the dog's whole visit, chunks camera/rclip_<slot>_<k>)
+  { const sha16 = async u => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', u)).slice(0, 8), b => b.toString(16).padStart(2, '0')).join('');
+    const mk = async (x, slot, n, a, b) => { const u = new Uint8Array(1000 * n); u.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70], 0); for(let i = 8; i < u.length; i++) u[i] = (i * 7 + slot) & 255;
+      const sh = await sha16(u), docs = {};
+      for(let k = 0; k < n; k++) docs[`rclip_${slot}_${k}`] = { schema: 'cam-review-clip/1', cam: 'cam3', k, n, clip_id: `rclip_${slot}_${sh}`, item_id: x.id, sha256_16: sh, mime: 'video/mp4',
+        bytes: { toUint8Array: () => u.slice(k * 1000, (k + 1) * 1000) }, t_start_ms: a, t_end_ms: b, centre_ms: a, expires_at: Date.now() + 48 * 3600000 };
+      return { rc: { slot, sha256_16: sh, n, t_start_ms: a, t_end_ms: b, basis: 'full_visit', dog: x.dog, visit_id: x.visit_id }, docs }; };
+    const rk = await mk(K, 4, 3, K.t_start - 1500, K.t_end + 3000), rs = await mk(S, 5, 4, S.t_start - 3000, S.t_end);
+    const K2 = { ...K, evidence: { ...K.evidence, clip: { ...K.evidence.clip, basis: 'event_moment' }, review_clip: rk.rc } }, S2 = { ...S, evidence: { ...S.evidence, review_clip: rs.rc } };
+    await fresh(); const DOCS = { ...rk.docs, ...rs.docs }; fb.camGet = async n => DOCS[n] || null;
+    await send([K2, S2, PAR]);
+    const xk = CAMJ.pv.find(x => x.id === K.id), xs = CAMJ.pv.find(x => x.id === S.id);
+    ok(D + 'review_clip read for each dog, its own', !!xk.rclip && xk.rclip.sha === rk.rc.sha256_16 && !!xs.rclip && xs.rclip.sha === rs.rc.sha256_16 && xk.cbas === 'event_moment');
+    await onBoard('kishmish', S.id); const qs = document.querySelector('[data-pvq="' + S.id + '"]');
+    ok(D + 'Kishmish: "הביקור המלא של קישמיש" + its own play button, no other clip', !!qs && /הביקור המלא של קישמיש/.test(qs.textContent)
+      && [...qs.querySelectorAll('[data-clip]')].length > 0 && [...qs.querySelectorAll('[data-clip]')].every(b => b.dataset.clip === 'fc:' + S.id + ':' + rs.rc.sha256_16));
+    await onBoard('kochik', K.id); const qk = document.querySelector('[data-pvq="' + K.id + '"]');
+    ok(D + 'Kochik: event clip with no "preview" note, and her whole visit apart', !!qk && !qk.querySelector('.cjv-basis') && /הביקור המלא של קוצ׳יק/.test(qk.textContent)
+      && !!qk.querySelector('[data-clip="fc:' + K.id + ':c85785e830afb0bc"]') && !!qk.querySelector('[data-clip="fc:' + K.id + ':' + rk.rc.sha256_16 + '"]'));
+    const f = await fcFetch('fc:' + S.id + ':' + rs.rc.sha256_16);
+    ok(D + 'the whole visit reassembles, checks its SHA-256, plays as MP4 [' + (f.why || f.bytes) + ']', f.ok && f.bytes === 4000 && f.start === rs.rc.t_start_ms);
+    DOCS['rclip_5_2'] = { ...DOCS['rclip_5_2'], item_id: K.id }; FC_REG['fc:' + S.id + ':' + rs.rc.sha256_16] && null;
+    ok(D + 'a chunk of another item → refused', !(await fcFetch('fc:' + S.id + ':' + rs.rc.sha256_16)).ok);
+    // preview basis: said, never presented as the moment
+    await send([{ ...K2, evidence: { ...K2.evidence, clip: { ...K2.evidence.clip, basis: 'preview' } } }, S2, PAR]); await onBoard('kochik', K.id);
+    ok(D + 'evidence clip basis "preview" → "תצוגה מקדימה בלבד · זוהה ביקור, לא זוהה רגע עשיית צרכים"', /תצוגה מקדימה בלבד · זוהה ביקור, לא זוהה רגע עשיית צרכים/.test((document.querySelector('[data-pvq="' + K.id + '"] .cjv-basis') || {}).textContent || ''));
+    // review_clip validation: wrong dog, another visit, too long, outside the window, an extra key → ignored
+    const bad = [{ ...rs.rc, dog: 'kochik' }, { ...rs.rc, visit_id: K.visit_id }, { ...rs.rc, t_end_ms: rs.rc.t_start_ms + 300001 }, { ...rs.rc, t_start_ms: S.t_start - 6000 }, { ...rs.rc, extra: 1 }, { ...rs.rc, n: 41 }, { ...rs.rc, basis: 'preview' }];
+    ok(D + 'review_clip of another dog / visit, > 300 s, outside its window, extra key, > 40 chunks, other basis → ignored', bad.every(c => rcLink({ review_clip: c }, S, 'kishmish') === null) && rcLink({ review_clip: rs.rc }, S, 'kishmish') !== null);
+    // resolved: the whole visit stays reachable in the camera review
+    await fresh([{ id: 'og', p: 'kishmish', k: 'gravel', t: S.t_start, end: S.t_end, by: 'shai' }]); fb.camGet = async n => DOCS[n] || null;
+    await send([{ ...S2, status: 'resolved', matched_entry_id: 'og' }, PAR]); camjReview(); await wait(2);
+    { const r = document.querySelector('.cam-sheet [data-cjd="pvr"]'); ok(D + 'resolved visit: her whole visit still playable from the review', !!r && /הביקור המלא של קישמיש/.test(r.textContent) && !!r.querySelector('[data-clip="fc:' + S.id + ':' + rs.rc.sha256_16 + '"]')); }
+    close(); }
 }

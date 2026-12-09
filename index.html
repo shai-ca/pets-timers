@@ -6575,7 +6575,7 @@ function pvItemValid(g, now){
   const on = pvNum(g.onset_ts) && g.onset_ts >= g.t_start && g.onset_ts <= g.t_end ? g.onset_ts : null;
   return { id: g.id, dog, ask: g.identity_confidence === 'ask', ...(g.identity_basis === 'model_probable' && g.identity_confidence === 'reliable' ? { prob: true } : {}), t_start: g.t_start, t_end: g.t_end, duration_s: g.duration_s, onset_ts: on, visit_id: g.visit_id || null,
     clip: { cam: 'cam3', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) }, ir: g.ir, uncertain: g.uncertain || g.ir, lighting: g.lighting,
-    published_at: null, ...(evn != null ? { ev: evn, base: 'pv_cam3_' + m[1] + '_' + m[2] } : {}), ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}), evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
+    published_at: null, ...(evn != null ? { ev: evn, base: 'pv_cam3_' + m[1] + '_' + m[2] } : {}), ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}), rclip: rcLink(g.evidence, g, dog), cbas: g.evidence && g.evidence.clip && ['event_moment', 'preview'].includes(g.evidence.clip.basis) ? g.evidence.clip.basis : null, evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
 }
 function pvValid(d){
   if(!d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];   // the same kill switch as every suggestion
@@ -6650,7 +6650,13 @@ function pvSeen(p){
 }
 const pvWhen = x => `<bdi dir="ltr">${clock(x.t_start)}–${clock(x.t_end)}</bdi>${dayLabel(x.t_start) === 'היום' ? '' : ' · ' + dayLabel(x.t_start)}`;
 const pvFlags = x => [x.ask ? (x.dog ? 'המצלמה לא בטוחה איזו כלבה' : 'המצלמה לא יודעת איזו כלבה') : '', x.ir ? 'צילום לילה' : x.uncertain ? 'זיהוי לא ודאי' : ''].filter(Boolean).join(' · ');
-const pvClip = x => camjClipHTML({ kind: 'potty_visit', ts: x.clip.t, lo: x.t_start, hi: x.t_end, image_id: null, clip: x.clip, fclip: x.fclip, cqid: x.id });
+// CAMERA 09.12: the evidence clip says whether it is the detected moment; a 'preview' is never presented as the visit. The dog's
+// whole visit (review_clip, owner 09.12) is a separate, labelled video, kept after she answers / the visit resolves.
+const pvClip = x => { const base = camjClipHTML({ kind: 'potty_visit', ts: x.clip.t, lo: x.t_start, hi: x.t_end, image_id: null, clip: x.clip, fclip: x.fclip, cqid: x.id });
+  const pre = x.fclip && x.cbas === 'preview' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis">תצוגה מקדימה בלבד · זוהה ביקור, לא זוהה רגע עשיית צרכים</small>` : '';
+  const L = x.rclip, nm = x.dog && PETS[x.dog] ? PETS[x.dog].name : '';
+  const full = L && fb && fb.camGet ? `<div class="pv-full"><small class="cam-dim">הביקור המלא${nm ? ' של ' + nm : ''} · <bdi dir="ltr">${clock(L.t0)}–${clock(L.t1)}</bdi> · לצפייה ידנית, לא ראיה לרגע מסוים</small>${camjClipHTML({ kind: 'potty_visit', ts: L.t0, lo: x.t_start, hi: x.t_end, image_id: null, clip: null, fclip: L, cqid: x.id, cqlo: x.t_start, cqhi: x.t_end })}</div>` : '';
+  return base + pre + full; };
 const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a => `<button class="${a === 'pee' || a === 'poop' || a === 'both' ? 'go' : a === 'unsure' || a === 'dismiss' ? 'lnk' : 'btn'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${dog}">${PV_ANS[a]}</button>`).join('')}</span>`;
 // ONE short question per dog, in the potty section (both designs; Kochik's "פיפי וקקי" group). Not on מסך יונתן: seven
 // answers break its three-button speed — the question waits (6 h) for the full screen, and a result Yonatan logs there
@@ -7531,20 +7537,32 @@ function fcLink(v){
     && I(c.t_start_ms) && I(c.t_end_ms) && c.t_end_ms > c.t_start_ms && c.t_end_ms - c.t_start_ms <= 60000 && I(c.centre_ms) && c.centre_ms >= c.t_start_ms && c.centre_ms <= c.t_end_ms
     ? { slot: c.slot, sha: c.sha256_16, n: c.n, t0: c.t_start_ms, t1: c.t_end_ms, c: c.centre_ms } : null;
 }
+// CAMERA 09.12 (9cdb904): evidence.review_clip = the dog's WHOLE visit for manual review (≤ 300 s, ≤ 40 chunks camera/rclip_<slot>_<k>,
+// schema cam-review-clip/1), kept apart from the evidence clip; only for this item's own dog / visit and inside its own window ±5 s
+const RC_KEYS = ['slot', 'sha256_16', 'n', 't_start_ms', 't_end_ms', 'basis', 'dog', 'visit_id'];
+function rcLink(v, g, dog){
+  const c = v && typeof v === 'object' && v.review_clip; if(!c || typeof c !== 'object') return null;
+  const ks = Object.keys(c); if(ks.length !== RC_KEYS.length || !RC_KEYS.every(k => ks.includes(k))) return null;
+  const I = Number.isInteger;
+  return I(c.slot) && c.slot >= 0 && c.slot <= 11 && typeof c.sha256_16 === 'string' && /^[0-9a-f]{16}$/.test(c.sha256_16) && I(c.n) && c.n >= 1 && c.n <= 40
+    && I(c.t_start_ms) && I(c.t_end_ms) && c.t_end_ms > c.t_start_ms && c.t_end_ms - c.t_start_ms <= 300000 && c.basis === 'full_visit'
+    && dog && c.dog === dog && typeof g.visit_id === 'string' && c.visit_id === g.visit_id && c.t_start_ms >= g.t_start - 5000 && c.t_end_ms <= g.t_end + 5000
+    ? { rc: true, slot: c.slot, sha: c.sha256_16, n: c.n, t0: c.t_start_ms, t1: c.t_end_ms, c: c.t_start_ms } : null;
+}
 function fcValid(d, k, L, x, now = Date.now()){
   if(!d) return null; const ks = Object.keys(d); if(ks.length !== FC_KEYS.length || !FC_KEYS.every(f => ks.includes(f))) return null;
-  if(d.schema !== 'cam-clip/1' || d.mime !== 'video/mp4' || d.item_id !== x.cqid || d.sha256_16 !== L.sha || d.k !== k || d.n !== L.n || d.clip_id !== `clip_${L.slot}_${L.sha}`) return null;
+  if(d.schema !== (L.rc ? 'cam-review-clip/1' : 'cam-clip/1') || d.mime !== 'video/mp4' || d.item_id !== x.cqid || d.sha256_16 !== L.sha || d.k !== k || d.n !== L.n || d.clip_id !== `${L.rc ? 'rclip' : 'clip'}_${L.slot}_${L.sha}`) return null;
   if(!['cam1', 'cam2', 'cam3'].includes(d.cam) || ![d.t_start_ms, d.t_end_ms, d.centre_ms, d.expires_at].every(Number.isInteger) || d.expires_at <= now) return null;
-  if(d.t_start_ms !== L.t0 || d.t_end_ms !== L.t1 || d.centre_ms !== L.c) return null;
+  if(d.t_start_ms !== L.t0 || d.t_end_ms !== L.t1 || (!L.rc && d.centre_ms !== L.c) || (L.rc && d.cam !== 'cam3')) return null;
   let u = null; try { u = d.bytes && d.bytes.toUint8Array ? d.bytes.toUint8Array() : null; } catch(e){ return null; }
   return u && u.length > 0 && u.length <= FC_MAX_B ? { u, cam: d.cam } : null;
 }
 async function fcFetch(key){
   const r = FC_REG[key]; if(!r) return { ok: false, why: 'bad' };
   const { x, L } = r, lo = x.cqlo != null ? x.cqlo : x.lo != null ? x.lo : x.ts, hi = x.cqhi != null ? x.cqhi : x.hi != null ? x.hi : x.ts;
-  if(!(L.c >= lo - 60000 && L.c <= hi + 60000)) return { ok: false, why: 'bad' };   // not this detection's moment
+  if(L.rc ? !(L.t0 >= lo - 5000 && L.t1 <= hi + 5000) : !(L.c >= lo - 60000 && L.c <= hi + 60000)) return { ok: false, why: 'bad' };   // not this detection's moment / visit
   if(!fb || !fb.camGet || !fb.auth || !fb.auth.currentUser) return { ok: false, why: 'noauth' };
-  let docs; try { docs = await Promise.all(Array.from({ length: L.n }, (_, k) => fb.camGet(`clip_${L.slot}_${k}`))); }
+  let docs; try { docs = await Promise.all(Array.from({ length: L.n }, (_, k) => fb.camGet(`${L.rc ? 'rclip' : 'clip'}_${L.slot}_${k}`))); }
   catch(e){ return { ok: false, why: e && e.code === 'permission-denied' ? 'forbidden' : 'net' }; }
   if(docs.some(d => !d)) return { ok: false, why: 'expired' };
   const parts = docs.map((d, k) => fcValid(d, k, L, x)); if(parts.some(v => !v)) return { ok: false, why: 'bad' };
