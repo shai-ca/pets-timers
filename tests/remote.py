@@ -178,7 +178,7 @@ def do_run(c, targeted):
         time.sleep(60); w = gate(c)
     if targeted: c = {**c, 'workers': 1}
     d = ship(c, commit, tree)
-    env = f"PATH={shlex.quote(c.get('path', '/usr/bin:/bin'))} CHROME={shlex.quote(c['chrome'])} WORKERS={int(c.get('workers', 2))}" + (f" STOP_FILE={shlex.quote(c['stop_file'])}" if c.get('stop_file') else '') + f" MAX_LOAD1={float(c.get('max_load', 8))} MIN_FREE_PCT={int(c.get('min_free_pct', 40))} LOAD_WAIT={int(c.get('pause_max_s', 3 * 3600))}"
+    env = f"PATH={shlex.quote(c.get('path', '/usr/bin:/bin'))} CHROME={shlex.quote(c['chrome'])} WORKERS={int(c.get('workers', 2))}" + (f" STOP_FILE={shlex.quote(c['stop_file'])}" if c.get('stop_file') else '') + (" NO_RESUME=1" if os.environ.get('NO_RESUME') else '') + f" MAX_LOAD1={float(c.get('max_load', 8))} MIN_FREE_PCT={int(c.get('min_free_pct', 40))} LOAD_WAIT={int(c.get('pause_max_s', 3 * 3600))}"
     cmd = f"cd {shlex.quote(d)} && {env} perl -e 'alarm {int(c.get('timeout_s', 5400))}; exec @ARGV' nice -n {int(c.get('nice', 15))} {shlex.quote(c['python'])} tests/prun.py {' '.join(map(shlex.quote, targeted))}"
     print(f'== {commit[:12]} on {c["host"]}: ' + ('targeted ' + ' '.join(targeted) if targeted else 'full suite'), flush=True)
     r = subprocess.run(['ssh', '-o', 'BatchMode=yes', c['host'], cmd], timeout=int(c.get('timeout_s', 5400)) + 120)
