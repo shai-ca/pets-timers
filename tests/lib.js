@@ -2814,6 +2814,10 @@ async function pvSplitSuite(w){
     t_start: a, t_end: b, duration_s: Math.round((b - a) / 100) / 10, onset_ts: null, visit_id: P + '_s' + n, parent_visit_id: P, clip: { cam: 'cam3', t: a, before: 0, after: Math.round((b - a) / 1000) },
     ir: false, uncertain: true, lighting: 'day', evidence: { subvisit: { tracks: [n] } } });
   const K = sub('kochik', t0, t0 + 18727, 1), S = sub('kishmish', t0 + 34691, t0 + 144494, 2);
+  // CAMERA's live evidence shapes (09.12 18:0x): Kochik has her own clip (slot 2) + cq_4; Kishmish's 110-s segment is not
+  // localized, so NO clip (clip_evidence "no_source") — only her cq_5 image; she must never get the parent's or Kochik's clip
+  K.evidence = { ...K.evidence, slot: 'cq_4', sha256_16: 'b2d72a419afc2a7a', clip: { slot: 2, sha256_16: 'c85785e830afb0bc', n: 5, t_start_ms: t0 + 10053, t_end_ms: t0 + 18720, centre_ms: t0 + 15553 } };
+  S.evidence = { ...S.evidence, slot: 'cq_5', sha256_16: '0bc784bdc53fd6aa' };
   const PAR = { ...sub('kishmish', t0, t0 + 136682, 0), id: `pv_cam3_${t0}_unknown`, dog: 'unknown', identity_confidence: 'ask', identity_basis: 'no_single_probable_dog', visit_id: P, parent_visit_id: null, status: 'retired', retired_reason: 'split_per_dog' };
   const fresh = async (log = []) => { reset('shai'); PV_V2 = true; PV_ASK_DOG = ['kochik', 'kishmish']; for(const k in PV_SEL) delete PV_SEL[k]; close();
     fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
@@ -2831,6 +2835,13 @@ async function pvSplitSuite(w){
   ok(D + 'Kochik\'s segment on her board only', await onBoard('kochik', K.id) && !(await onBoard('kishmish', K.id)));
   ok(D + 'Kishmish\'s segment on hers only', await onBoard('kishmish', S.id) && !(await onBoard('kochik', S.id)));
   ok(D + 'no shared "which dog" card', !document.querySelector('.dz-shared'));
+  { const xk = CAMJ.pv.find(x => x.id === K.id), xs = CAMJ.pv.find(x => x.id === S.id);
+    ok(D + 'Kochik: her own clip, inside her own window', !!xk.fclip && xk.fclip.sha === 'c85785e830afb0bc' && xk.fclip.t0 >= K.t_start && xk.fclip.t1 <= K.t_end && xk.evd.slot === 'cq_4');
+    ok(D + 'Kishmish: no clip at all, her own image', !xs.fclip && xs.evd && xs.evd.slot === 'cq_5' && xs.evd.sha === '0bc784bdc53fd6aa');
+    await onBoard('kochik', K.id); const qk = document.querySelector('[data-pvq="' + K.id + '"]');
+    ok(D + 'Kochik\'s card plays her clip only [' + (qk ? [...qk.querySelectorAll('[data-clip]')].map(b => b.dataset.clip).join() : '-') + ']', !!qk && [...qk.querySelectorAll('[data-clip]')].length > 0 && [...qk.querySelectorAll('[data-clip]')].every(b => b.dataset.clip === 'fc:' + K.id + ':c85785e830afb0bc'));
+    await onBoard('kishmish', S.id); const qs = document.querySelector('[data-pvq="' + S.id + '"]');
+    ok(D + 'Kishmish\'s card: "no video", no play button, never Kochik\'s or the parent\'s clip', !!qs && !qs.querySelector('[data-clip]') && !!qs.querySelector('.fc-none') && !qs.innerHTML.includes('c85785e830afb0bc')); }
   ok(D + 'Kochik: pee', await ans(K, 'pee')); ok(D + 'Kishmish: pee', await ans(S, 'pee'));
   ok(D + 'independent outcomes written once each [' + own(K, 'kochik') + '|' + own(S, 'kishmish') + ']', own(K, 'kochik') === 'pee' && own(S, 'kishmish') === 'gravel,pee' && own(K, 'kishmish') === '' && own(S, 'kochik') === '');
   const L1 = JSON.stringify(state.log); await send([K, S, PAR]); ok(D + 'republished: nothing asked or added', JSON.stringify(state.log) === L1 && !(await onBoard('kochik', K.id)) && !(await onBoard('kishmish', S.id)));
