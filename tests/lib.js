@@ -1582,6 +1582,10 @@ async function homeConsSuite(W){
       const NI = OC('positive', 'kishmish', 'anchor_continuity'); Object.assign(NI.crate_now, { confidence: null, reason: 'night (IR): in the crate by continuity since the evening name' });
       const r19 = await run(D + 'occupant Kishmish at night (IR continuity)', { log: W3, cn: NI, occ: true });
       ok(D + '…night continuity: in the crate, said as assumed by continuity at night [' + nowTxt() + ']', r19.cs.state === 'in_crate' && /בלילה: לפי רצף, לא מאומת/.test(document.getElementById('shell').textContent));
+      // CAMERA 09.12 (541b39f, her 19:04 lift-out was missed): occupancy_confirmed:false = held while NOT visible — 'probably', never plain 'בכלוב'
+      { const HD = OC('positive', 'kishmish', 'anchor_continuity'); Object.assign(HD.crate_now, { occupancy_confirmed: false, visibility: 'hidden', continuity: { last_seen_ms: T(25) }, reason: 'by continuity: in the crate, not visible (covered); no exit seen' });
+        const rh = await run(D + 'occupant Kishmish, hidden (not confirmed)', { log: W3, cn: HD, occ: true }), sh = document.getElementById('shell').textContent;
+        ok(D + '…hidden: "probably in the crate, not seen since …, not confirmed", never a plain observed "in the crate" [' + head() + ' | ' + (sh.match(/.{0,30}לא נראית.{0,40}/) || [''])[0] + ']', rh.cs.state === 'in_crate' && !rh.cs.fresh && /כנראה בכלוב/.test(sh) && /לא נראית/.test(sh) && /לא מאומת/.test(sh) && !/(^|[^ה])בכלוב · זיהוי/.test(sh)); }
       const NA = OC('positive', 'kishmish', 'night_assumed'); Object.assign(NA.crate_now, { confidence: null, reason: 'night (IR): in the crate by continuity' });
       const r22 = await run(D + 'occupant Kishmish, night_assumed (CAMERA 22:05)', { log: W3, cn: NA, occ: true });
       ok(D + '…night_assumed: in the crate, said as assumed, never identified [' + nowTxt() + ']', r22.cs.state === 'in_crate' && /הנחה \(לילה\), לא זוהתה/.test(document.getElementById('shell').textContent) && !/זיהוי לפי המצלמה/.test(document.getElementById('shell').textContent));
