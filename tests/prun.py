@@ -191,6 +191,7 @@ def main():
                 jobs.append({'key': f'{name}{v}@{clk}', 'name': name + v, 'clk': clk, 'url': 'file://' + f + v, 'win': win, 'dayonly': dayonly,
                              'fp': fingerprint(data, win, ph.group(1) if ph else '', v, clk, chrome, BUDGET, PAGE_TIMEOUT, extras, date)})
     resf = os.path.join(cdir, 'results.jsonl'); done = {}
+    if full and os.environ.get('NO_RESUME') and os.path.exists(resf): os.remove(resf)   # a fresh full run starts a fresh record (an old retried page stayed in it and every later import was refused)
     if full and not os.environ.get('NO_RESUME') and os.path.exists(resf):
         for line in open(resf):
             try: r = json.loads(line)
