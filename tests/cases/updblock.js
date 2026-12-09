@@ -15,7 +15,7 @@
     ok('the sheet has a field', !!f);
     if(f){ f.value = f.value + '1'; f.dispatchEvent(new Event('input', { bubbles: true })); ok('a changed field → kept, never reloaded over', updBlock(now) === 'edited');
       updNote(true); ok('the refresh button is offered', !!document.getElementById('updNote')); updNote(false); ok('and removed', !document.getElementById('updNote')); }
-    close(); await wait(1);
+    close(); await wait(1); updAct = now - UPD_IDLE - 1000;
     ok('sheet closed (its typed text gone with it) → reload [' + updBlock(now) + ']', updBlock(now) === '');
     writing = true; ok('a save in flight → wait', updBlock(now) === 'save'); writing = false;
     showToast('נרשם'); updAct = now - 1000; ok('toast just shown, active → wait [' + updBlock(now) + ']', updBlock(now) === 'busy');

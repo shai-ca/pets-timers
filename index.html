@@ -8034,7 +8034,9 @@ function napsAll(p, now = Date.now()){
 // "לא ידוע" — "כנראה" is what sets it apart from her own journal sleep; experimental / night / rule / basis stay in data-* only.
 const SX_STATE = { asleep: 'כנראה ישנה', stirring: 'כנראה ישנה', awake: 'כנראה ערה', unknown: 'לא ידוע' };
 // SLEEP 09.12: 'awake' with why in_crate_not_yet_asleep = observed in the crate, not yet 5 still minutes (settling) — said as a fact
-const SX_SETTLING = 'בכלוב, עוד לא נרדמה', SX_FRESH = 180000;
+// SX_FRESH: measured 09.12 17:2x — while her state is steady the block is rewritten only every ~300 s (its 'at' reached 302 s on
+// a live status doc), so a tighter limit would flip a current reading to "unknown" between writes (the 06.12 lesson)
+const SX_SETTLING = 'בכלוב, עוד לא נרדמה', SX_FRESH = 360000;
 let SX_LAST = null;   // the last current CAM2 reading on this page (memory only): {state, t = its observed_at}
 const sxLastText = l => l ? ` · ידוע לאחרונה: ${l.state === 'awake' ? (l.why === 'in_crate_not_yet_asleep' ? 'עוד לא נרדמה' : 'ערה') : 'ישנה'} ב־<bdi dir="ltr">${clock(l.t)}</bdi>` : '';
 function sleepExp(p, now = Date.now()){
