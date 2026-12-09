@@ -8096,7 +8096,7 @@ function wakeE1(p, now = Date.now()){
   const x = CAMS.status.crate_now.wake_e1; if(!x || typeof x !== 'object') return null;
   const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);
   const fresh = x.reason !== 'stale' && x.reason !== 'no_status' && !!w && now - w <= 360000 && typeof x.at === 'number' && w - x.at <= 180000 && x.at <= now + 60000 && typeof x.ready === 'boolean' && typeof x.operational === 'boolean';
-  if(!fresh){ const lk = typeof x.at === 'number' && x.at <= now + 60000 && typeof x.operational === 'boolean' ? ` · ידוע לאחרונה: ${x.ready ? 'מוכן' : x.operational ? 'פועל' : 'לא פועל'} ב־<bdi dir="ltr">${clock(x.at)}</bdi>` : '';
+  if(!fresh){ const lk = x.reason !== 'stale' && x.reason !== 'no_status' && typeof x.at === 'number' && x.at <= now + 60000 && typeof x.operational === 'boolean' ? ` · ידוע לאחרונה: ${x.ready ? 'מוכן' : x.operational ? 'פועל' : 'לא פועל'} ב־<bdi dir="ltr">${clock(x.at)}</bdi>` : '';
     return { st: 'unknown', txt: (lk ? 'מצב השעון המעורר לא ידוע עכשיו' : 'מצב השעון המעורר לא ידוע') + lk }; }
   const r = typeof x.reason === 'string' ? x.reason : '', why = x.switch_on === false ? 'כבוי' : ((WE1_WHY.find(([re]) => re.test(r)) || [])[1] || 'תקלה');
   if(x.ready) return { st: 'ready', txt: 'השעון המעורר מוכן' };
@@ -12911,8 +12911,10 @@ if(!me) openUserSheet();
 // interrupt her mid-action). 'save' = a save in flight / unsent; 'edited' = a text field she changed (the page offers a
 // refresh button and waits); 'busy' = a sheet / toast / focused field with an interaction in the last UPD_IDLE; '' = reload.
 const UPD_IDLE = 90000; let updAct = Date.now();
-['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { updAct = Date.now(); }, { capture: true, passive: true }));
-const updEdited = () => [...document.querySelectorAll('input, textarea')].some(el => !['hidden', 'checkbox', 'radio', 'button', 'submit'].includes(el.type) && el.value !== el.defaultValue);
+const UPD_TYPED = new Set();   // text fields she typed into (an 'input' event), while they are still on the page
+['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, e => { updAct = Date.now();
+  if(ev === 'input' && e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !['checkbox', 'radio', 'button', 'submit', 'hidden'].includes(e.target.type)) UPD_TYPED.add(e.target); }, { capture: true, passive: true }));
+const updEdited = () => { for(const el of [...UPD_TYPED]) if(!el.isConnected) UPD_TYPED.delete(el); return [...UPD_TYPED].some(el => el.value !== el.defaultValue && el.value !== ''); };
 function updBlock(now = Date.now()){
   if(writing || dirty) return 'save';
   if(updEdited()) return 'edited';

@@ -20,8 +20,8 @@
       l = await show(st(E({ ready: false, operational: false, reason: 'probable_lift_out' }))); ok(D + 'probable_lift_out (standby) [' + l.join('|') + ']', l[0] === 'השעון המעורר בהמתנה: ייתכן שהוציאו אותה מהכלוב');
       l = await show(st(E({ ready: false, operational: false, reason: 'lift_out_unconfirmed' }))); ok(D + 'lift_out_unconfirmed (not operational) [' + l.join('|') + ']', l[0] === 'השעון המעורר לא פועל: לא ברור איפה קישמיש' && !l[0].includes('lift'));
       l = await show(st(E({ ready: null, operational: null, reason: 'status stale' }))); ok(D + 'null → unknown, never ready', l[0] === 'מצב השעון המעורר לא ידוע');
-      l = await show(st(E({ at: now - 20000 - 200000 }))); ok(D + 'tick > 180 s before the write → unknown', l[0] === 'מצב השעון המעורר לא ידוע');
-      l = await show(st(E(), 400000)); ok(D + 'status write > 6 min old → unknown', l[0] === 'מצב השעון המעורר לא ידוע');
+      l = await show(st(E({ at: now - 20000 - 200000 }))); ok(D + 'tick > 180 s before the write → unknown now, last known kept apart (owner 09.12) [' + l[0] + ']', /^מצב השעון המעורר לא ידוע עכשיו · ידוע לאחרונה: מוכן ב־/.test(l[0]));
+      l = await show(st(E(), 400000)); ok(D + 'status write > 6 min old → unknown now, last known kept apart [' + l[0] + ']', /^מצב השעון המעורר לא ידוע עכשיו · ידוע לאחרונה: מוכן ב־/.test(l[0]));
       l = await show(st(E({ ready: null, operational: null, reason: 'e1_not_synced' }))); ok(D + 'e1_not_synced (CAMERA publisher hold timed out) → unknown', l[0] === 'מצב השעון המעורר לא ידוע');
       for(const r of ['stale', 'no_status']){ l = await show(st(E({ ready: false, operational: false, reason: r }))); ok(D + r + ' → unknown, never "not working" [' + l.join('|') + ']', l[0] === 'מצב השעון המעורר לא ידוע'); }
       l = await show(st(null)); ok(D + 'no field → no line', l.length === 0);

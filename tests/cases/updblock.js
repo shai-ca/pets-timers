@@ -13,7 +13,7 @@
     updAct = now - UPD_IDLE - 1000; ok('sheet left open, idle ' + (UPD_IDLE / 1000) + ' s → reload (never blocked forever)', updBlock(now) === '');
     const f = document.querySelector('#sheet input:not([type=hidden]):not([type=checkbox]):not([type=radio]), .sheet input:not([type=hidden])');
     ok('the sheet has a field', !!f);
-    if(f){ f.value = f.value + '1'; ok('a changed field → kept, never reloaded over', updBlock(now) === 'edited');
+    if(f){ f.value = f.value + '1'; f.dispatchEvent(new Event('input', { bubbles: true })); ok('a changed field → kept, never reloaded over', updBlock(now) === 'edited');
       updNote(true); ok('the refresh button is offered', !!document.getElementById('updNote')); updNote(false); ok('and removed', !document.getElementById('updNote')); }
     close(); await wait(1);
     ok('sheet closed, nothing typed → reload', updBlock(now) === '');
