@@ -35,7 +35,7 @@
       { const t = cc.line ? cc.line.textContent : ''; ok(D + 'held through a blocked view (continuity): last known, not now (owner 09.12) [' + t.replace(/\s+/g, ' ').slice(0, 140) + ']', /לא ידוע עכשיו/.test(t) && /ידוע לאחרונה: ישנה/.test(t) && !document.querySelector('.h-now .sc-dur')); }
       ok(D + 'bad state → nothing', !(await show(SX({ state: 'dozing' }))).line);
     }
-    { reset('shai', p); seed(LOG); const st = cn(SX({ at: now - 240000, observed_at: now - 300000 })); st.checked_at = st.published_at = now - 200000; CAMS.status = st; render(); await wait(3);
+    { reset('shai', p); seed(LOG); const st = cn(SX({ at: now - SX_FRESH - 5000, observed_at: now - SX_FRESH - 65000 })); st.checked_at = st.published_at = now - 200000; CAMS.status = st; render(); await wait(3);
       ok('a block older than SX_FRESH on a status write ≤ 6 min old: shown, as unknown now', !!document.querySelector('[data-sx]') && /לא ידוע/.test(document.querySelector('[data-sx]').textContent));
       st.checked_at = st.published_at = now - 400000; render(); await wait(3); ok('status write > 6 min old → nothing', !document.querySelector('[data-sx]')); }
     // updates without a refresh: a new status doc through the listener path's key re-derives
