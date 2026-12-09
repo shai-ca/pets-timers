@@ -12,12 +12,12 @@ const tiles = p => (typeof V !== 'undefined' ? V[p] : state[p]);
 function use(s, b){ state = s; if(b !== undefined) base = b; if(typeof setState === 'function') setState(s); }
 // owner 03.12: the crate question has no door answers any more ("הייתה בכלוב" takes the model's door); a case that tests the
 // session / visit mechanics presses "הייתה בכלוב" on THAT question with the door it needs (the research UI's closed / open)
-// owner 09.12: a gravel-visit answer marks pee and poop as toggles, then "שמירה"; none / unsure / not_visit stay one tap
+// owner 09.12: a gravel-visit answer marks pee and poop as toggles, each saved at once (no save button); none / unsure / not_visit one tap
 // (the v1 reader keeps one button per answer: then the answer's own button is pressed)
 window.pvTap = (root, a, dog) => { const r = typeof root === 'string' ? document.querySelector(root) : root; if(!r) return null;
   if(!['pee', 'poop', 'both'].includes(a) || !r.querySelector('[data-pvt]')){ const b = r.querySelector(`[data-pv="${a}"]${dog ? `[data-dog="${dog}"]` : ''}`); if(b) b.click(); return b; }
-  for(const k of a === 'both' ? ['pee', 'poop'] : [a]){ const t = r.querySelector(`[data-pvt="${k}"]`); if(!t) return null; t.click(); }
-  const sv = r.querySelector('.pvsave'); if(sv && !sv.disabled) sv.click(); return sv; };
+  let t = null; for(const k of a === 'both' ? ['pee', 'poop'] : [a]){ const id = r.dataset.pvq; t = (id && document.querySelector(`[data-pvq="${id}"] [data-pvt="${k}"]`)) || r.querySelector(`[data-pvt="${k}"]`); if(!t) return null; t.click(); }
+  return t; };
 window.camjAnsBy = (b, a) => { if(!b) throw new Error('no "הייתה בכלוב" button'); const inRv = !!b.closest('.cam-sheet'); camjSetAnswer(b.dataset.ev, a); if(inRv) camjReview(); };
 function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof HOME_POTTY_ADVICE !== 'undefined') HOME_POTTY_ADVICE = true;   // owner 05.12: off in production; the advice logic stays tested (homecons runs it off)
@@ -2749,14 +2749,14 @@ async function pvSharedSuite(w){
   }
   const q = document.querySelector('[data-pvq="' + U.id + '"]');
   ok(D + 'time shown [' + (q && q.textContent.replace(/\s+/g, ' ').slice(0, 90)) + ']', !!q && q.textContent.includes(clock(ts)) && /איזו כלבה ומה היה/.test(q.textContent));
-  ok(D + 'pee and poop as toggles, then שמירה; none / false detection / unsure one tap', !!q && [...q.querySelectorAll('[data-pvt]')].map(b => b.dataset.pvt).join() === 'pee,poop'
-    && [...q.querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === ',none,not_visit,unsure' && !!q.querySelector('.pvsave[disabled]') && /זיהוי שגוי/.test(q.textContent) && !/שניהם/.test(q.textContent));
+  ok(D + 'pee and poop as toggles, no save button; none / false detection / unsure one tap', !!q && [...q.querySelectorAll('[data-pvt]')].map(b => b.dataset.pvt).join() === 'pee,poop'
+    && [...q.querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === 'none,not_visit,unsure' && !q.querySelector('.pvsave') && !/שמירה|שניהם/.test(q.textContent) && /זיהוי שגוי/.test(q.textContent));
   ok(D + 'no dog preselected', !!q && !q.querySelector('[data-pvdog].sel'));
   // 2. pee without a dog writes nothing; Kochik + pee writes one entry and clears it everywhere
   const L0 = JSON.stringify(state.log); pvTap('[data-pvq="' + U.id + '"]', 'pee'); await wait(3);
   ok(D + 'pee without a dog: nothing written', JSON.stringify(state.log) === L0);
   document.querySelector('[data-pvq="' + U.id + '"] [data-pvdog=kochik]').click();
-  ok(D + 'her pee mark stays while she picks the dog', !!document.querySelector('[data-pvq="' + U.id + '"] [data-pvt=pee].sel')); document.querySelector('[data-pvq="' + U.id + '"] .pvsave').click(); await wait(3);
+  await wait(3);   // her pee mark stayed; choosing the dog saves it (no save button)
   ok(D + 'Kochik pee written once [' + own(U.id, 'kochik') + ']', own(U.id, 'kochik') === 'pee' && own(U.id, 'kishmish') === '');
   const dU = camjDec('sug:' + U.id); ok(D + 'one decision with the dog', !!dU && dU.d === 'pee' && dU.dog === 'kochik' && !!dU.by);
   ok(D + 'gone everywhere', !document.querySelector('[data-pvq="' + U.id + '"]') && (pet = 'kochik', render(), !document.querySelector('[data-pvq="' + U.id + '"]')));
@@ -2918,4 +2918,17 @@ async function pvSplitSuite(w){
     await send([{ ...S2, status: 'resolved', matched_entry_id: 'og' }, PAR]); camjReview(); await wait(2);
     { const r = document.querySelector('.cam-sheet [data-cjd="pvr"]'); ok(D + 'resolved visit: her whole visit still playable from the review', !!r && /הביקור המלא של קישמיש/.test(r.textContent) && !!r.querySelector('[data-clip="fc:' + S.id + ':' + rs.rc.sha256_16 + '"]')); }
     close(); }
+  // owner 09.12: no save button — a mark saves at once and the question stays open 2 min after it, for the other mark (pee AND poop)
+  { await fresh(); await send([K, S, PAR]); await onBoard('kochik', K.id);
+    const q = () => document.querySelector('[data-pvq="' + K.id + '"]'), mine = () => state.log.filter(e => (e.id || '').startsWith(`cam:sug:${K.id}:kochik:`)).map(e => e.k).sort().join();
+    q().querySelector('[data-pvt=pee]').click(); await wait(3); close(); render(); await wait(2);
+    ok(D + 'one tap on פיפי: saved at once, the question still open with ✓ פיפי', mine() === 'pee' && !!q() && !!q().querySelector('[data-pvt=pee].sel') && /נשמר/.test(q().textContent));
+    q().querySelector('[data-pvt=poop]').click(); await wait(3); close(); render(); await wait(2);
+    ok(D + 'then קקי: pee AND poop, one of each', mine() === 'pee,poop' && !!q().querySelector('[data-pvt=poop].sel'));
+    q().querySelector('[data-pvt=pee]').click(); await wait(3); close(); render(); await wait(2);
+    ok(D + 'פיפי taken back: poop only', mine() === 'poop');
+    q().querySelector('[data-pvt=poop]').click(); await wait(3); close(); render(); await wait(2);
+    ok(D + 'both taken back: nothing written, no answer, still asked', mine() === '' && !pvDecAny(CAMJ.pv.find(x => x.id === K.id)) && !!q());
+    q().querySelector('[data-pvt=poop]').click(); await wait(3); close(); PV_KEEP[K.id] = Date.now() - 1; render(); await wait(2);
+    ok(D + 'after the 2 minutes: the answered question is gone, the answer kept', mine() === 'poop' && !q()); }
 }

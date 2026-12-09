@@ -6634,7 +6634,7 @@ function pvRows(p, now = Date.now()){
   // uncertain identity: SUPERSEDED (07.12 PV_V2, 09.12 owner) — one shared question, see pvShared / dzSharedQ.
   if(PV_ASK_DOG && !PV_ASK_DOG.includes(p)) return [];
   // potty review (owner 07.12): routed to the model's dog (tentative, she can correct it); an unidentified one on both screens
-  if(PV_V2) return CAMJ.pv.filter(x => !x.resolved && !x.rvw && (x.dog ? x.dog === p : true) && pvLive(x, now) && !pvDecAny(x) && !pvCov2(x)).sort((a, b) => b.t_start - a.t_start);
+  if(PV_V2) return CAMJ.pv.filter(x => !x.rvw && (x.dog ? x.dog === p : true) && (PV_KEEP[x.id] > now ? (pvDecAny(x)?.dog || x.dog || p) === p : !x.resolved && pvLive(x, now) && !pvDecAny(x) && !pvCov2(x))).sort((a, b) => b.t_start - a.t_start);
   return CAMJ.pv.filter(x => (PV_ASK_DOG ? x.dog === p && !x.ask : x.dog === p || !x.dog) && pvLive(x, now) && !pvDec(x, p) && !pvCovered(x, p))
     .sort((a, b) => b.t_start - a.t_start);
 }
@@ -6665,12 +6665,25 @@ const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a 
 // pee / poop / didn't go / unsure. The dog choice is this phone's, until she answers.
 const PV_ANS4 = ['pee', 'poop', 'none', 'unsure'], PV_SEL = {}, PV_TOG = {};   // PV_TOG: this phone's pee / poop marks until saved (nothing stored)
 const pvTogAns = t => t.pee && t.poop ? 'both' : t.pee ? 'pee' : t.poop ? 'poop' : '';
+// owner 09.12: no save button — every mark is saved at once, and the question STAYS OPEN for PV_KEEP_MS after her last mark, so she
+// can add the other one (pee AND poop) or take a mark back; the marks shown are the saved answer (or, before a dog is chosen, this phone's)
+const PV_KEEP = {}, PV_KEEP_MS = 2*60000;
+function pvTogOf(x){ const d = pvDecAny(x); if(d && PV_RES[d.d]) return { pee: PV_RES[d.d].includes('pee'), poop: PV_RES[d.d].includes('poop') }; return { ...(PV_TOG[x.id] || {}) }; }
+function pvMark(id, dog){
+  const x = CAMJ.pv.find(i => i.id === id); if(!x) return; const g = PV_TOG[id] || {}, a = pvTogAns(g);
+  if(!PV_DOGS.includes(dog)){ if(a) showToast('קודם לבחור איזו כלבה'); render(); return; }
+  PV_KEEP[id] = Date.now() + PV_KEEP_MS;
+  if(a){ pvAnswer(id, dog, a); PV_TOG[id] = g; }   // pvAnswer clears the phone's marks; they now mirror the saved answer
+  else { const key = pvKey(x, dog), old = camjDec(key);   // both marks taken back: the answer and what it wrote go, the question stays
+    camjDecide(key, 'undone', { dog }); if(state.log.some(pvOwn(x, dog))) commit(`${PETS[dog].name} · ביקור בחצץ ${clock(x.t_start)}: בלי תשובה`, () => { state.log = state.log.filter(e => !pvOwn(x, dog)(e)); }, { cam: true }); else { setState(state); render(); } camjLast = ''; void old; }
+}
 document.addEventListener('click', e => {
   const t = e.target.closest && e.target.closest('[data-pvt]'); if(!t) return; e.stopPropagation();
-  const id = t.dataset.id, g = PV_TOG[id] = PV_TOG[id] || {}; g[t.dataset.pvt] = !g[t.dataset.pvt];
-  const q = t.closest('[data-pvq]'); if(!q) return;
-  q.querySelectorAll('[data-pvt]').forEach(c => { const on = !!g[c.dataset.pvt]; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); c.textContent = (on ? '✓ ' : '') + PV_ANS[c.dataset.pvt]; });
-  const sv = q.querySelector('.pvsave'), a = pvTogAns(g); if(sv){ sv.dataset.pv = a; sv.disabled = !a; }
+  if(!me){ openUserSheet(() => t.click()); return; }
+  const id = t.dataset.id, x = CAMJ.pv.find(i => i.id === id); if(!x) return;
+  const g = PV_TOG[id] = pvTogOf(x); g[t.dataset.pvt] = !g[t.dataset.pvt];
+  const dog = t.dataset.dog || pvDecAny(x)?.dog || x.dog || ''; pvMark(id, dog);
+  if(bg.classList.contains('show') && sh.querySelector('.cam-sheet.cjrv')) camjReview();
 }, true);
 // an unidentified visit (owner 09.12): which dog + pee / poop / both / didn't go / false detection / unsure, one shared question
 const PV_ANSU = ['pee', 'poop', 'both', 'none', 'not_visit', 'unsure'], PV_ANSU_LBL = { not_visit: 'זיהוי שגוי' };
@@ -6680,9 +6693,9 @@ function pvQ2HTML(x, cls = 'card slim pvq'){
   const sel = pvSelDog(x), f = pvFlags(x);
   const dogs = PV_DOGS.map(d => `<button class="${d === sel ? 'sel' : ''}" data-pvdog="${d}" data-id="${esc(x.id)}" aria-pressed="${d === sel}">${PETS[d].name}</button>`).join('');
   // owner 09.12: pee and poop are marked TOGETHER (two toggles + "שמירה"), not one or the other; the rest stays one tap
-  const tg = PV_TOG[x.id] || {}, tv = pvTogAns(tg);
-  const pp = ['pee', 'poop'].map(k => `<button class="pvt${tg[k] ? ' sel' : ''}" data-pvt="${k}" data-id="${esc(x.id)}" aria-pressed="${!!tg[k]}">${tg[k] ? '✓ ' : ''}${PV_ANS[k]}</button>`).join('')
-    + `<button class="go pvsave" data-pv="${tv || ''}" data-id="${esc(x.id)}" data-dog="${sel || ''}"${tv ? '' : ' disabled'}>שמירה</button>`;
+  const tg = pvTogOf(x), keep = PV_KEEP[x.id] > Date.now();
+  const pp = ['pee', 'poop'].map(k => `<button class="pvt${tg[k] ? ' sel' : ''}" data-pvt="${k}" data-id="${esc(x.id)}" data-dog="${sel || ''}" aria-pressed="${!!tg[k]}">${tg[k] ? '✓ ' : ''}${PV_ANS[k]}</button>`).join('')
+    + (keep && pvTogAns(tg) ? `<small class="cam-dim pvkeep">נשמר · אפשר לסמן גם את השני עד <bdi dir="ltr">${clock(PV_KEEP[x.id])}</bdi></small>` : '');
   const btns = pp + (x.dog ? PV_ANS4 : PV_ANSU).filter(a => !PV_RES[a] || a === 'none').map(a => `<button class="${a === 'unsure' || a === 'not_visit' ? 'lnk' : a === 'none' ? 'btn' : 'go'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${sel || ''}">${(!x.dog && PV_ANSU_LBL[a]) || PV_ANS[a]}</button>`).join('');
   return `<div class="${cls}" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · ${x.dog ? 'מה היה?' : 'איזו כלבה ומה היה?'}</b><small>${x.dog ? `${PETS[x.dog].name} · ${x.ask || x.prob ? OBS_MODEL + ' · ' : ''}אפשר לתקן` : 'המצלמה לא זיהתה איזו כלבה'}${f && x.dog ? ' · ' + f : ''} · לא נרשם עד שעונים</small>${cqHTML(x)}${pvClip(x)}</span>
     <span class="chips pv-dog">${dogs}</span><span class="rt-a pv-a">${btns}</span></div>`;
@@ -6726,7 +6739,6 @@ function pvAnswer(id, dog, ans, meta){
   const x = CAMJ.pv.find(i => i.id === id); if(!x || !PV_ANS[ans]) return;
   if(PV_V2 && !PV_DOGS.includes(dog) && PV_NODOG[ans]){ const L = (!x.dog && PV_ANSU_LBL[ans]) || PV_ANS[ans]; camjDecide(pvKey(x, null), ans, { ...(meta || {}) }); setState(state); camjLast = ''; render(); if(!(meta && meta.quiet)) showToast(`ביקור בחצץ ${clock(x.t_start)}: ${L}`); return; }
   if(!PV_DOGS.includes(dog) || (x.dog && dog !== x.dog && !PV_V2 && !(meta && meta.by === 'research_ui'))) return;   // potty review: she may correct the routed dog   // a known dog's row answers for her (the research UI may name the other dog)
-  delete PV_TOG[id];
   const who = (meta && meta.by) || me, key = pvKey(x, dog), d = ans === 'dismiss' ? 'dismissed' : ans, old = camjDec(key);
   const oldDog = old && old.d !== 'undone' ? old.dog || x.dog || dog : null;
   camjDecide(key, d, { ...(meta || {}), dog });
@@ -6796,7 +6808,8 @@ document.addEventListener('click', e => {
   const d = e.target.closest && e.target.closest('[data-pvdog]'); if(!d) return;
   e.stopPropagation(); const x = CAMJ.pv.find(i => i.id === d.dataset.id); if(!x) return;
   PV_SEL[x.id] = d.dataset.pvdog; const q = d.closest('[data-pvq]');
-  if(q){ q.querySelectorAll('[data-pvdog]').forEach(c => { const on = c.dataset.pvdog === PV_SEL[x.id]; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }); q.querySelectorAll('[data-pv]').forEach(c => c.dataset.dog = PV_SEL[x.id]); }
+  if(q){ q.querySelectorAll('[data-pvdog]').forEach(c => { const on = c.dataset.pvdog === PV_SEL[x.id]; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); }); q.querySelectorAll('[data-pv],[data-pvt]').forEach(c => c.dataset.dog = PV_SEL[x.id]); }
+  if(PV_V2 && pvTogAns(PV_TOG[x.id] || {}) && !pvDecAny(x)){ if(!me){ openUserSheet(() => d.click()); return; } pvMark(x.id, PV_SEL[x.id]); }
 }, true);
 // potty review: the camera's evidence on HER entry it matched (status 'resolved' + matched_entry_id) — display only
 function pvResHTML(e){
