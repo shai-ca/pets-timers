@@ -2851,4 +2851,16 @@ async function pvSplitSuite(w){
   // she answered the combined question before the split → that answer covers Kochik's segment only
   await fresh([{ id: `cam:sug:${PAR.id}:kochik:pee`, p: 'kochik', k: 'pee', t: t0 + 136682, w: 'gravel', by: 'shai', cam: { src: 'camera_visit', in: 'sug:' + PAR.id } }]); await send([K, S, PAR]);
   ok(D + 'pre-split answer (Kochik) does not hide Kishmish\'s segment', await onBoard('kishmish', S.id));
+  // owner 09.12: a RESOLVED sub-visit (matched to her own entry, no question) stays reviewable in the camera review, each with its
+  // own dog, matched entry and image; never shown as matched to the other dog's entry
+  await fresh([{ id: 'mk', p: 'kochik', k: 'pee', t: t0 + 15000, w: 'gravel', by: 'shai' }, { id: 'ms', p: 'kishmish', k: 'pee', t: t0 + 140000, w: 'gravel', by: 'shai' }]);
+  await send([{ ...K, status: 'resolved', matched_entry_id: 'mk' }, { ...S, status: 'resolved', matched_entry_id: 'ms' }, PAR]);
+  ok(D + 'resolved: no question on either board', !(await onBoard('kochik', K.id)) && !(await onBoard('kishmish', S.id)));
+  camjReview(); await wait(2);
+  { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'), t = f ? f.textContent : '';
+    ok(D + 'review lists both matched visits [' + t.replace(/\s+/g, ' ').slice(0, 160) + ']', !!f && (t.match(/ביקור בחצץ/g) || []).length === 2 && /קוצ׳יק · פיפי/.test(t) && /קישמיש · פיפי/.test(t) && !/כלבה אחרת/.test(t)); }
+  close(); await fresh([{ id: 'mk', p: 'kochik', k: 'pee', t: t0 + 15000, w: 'gravel', by: 'shai' }]);
+  await send([{ ...S, status: 'resolved', matched_entry_id: 'mk' }, PAR]); camjReview(); await wait(2);
+  { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'); ok(D + 'Kishmish\'s visit matched to a Kochik entry is flagged', !!f && /הרישום של כלבה אחרת/.test(f.textContent)); }
+  close();
 }

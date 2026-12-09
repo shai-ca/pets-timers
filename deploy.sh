@@ -6,12 +6,12 @@
 set -e
 cd "$(dirname "$0")"
 if [ -n "$(git status --porcelain)" ]; then echo "Commit your changes first (git status is not clean)."; exit 1; fi
-# A full-suite pass is reused only if one is on record for EXACTLY the current index.html + tests/ (content hash,
-# tests/prun.py --check); otherwise the full suite runs here.
+# Owner 09.12: FAIL CLOSED. A deploy needs an accepted jonmac regression result for exactly HEAD (tests/release_gate.py:
+# imported by tests/remote.py, same commit / tree / sources, full, 0 fail / 0 infra). There is no fallback to running the
+# suite on this Mac. Get the result first: NO_RESUME=1 python3 tests/remote.py run
 # owner 05.12: the home-screen consistency suite is a MANDATORY gate for every APP release (phone and desktop, both designs)
 for c in homecons homeconsw; do [ -f "tests/cases/$c.js" ] || { echo "REFUSED: tests/cases/$c.js (home-screen consistency gate) is missing"; exit 1; }; done
-if python3 tests/prun.py --check; then echo "== tests: reusing the recorded full pass for these exact sources"
-else echo "== tests"; tests/run.sh; fi
+echo "== release gate"; python3 tests/release_gate.py || { echo "Nothing deployed."; exit 1; }
 mark=$(git rev-parse --short HEAD)
 echo "== push ($mark)"; git push -q origin main
 lv=$(grep -o '^const LOGIC_VERSION = [0-9]*' index.html | grep -o '[0-9]*$' || true); [ -n "$lv" ] || { echo "LOGIC_VERSION missing in index.html"; exit 1; }

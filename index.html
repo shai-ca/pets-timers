@@ -7270,6 +7270,12 @@ function camjReview(){
   const pvQ = PV_V2 ? [...new Map(PV_DOGS.flatMap(d => pvRows(d, now)).map(x => [x.id, x])).values()].sort((a, b) => b.t_start - a.t_start).map(x => pvQ2HTML(x, 'cjr pvq')) : PV_DOGS.flatMap(d => pvRows(d, now).map(x => row(`${PETS[d].name} · ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?<small>${pvFlags(x) ? pvFlags(x) + ' · ' : ''}לא נרשם עד שעונים</small>${pvClip(x)}`, pvBtns(x, d))));
   const pvA = CAMJ.pv.flatMap(x => (x.dog ? [x.dog] : PV_DOGS).map(d => ({ x, d, dec: pvDec(x, d) })).filter(r => r.dec)).sort((a, b) => b.x.t_start - a.x.t_start)
     .map(({ x, d, dec }) => { const dg = dec.dog || d; return row(`${PETS[dg].name} · ביקור בחצץ ${pvWhen(x)}<small>${PV_ANS[dec.d === 'dismissed' ? 'dismiss' : dec.d] || dec.d}${dec.by === 'research_ui' ? ' · מהמחקר' : ''}${dec.prev ? ' · שונה' : ''}${PV_RES[dec.d] && !state.log.some(pvOwn(x, dg)) ? ' · כבר היה ביומן, לא נוסף' : ''}</small>`, `<span class="rt-a"><button class="lnk" data-pvchg="${esc(x.id)}|${dg}">שינוי תשובה</button></span>`); });
+  // owner 09.12: a visit the camera matched to HER entry (status 'resolved', no question) stays reviewable here — her entry (dog, kind, time)
+  // beside the visit's own image and clip. Display only, nothing written.
+  const pvR = CAMJ.pv.filter(x => x.resolved && !(x.dog ? [x.dog] : PV_DOGS).some(d => pvDec(x, d))).sort((a, b) => b.t_start - a.t_start).map(x => {
+    const e = state.log.find(y => y.id === x.mid), dg = (e && e.p) || x.dog;
+    const what = e ? `${esc(PETS[e.p] ? PETS[e.p].name : e.p)} · ${esc(ITEMS[e.k] ? ITEMS[e.k].log || e.k : e.k)} <bdi dir="ltr">${clock(e.t)}</bdi>${e.w && WHERE_SHORT[e.w] ? ' · ' + WHERE_SHORT[e.w] : ''}` : 'הרישום לא נמצא ביומן';
+    return row(`${dg && PETS[dg] ? PETS[dg].name + ' · ' : ''}ביקור בחצץ ${pvWhen(x)}<small>הותאם לרישום: ${what}${e && x.dog && e.p !== x.dog ? ' · <b>הרישום של כלבה אחרת</b>' : ''} · לא נשאל</small>${cqHTML(x)}${pvClip(x)}`); });
   const sec2 = t => t ? `<bdi dir="ltr">${clipClock(t)}</bdi>` : '—', lag = (a, b) => a && b ? ` (+${Math.round((b - a) / 1000)} ש׳)` : '';
   const pvT = [...CAMJ.pv.slice().sort((a, b) => b.t_start - a.t_start).map(x => { const dec = (x.dog ? [x.dog] : PV_DOGS).map(d => pvDec(x, d)).filter(Boolean)[0];
       return row(`ביקור · ${esc(x.id)}<small>יציאה ${sec2(x.t_end)} · פורסם ${sec2(x.published_at)}${lag(x.t_end, x.published_at)}${dec ? ` · נענה ${sec2(dec.at)}${lag(x.t_end, dec.at)}` : ''} · ${x.lighting}</small>`); })];
@@ -7303,6 +7309,7 @@ function camjReview(){
     ${fold('ans', 'התשובות שלך', ansRows, 'אפשר לשנות')}
     ${fold('pvu', 'ביקורים בחצץ בלי זיהוי ודאי', pvUnsure(now).map(({ x, d }) => row(`${PETS[d].name}? · ביקור בחצץ ${pvWhen(x)}<small>${pvFlags(x) ? pvFlags(x) + ' · ' : ''}לא נשאל · לא נרשם עד שעונים</small>${pvClip(x)}`, pvBtns(x, d))), 'אפשר לענות כאן')}
     ${fold('pva', 'ביקורים בחצץ שנענו', pvA, 'אפשר לשנות · לא נספר בנתוני המצלמה')}
+    ${fold('pvr', 'ביקורים בחצץ שהותאמו לרישום שלך', pvR, 'לצפייה · בלי שאלה')}
     ${fold('pvt', 'זמני הופעה (טכני)', pvT, 'במכשיר הזה בלבד')}
     ${fold('hid', 'הוסתרו', (rv.dismissed || []).map(e => row(`${kindW(e)} ${when(e.ts)}<small>הוסתר בלי לסמן כשגוי · נשמר במצלמה</small>`, chg(e))))}
     ${fold('rej', 'סומנו "לא נכון"', rv.rejected.filter(e => !changeable(e)).map(e => row(`${kindW(e)} ${when(e.ts)}<small>נשמר כדוגמה שגויה לבדיקת המודל</small>`)))}
