@@ -13,7 +13,7 @@
     const t0 = T - 49*HOUR, t1 = t0 + 214000, cen = t0 + 143918, ID = `bw_cam2_${t0}_kochik_stand_kochik`;
     const per = Math.ceil(MP4.length / N);
     for(let k = 0; k < N; k++) DOCS[`clip_${SL}_${k}`] = { schema: 'cam-clip/1', cam: 'cam2', k, n: N, clip_id: `clip_${SL}_${SHA}`, item_id: ID, sha256_16: SHA, mime: 'video/mp4',
-      t_start_ms: cen - 10000, t_end_ms: cen + 10000, centre_ms: cen, expires_at: T + 4*24*HOUR, bytes: MP4.slice(k * per, (k + 1) * per) };
+      t_start_ms: cen - 10000, t_end_ms: cen + 10000, centre_ms: cen, expires_at: T + 4*24*HOUR, bytes: (u => ({ toUint8Array: () => u, toBase64: () => '' }))(MP4.slice(k * per, (k + 1) * per)) };   // a Firestore Bytes value
     const ITEM = { id: ID, kind: 'bowl_visit', source: 'camera_bowl', status: 'active', camera: 'cam2', review_mode: 'bowl_review/1', place: 'kochik_stand', suspected_kind: 'unknown', dog: 'kochik',
       identity_confidence: 'reliable', identity_tentative: true, identity_basis: 'bout_identity', probable_dog: 'kochik', t_start: t0, t_end: t1, duration_s: 214, ir: false, lighting: 'day', uncertain: true,
       answers: ['eat', 'drink', 'nothing', 'uncertain'], retro: true, changes_current_state: false, ask_until: t1 + 7*24*HOUR, episode_id: `bw_cam2_${t0}_kochik_stand`,
@@ -31,7 +31,7 @@
     ok('it has a play button (Firestore clip)', !!pb);
     if(pb){ pb.click(); for(let i = 0; i < 80 && !(CLIP.st === 'ok' && CLIP.el && CLIP.el.isConnected && CLIP.el.videoWidth); i++){ await new Promise(r => setTimeout(r, 50)); await wait(1); } await wait(3);
       const v = CLIP.el, s = v && v.parentNode, r = v && v.getBoundingClientRect(), sr = s && s.getBoundingClientRect();
-      ok('PLAYS on a 390-px phone: decoded ' + (v && v.videoWidth) + '×' + (v && v.videoHeight) + ', no error', CLIP.st === 'ok' && v && v.videoWidth === 854 && v.videoHeight === 480 && !v.error);
+      ok('PLAYS on a 390-px phone [' + CLIP.st + ' ' + (CLIP.why || '') + ' ' + JSON.stringify(CLIP.fail) + '] decoded ' + (v && v.videoWidth) + '×' + (v && v.videoHeight) + ', no error', CLIP.st === 'ok' && v && v.videoWidth === 854 && v.videoHeight === 480 && !v.error);
       ok('…inside the screen, the slot filled [' + (sr && [Math.round(sr.left), Math.round(sr.right), Math.round(sr.width)]) + ']', sr && sr.left >= -1 && sr.right <= innerWidth + 1 && Math.abs(r.width - sr.width) <= 1 && Math.abs(r.height - sr.height) <= 1);
       ok('…native controls on (play / fullscreen on iPhone)', v && v.controls && v.hasAttribute('playsinline')); }
     const b = q() && q().querySelector('[data-bw="nothing"]'); if(b) b.click(); await wait(3);
