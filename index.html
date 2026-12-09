@@ -5905,7 +5905,7 @@ function camjDecide(ids, d, meta){   // approved / rejected / dismissed / delete
   const at = Date.now(), m = {}, by = String((meta && meta.by) || me || '').slice(0, 40), rid = { ...(meta && meta.rid ? { rid: String(meta.rid).slice(0, 100), ...(typeof meta.rat === 'number' ? { rat: meta.rat } : {}) } : {}), ...(meta && PETS[meta.dog] ? { dog: meta.dog } : {}) };   // dog: §18c, whose answer a gravel visit's decision is   // rat = when she answered in the research UI
   for(const id of [].concat(ids)) if(id){ const old = camjDec(id);   // a changed answer keeps the earlier ones (provenance; a research decision keeps its rid)
     const keep = old && (old.d !== d || (rid.rid && old.rid !== rid.rid) || (rid.dog && old.dog && rid.dog !== old.dog));
-    m[id] = { d, by, at, ...rid, ...(meta && meta.ep && meta.ep !== id ? { ep: meta.ep } : {}), ...(keep ? { prev: [...(Array.isArray(old.prev) ? old.prev : []), { d: old.d, at: old.at, by: old.by, ...(old.rid ? { rid: old.rid } : {}), ...(old.dog ? { dog: old.dog } : {}) }].slice(-10) } : old && old.prev ? { prev: old.prev } : {}) }; }   // the same answer again adds no history
+    m[id] = { d, by, at, ...rid, ...(meta && Number.isInteger(meta.seen) ? { seen: meta.seen } : {}), ...(meta && Number.isInteger(meta.pub) ? { pub: meta.pub } : {}), ...(meta && meta.ep && meta.ep !== id ? { ep: meta.ep } : {}), ...(keep ? { prev: [...(Array.isArray(old.prev) ? old.prev : []), { d: old.d, at: old.at, by: old.by, ...(old.rid ? { rid: old.rid } : {}), ...(old.dog ? { dog: old.dog } : {}) }].slice(-10) } : old && old.prev ? { prev: old.prev } : {}) }; }   // the same answer again adds no history
   Object.assign(CAMJ.fbLocal, m);
   if(MODE === 'live' && fb && fb.camMerge) fb.camMerge('feedback', { decisions: m }).catch(() => {});
 }
@@ -6581,7 +6581,7 @@ function pvValid(d){
   if(!d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];   // the same kill switch as every suggestion
   const now = Date.now(), seen = new Set(), out = [];
   for(const g of d.suggestions){ const x = pvItemValid(g, now), vk = x && x.visit_id ? x.visit_id + '|' + (x.dog || '') : null;   // dedup: the id, and (visit_id, dog)
-    if(x && !seen.has(x.id) && !(vk && seen.has(vk))){ seen.add(x.id); if(vk) seen.add(vk); x.published_at = pvNum(d.published_at) ? d.published_at : null; out.push(x); } }
+    if(x && !seen.has(x.id) && !(vk && seen.has(vk))){ seen.add(x.id); if(vk) seen.add(vk); x.published_at = pvNum(d.published_at) ? d.published_at : null; if(x.published_at && typeof PV_SEEN !== 'undefined' && !(PV_SEEN[x.id] || {}).pub) PV_SEEN[x.id] = { ...(PV_SEEN[x.id] || {}), pub: Math.round(x.published_at) }; out.push(x); } }
   return out;
 }
 // The decision key of (visit, dog): the camera reads `camera/feedback.decisions['sug:'+id]`. A visit with a known dog has
@@ -6676,7 +6676,17 @@ document.addEventListener('click', e => {
 const PV_ANSU = ['pee', 'poop', 'both', 'none', 'not_visit', 'unsure'], PV_ANSU_LBL = { not_visit: 'זיהוי שגוי' };
 const PV_NODOG = { unsure: 1, not_visit: 1 };   // answers that need no dog
 const pvSelDog = x => Object.prototype.hasOwnProperty.call(PV_SEL, x.id) ? PV_SEL[x.id] : x.dog || null;
+// owner 09.12: measure departure → question on her phone. PV_SEEN[id] = {pub: the first camera/suggestions published_at that carried
+// the item on this phone, seen: when it was first DRAWN with the page visible}; both go into her answer's decision (camera/feedback)
+const PV_SEEN_KEY = 'pets-timers-v1-pvseen', PV_SEEN = (() => { try { const o = JSON.parse(localStorage.getItem(PV_SEEN_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch(e){ return {}; } })();
+function pvSeenMark(x){
+  if(!x || !x.id || (PV_SEEN[x.id] && PV_SEEN[x.id].seen)) return; if(typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+  PV_SEEN[x.id] = { ...(PV_SEEN[x.id] || {}), seen: Date.now(), ...(x.published_at && !(PV_SEEN[x.id] || {}).pub ? { pub: Math.round(x.published_at) } : {}) };
+  const ks = Object.keys(PV_SEEN); if(ks.length > 200) ks.sort((a, b) => (PV_SEEN[a].seen || 0) - (PV_SEEN[b].seen || 0)).slice(0, ks.length - 200).forEach(k => delete PV_SEEN[k]);
+  try { localStorage.setItem(PV_SEEN_KEY, JSON.stringify(PV_SEEN)); } catch(e){}
+}
 function pvQ2HTML(x, cls = 'card slim pvq'){
+  pvSeenMark(x);
   const sel = pvSelDog(x), f = pvFlags(x);
   const dogs = PV_DOGS.map(d => `<button class="${d === sel ? 'sel' : ''}" data-pvdog="${d}" data-id="${esc(x.id)}" aria-pressed="${d === sel}">${PETS[d].name}</button>`).join('');
   // owner 09.12: pee and poop are marked TOGETHER (two toggles + "שמירה"), not one or the other; the rest stays one tap
@@ -6729,7 +6739,8 @@ function pvAnswer(id, dog, ans, meta){
   delete PV_TOG[id];
   const who = (meta && meta.by) || me, key = pvKey(x, dog), d = ans === 'dismiss' ? 'dismissed' : ans, old = camjDec(key);
   const oldDog = old && old.d !== 'undone' ? old.dog || x.dog || dog : null;
-  camjDecide(key, d, { ...(meta || {}), dog });
+  const sn = PV_SEEN[x.id] || {};
+  camjDecide(key, d, { ...(meta || {}), dog, ...(Number.isInteger(sn.seen) ? { seen: sn.seen } : {}), ...(Number.isInteger(sn.pub) ? { pub: sn.pub } : {}) });
   const nm = PETS[dog].name, msg = `${nm} · ביקור בחצץ ${clock(x.t_start)}: ${PV_ANS[ans]}`;
   if(meta && meta.nojournal){ setState(state); camjLast = ''; render(); return; }
   const same = old && old.d === d && (old.dog || dog) === dog && state.log.some(pvOwn(x, dog)) === !!PV_RES[ans];

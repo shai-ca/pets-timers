@@ -47,6 +47,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof SLEEP_MON_NOTE !== "undefined") SLEEP_MON_NOTE = false;
   if(typeof FREE_OUT_ON !== "undefined") FREE_OUT_ON = false;
   if(typeof PV_V2 !== "undefined") PV_V2 = false;
+  if(typeof PV_SEEN !== "undefined") for(const k in PV_SEEN) delete PV_SEEN[k];
   if(typeof UX4 !== "undefined"){ UX4 = false; U4SET = false; }
   if(typeof DASH !== "undefined") DASH = false;   // the dashboard (08.12 night) off in older cases; dash*.js turn it on
   if(typeof STATS2 !== "undefined") STATS2 = false;   // older cases keep the pre-audit statistics; stats2.js turns it on
@@ -2851,6 +2852,8 @@ async function pvSplitSuite(w){
     await onBoard('kishmish', S.id); const qs = document.querySelector('[data-pvq="' + S.id + '"]');
     ok(D + 'Kishmish\'s card: "no video", no play button, never Kochik\'s or the parent\'s clip', !!qs && !qs.querySelector('[data-clip]') && !!qs.querySelector('.fc-none') && !qs.innerHTML.includes('c85785e830afb0bc')); }
   ok(D + 'Kochik: pee', await ans(K, 'pee')); ok(D + 'Kishmish: pee', await ans(S, 'pee'));
+  { const dk = camjDec('sug:' + K.id);   // owner 09.12: latency — when the question was first published / first on screen, with her answer
+    ok(D + 'her answer carries pub + seen [' + (dk && [dk.pub, dk.seen].join()) + ']', !!dk && Number.isInteger(dk.pub) && Number.isInteger(dk.seen) && dk.pub <= dk.seen && dk.seen <= dk.at); }
   ok(D + 'independent outcomes written once each [' + own(K, 'kochik') + '|' + own(S, 'kishmish') + ']', own(K, 'kochik') === 'pee' && own(S, 'kishmish') === 'gravel,pee' && own(K, 'kishmish') === '' && own(S, 'kochik') === '');
   const L1 = JSON.stringify(state.log); await send([K, S, PAR]); ok(D + 'republished: nothing asked or added', JSON.stringify(state.log) === L1 && !(await onBoard('kochik', K.id)) && !(await onBoard('kishmish', S.id)));
   // her manual Kochik pee answers Kochik's segment only
