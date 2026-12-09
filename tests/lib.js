@@ -2859,6 +2859,10 @@ async function pvSplitSuite(w){
   camjReview(); await wait(2);
   { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'), t = f ? f.textContent : '';
     ok(D + 'review lists both matched visits [' + t.replace(/\s+/g, ' ').slice(0, 160) + ']', !!f && (t.match(/ביקור בחצץ/g) || []).length === 2 && /קוצ׳יק · פיפי/.test(t) && /קישמיש · פיפי/.test(t) && !/כלבה אחרת/.test(t)); }
+  // CAMERA 09.12 17:59: Kishmish's answer entry is her OUTING (…:gravel) — the row names the outing and what came out of it
+  close(); await fresh([{ id: 'og', p: 'kishmish', k: 'gravel', t: S.t_start, end: S.t_end, by: 'shai' }, { id: 'op', p: 'kishmish', k: 'pee', t: S.t_end, w: 'gravel', by: 'shai' }]);
+  await send([{ ...S, status: 'resolved', matched_entry_id: 'og' }, PAR]); camjReview(); await wait(2);
+  { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'), t = f ? f.textContent : ''; ok(D + 'matched to her outing: "קישמיש · בחצץ A–B · פיפי" [' + t.replace(/\s+/g, ' ').slice(0, 120) + ']', /קישמיש · בחצץ/.test(t) && /· פיפי/.test(t) && !/כלבה אחרת/.test(t)); }
   close(); await fresh([{ id: 'mk', p: 'kochik', k: 'pee', t: t0 + 15000, w: 'gravel', by: 'shai' }]);
   await send([{ ...S, status: 'resolved', matched_entry_id: 'mk' }, PAR]); camjReview(); await wait(2);
   { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'); ok(D + 'Kishmish\'s visit matched to a Kochik entry is flagged', !!f && /הרישום של כלבה אחרת/.test(f.textContent)); }

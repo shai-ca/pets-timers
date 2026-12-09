@@ -7274,7 +7274,9 @@ function camjReview(){
   // beside the visit's own image and clip. Display only, nothing written.
   const pvR = CAMJ.pv.filter(x => x.resolved && !(x.dog ? [x.dog] : PV_DOGS).some(d => pvDec(x, d))).sort((a, b) => b.t_start - a.t_start).map(x => {
     const e = state.log.find(y => y.id === x.mid), dg = (e && e.p) || x.dog;
-    const what = e ? `${esc(PETS[e.p] ? PETS[e.p].name : e.p)} · ${esc(ITEMS[e.k] ? ITEMS[e.k].log || e.k : e.k)} <bdi dir="ltr">${clock(e.t)}</bdi>${e.w && WHERE_SHORT[e.w] ? ' · ' + WHERE_SHORT[e.w] : ''}` : 'הרישום לא נמצא ביומן';
+    // her answer may be an OUTING (gravel, start–end): name what came out of it (her pee / poop / "לא עשתה" inside it)
+    const res = e && e.k === 'gravel' ? state.log.filter(y => y.p === e.p && ['pee', 'poop', 'none'].includes(y.k) && y.t >= e.t && y.t <= (e.end || e.t)).map(y => ITEMS[y.k] ? ITEMS[y.k].log : y.k) : [];
+    const what = e ? `${esc(PETS[e.p] ? PETS[e.p].name : e.p)} · ${esc(ITEMS[e.k] ? ITEMS[e.k].log || e.k : e.k)} <bdi dir="ltr">${clock(e.t)}${e.k === 'gravel' && e.end ? '–' + clock(e.end) : ''}</bdi>${res.length ? ' · ' + esc(res.join(' + ')) : e.k === 'gravel' ? ' · לא נרשם מה יצא' : ''}${e.w && WHERE_SHORT[e.w] ? ' · ' + WHERE_SHORT[e.w] : ''}` : 'הרישום לא נמצא ביומן';
     return row(`${dg && PETS[dg] ? PETS[dg].name + ' · ' : ''}ביקור בחצץ ${pvWhen(x)}<small>הותאם לרישום: ${what}${e && x.dog && e.p !== x.dog ? ' · <b>הרישום של כלבה אחרת</b>' : ''} · לא נשאל</small>${cqHTML(x)}${pvClip(x)}`); });
   const sec2 = t => t ? `<bdi dir="ltr">${clipClock(t)}</bdi>` : '—', lag = (a, b) => a && b ? ` (+${Math.round((b - a) / 1000)} ש׳)` : '';
   const pvT = [...CAMJ.pv.slice().sort((a, b) => b.t_start - a.t_start).map(x => { const dec = (x.dog ? [x.dog] : PV_DOGS).map(d => pvDec(x, d)).filter(Boolean)[0];
