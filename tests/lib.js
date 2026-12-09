@@ -12,6 +12,12 @@ const tiles = p => (typeof V !== 'undefined' ? V[p] : state[p]);
 function use(s, b){ state = s; if(b !== undefined) base = b; if(typeof setState === 'function') setState(s); }
 // owner 03.12: the crate question has no door answers any more ("הייתה בכלוב" takes the model's door); a case that tests the
 // session / visit mechanics presses "הייתה בכלוב" on THAT question with the door it needs (the research UI's closed / open)
+// owner 09.12: a gravel-visit answer marks pee and poop as toggles, then "שמירה"; none / unsure / not_visit stay one tap
+// (the v1 reader keeps one button per answer: then the answer's own button is pressed)
+window.pvTap = (root, a, dog) => { const r = typeof root === 'string' ? document.querySelector(root) : root; if(!r) return null;
+  if(!['pee', 'poop', 'both'].includes(a) || !r.querySelector('[data-pvt]')){ const b = r.querySelector(`[data-pv="${a}"]${dog ? `[data-dog="${dog}"]` : ''}`); if(b) b.click(); return b; }
+  for(const k of a === 'both' ? ['pee', 'poop'] : [a]){ const t = r.querySelector(`[data-pvt="${k}"]`); if(!t) return null; t.click(); }
+  const sv = r.querySelector('.pvsave'); if(sv && !sv.disabled) sv.click(); return sv; };
 window.camjAnsBy = (b, a) => { if(!b) throw new Error('no "הייתה בכלוב" button'); const inRv = !!b.closest('.cam-sheet'); camjSetAnswer(b.dataset.ev, a); if(inRv) camjReview(); };
 function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof HOME_POTTY_ADVICE !== 'undefined') HOME_POTTY_ADVICE = true;   // owner 05.12: off in production; the advice logic stays tested (homecons runs it off)
@@ -870,7 +876,7 @@ async function pendSuite(){
       } else {
         sec().querySelector('[data-camans=unsure]').click(); await wait(4);
         ok(D + 'a crate answer writes the same decision', !!camjDec('ce_new') && camjDec('ce_new').d === 'unsure' && !$q('[data-camans][data-ev=ce_new]'));
-        const id = sec().querySelector('.pvq') && sec().querySelector('.pvq').dataset.pvq; if(id){ sec().querySelector('.pvq [data-pv=pee]').click(); await wait(4);
+        const id = sec().querySelector('.pvq') && sec().querySelector('.pvq').dataset.pvq; if(id){ pvTap(sec().querySelector('.pvq'), 'pee'); await wait(4);
           ok(D + 'a visit answer writes the same entries (outing + pee with w:gravel)', state.log.some(e => e.p === 'kishmish' && e.k === 'pee' && e.w === 'gravel' && (e.id || '').startsWith('cam:sug:' + id)) && state.log.some(e => e.k === 'gravel' && (e.id || '').startsWith('cam:sug:' + id))); }
         const f = sec() && sec().querySelector('[data-camf=ok]'); if(f){ f.click(); await wait(4); ok(D + 'a food approval writes a food entry', state.log.some(e => e.p === 'kishmish' && e.k === 'food' && /^cam:sug:sug_e1/.test(e.id || ''))); }
       }
@@ -2724,7 +2730,7 @@ async function pvSharedSuite(w){
     seed([{ p: 'kishmish', k: 'pee', t: T - 3*3600000, w: 'gravel', by: 'shai' }, { p: 'kochik', k: 'pee', t: T - 3*3600000, w: 'out', by: 'shai' }]);
     serverSeen = true; UX3 = true; UX4 = true; DASH = true; pet = 'kishmish'; view = 'now'; render(); await wait(2); };
   const Q = () => [...document.querySelectorAll('.pvq')].filter(q => q.offsetParent !== null || !desk);
-  const tap = a => { const b = document.querySelector(`.pvq [data-pv="${a}"]`); if(b) b.click(); return !!b; };
+  const tap = a => !!pvTap(document.querySelector('.pvq'), a);
   const chip = d => { const b = document.querySelector(`.pvq [data-pvdog="${d}"]`); if(b) b.click(); return !!b; };
   const own = (id, dog) => state.log.filter(e => (e.id || '').startsWith(`cam:sug:${id}:${dog}:`)).map(e => e.k).sort().join();
 
@@ -2746,9 +2752,9 @@ async function pvSharedSuite(w){
   ok(D + 'six answers', !!q && [...q.querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === 'pee,poop,both,none,not_visit,unsure' && /זיהוי שגוי/.test(q.textContent));
   ok(D + 'no dog preselected', !!q && !q.querySelector('[data-pvdog].sel'));
   // 2. pee without a dog writes nothing; Kochik + pee writes one entry and clears it everywhere
-  const L0 = JSON.stringify(state.log); document.querySelector('[data-pvq="' + U.id + '"] [data-pv=pee]').click(); await wait(3);
+  const L0 = JSON.stringify(state.log); pvTap('[data-pvq="' + U.id + '"]', 'pee'); await wait(3);
   ok(D + 'pee without a dog: nothing written', JSON.stringify(state.log) === L0);
-  document.querySelector('[data-pvq="' + U.id + '"] [data-pvdog=kochik]').click(); document.querySelector('[data-pvq="' + U.id + '"] [data-pv=pee]').click(); await wait(3);
+  document.querySelector('[data-pvq="' + U.id + '"] [data-pvdog=kochik]').click(); pvTap('[data-pvq="' + U.id + '"]', 'pee'); await wait(3);
   ok(D + 'Kochik pee written once [' + own(U.id, 'kochik') + ']', own(U.id, 'kochik') === 'pee' && own(U.id, 'kishmish') === '');
   const dU = camjDec('sug:' + U.id); ok(D + 'one decision with the dog', !!dU && dU.d === 'pee' && dU.dog === 'kochik' && !!dU.by);
   ok(D + 'gone everywhere', !document.querySelector('[data-pvq="' + U.id + '"]') && (pet = 'kochik', render(), !document.querySelector('[data-pvq="' + U.id + '"]')));
@@ -2800,7 +2806,7 @@ async function pv1610Suite(w){
   else for(const p of ['kochik', 'kishmish']){ pet = p; render(); await wait(2); const w1 = where();
     ok(D + p + ' board: asked in the camera card at the top, not folded [' + w1 + ']', /^top@/.test(w1)); }
   pet = 'kishmish'; render(); await wait(1);
-  const q = document.querySelector('[data-pvq="' + U.id + '"]'); q.querySelector('[data-pvdog=kochik]').click(); document.querySelector('[data-pvq="' + U.id + '"] [data-pv=pee]').click(); await wait(3);
+  const q = document.querySelector('[data-pvq="' + U.id + '"]'); q.querySelector('[data-pvdog=kochik]').click(); pvTap('[data-pvq="' + U.id + '"]', 'pee'); await wait(3);
   ok(D + 'answered: Kochik pee once, question gone', state.log.filter(e => (e.id || '').startsWith(`cam:sug:${U.id}:kochik:`)).map(e => e.k).join() === 'pee' && !document.querySelector('[data-pvq="' + U.id + '"]'));
 }
 
@@ -2828,7 +2834,7 @@ async function pvSplitSuite(w){
   const onBoard = async (p, id) => { if(!desk){ pet = p; render(); await wait(2); return !!document.querySelector('[data-pvq="' + id + '"]'); }
     return !!document.querySelector('.dzdog[data-dog=' + p + '] [data-pvq="' + id + '"]'); };
   const own = (x, dog) => state.log.filter(e => (e.id || '').startsWith(`cam:sug:${x.id}:${dog}:`)).map(e => e.k).sort().join();
-  const ans = async (x, a) => { if(!desk){ pet = x.dog; render(); await wait(2); } const b = document.querySelector('[data-pvq="' + x.id + '"] [data-pv=' + a + ']'); if(b) b.click(); await wait(3); return !!b; };
+  const ans = async (x, a) => { if(!desk){ pet = x.dog; render(); await wait(2); } const b = pvTap('[data-pvq="' + x.id + '"]', a); await wait(3); return !!b; };
 
   await fresh(); await send([K, S, PAR]);
   ok(D + 'both sub-visits read, parent (retired) not [' + CAMJ.pv.map(x => x.id.slice(-10)).join() + ']', CAMJ.pv.length === 2 && CAMJ.pv.every(x => x.dog && !x.ask));

@@ -58,7 +58,7 @@
   /* §18c: Cam 3 gravel visits — the provisional live timer (dashed: not written) and the completed visit's question */
   .card.slim.gravel.glive{border:1px dashed var(--faint)} .card.slim.gravel.glive b.gl{font-weight:600}
   .card.slim.pvq{flex-wrap:wrap;gap:8px 12px;border-color:color-mix(in srgb,var(--btn) 45%,transparent)} .card.slim.pvq > span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0;max-width:100%}
-  .card.slim.pvq small{font-size:12.5px;color:var(--muted)} .pv-a{flex-wrap:wrap;justify-content:flex-end} .pv-a button{white-space:nowrap}
+  .card.slim.pvq small{font-size:12.5px;color:var(--muted)} .pvt{border:1.5px solid var(--line,#ccc);background:var(--surf,transparent);border-radius:999px;padding:8px 14px;min-height:44px;font:inherit;color:inherit} .pvt.sel{background:var(--accent,#2b6);color:var(--on-btn,#fff);border-color:transparent} .pvsave[disabled]{opacity:.45} .pv-a{flex-wrap:wrap;justify-content:flex-end} .pv-a button{white-space:nowrap}
   .pvg{display:block;margin-top:6px;color:var(--muted);font-size:13px} .smp-gl{font-size:13px;color:var(--muted);text-align:center;margin-top:-4px}
   .rb-s{font-size:13px;font-weight:700;margin-top:2px}
   .pt.lcrate,.rtot .lcrate i{background:var(--c-crate)} .pt.lpen,.rtot .lpen i{background:var(--c-outi)} .pt.lgravel,.rtot .lgravel i{background:var(--c-out)} .pt.lelse,.rtot .lelse i{background:var(--muted)}
@@ -6663,7 +6663,15 @@ const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a 
 // answers it by itself (`pvCovered`).
 // potty review (owner 07.12): one question — which dog (the model's dog preselected, tentative; none when unidentified) and
 // pee / poop / didn't go / unsure. The dog choice is this phone's, until she answers.
-const PV_ANS4 = ['pee', 'poop', 'none', 'unsure'], PV_SEL = {};
+const PV_ANS4 = ['pee', 'poop', 'none', 'unsure'], PV_SEL = {}, PV_TOG = {};   // PV_TOG: this phone's pee / poop marks until saved (nothing stored)
+const pvTogAns = t => t.pee && t.poop ? 'both' : t.pee ? 'pee' : t.poop ? 'poop' : '';
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('[data-pvt]'); if(!t) return; e.stopPropagation();
+  const id = t.dataset.id, g = PV_TOG[id] = PV_TOG[id] || {}; g[t.dataset.pvt] = !g[t.dataset.pvt];
+  const q = t.closest('[data-pvq]'); if(!q) return;
+  q.querySelectorAll('[data-pvt]').forEach(c => { const on = !!g[c.dataset.pvt]; c.classList.toggle('sel', on); c.setAttribute('aria-pressed', on); c.textContent = (on ? '✓ ' : '') + PV_ANS[c.dataset.pvt]; });
+  const sv = q.querySelector('.pvsave'), a = pvTogAns(g); if(sv){ sv.dataset.pv = a; sv.disabled = !a; }
+}, true);
 // an unidentified visit (owner 09.12): which dog + pee / poop / both / didn't go / false detection / unsure, one shared question
 const PV_ANSU = ['pee', 'poop', 'both', 'none', 'not_visit', 'unsure'], PV_ANSU_LBL = { not_visit: 'זיהוי שגוי' };
 const PV_NODOG = { unsure: 1, not_visit: 1 };   // answers that need no dog
@@ -6671,7 +6679,11 @@ const pvSelDog = x => Object.prototype.hasOwnProperty.call(PV_SEL, x.id) ? PV_SE
 function pvQ2HTML(x, cls = 'card slim pvq'){
   const sel = pvSelDog(x), f = pvFlags(x);
   const dogs = PV_DOGS.map(d => `<button class="${d === sel ? 'sel' : ''}" data-pvdog="${d}" data-id="${esc(x.id)}" aria-pressed="${d === sel}">${PETS[d].name}</button>`).join('');
-  const btns = (x.dog ? PV_ANS4 : PV_ANSU).map(a => `<button class="${a === 'unsure' || a === 'not_visit' ? 'lnk' : a === 'none' ? 'btn' : 'go'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${sel || ''}">${(!x.dog && PV_ANSU_LBL[a]) || PV_ANS[a]}</button>`).join('');
+  // owner 09.12: pee and poop are marked TOGETHER (two toggles + "שמירה"), not one or the other; the rest stays one tap
+  const tg = PV_TOG[x.id] || {}, tv = pvTogAns(tg);
+  const pp = ['pee', 'poop'].map(k => `<button class="pvt${tg[k] ? ' sel' : ''}" data-pvt="${k}" data-id="${esc(x.id)}" aria-pressed="${!!tg[k]}">${tg[k] ? '✓ ' : ''}${PV_ANS[k]}</button>`).join('')
+    + `<button class="go pvsave" data-pv="${tv || ''}" data-id="${esc(x.id)}" data-dog="${sel || ''}"${tv ? '' : ' disabled'}>שמירה</button>`;
+  const btns = pp + (x.dog ? PV_ANS4 : PV_ANSU).filter(a => !PV_RES[a] || a === 'none').map(a => `<button class="${a === 'unsure' || a === 'not_visit' ? 'lnk' : a === 'none' ? 'btn' : 'go'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${sel || ''}">${(!x.dog && PV_ANSU_LBL[a]) || PV_ANS[a]}</button>`).join('');
   return `<div class="${cls}" data-pvq="${esc(x.id)}"><span><b>ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · ${x.dog ? 'מה היה?' : 'איזו כלבה ומה היה?'}</b><small>${x.dog ? `${PETS[x.dog].name} · ${x.ask || x.prob ? OBS_MODEL + ' · ' : ''}אפשר לתקן` : 'המצלמה לא זיהתה איזו כלבה'}${f && x.dog ? ' · ' + f : ''} · לא נרשם עד שעונים</small>${cqHTML(x)}${pvClip(x)}</span>
     <span class="chips pv-dog">${dogs}</span><span class="rt-a pv-a">${btns}</span></div>`;
 }
@@ -6714,6 +6726,7 @@ function pvAnswer(id, dog, ans, meta){
   const x = CAMJ.pv.find(i => i.id === id); if(!x || !PV_ANS[ans]) return;
   if(PV_V2 && !PV_DOGS.includes(dog) && PV_NODOG[ans]){ const L = (!x.dog && PV_ANSU_LBL[ans]) || PV_ANS[ans]; camjDecide(pvKey(x, null), ans, { ...(meta || {}) }); setState(state); camjLast = ''; render(); if(!(meta && meta.quiet)) showToast(`ביקור בחצץ ${clock(x.t_start)}: ${L}`); return; }
   if(!PV_DOGS.includes(dog) || (x.dog && dog !== x.dog && !PV_V2 && !(meta && meta.by === 'research_ui'))) return;   // potty review: she may correct the routed dog   // a known dog's row answers for her (the research UI may name the other dog)
+  delete PV_TOG[id];
   const who = (meta && meta.by) || me, key = pvKey(x, dog), d = ans === 'dismiss' ? 'dismissed' : ans, old = camjDec(key);
   const oldDog = old && old.d !== 'undone' ? old.dog || x.dog || dog : null;
   camjDecide(key, d, { ...(meta || {}), dog });
@@ -6739,7 +6752,7 @@ function pvHave(x, dog){ const lo = x.t_start - 5*60000, hi = x.t_end + 5*60000;
   return new Set(state.log.filter(e => e.p === dog && (e.k === 'pee' || e.k === 'poop') && !isTU(e) && e.t >= lo && e.t <= hi).map(e => e.k)); }
 function pvAddBtns(x, dog){
   if(!PETS[dog]) return ''; const h = pvHave(x, dog);
-  return ['pee', 'poop'].filter(k => !h.has(k)).map(k => `<button class="btn" data-pvadd="${esc(x.id)}|${dog}|${k}">גם ${ITEMS[k].log}</button>`).join(' ');
+  return `<span class="chips pv-have">${['pee', 'poop'].map(k => h.has(k) ? `<button class="pvt sel" disabled aria-pressed="true">✓ ${PV_ANS[k]}</button>` : `<button class="pvt" data-pvadd="${esc(x.id)}|${dog}|${k}" aria-pressed="false">${PV_ANS[k]}</button>`).join('')}</span>`;
 }
 function pvAddKind(id, dog, k){
   const x = CAMJ.pv.find(i => i.id === id); if(!x || !PETS[dog] || !['pee', 'poop'].includes(k) || pvHave(x, dog).has(k)) return;
@@ -6771,6 +6784,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-pv]'), c = e.target.closest && e.target.closest('[data-pvchg]'); if(!b && !c) return;
   e.stopPropagation();
   if(c){ document.getElementById('toast').classList.remove('show'); const [id, dog] = c.dataset.pvchg.split('|'); pvChangeSheet(id, dog); return; }
+  if(!b.dataset.pv) return;
   if(!me){ openUserSheet(() => b.click()); return; }
   if(PV_V2 && !b.dataset.dog && !PV_NODOG[b.dataset.pv]){ showToast('קודם לבחור איזו כלבה'); return; }
   if(b.closest('.pvchg')){ close(); pvAnswer(b.dataset.id, b.dataset.dog, b.dataset.pv); return; }

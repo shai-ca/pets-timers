@@ -23,7 +23,7 @@
       T = Date.now(); SUG = []; seed(mk ? mk() : base()); serverSeen = true; pet = 'kishmish'; view = 'now'; render(); await wait(2); };
     const show = async p => { pet = p; render(); await wait(2); return [...document.querySelectorAll('.pvq')]; };
     const own = (id, dog) => state.log.filter(e => (e.id || '').startsWith(`cam:sug:${id}:${dog}:`));
-    const tap = (ans) => { const b = document.querySelector(`.pvq [data-pv="${ans}"]`); if(b) b.click(); return !!b; };
+    const tap = (ans) => !!pvTap(document.querySelector('.pvq'), ans);   // pee / poop are toggles + "שמירה" (owner 09.12)
     const chip = d => { const b = document.querySelector(`.pvq [data-pvdog="${d}"]`); if(b) b.click(); return !!b; };
     const L = () => JSON.stringify(state.log.map(({ id, ...e }) => e));
 
