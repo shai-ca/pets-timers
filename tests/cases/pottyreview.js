@@ -31,7 +31,7 @@
     await fresh(); const ts = T - 4*MIN, te = ts + 70000, A = PV('kishmish', ts, te); SUG = [A, { ...A }]; const L0 = L(); await send();
     let q = await show('kishmish');
     ok('routed: one question on her screen (duplicate item once) [' + q.length + ']', q.length === 1);
-    ok('four answers: ' + [...q[0].querySelectorAll('[data-pv]')].map(b => b.textContent).join(','), [...q[0].querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === 'pee,poop,none,unsure');
+    ok('answers: pee / poop toggles + שמירה, then לא עשתה / לא בטוחה: ' + [...q[0].querySelectorAll('[data-pvt],[data-pv]')].map(b => b.textContent).join(','), [...q[0].querySelectorAll('[data-pvt]')].map(b => b.dataset.pvt).join() === 'pee,poop' && [...q[0].querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === ',none,unsure');
     ok('her chip preselected, tentative wording [' + q[0].textContent.replace(/\s+/g, ' ').slice(0, 160) + ']', !!q[0].querySelector('[data-pvdog=kishmish].sel') && /זיהוי מודל, לא מאומת/.test(q[0].textContent) && /אפשר לתקן/.test(q[0].textContent));
     ok('not on Kochik\'s screen', (await show('kochik')).length === 0);
     ok('nothing written without an answer', L() === L0);
@@ -51,8 +51,8 @@
     q = await show('kishmish'); const qk = (await show('kochik')).length;
     ok('unknown: on both screens, no chip preselected, "איזו כלבה ומה היה?"', q.length === 1 && qk === 1 && !q[0].querySelector('[data-pvdog].sel') && /איזו כלבה ומה היה/.test(q[0].textContent));
     const L1 = L(); tap('pee'); await wait(3); ok('pee without a dog: nothing written, still asked', L() === L1 && (await show('kochik')).length === 1);
-    chip('kochik'); tap('poop'); await wait(3);
-    ok('Kochik + poop written [' + own(U.id, 'kochik').map(e => e.k).join() + ']', own(U.id, 'kochik').map(e => e.k).join() === 'poop');
+    chip('kochik'); tap('poop'); await wait(3);   // owner 09.12: her pee mark stayed; poop added → pee AND poop together
+    ok('Kochik + pee and poop written [' + own(U.id, 'kochik').map(e => e.k).join() + ']', own(U.id, 'kochik').map(e => e.k).sort().join() === 'pee,poop');
     ok('gone on both screens', (await show('kochik')).length === 0 && (await show('kishmish')).length === 0);
     await fresh(); SUG = [U]; await send(); await show('kishmish'); const L2 = L(); tap('unsure'); await wait(3);
     ok('unsure without a dog: the decision only, nothing written', L() === L2 && (camjDec('sug:' + U.id) || {}).d === 'unsure' && (await show('kishmish')).length === 0);

@@ -2749,12 +2749,14 @@ async function pvSharedSuite(w){
   }
   const q = document.querySelector('[data-pvq="' + U.id + '"]');
   ok(D + 'time shown [' + (q && q.textContent.replace(/\s+/g, ' ').slice(0, 90)) + ']', !!q && q.textContent.includes(clock(ts)) && /איזו כלבה ומה היה/.test(q.textContent));
-  ok(D + 'six answers', !!q && [...q.querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === 'pee,poop,both,none,not_visit,unsure' && /זיהוי שגוי/.test(q.textContent));
+  ok(D + 'pee and poop as toggles, then שמירה; none / false detection / unsure one tap', !!q && [...q.querySelectorAll('[data-pvt]')].map(b => b.dataset.pvt).join() === 'pee,poop'
+    && [...q.querySelectorAll('[data-pv]')].map(b => b.dataset.pv).join() === ',none,not_visit,unsure' && !!q.querySelector('.pvsave[disabled]') && /זיהוי שגוי/.test(q.textContent) && !/שניהם/.test(q.textContent));
   ok(D + 'no dog preselected', !!q && !q.querySelector('[data-pvdog].sel'));
   // 2. pee without a dog writes nothing; Kochik + pee writes one entry and clears it everywhere
   const L0 = JSON.stringify(state.log); pvTap('[data-pvq="' + U.id + '"]', 'pee'); await wait(3);
   ok(D + 'pee without a dog: nothing written', JSON.stringify(state.log) === L0);
-  document.querySelector('[data-pvq="' + U.id + '"] [data-pvdog=kochik]').click(); pvTap('[data-pvq="' + U.id + '"]', 'pee'); await wait(3);
+  document.querySelector('[data-pvq="' + U.id + '"] [data-pvdog=kochik]').click();
+  ok(D + 'her pee mark stays while she picks the dog', !!document.querySelector('[data-pvq="' + U.id + '"] [data-pvt=pee].sel')); document.querySelector('[data-pvq="' + U.id + '"] .pvsave').click(); await wait(3);
   ok(D + 'Kochik pee written once [' + own(U.id, 'kochik') + ']', own(U.id, 'kochik') === 'pee' && own(U.id, 'kishmish') === '');
   const dU = camjDec('sug:' + U.id); ok(D + 'one decision with the dog', !!dU && dU.d === 'pee' && dU.dog === 'kochik' && !!dU.by);
   ok(D + 'gone everywhere', !document.querySelector('[data-pvq="' + U.id + '"]') && (pet = 'kochik', render(), !document.querySelector('[data-pvq="' + U.id + '"]')));
