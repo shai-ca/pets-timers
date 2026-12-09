@@ -2888,7 +2888,7 @@ async function pvSplitSuite(w){
       && !!qk.querySelector('[data-clip="fc:' + K.id + ':c85785e830afb0bc"]') && !!qk.querySelector('[data-clip="fc:' + K.id + ':' + rk.rc.sha256_16 + '"]'));
     const f = await fcFetch('fc:' + S.id + ':' + rs.rc.sha256_16);
     ok(D + 'the whole visit reassembles, checks its SHA-256, plays as MP4 [' + (f.why || f.bytes) + ']', f.ok && f.bytes === 4000 && f.start === rs.rc.t_start_ms);
-    DOCS['rclip_5_2'] = { ...DOCS['rclip_5_2'], item_id: K.id }; FC_REG['fc:' + S.id + ':' + rs.rc.sha256_16] && null;
+    DOCS['rclip_5_2'] = { ...DOCS['rclip_5_2'], item_id: K.id };
     ok(D + 'a chunk of another item → refused', !(await fcFetch('fc:' + S.id + ':' + rs.rc.sha256_16)).ok);
     // preview basis: said, never presented as the moment
     await send([{ ...K2, evidence: { ...K2.evidence, clip: { ...K2.evidence.clip, basis: 'preview' } } }, S2, PAR]); await onBoard('kochik', K.id);
