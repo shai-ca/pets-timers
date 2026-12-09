@@ -2803,3 +2803,41 @@ async function pv1610Suite(w){
   const q = document.querySelector('[data-pvq="' + U.id + '"]'); q.querySelector('[data-pvdog=kochik]').click(); document.querySelector('[data-pvq="' + U.id + '"] [data-pv=pee]').click(); await wait(3);
   ok(D + 'answered: Kochik pee once, question gone', state.log.filter(e => (e.id || '').startsWith(`cam:sug:${U.id}:kochik:`)).map(e => e.k).join() === 'pee' && !document.querySelector('[data-pvq="' + U.id + '"]'));
 }
+
+// CAMERA's per-dog sub-visits (owner 09.12; CAMERA E-POTTY-SUBVISIT-1 fixture, times shifted): the parent comes as status
+// 'retired', each dog's segment as an ordinary named item (identity_basis per_track_split, visit_id <parent>_s<n>,
+// parent_visit_id). Each is asked on its own dog's board, answered and reconciled independently; one dog's entry never
+// answers the other's; an answer given to the parent before the split covers only that dog's segment.
+async function pvSplitSuite(w){
+  const D = w + ': ', desk = w === '1280', subs = {}, now = Date.now(), t0 = now - 25*60000, P = 'v3_x_161008';
+  const sub = (dog, a, b, n) => ({ id: `pv_cam3_${a}_${dog}`, kind: 'potty_visit', status: 'active', source: 'camera_visit', dog, identity_confidence: 'reliable', identity_basis: 'per_track_split',
+    t_start: a, t_end: b, duration_s: Math.round((b - a) / 100) / 10, onset_ts: null, visit_id: P + '_s' + n, parent_visit_id: P, clip: { cam: 'cam3', t: a, before: 0, after: Math.round((b - a) / 1000) },
+    ir: false, uncertain: true, lighting: 'day', evidence: { subvisit: { tracks: [n] } } });
+  const K = sub('kochik', t0, t0 + 18727, 1), S = sub('kishmish', t0 + 34691, t0 + 144494, 2);
+  const PAR = { ...sub('kishmish', t0, t0 + 136682, 0), id: `pv_cam3_${t0}_unknown`, dog: 'unknown', identity_confidence: 'ask', identity_basis: 'no_single_probable_dog', visit_id: P, parent_visit_id: null, status: 'retired', retired_reason: 'split_per_dog' };
+  const fresh = async (log = []) => { reset('shai'); PV_V2 = true; PV_ASK_DOG = ['kochik', 'kishmish']; for(const k in PV_SEL) delete PV_SEL[k]; close();
+    fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
+    CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null;
+    CAM_PRES = []; DUP_MS = 0; seed([{ p: 'kishmish', k: 'pee', t: now - 3*3600000, w: 'gravel', by: 'shai' }, { p: 'kochik', k: 'pee', t: now - 3*3600000, w: 'out', by: 'shai' }, ...log]);
+    serverSeen = true; UX3 = true; UX4 = true; DASH = true; pet = 'kishmish'; view = 'now'; render(); await wait(2); };
+  const send = async L => { if(subs[camjSugDoc()]) subs[camjSugDoc()]({ schema: 'cam-suggestions/1', suggestions: L, published_at: now - 30000, enabled: true }, false); await wait(3); render(); await wait(2); };
+  const onBoard = async (p, id) => { if(!desk){ pet = p; render(); await wait(2); return !!document.querySelector('[data-pvq="' + id + '"]'); }
+    return !!document.querySelector('.dzdog[data-dog=' + p + '] [data-pvq="' + id + '"]'); };
+  const own = (x, dog) => state.log.filter(e => (e.id || '').startsWith(`cam:sug:${x.id}:${dog}:`)).map(e => e.k).sort().join();
+  const ans = async (x, a) => { if(!desk){ pet = x.dog; render(); await wait(2); } const b = document.querySelector('[data-pvq="' + x.id + '"] [data-pv=' + a + ']'); if(b) b.click(); await wait(3); return !!b; };
+
+  await fresh(); await send([K, S, PAR]);
+  ok(D + 'both sub-visits read, parent (retired) not [' + CAMJ.pv.map(x => x.id.slice(-10)).join() + ']', CAMJ.pv.length === 2 && CAMJ.pv.every(x => x.dog && !x.ask));
+  ok(D + 'Kochik\'s segment on her board only', await onBoard('kochik', K.id) && !(await onBoard('kishmish', K.id)));
+  ok(D + 'Kishmish\'s segment on hers only', await onBoard('kishmish', S.id) && !(await onBoard('kochik', S.id)));
+  ok(D + 'no shared "which dog" card', !document.querySelector('.dz-shared'));
+  ok(D + 'Kochik: pee', await ans(K, 'pee')); ok(D + 'Kishmish: pee', await ans(S, 'pee'));
+  ok(D + 'independent outcomes written once each [' + own(K, 'kochik') + '|' + own(S, 'kishmish') + ']', own(K, 'kochik') === 'pee' && own(S, 'kishmish') === 'gravel,pee' && own(K, 'kishmish') === '' && own(S, 'kochik') === '');
+  const L1 = JSON.stringify(state.log); await send([K, S, PAR]); ok(D + 'republished: nothing asked or added', JSON.stringify(state.log) === L1 && !(await onBoard('kochik', K.id)) && !(await onBoard('kishmish', S.id)));
+  // her manual Kochik pee answers Kochik's segment only
+  await fresh([{ id: 'm1', p: 'kochik', k: 'pee', t: t0 + 12000, w: 'gravel', by: 'shai' }]); await send([K, S, PAR]);
+  ok(D + 'manual Kochik pee: Kochik\'s segment answered, Kishmish\'s still asked', !(await onBoard('kochik', K.id)) && await onBoard('kishmish', S.id));
+  // she answered the combined question before the split → that answer covers Kochik's segment only
+  await fresh([{ id: `cam:sug:${PAR.id}:kochik:pee`, p: 'kochik', k: 'pee', t: t0 + 136682, w: 'gravel', by: 'shai', cam: { src: 'camera_visit', in: 'sug:' + PAR.id } }]); await send([K, S, PAR]);
+  ok(D + 'pre-split answer (Kochik) does not hide Kishmish\'s segment', await onBoard('kishmish', S.id));
+}
