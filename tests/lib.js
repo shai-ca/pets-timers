@@ -2840,6 +2840,11 @@ async function pvSplitSuite(w){
     ok(D + 'Kishmish: no clip at all, her own image', !xs.fclip && xs.evd && xs.evd.slot === 'cq_5' && xs.evd.sha === '0bc784bdc53fd6aa');
     await onBoard('kochik', K.id); const qk = document.querySelector('[data-pvq="' + K.id + '"]');
     ok(D + 'Kochik\'s card plays her clip only [' + (qk ? [...qk.querySelectorAll('[data-clip]')].map(b => b.dataset.clip).join() : '-') + ']', !!qk && [...qk.querySelectorAll('[data-clip]')].length > 0 && [...qk.querySelectorAll('[data-clip]')].every(b => b.dataset.clip === 'fc:' + K.id + ':c85785e830afb0bc'));
+    ok(D + 'Kochik (localized): no "start of the visit" note', !!qk && !qk.querySelector('.cjv-basis'));
+    { const L = CAMJ.pv.find(x => x.id === S.id); L.cb = 'segment_start'; L.fclip = { slot: 3, sha: 'aaaaaaaaaaaaaaaa', n: 4, t0: S.t_start, t1: S.t_start + 20000, c: S.t_start + 10000 };
+      await onBoard('kishmish', S.id); const q2 = document.querySelector('[data-pvq="' + S.id + '"]');
+      ok(D + 'Kishmish segment_start clip: plays her own clip, says "תחילת הביקור, לא רגע מזוהה"', !!q2 && !!q2.querySelector('[data-clip="fc:' + S.id + ':aaaaaaaaaaaaaaaa"]') && /תחילת הביקור, לא רגע מזוהה/.test(q2.querySelector('.cjv-basis')?.textContent || ''));
+      delete L.cb; delete L.fclip; }
     await onBoard('kishmish', S.id); const qs = document.querySelector('[data-pvq="' + S.id + '"]');
     ok(D + 'Kishmish\'s card: "no video", no play button, never Kochik\'s or the parent\'s clip', !!qs && !qs.querySelector('[data-clip]') && !!qs.querySelector('.fc-none') && !qs.innerHTML.includes('c85785e830afb0bc')); }
   ok(D + 'Kochik: pee', await ans(K, 'pee')); ok(D + 'Kishmish: pee', await ans(S, 'pee'));
