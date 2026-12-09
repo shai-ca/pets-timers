@@ -11,6 +11,7 @@ if [ -n "$(git status --porcelain)" ]; then echo "Commit your changes first (git
 # suite on this Mac. Get the result first: NO_RESUME=1 python3 tests/remote.py run
 # owner 05.12: the home-screen consistency suite is a MANDATORY gate for every APP release (phone and desktop, both designs)
 for c in homecons homeconsw; do [ -f "tests/cases/$c.js" ] || { echo "REFUSED: tests/cases/$c.js (home-screen consistency gate) is missing"; exit 1; }; done
+python3 tests/test_release_gate.py >/dev/null || { echo "REFUSED: the release gate's own self-test failed (python3 tests/test_release_gate.py)"; exit 1; }
 echo "== release gate"; python3 tests/release_gate.py || { echo "Nothing deployed."; exit 1; }
 mark=$(git rev-parse --short HEAD)
 echo "== push ($mark)"; git push -q origin main
