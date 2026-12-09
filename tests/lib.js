@@ -16,7 +16,10 @@ function use(s, b){ state = s; if(b !== undefined) base = b; if(typeof setState 
 // (the v1 reader keeps one button per answer: then the answer's own button is pressed)
 window.pvTap = (root, a, dog) => { const r = typeof root === 'string' ? document.querySelector(root) : root; if(!r) return null;
   if(!['pee', 'poop', 'both'].includes(a) || !r.querySelector('[data-pvt]')){ const b = r.querySelector(`[data-pv="${a}"]${dog ? `[data-dog="${dog}"]` : ''}`); if(b) b.click(); return b; }
-  let t = null; for(const k of a === 'both' ? ['pee', 'poop'] : [a]){ const id = r.dataset.pvq; t = (id && document.querySelector(`[data-pvq="${id}"] [data-pvt="${k}"]`)) || r.querySelector(`[data-pvt="${k}"]`); if(!t) return null; t.click(); }
+  const id = r.dataset.pvq || (r.querySelector('[data-pvq]') || {}).dataset?.pvq; let t = null;
+  for(const k of a === 'both' ? ['pee', 'poop'] : [a]){ t = (id && document.querySelector(`[data-pvq="${id}"] [data-pvt="${k}"]`)) || r.querySelector(`[data-pvt="${k}"]`); if(!t) return null; t.click(); }
+  // her marks are done: let the 2-minute "add the other one" window pass (pvsplit checks that window itself)
+  if(id && PV_KEEP[id]){ PV_KEEP[id] = Date.now() - 1; render(); }
   return t; };
 window.camjAnsBy = (b, a) => { if(!b) throw new Error('no "הייתה בכלוב" button'); const inRv = !!b.closest('.cam-sheet'); camjSetAnswer(b.dataset.ev, a); if(inRv) camjReview(); };
 function reset(who = 'shai', showPet = 'kishmish'){
@@ -47,6 +50,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof SLEEP_MON_NOTE !== "undefined") SLEEP_MON_NOTE = false;
   if(typeof FREE_OUT_ON !== "undefined") FREE_OUT_ON = false;
   if(typeof PV_V2 !== "undefined") PV_V2 = false;
+  if(typeof PV_KEEP !== "undefined"){ for(const k in PV_KEEP) delete PV_KEEP[k]; for(const k in PV_TOG) delete PV_TOG[k]; }
   if(typeof UX4 !== "undefined"){ UX4 = false; U4SET = false; }
   if(typeof DASH !== "undefined") DASH = false;   // the dashboard (08.12 night) off in older cases; dash*.js turn it on
   if(typeof STATS2 !== "undefined") STATS2 = false;   // older cases keep the pre-audit statistics; stats2.js turns it on
