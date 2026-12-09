@@ -6733,6 +6733,27 @@ function pvAnswer(id, dog, ans, meta){
   const tw = document.getElementById('toastWhere'); if(tw) tw.innerHTML = `<button class="btn" data-pvchg="${esc(id)}|${dog}">שינוי תשובה</button>`;
   const pp = state.log.find(e => e.id === pvPre(x, dog) + 'poop'); if(pp && hasType(dog, 'poop') && !pp.q && !same) typeSheet(pp.id);   // "איך הוא היה?" — optional, skippable
 }
+// owner 09.12 (her 17:38 Kochik visit was matched to her pee and the poop had no way in): a visit the camera matched to her entry
+// can still get the OTHER result — "גם קקי" / "גם פיפי" adds just that one, at her entry's time, linked to the visit; never a second pee
+function pvHave(x, dog){ const lo = x.t_start - 5*60000, hi = x.t_end + 5*60000;
+  return new Set(state.log.filter(e => e.p === dog && (e.k === 'pee' || e.k === 'poop') && !isTU(e) && e.t >= lo && e.t <= hi).map(e => e.k)); }
+function pvAddBtns(x, dog){
+  if(!PETS[dog]) return ''; const h = pvHave(x, dog);
+  return ['pee', 'poop'].filter(k => !h.has(k)).map(k => `<button class="btn" data-pvadd="${esc(x.id)}|${dog}|${k}">גם ${ITEMS[k].log}</button>`).join(' ');
+}
+function pvAddKind(id, dog, k){
+  const x = CAMJ.pv.find(i => i.id === id); if(!x || !PETS[dog] || !['pee', 'poop'].includes(k) || pvHave(x, dog).has(k)) return;
+  const m = x.mid && state.log.find(e => e.id === x.mid), pre = pvPre(x, dog);
+  const t = m && m.p === dog ? (m.k === 'gravel' ? (m.end || m.t) : m.t) : (x.onset_ts != null ? x.onset_ts : x.t_end);
+  const cam = { src: 'camera_visit', in: 'sug:' + x.id, vis: x.visit_id, it: x.t_start, ilo: x.t_start, ihi: x.t_end, ok: me, add: 1 };
+  commit(`${PETS[dog].name} · ${ITEMS[k].log} · ביקור בחצץ ${clock(x.t_start)}`, () => { if(!state.log.some(e => e.id === pre + k)) state.log.push({ id: pre + k, p: dog, k, t, w: 'gravel', cam }); }, { cam: true });
+  const pp = state.log.find(e => e.id === pre + k); if(k === 'poop' && pp && hasType(dog, 'poop') && !pp.q) typeSheet(pp.id);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-pvadd]'); if(!b) return; e.stopPropagation();
+  if(!me){ openUserSheet(() => b.click()); return; }
+  const [id, dog, k] = b.dataset.pvadd.split('|'); pvAddKind(id, dog, k); if(document.querySelector('.cam-sheet.cjrv')) camjReview();
+}, true);
 function pvChangeSheet(id, dog){
   const x = CAMJ.pv.find(i => i.id === id); if(!x) return;
   if(PV_V2){ const cur = pvDecAny(x), ca = cur ? (cur.d === 'dismissed' ? 'dismiss' : cur.d) : null; PV_SEL[id] = PETS[dog] ? dog : null;
@@ -6767,7 +6788,8 @@ document.addEventListener('click', e => {
 function pvResHTML(e){
   if(!PV_V2 || !e || !e.id || typeof CAMJ === 'undefined' || !CAMJ.pv) return '';
   const x = CAMJ.pv.find(y => y.resolved && y.mid === e.id); if(!x) return '';
-  return `<div class="sub pvres" data-pvres="${esc(x.id)}" style="margin:4px 0 8px">מהמצלמה: ביקור בחצץ ${pvWhen(x)} · לצפייה בלבד${cqHTML(x)}${pvClip(x)}</div>`;
+  const ab = pvAddBtns(x, e.p);
+  return `<div class="sub pvres" data-pvres="${esc(x.id)}" style="margin:4px 0 8px">מהמצלמה: ביקור בחצץ ${pvWhen(x)}${ab ? ' · ' + ab : ' · לצפייה בלבד'}${cqHTML(x)}${pvClip(x)}</div>`;
 }
 // ---------- bowl review (owner 07.12, direct in APP; CAMERA contract bowl_review/1) ----------
 // CAM2 eating / drinking bouts in camera/suggestions (kind 'bowl_visit'). One question per item: the dog (the camera's dog as a
@@ -7283,7 +7305,7 @@ function camjReview(){
     // her answer may be an OUTING (gravel, start–end): name what came out of it (her pee / poop / "לא עשתה" inside it)
     const res = e && e.k === 'gravel' ? state.log.filter(y => y.p === e.p && ['pee', 'poop', 'none'].includes(y.k) && y.t >= e.t && y.t <= (e.end || e.t)).map(y => ITEMS[y.k] ? ITEMS[y.k].log : y.k) : [];
     const what = e ? `${esc(PETS[e.p] ? PETS[e.p].name : e.p)} · ${esc(ITEMS[e.k] ? ITEMS[e.k].log || e.k : e.k)} <bdi dir="ltr">${clock(e.t)}${e.k === 'gravel' && e.end ? '–' + clock(e.end) : ''}</bdi>${res.length ? ' · ' + esc(res.join(' + ')) : e.k === 'gravel' ? ' · לא נרשם מה יצא' : ''}${e.w && WHERE_SHORT[e.w] ? ' · ' + WHERE_SHORT[e.w] : ''}` : 'הרישום לא נמצא ביומן';
-    return row(`${dg && PETS[dg] ? PETS[dg].name + ' · ' : ''}ביקור בחצץ ${pvWhen(x)}<small>הותאם לרישום: ${what}${e && x.dog && e.p !== x.dog ? ' · <b>הרישום של כלבה אחרת</b>' : ''} · לא נשאל</small>${cqHTML(x)}${pvClip(x)}`); });
+    return row(`${dg && PETS[dg] ? PETS[dg].name + ' · ' : ''}ביקור בחצץ ${pvWhen(x)}${dg ? ' ' + pvAddBtns(x, dg) : ''}<small>הותאם לרישום: ${what}${e && x.dog && e.p !== x.dog ? ' · <b>הרישום של כלבה אחרת</b>' : ''} · לא נשאל</small>${cqHTML(x)}${pvClip(x)}`); });
   const sec2 = t => t ? `<bdi dir="ltr">${clipClock(t)}</bdi>` : '—', lag = (a, b) => a && b ? ` (+${Math.round((b - a) / 1000)} ש׳)` : '';
   const pvT = [...CAMJ.pv.slice().sort((a, b) => b.t_start - a.t_start).map(x => { const dec = (x.dog ? [x.dog] : PV_DOGS).map(d => pvDec(x, d)).filter(Boolean)[0];
       return row(`ביקור · ${esc(x.id)}<small>יציאה ${sec2(x.t_end)} · פורסם ${sec2(x.published_at)}${lag(x.t_end, x.published_at)}${dec ? ` · נענה ${sec2(dec.at)}${lag(x.t_end, dec.at)}` : ''} · ${x.lighting}</small>`); })];

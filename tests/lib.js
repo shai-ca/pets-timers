@@ -2859,6 +2859,15 @@ async function pvSplitSuite(w){
   camjReview(); await wait(2);
   { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'), t = f ? f.textContent : '';
     ok(D + 'review lists both matched visits [' + t.replace(/\s+/g, ' ').slice(0, 160) + ']', !!f && (t.match(/ביקור בחצץ/g) || []).length === 2 && /קוצ׳יק · פיפי/.test(t) && /קישמיש · פיפי/.test(t) && !/כלבה אחרת/.test(t)); }
+  // owner 09.12: a visit matched to her pee can still get the poop ("גם קקי"), once, at her entry's time, linked to the visit
+  { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'), b = f && f.querySelector('[data-pvadd="' + K.id + '|kochik|poop"]');
+    ok(D + 'matched to a pee: "גם קקי" offered, no "גם פיפי"', !!b && !f.querySelector('[data-pvadd="' + K.id + '|kochik|pee"]'));
+    if(b) b.click(); await wait(3); close();
+    const pp = state.log.filter(e => e.p === 'kochik' && e.k === 'poop'), pe = state.log.filter(e => e.p === 'kochik' && e.k === 'pee');
+    ok(D + 'one poop added at her pee\'s time, on the gravel, linked to the visit; still one pee', pp.length === 1 && pp[0].id === `cam:sug:${K.id}:kochik:poop` && pp[0].t === t0 + 15000 && pp[0].w === 'gravel' && pp[0].cam && pp[0].cam.in === 'sug:' + K.id && pe.length === 1);
+    camjReview(); await wait(2); const f2 = document.querySelector('.cam-sheet [data-cjd="pvr"]');
+    ok(D + 'after it: nothing more to add for Kochik', !!f2 && !f2.querySelector('[data-pvadd^="' + K.id + '|"]')); pvAddKind(K.id, 'kochik', 'poop'); await wait(2);
+    ok(D + 'adding again changes nothing', state.log.filter(e => e.p === 'kochik' && e.k === 'poop').length === 1); close(); }
   // CAMERA 09.12 17:59: Kishmish's answer entry is her OUTING (…:gravel) — the row names the outing and what came out of it
   close(); await fresh([{ id: 'og', p: 'kishmish', k: 'gravel', t: S.t_start, end: S.t_end, by: 'shai' }, { id: 'op', p: 'kishmish', k: 'pee', t: S.t_end, w: 'gravel', by: 'shai' }]);
   await send([{ ...S, status: 'resolved', matched_entry_id: 'og' }, PAR]); camjReview(); await wait(2);
