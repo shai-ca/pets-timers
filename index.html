@@ -1296,6 +1296,12 @@
   .ux4 .ux-q{padding:8px 10px;margin:8px 0;border-width:2px}
   .ux4 .ux-q .h-eyebrow{margin-bottom:2px}
   .ux4 .ux-q img,.ux4 .ux-q video{max-height:132px;width:auto;max-width:100%;object-fit:contain}
+  /* owner 09.12, DESKTOP only: the rule above (meant for the question's still) also shrank the playing video to 132 px high inside its
+     16:9 slot — the picture filled 54 % of a black box. From 760 px the player keeps its slot: full width of the card's row, 16:9, filled. */
+  @media (min-width:760px){
+    .ux4 .ux-q .cjv-box{flex:0 0 100%;width:min(560px,100%)}
+    .ux4 .ux-q video.cjv-v{max-height:none;width:100%;height:100%}
+  }
   .ux4 .ux-q button{min-height:40px}
   .hx-bars i.nd{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 7px);opacity:1;border:1px dashed var(--muted)}
   .hx-bars i.nd b{color:var(--muted)} .hx-bars i.z{background:var(--muted);opacity:.6}
