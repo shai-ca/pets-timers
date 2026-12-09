@@ -70,7 +70,9 @@
     ok('…seven answers: פיפי · קקי · שניהם · לא עשתה · לא היה ביקור · לא בטוחה · להסתיר', [...document.querySelectorAll('.pvq [data-pv]')].map(b => b.textContent).join('|') === 'פיפי|קקי|שניהם|לא עשתה|לא היה ביקור|לא בטוחה|להסתיר');
     ok('…no clip for this visit: no play button on the still, "no video to verify" said plainly (owner 05.12)', $q('.pvq').textContent.includes('אין סרטון לאימות') && !$q('.pvq [data-clip]'));
     ok('…a cam3 clip key with the visit\'s own window (fetched only on a tap)', clipFor({ kind: 'potty_visit', ts, clip: { cam: 'cam3', t: ts, before: 15, after: 100 } }).key === 'cam3:' + ts && CLIP_WIN['cam3:' + ts].after === 100);
-    { const L0 = JSON.stringify(state.log); ok('an unanswered visit writes nothing', JSON.stringify(state.log) === L0 && !state.log.some(e => /^cam:sug:pv_/.test(e.id)) && !merged.length); }
+    { const L0 = JSON.stringify(state.log); ok('an unanswered visit writes nothing', JSON.stringify(state.log) === L0 && !state.log.some(e => /^cam:sug:pv_/.test(e.id)) && !merged.some(m => Object.keys((m[1] || {}).decisions || {}).some(k => !k.startsWith('lat:'))));
+      // owner 09.12: the only write is the latency record (lat:<id>:<device>, d:'latency') — never a decision
+      ok('…its only camera/feedback write is the latency record', merged.every(m => Object.entries((m[1] || {}).decisions || {}).every(([k, v]) => k.startsWith('lat:') && v.d === 'latency'))); }
     pet = 'kochik'; render(); await wait(2);
     ok('Kochik\'s screen: no question for a Kishmish visit', !$q('.pvq'));
     pet = 'kishmish'; render();

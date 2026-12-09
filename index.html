@@ -6863,14 +6863,15 @@ function bwItemValid(g, now){
   const dog = m[3] === 'unknown' ? null : m[3]; if((g.dog || 'unknown') !== m[3] || g.place !== m[2]) return null;
   const c = g.clip; if(!c || c.cam !== 'cam2' || !pvNum(c.t) || !pvNum(c.before) || !pvNum(c.after) || c.before < 0 || c.after < 0) return null;
   const pd = PV_DOGS.includes(g.probable_dog) ? g.probable_dog : dog;
-  return { id: g.id, dog, pd, ...(g.retro === true ? { retro: true } : {}), place: m[2], sk: g.suspected_kind === 'eat' || g.suspected_kind === 'drink' ? g.suspected_kind : null, t_start: g.t_start, t_end: g.t_end, ir: g.ir === true,
+  return { id: g.id, dog, pd, ...(g.retro === true ? { retro: true } : {}), ...(typeof g.episode_id === 'string' && g.episode_id.length <= 120 ? { ep: g.episode_id } : {}), place: m[2], sk: g.suspected_kind === 'eat' || g.suspected_kind === 'drink' ? g.suspected_kind : null, t_start: g.t_start, t_end: g.t_end, ir: g.ir === true,
     ts: g.t_start, lo: g.t_start, hi: g.t_end, clip: { cam: 'cam2', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) },
     evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}) };
 }
 function bwValid(d){
   if(!BW_ON || !d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];
   const now = Date.now(), seen = new Set(), out = [];
-  for(const g of d.suggestions){ const x = bwItemValid(g, now); if(x && !seen.has(x.id)){ seen.add(x.id); out.push(x); } }
+  // dedup: the id, and (episode_id, dog) — CAMERA 09.12: one eating / drinking episode of one dog = one question
+  for(const g of d.suggestions){ const x = bwItemValid(g, now), ek = x && x.ep ? x.ep + '|' + (x.dog || '') : null; if(x && !seen.has(x.id) && !(ek && seen.has(ek))){ seen.add(x.id); if(ek) seen.add(ek); out.push(x); } }
   return out;
 }
 const bwDec = x => { const d = camjDec('sug:' + x.id); return d && d.d !== 'undone' ? d : null; };

@@ -88,6 +88,9 @@
       state.log.push({ id: 'cam:bw:' + P2.id, p: 'kishmish', k: 'water', t: ts, by: 'shai', cam: { src: 'review_confirmed', sug: P2.id, camera: 'cam2', t_start: ts, t_end: te - 20000 } });   // the live duplicate
       me = 'shai'; bwDedupAuto(); await wait(3);
       ok('an existing duplicate is tidied to one, the smaller id kept', state.log.filter(e => e.p === 'kishmish' && e.k === 'water').map(e => e.id).join() === ['cam:bw:' + P1.id, 'cam:bw:' + P2.id].sort()[0]); }
+    // 7b. CAMERA 09.12: items carrying the same episode_id for the same dog are ONE question
+    await fresh(); { const E1 = { ...BW('kishmish', 'kishmish_pair', ts, te), episode_id: 'bw_cam2_' + ts + '_ep' }, E2 = { ...BW('kishmish', 'kochik_stand', ts + 5000, te), episode_id: 'bw_cam2_' + ts + '_ep' }, E3 = { ...BW('kochik', 'kochik_stand', ts + 6000, te), episode_id: 'bw_cam2_' + ts + '_ep' }; SUG = [E1, E2, E3]; await send();
+      ok('one episode, same dog → one question; the other dog keeps hers', (await show('kishmish')).length === 1 && (await show('kochik')).length === 1); }
     // 8. owner 09.12: recovered backlog (retro:true) is askable for 7 days at its original time; an ordinary item expires after 6 h
     await fresh(); { const old = T - 30*HOUR, R = { ...BW('kishmish', 'kishmish_pair', old, old + 60000), retro: true }, N = BW('kochik', 'kochik_stand', old + 1000, old + 61000); SUG = [R, N]; await send();
       ok('a 30-hour-old retro item is asked; an ordinary one is not', (await show('kishmish')).some(q => q.dataset.bwq === R.id) && !(await show('kochik')).some(q => q.dataset.bwq === N.id));

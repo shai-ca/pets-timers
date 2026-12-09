@@ -2935,3 +2935,51 @@ async function pvSplitSuite(w){
     ok(D + 'a latency record is never read as a decision', !pvDecAny(CAMJ.pv.find(x => x.id === K.id)) && !camjDec('sug:' + K.id));
     MODE = MODE0; for(const k in SL) delete SL[k]; }
 }
+// Desktop video player (owner 09.12, desktop only: "about half the video area is black"). See tests/cases/clipdeskw.js.
+async function clipDeskSuite(w, shot){
+  const D = w + ': ', subs = {}, MIN = 60000, BASE = 'http://127.0.0.1:8787', T = Date.now();
+  const mp4 = Uint8Array.from(atob(CLIP_MP4_B64), c => c.charCodeAt(0)), realFetch = window.fetch;
+  window.fetch = (url, o = {}) => { url = String(url); if(!url.startsWith(BASE)) return realFetch(url, o);
+    const u = new URL(url), J = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'content-type': 'application/json' } }));
+    if(u.pathname === '/api/last_seen') return J({ schema: 'cam-api/1', last_seen: null, detector: { available: true }, latest: { capture_ts: Date.now() - 20000 } });
+    if(u.pathname === '/api/clip'){ const t = +u.searchParams.get('t'); return Promise.resolve(new Response(new Blob([mp4], { type: 'video/mp4' }), { headers: { 'content-type': 'video/mp4', 'x-clip-start': String(t - 3000), 'x-clip-end': String(t + 9000) } })); }
+    return Promise.resolve(new Response('{}', { status: 404 })); };
+  const PVU = (ts, te) => ({ id: `pv_cam3_${ts}_unknown`, kind: 'potty_visit', status: 'active', source: 'camera_visit', dog: 'unknown', identity_confidence: 'ask', identity_basis: 'unknown_dog',
+    probable_dog: null, identity_p: null, t_start: ts, t_end: te, duration_s: (te - ts) / 1000, onset_ts: null, visit_id: 'v3_' + ts, clip: { cam: 'cam3', t: ts, before: 15, after: (te - ts) / 1000 + 10 },
+    ir: false, uncertain: true, lighting: 'day', evidence: {} });
+  reset('shai'); PV_V2 = true; PV_ASK_DOG = ['kochik', 'kishmish']; close(); localStorage.setItem('pets-timers-v1-cam', BASE);
+  fb = { auth: { currentUser: { uid: 'U1', getIdToken: async () => 'TOK' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
+  CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null; CAM_PRES = []; DUP_MS = 0;
+  seed([{ p: 'kishmish', k: 'pee', t: T - 3*3600000, w: 'gravel', by: 'shai' }, { p: 'kochik', k: 'pee', t: T - 3*3600000, w: 'out', by: 'shai' }]);
+  serverSeen = true; UX3 = true; UX4 = true; DASH = true; pet = 'kishmish'; view = 'now'; render(); await wait(2); await camPoll(); await wait(3);
+  const A = PVU(T - 20*MIN, T - 18*MIN), B = PVU(T - 40*MIN, T - 39*MIN);
+  if(subs[camjSugDoc()]) subs[camjSugDoc()]({ schema: 'cam-suggestions/1', suggestions: [A, B], published_at: Date.now(), enabled: true }, false); await wait(3); render(); await wait(3);
+  ok(D + 'private service on, the shared question has a play button', camPriv() && !!document.querySelector(`.ux-q [data-clip="cam3:${A.t_start}"]`));
+  const boards = () => [...document.querySelectorAll('.dzdesk > *')].map(b => Math.round(b.getBoundingClientRect().width)).join();
+  const B0 = boards();
+  const play = async (btn) => { btn.click(); for(let i = 0; i < 40 && !(CLIP.st === 'ok' && CLIP.el && CLIP.el.isConnected && CLIP.el.videoWidth); i++){ await new Promise(r => setTimeout(r, 50)); await wait(1); } await wait(3); };
+  await play(document.querySelector(`.ux-q [data-clip="cam3:${A.t_start}"]`));
+  const geo = () => { const v = CLIP.el, s = v && v.parentNode, r = v.getBoundingClientRect(), q = s.getBoundingClientRect(), vw = v.videoWidth || 16, vh = v.videoHeight || 9,
+    sc = Math.min(r.width / vw, r.height / vh), fill = (vw * sc) * (vh * sc) / (q.width * q.height); return { r, q, fill }; };
+  let g = geo();
+  ok(D + `playing: the video fills its 16:9 slot [slot ${Math.round(g.q.width)}×${Math.round(g.q.height)}, video ${Math.round(g.r.width)}×${Math.round(g.r.height)}, picture ${Math.round(g.fill * 100)}%]`,
+    CLIP.st === 'ok' && Math.abs(g.r.width - g.q.width) <= 1 && Math.abs(g.r.height - g.q.height) <= 1 && g.fill >= .97 && Math.abs(g.q.width / g.q.height - 16 / 9) < .03);
+  ok(D + `the player is a readable size on a desk (≥ 300 px wide) and inside the window [${Math.round(g.q.width)}]`, g.q.width >= 300 && g.q.right <= innerWidth + 1 && g.q.left >= -1);
+  const links = [...document.querySelectorAll('.cjv-when [data-clipact]')].map(b => b.dataset.clipact).join();
+  const lk = document.querySelector('.cjv-when'), lr = lk && lk.getBoundingClientRect();
+  ok(D + `controls: native controls + שוב / מסך מלא / סגירה right under the video [${links}]`, CLIP.el.controls && links === 'again,full,close' && lr && lr.top >= g.q.bottom - 1 && lr.top - g.q.bottom < 24);
+  ok(D + `the two boards keep their widths while it plays [${B0} → ${boards()}]`, boards() === B0);
+  if(shot) return;
+  CLIP.el.currentTime = .5; document.querySelector('.cjv-when [data-clipact=again]').click(); await wait(2);
+  ok(D + 'שוב: from the start', CLIP.el.currentTime < .3);
+  let fs = 0; const rq = HTMLVideoElement.prototype.requestFullscreen; CLIP.el.requestFullscreen = () => { fs++; return Promise.resolve(); };
+  document.querySelector('.cjv-when [data-clipact=full]').click(); await wait(2); ok(D + 'מסך מלא asks the video for fullscreen', fs === 1);
+  camjReview(); await wait(3);
+  const bb = document.querySelector(`#sheet [data-clip="cam3:${B.t_start}"]`);
+  ok(D + 'the review sheet lists the other visit with its own play button', !!bb);
+  if(bb){ const u0 = CLIP.url; await play(bb); g = geo();
+    ok(D + `switching: the sheet's clip plays, the first one is closed [${Math.round(g.q.width)}×${Math.round(g.q.height)}, ${Math.round(g.fill * 100)}%]`, CLIP.key === `cam3:${B.t_start}` && CLIP.inSheet && CLIP.url !== u0 && g.fill >= .97 && !document.querySelector('.ux-q video')); }
+  document.querySelector('#sheet .cjv-when [data-clipact=close]').click(); await wait(3);
+  ok(D + 'סגירה: no player left', !CLIP.el && !document.querySelector('video'));
+  close(); render(); await wait(2); ok(D + 'the boards are as before', boards() === B0);
+}
