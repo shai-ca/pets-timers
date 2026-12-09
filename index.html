@@ -12914,7 +12914,7 @@ const UPD_IDLE = 90000; let updAct = Date.now();
 const UPD_TYPED = new Set();   // text fields she typed into (an 'input' event), while they are still on the page
 ['pointerdown', 'keydown', 'input', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, e => { updAct = Date.now();
   if(ev === 'input' && e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && !['checkbox', 'radio', 'button', 'submit', 'hidden'].includes(e.target.type)) UPD_TYPED.add(e.target); }, { capture: true, passive: true }));
-const updEdited = () => { for(const el of [...UPD_TYPED]) if(!el.isConnected) UPD_TYPED.delete(el); return [...UPD_TYPED].some(el => el.value !== el.defaultValue && el.value !== ''); };
+const updEdited = () => { for(const el of [...UPD_TYPED]) if(!el.isConnected || (bg.contains(el) && !bg.classList.contains('show')) || !el.getClientRects().length) UPD_TYPED.delete(el);   // a closed sheet's field is gone for her return [...UPD_TYPED].some(el => el.value !== el.defaultValue && el.value !== ''); };
 function updBlock(now = Date.now()){
   if(writing || dirty) return 'save';
   if(updEdited()) return 'edited';

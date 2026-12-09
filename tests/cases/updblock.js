@@ -16,9 +16,9 @@
     if(f){ f.value = f.value + '1'; f.dispatchEvent(new Event('input', { bubbles: true })); ok('a changed field → kept, never reloaded over', updBlock(now) === 'edited');
       updNote(true); ok('the refresh button is offered', !!document.getElementById('updNote')); updNote(false); ok('and removed', !document.getElementById('updNote')); }
     close(); await wait(1);
-    ok('sheet closed, nothing typed → reload', updBlock(now) === '');
+    ok('sheet closed (its typed text gone with it) → reload [' + updBlock(now) + ']', updBlock(now) === '');
     writing = true; ok('a save in flight → wait', updBlock(now) === 'save'); writing = false;
-    showToast('נרשם'); updAct = now - 1000; ok('toast just shown, active → wait', updBlock(now) === 'busy');
+    showToast('נרשם'); updAct = now - 1000; ok('toast just shown, active → wait [' + updBlock(now) + ']', updBlock(now) === 'busy');
     updAct = now - UPD_IDLE - 1; ok('toast, idle → reload', updBlock(now) === '');
     done();
   } catch(e){ crashed(e); }
