@@ -6449,7 +6449,7 @@ function camjMerge(){ CAMJ.ev = CAMJ.ev0.concat(CAMJ.sev).filter(camjFlag); }   
 function camjSub(){
   if(document.hidden || Date.now() < CAMJ.retryAt || !fb || !fb.camDoc || !fb.auth || !fb.auth.currentUser) return;
   if(!CAMJ.unsubS) CAMJ.unsubS = fb.camDoc(camjSugDoc(), (d, cache) => {
-    if(!cache) camsUseState(JSON.stringify(d || {}).length);
+    if(!cache){ camsUseState(JSON.stringify(d || {}).length); try { sugLatRcv(d); } catch(e){} }
     CAMJ.rawS = d; camjTakeS();
   }, () => { CAMJ.unsubS = () => {}; });   // no access / no doc: nothing (tonight's state)
   if(!CAMJ.unsub) CAMJ.unsub = fb.camDoc(camjDoc(), (d, cache) => {
@@ -6676,6 +6676,33 @@ document.addEventListener('click', e => {
 const PV_ANSU = ['pee', 'poop', 'both', 'none', 'not_visit', 'unsure'], PV_ANSU_LBL = { not_visit: 'זיהוי שגוי' };
 const PV_NODOG = { unsure: 1, not_visit: 1 };   // answers that need no dog
 const pvSelDog = x => Object.prototype.hasOwnProperty.call(PV_SEL, x.id) ? PV_SEL[x.id] : x.dog || null;
+// owner 09.12: latency of EVERY camera suggestion on this phone (answered, dismissed, auto-reconciled or never shown — answered-only
+// figures would be biased). Per item: pub = the first camera/suggestions published_at that carried it, rcv = when this phone received
+// that document, seen = when it was first DRAWN with the page visible (null if never). Written to camera/feedback.decisions under
+// 'lat:<id>:<device>' (d:'latency' — not a decision; CAMERA's readers ignore the prefix), once at receipt and again when first seen.
+const SL_KEY = 'pets-timers-v1-suglat', SL = (() => { try { const o = JSON.parse(localStorage.getItem(SL_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch(e){ return {}; } })();
+let SL_DIRTY = new Set(), SL_AT = 0;
+const slDev = () => String(me || 'x').replace(/[^\w\u0590-\u05ff-]/g, '_').slice(0, 24) || 'x';
+function slSave(){ const ks = Object.keys(SL); if(ks.length > 400) ks.sort((a, b) => (SL[a].rcv || 0) - (SL[b].rcv || 0)).slice(0, ks.length - 400).forEach(k => { delete SL[k]; SL_DIRTY.delete(k); }); try { localStorage.setItem(SL_KEY, JSON.stringify(SL)); } catch(e){} }
+function sugLatRcv(d){
+  if(!d || !Array.isArray(d.suggestions)) return; const now = Date.now(), pub = typeof d.published_at === 'number' ? Math.round(d.published_at) : null;
+  for(const g of d.suggestions){ const id = g && typeof g.id === 'string' && g.id.length <= 120 ? g.id : null; if(!id || SL[id]) continue;
+    SL[id] = { k: String(g.kind || g.type || '').slice(0, 30), pub, rcv: now, seen: null, vis: typeof document === 'undefined' || document.visibilityState !== 'hidden' }; SL_DIRTY.add(id); }
+  slSave(); slFlush();
+}
+function sugLatScan(){
+  if(typeof document === 'undefined' || document.visibilityState === 'hidden') return; const now = Date.now(), ids = new Set();
+  document.querySelectorAll('[data-pvq],[data-bwq]').forEach(el => ids.add(el.dataset.pvq || el.dataset.bwq));
+  document.querySelectorAll('[data-camf][data-ev],[data-camss][data-ev]').forEach(el => { const v = el.dataset.ev || ''; if(v.startsWith('sug:')) ids.add(v.slice(4)); });
+  for(const id of ids){ const r = SL[id]; if(r && r.seen == null){ r.seen = now; SL_DIRTY.add(id); } }
+  if(SL_DIRTY.size){ slSave(); slFlush(); }
+}
+function slFlush(){
+  if(!SL_DIRTY.size || MODE !== 'live' || !fb || !fb.camMerge || !me) return; const now = Date.now(); if(now - SL_AT < 20000){ setTimeout(slFlush, 20500 - (now - SL_AT)); return; }
+  SL_AT = now; const m = {}, dev = slDev();
+  for(const id of SL_DIRTY){ const r = SL[id]; if(r) m[`lat:${id}:${dev}`] = { d: 'latency', k: r.k, pub: r.pub, rcv: r.rcv, seen: r.seen, vis: !!r.vis, by: String(me).slice(0, 40), at: now }; }
+  SL_DIRTY = new Set(); fb.camMerge('feedback', { decisions: m }).catch(() => {});
+}
 // owner 09.12: measure departure → question on her phone. PV_SEEN[id] = {pub: the first camera/suggestions published_at that carried
 // the item on this phone, seen: when it was first DRAWN with the page visible}; both go into her answer's decision (camera/feedback)
 const PV_SEEN_KEY = 'pets-timers-v1-pvseen', PV_SEEN = (() => { try { const o = JSON.parse(localStorage.getItem(PV_SEEN_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch(e){ return {}; } })();
@@ -9494,7 +9521,7 @@ function nightCardsHTML(p, tileOf, gravelRow){
 }
 // §17: after every repaint (each view, each early return) the one playing clip goes back into its slot in the same
 // task, so it keeps playing; a view without its card closes it (blob revoked).
-function render(){ try { return renderView(); } finally { try { uxBarPaint(); } catch(e){} proseFold(); clipMount(); evidLoad(); evcLoad(); locLoad(); obskLoad(); try { dcLoad(); } catch(e){} doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelReconcileAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} try { bwDedupAuto(); } catch(e){} } }
+function render(){ try { return renderView(); } finally { try { uxBarPaint(); } catch(e){} proseFold(); clipMount(); try { sugLatScan(); } catch(e){} evidLoad(); evcLoad(); locLoad(); obskLoad(); try { dcLoad(); } catch(e){} doorLoad(); try { gravelAdoptAuto(); gravelPresAuto(); gravelDedupAuto(); gravelReconcileAuto(); gravelRepairAuto(); gravelExtendAuto(); gravelReopenAuto(); gravelLive2Close(); gravelCloseAuto(); } catch(e){} try { bwDedupAuto(); } catch(e){} } }
 // THE FULL SCREEN, LESS PROSE (owner 03.12: "an engineering dashboard rather than a personal pet-care app"; the full view
 // offers more functionality, not more prose). Presentation only, after every render of the new design's tracking view:
 // each tile keeps its title, value, first line, warnings, forecast bar and every button; its other lines move, unchanged,

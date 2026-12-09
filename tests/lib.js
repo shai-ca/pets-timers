@@ -48,6 +48,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof FREE_OUT_ON !== "undefined") FREE_OUT_ON = false;
   if(typeof PV_V2 !== "undefined") PV_V2 = false;
   if(typeof PV_SEEN !== "undefined") for(const k in PV_SEEN) delete PV_SEEN[k];
+  if(typeof SL !== "undefined"){ for(const k in SL) delete SL[k]; SL_DIRTY.clear(); }
   if(typeof UX4 !== "undefined"){ UX4 = false; U4SET = false; }
   if(typeof DASH !== "undefined") DASH = false;   // the dashboard (08.12 night) off in older cases; dash*.js turn it on
   if(typeof STATS2 !== "undefined") STATS2 = false;   // older cases keep the pre-audit statistics; stats2.js turns it on
@@ -2921,4 +2922,16 @@ async function pvSplitSuite(w){
     await send([{ ...S2, status: 'resolved', matched_entry_id: 'og' }, PAR]); camjReview(); await wait(2);
     { const r = document.querySelector('.cam-sheet [data-cjd="pvr"]'); ok(D + 'resolved visit: her whole visit still playable from the review', !!r && /הביקור המלא של קישמיש/.test(r.textContent) && !!r.querySelector('[data-clip="fc:' + S.id + ':' + rs.rc.sha256_16 + '"]')); }
     close(); }
+  // owner 09.12: latency for EVERY suggestion on this phone (shown or not, answered or not), written as lat:<id>:<device>
+  { await fresh(); for(const k in SL) delete SL[k]; const W = []; const MODE0 = MODE; MODE = 'live'; SL_AT = 0;
+    fb.camMerge = async (n, data) => { W.push([n, JSON.parse(JSON.stringify(data))]); };
+    const NS = { ...K, id: 'pv_cam3_' + (K.t_start + 1) + '_kochik', status: 'resolved', matched_entry_id: 'zz', visit_id: P + '_s9', t_start: K.t_start + 1 };   // never asked
+    await send([K, S, PAR, NS]); await onBoard('kochik', K.id); render(); await wait(2);
+    ok(D + 'every received item has pub + rcv (shown, never-shown, retired)', [K.id, S.id, PAR.id, NS.id].every(id => SL[id] && Number.isInteger(SL[id].pub) && Number.isInteger(SL[id].rcv)));
+    ok(D + 'the one on screen has seen; the never-shown one has none', SL[K.id].seen >= SL[K.id].rcv && SL[NS.id].seen == null);
+    SL_AT = 0; slFlush(); await wait(2);
+    const m = Object.assign({}, ...W.filter(x => x[0] === 'feedback').map(x => x[1].decisions)), ks = Object.keys(m);
+    ok(D + 'written as lat:<id>:<device>, d:latency, including the never-shown item [' + ks.length + ']', ks.length >= 4 && ks.every(k => k.startsWith('lat:') && m[k].d === 'latency') && ks.some(k => k.startsWith('lat:' + NS.id + ':') && m[k].seen === null));
+    ok(D + 'a latency record is never read as a decision', !pvDecAny(CAMJ.pv.find(x => x.id === K.id)) && !camjDec('sug:' + K.id));
+    MODE = MODE0; for(const k in SL) delete SL[k]; }
 }
