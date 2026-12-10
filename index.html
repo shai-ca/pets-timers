@@ -6088,6 +6088,7 @@ function camjSleepPlan(L, now, acts, rv){
 // CAMJ_TTL with no manual entry of the same kind from CAMJ_MATCH before it to CAMJ_LATE after it (late logging) is
 // offered for one tap in the existing food card / water row (newest first). rv.feed = {food:[ev…], water:[ev…]},
 // rv.fmatched (a manual entry covers it), rv.fdone (approved -> the `cam:` entry), rejections into rv.rejected.
+const camjSame = (x, L) => !!x && x.k === 'food' && ['BOWL', 'UNKNOWN'].includes(foodSrc(x, L));   // owner 10.12: after HER answer, the same meal
 function camjFeedPlan(L, now, rv, acts){
   const sup = new Set(CAMJ.ev.map(e => e.supersedes).filter(Boolean));
   rv.feed = { food: [], water: [] }; rv.fmatched = []; rv.fdone = [];
@@ -6110,7 +6111,10 @@ function camjFeedPlan(L, now, rv, acts){
     const label = e.source === 'owner_label' && !e.sug && !CAMJ_OWNER.feedLabelTap;   // owner decision 1: her labels, never re-approved
     const rvw = e.source === 'owner_review';   // §18b: her own footage review — applied from her decision, never asked as a question
     if(!label && ((rvw ? !camjRvwLive(e, now) : now - e.ts > CAMJ_TTL) || camjCtx(e))) continue;   // too old to ask about / context only (rv.context)
-    const m = L.find(x => x.k === k && (k !== 'food' || foodBowl(x, L) || (typeof x.id === 'string' && x.id.startsWith('cam:'))) && !isTU(x) && x.t - e.ts <= CAMJ_LATE && e.ts - x.t <= CAMJ_MATCH);   // a manual or another camera entry −10 / +30 min = the same meal
+    // owner 10.12: an open QUESTION is answered only by a bowl meal; HER own answer (research UI, her review, her labels) next to a meal
+    // of unknown source is that same meal — never written twice (`camjSame`)
+    const hers = rvw || label || CAMJ_HIDE === e.event_id;
+    const m = L.find(x => x.k === k && (k !== 'food' || foodBowl(x, L) || (typeof x.id === 'string' && x.id.startsWith('cam:')) || (hers && camjSame(x, L))) && !isTU(x) && x.t - e.ts <= CAMJ_LATE && e.ts - x.t <= CAMJ_MATCH);   // a manual or another camera entry −10 / +30 min = the same meal
     if(m){ rv.fmatched.push({ ev: e, e: m }); continue; }
     if(rvw){ (rv.feedRv = rv.feedRv || []).push(e); continue; }
     if(label){ if(acts) acts.push({ do: 'feed', ev: e }); rv.fdone.push({ ev: e }); continue; }
@@ -6363,6 +6367,8 @@ function camjDo(a, who){   // inside a commit's mutate
     e.id = id; e.cam = { cid: id, in: x.event_id, it: x.ts, ilo: x.lo, ihi: x.hi, src: 'live_model', ...ok, cat: (camjDec(x.event_id) || {}).at || Date.now(), ...(oj ? { oj: 1, unc: 1 } : {}) }; state.log.push(e);   // provenance (owner 05.12): cat = when it was confirmed, it = when it was observed
   } else if(a.do === 'feed'){   // §12c: a caregiver approved a food / water detection — a normal entry at the camera's time
     const x = a.ev, k = CAMJ_FEED[x.kind], id = 'cam:' + x.event_id; if(!k || find(id)) return;
+    // owner 10.12: she said yes next to a meal she logged (bowl or source unknown): that meal stands, nothing written twice
+    if(k === 'food' && state.log.some(z => z.p === CAMJ_P && z.id !== id && camjSame(z) && !(typeof z.id === 'string' && z.id.startsWith('cam:')) && !isTU(z) && z.t - x.ts <= CAMJ_LATE && x.ts - z.t <= CAMJ_MATCH)) return;
     // exactly what logging it by hand at that time does (water: awake and out) — except her reviewed footage of the PAST
     // (§18b): an old meal / drink never ends a stay or a sleep that is still running (no evidence it ended then; a newer
     // one cannot be touched anyway: impliesOut only ends timers that began before x.ts)

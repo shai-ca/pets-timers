@@ -45,11 +45,17 @@
       ok('deleted by a caregiver: "deleted" to feedback, never offered again', !byId('cam:ce_w1') && camjDec('ce_w1').d === 'deleted' && !$q('.camjf[data-feed=water]')); }
 
     // 2. duplicates: a manual entry nearby (also logged late) is the same event; outside the match window it is not
-    await fresh([{ ...K0, k:'pee', t: T - 2*HOUR }, { ...K0, k:'food', t: T - 30*MIN + 20*MIN }, { ...K0, k:'water', t: T - 90*MIN }]);
+    await fresh([{ ...K0, k:'pee', t: T - 2*HOUR }, { ...K0, k:'food', t: T - 30*MIN + 20*MIN, food_source:'BOWL' }, { ...K0, k:'water', t: T - 90*MIN }]);
     await send([E('ce_f2', 'food_seen', T - 30*MIN), E('ce_w2', 'water_seen', T - 70*MIN)]); render(); await wait(2);
     { const rv = camjPlan(state.log, Date.now()).rv;
       ok('food logged by hand 20 min after the camera saw it: matched, not offered, nothing changed', !rv.feed.food.length && rv.fmatched.some(m => m.ev.event_id === 'ce_f2') && !$q('.camjf[data-feed=food]'));
       ok('water logged by hand 20 min BEFORE the detection: a different drink, offered', rv.feed.water.some(e => e.event_id === 'ce_w2')); }
+    // owner 10.12: a meal of unknown source does not answer the question; answering "yes" next to it writes nothing more (the same meal)
+    await fresh([{ ...K0, k:'pee', t: T - 2*HOUR }, { id: 'u1', ...K0, k:'food', t: T - 30*MIN + 20*MIN }]);
+    await send([E('ce_f3', 'food_seen', T - 30*MIN)]); render(); await wait(2);
+    ok('unknown-source meal nearby: still offered', camjPlan(state.log, Date.now()).rv.feed.food.some(e => e.event_id === 'ce_f3'));
+    camjSetAnswer('ce_f3', 'ok'); await wait(3);
+    ok('…"yes": decision kept, no second food entry, hers untouched', state.log.filter(e => e.k === 'food').length === 1 && !!state.log.find(e => e.id === 'u1') && !('food_source' in state.log.find(e => e.id === 'u1')));
 
     // 3. a drink approved while she is in the crate: exactly what logging it at that time does (awake and out)
     await fresh([{ ...K0, k:'pee', t: T - 2*HOUR }, { ...K0, k:'crate', t: T - 60*MIN }]);

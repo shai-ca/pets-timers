@@ -2313,9 +2313,12 @@ async function ux3Suite(w){
   // camera question: newest on top, the next follows by itself, the rest still in the fold
   const real = window.pendingParts; let Q = [{ h: '<div id="q1">A</div>', n: 1 }, { h: '<div id="q2">B</div>', n: 2 }];
   window.pendingParts = () => Q; render(); await wait(1);
-  const top = document.querySelector('.ux-q'); ok(D + 'question card on top with q1', top && top.querySelector('#q1') && !top.querySelector('#q2') && /3 שאלות/.test(top.textContent));
-  ok(D + 'the rest stays in the fold', /עוד ממתין לאימות · 2/.test(document.body.textContent) && !!document.querySelector('.pend-fold #q2'));
-  const qy = top.getBoundingClientRect().top, ry = document.querySelector('.h-row').getBoundingClientRect().top;
+  // owner 10.12: one question at a time in the top card, counted, every one reached with "הבאה"; nothing left in a fold below
+  const top = document.querySelector('.ux-q'); ok(D + 'question card on top with q1, counted', top && top.querySelector('#q1') && !top.querySelector('#q2') && /2 שאלות/.test(top.textContent));
+  ok(D + 'no fold below', !document.querySelector('.pend-fold') && !/ממתין לאימות ·/.test(document.body.innerText));
+  { const nx = top.querySelector('[data-uxq="next"]'); if(nx) nx.click(); await wait(1); ok(D + '"הבאה" reaches q2 in the same card', !!document.querySelector('.ux-q #q2') && !document.querySelector('.ux-q #q1'));
+    const pv = document.querySelector('.ux-q [data-uxq="prev"]'); if(pv) pv.click(); await wait(1); }
+  const qy = document.querySelector('.ux-q').getBoundingClientRect().top, ry = document.querySelector('.h-row').getBoundingClientRect().top;
   if(w === 'phone') ok(D + 'question above the rows (' + Math.round(qy) + ' < ' + Math.round(ry) + ')', qy < ry);
   Q = [{ h: '<div id="q2">B</div>', n: 2 }]; render(); await wait(1);
   ok(D + 'after an answer the next one is on top', !!document.querySelector('.ux-q #q2') && !document.querySelector('.pend-fold'));
