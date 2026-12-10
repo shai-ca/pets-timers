@@ -1213,6 +1213,9 @@
   }
   #toastMore button{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:6px}
   .ux-q{background:var(--card);border-radius:16px;padding:10px 12px;margin:10px 0;border:2px solid var(--btn)}
+  .uxq-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;margin:4px 0 6px}
+  .uxq-ks button{min-height:44px}
+  .uxq-nav{display:inline-flex;align-items:center;gap:8px}.uxq-nav button{min-height:44px;padding:0 6px}.uxq-nav button[disabled]{opacity:.35}
   .ux-q .h-eyebrow{display:block;margin-bottom:4px}
   .hx{padding:4px 0 12px} .hx-t{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;margin:6px 2px 8px}
   .hx-f{padding:2px 0 6px;border-bottom:1px solid var(--line)} .hx-sep{flex:0 0 1px;background:var(--line);margin:4px 2px}
@@ -7414,6 +7417,10 @@ function camjReview(){
   const RETW = { explained: 'חלק מאותה שהייה כבר נענה', old: 'ישן מ־6 שעות', more: `מעבר ל־${CAMJ_QMAX} השאלות האחרונות` };
   // §18c: gravel visits — the open questions (both dogs), her answers (changeable), and the latency log (technical)
   const pvQ = PV_V2 ? [...new Map(PV_DOGS.flatMap(d => pvRows(d, now)).map(x => [x.id, x])).values()].sort((a, b) => b.t_start - a.t_start).map(x => pvQ2HTML(x, 'cjr pvq')) : PV_DOGS.flatMap(d => pvRows(d, now).map(x => row(`${PETS[d].name} · ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?<small>${pvFlags(x) ? pvFlags(x) + ' · ' : ''}לא נרשם עד שעונים</small>${pvClip(x)}`, pvBtns(x, d))));
+  // owner 10.12: answered bowl visits, like the gravel ones — still, video in the row, time, date, dog, her answer; change apart
+  const bwA = (BW_ON ? CAMJ.bw : []).map(x => ({ x, dec: bwDec(x) })).filter(r => r.dec).sort((a, b) => b.x.t_start - a.x.t_start)
+    .map(({ x, dec }) => row(`${dec.dog && PETS[dec.dog] ? PETS[dec.dog].name + ' · ' : ''}ליד הקערות <bdi dir="ltr">${clock(x.t_start)}–${clock(x.t_end)}</bdi> · ${dayLabel(x.t_start)}<small>${BW_ANS[dec.d] || esc(dec.d)}${dec.by === 'research_ui' ? ' · מהמחקר' : ''}${dec.prev ? ' · שונה' : ''}</small><div class="pv-media">${cqHTML(x)}${camjClipHTML({ kind: 'food_seen', ts: x.t_start, lo: x.t_start, hi: x.t_end, image_id: null, clip: x.clip, fclip: x.fclip, cqid: x.id, mp: x.mp })}</div>`,
+      `<span class="rt-a"><button class="lnk" data-bwchg="${esc(x.id)}">שינוי תשובה</button></span>`));
   const pvA = CAMJ.pv.flatMap(x => (x.dog ? [x.dog] : PV_DOGS).map(d => ({ x, d, dec: pvDec(x, d) })).filter(r => r.dec)).sort((a, b) => b.x.t_start - a.x.t_start)
     .map(({ x, d, dec }) => { const dg = dec.dog || d; return row(`${PETS[dg].name} · ביקור בחצץ ${pvWhen(x)}<small>${PV_ANS[dec.d === 'dismissed' ? 'dismiss' : dec.d] || dec.d}${dec.by === 'research_ui' ? ' · מהמחקר' : ''}${dec.prev ? ' · שונה' : ''}${PV_RES[dec.d] && !state.log.some(pvOwn(x, dg)) ? ' · כבר היה ביומן, לא נוסף' : ''}</small>${pvMedia(x)}`, `<span class="rt-a"><button class="lnk" data-pvchg="${esc(x.id)}|${dg}">שינוי תשובה</button></span>`); });
   // owner 09.12: a visit the camera matched to HER entry (status 'resolved', no question) stays reviewable here — her entry (dog, kind, time)
@@ -7457,6 +7464,7 @@ function camjReview(){
     ${fold('ans', 'התשובות שלך', ansRows, 'אפשר לשנות')}
     ${fold('pvu', 'ביקורים בחצץ בלי זיהוי ודאי', pvUnsure(now).map(({ x, d }) => row(`${PETS[d].name}? · ביקור בחצץ ${pvWhen(x)}<small>${pvFlags(x) ? pvFlags(x) + ' · ' : ''}לא נשאל · לא נרשם עד שעונים</small>${pvClip(x)}`, pvBtns(x, d))), 'אפשר לענות כאן')}
     ${fold('pva', 'ביקורים בחצץ שנענו', pvA, 'אפשר לשנות · לא נספר בנתוני המצלמה')}
+    ${fold('bwa', 'אכילה ושתייה שנענו', bwA, 'אפשר לשנות · הצפייה לא משנה את התשובה')}
     ${fold('pvr', 'ביקורים בחצץ שהותאמו לרישום שלך', pvR, 'לצפייה · בלי שאלה')}
     ${fold('pvt', 'זמני הופעה (טכני)', pvT, 'במכשיר הזה בלבד')}
     ${fold('hid', 'הוסתרו', (rv.dismissed || []).map(e => row(`${kindW(e)} ${when(e.ts)}<small>הוסתר בלי לסמן כשגוי · נשמר במצלמה</small>`, chg(e))))}
@@ -10049,15 +10057,40 @@ document.addEventListener('click', e => {
   if(i >= 0) openEntrySheet(i);
 });
 // The camera's questions: the newest one as a card at the top (owner 08.12); answering re-renders and the next one takes its place.
+// owner 10.12: EVERY pending camera question is reachable from the top card — gravel visits, bowl visits (eat / drink, multi-select)
+// and the rest on equal terms, in time order (the event's own start, oldest first; no kind first), counted per kind, browsed with
+// הקודמת / הבאה or a kind chip, answered in any order; the next one takes the place of an answered one (UXQ: this page only)
+const UXQ = {};
+const UXQ_K = { pv: 'חצץ', bw: 'קערות', other: 'אחר' };
+function uxItems(p){
+  const out = [], now = Date.now();
+  const pvL = pvRows(p).filter(x => !(x.dog == null && pvShared()));
+  for(const x of pvL) out.push({ id: 'pv:' + x.id, k: 'pv', t: x.t_start, h: () => pvQ2HTML(x) });
+  for(const x of bwRows(p)) out.push({ id: 'bw:' + x.id, k: 'bw', t: x.t_start, h: () => bwQHTML(x) });
+  const pv0 = pvRowHTML(p, pvL), bw0 = bwRowHTML(p);
+  pendingParts(p).filter(q => q.h !== pv0 && q.h !== bw0).forEach((q, i) => out.push({ id: 'o:' + i, k: 'other', t: now + i, h: () => q.h }));
+  return out.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
+}
 function uxQHTML(p){
-  const L = pendingParts(p); if(!L.length) return '';
-  const n = L.reduce((s, x) => s + x.n, 0);
-  return `<section class="ux-q" aria-label="שאלה מהמצלמה"><small class="h-eyebrow">מהמצלמה · ${n === 1 ? 'שאלה אחת' : n + ' שאלות'}</small>${L[0].h}</section>`;
+  const L = uxItems(p); if(!L.length){ delete UXQ[p]; return ''; }
+  const st = UXQ[p] || {}; let i = L.findIndex(x => x.id === st.id); if(i < 0) i = Math.min(st.i || 0, L.length - 1);
+  UXQ[p] = { id: L[i].id, i };
+  const cnt = Object.keys(UXQ_K).map(k => [k, L.filter(x => x.k === k).length]).filter(([, n]) => n);
+  const chips = cnt.map(([k, n]) => `<button class="uxq-k${L[i].k === k ? ' sel' : ''}" data-uxq="k:${k}" aria-pressed="${L[i].k === k}">${UXQ_K[k]} ${n}</button>`).join('');
+  const nav = L.length > 1 ? `<span class="uxq-nav"><button class="lnk" data-uxq="prev"${i ? '' : ' disabled'}>‹ הקודמת</button><small>${i + 1} מתוך ${L.length}</small><button class="lnk" data-uxq="next"${i < L.length - 1 ? '' : ' disabled'}>הבאה ›</button></span>` : '';
+  return `<section class="ux-q" aria-label="שאלות מהמצלמה" data-uxqp="${p}"><small class="h-eyebrow">מהמצלמה · ${L.length === 1 ? 'שאלה אחת' : L.length + ' שאלות'}</small>`
+    + `${cnt.length > 1 || L.length > 1 ? `<div class="uxq-bar"><span class="chips uxq-ks">${chips}</span>${nav}</div>` : ''}${L[i].h()}</section>`;
 }
-function uxPendRest(p){   // what is not in the top card stays answerable in the old fold at the bottom
-  const L = pendingParts(p).slice(1); if(!L.length) return '';
-  return fold('pend', `עוד ממתין לאימות · ${L.reduce((s, x) => s + x.n, 0)}`, `<div class="h-ask pendb">${L.map(x => x.h).join('')}</div>`, 'pend-fold');
-}
+function uxPendRest(p){ return ''; }   // owner 10.12: nothing left behind in a fold at the bottom — the top card reaches every question
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-uxq]'); if(!b) return;
+  const sec = b.closest('[data-uxqp]'), p = sec && sec.dataset.uxqp; if(!p) return;
+  e.stopPropagation(); const L = uxItems(p); if(!L.length) return;
+  let i = Math.max(0, L.findIndex(x => x.id === (UXQ[p] || {}).id)); const a = b.dataset.uxq;
+  if(a === 'prev') i = Math.max(0, i - 1); else if(a === 'next') i = Math.min(L.length - 1, i + 1);
+  else if(a.startsWith('k:')){ const j = L.findIndex(x => x.k === a.slice(2)); if(j >= 0) i = j; }
+  UXQ[p] = { id: L[i].id, i }; render();
+}, true);
 
 // ---- History (owner 08.12): newest first everywhere, by the event's own time; per behaviour; dog / behaviour / range filters ----
 const HIST = { dog: 'cur', k: 'all', days: 1, sub: '' };   // memory only: kept while she opens an entry and comes back
