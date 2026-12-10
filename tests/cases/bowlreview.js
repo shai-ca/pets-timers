@@ -101,7 +101,7 @@
     // question waits 7 days too (CAMERA's ask_until when given), then leaves the queue
     await fresh(); { const old = T - 30*HOUR, R = { ...BW('kishmish', 'kishmish_pair', old, old + 60000), retro: true }, N = BW('kochik', 'kochik_stand', old + 1000, old + 61000), O = BW('kochik', 'kochik_stand', T - 8*24*HOUR, T - 8*24*HOUR + 60000), AU = BW('kochik', 'kochik_stand', T - 2*HOUR, T - 2*HOUR + 60000, { ask_until: T - 60000 }); SUG = [R, N, O, AU]; await send();
       ok('a 30-hour-old retro item AND a 30-hour-old ordinary one are asked; 8 days old / past ask_until are not', (await show('kishmish')).some(q => q.dataset.bwq === R.id) && (await show('kochik')).some(q => q.dataset.bwq === N.id) && !(await show('kochik')).some(q => q.dataset.bwq === O.id || q.dataset.bwq === AU.id));
-      ok('…the old one shows its day', /אתמול|שלשום|יום/.test((await show('kochik')).find(q => q.dataset.bwq === N.id).textContent));
+      ok('…the old one shows its day', /אתמול|\d{1,2}\.\d{1,2}/.test((await show('kochik')).find(q => q.dataset.bwq === N.id).textContent));
       await show('kishmish'); ansIn(document.querySelector(`.bwq[data-bwq="${R.id}"]`), 'drink'); await wait(3);
       const w = mine(R.id);
       ok('answered: one water entry at the ORIGINAL time', w.length === 1 && w[0].t === old);
@@ -145,7 +145,7 @@
     for(const age of [26*HOUR, 3*24*HOUR]){
       const t0 = T - age; await fresh(() => [...base(), { ...K0, k: 'food', t: T - HOUR, by: 'shai' }, { ...K0, k: 'water', t: T - 50*MIN, by: 'shai' }, { id: 'cr', ...K0, k: 'crate', t: T - 30*MIN, by: 'shai' }]);
       const B = BW('kishmish', 'kishmish_pair', t0, t0 + 90000); SUG = [B]; await send();
-      const q0 = (await show('kishmish')).find(q => q.dataset.bwq === B.id); ok(`${age / HOUR} h later: still asked, with its day`, !!q0 && /אתמול|שלשום|יום/.test(q0.textContent));
+      const q0 = (await show('kishmish')).find(q => q.dataset.bwq === B.id); ok(`${age / HOUR} h later: still asked, with its day`, !!q0 && /אתמול|\d{1,2}\.\d{1,2}/.test(q0.textContent));
       const before = JSON.stringify([V.kishmish.food, V.kishmish.water, currentState('kishmish').state]);
       ansIn(q0, 'both'); await wait(3);
       ok(`${age / HOUR} h later: food + water at the visit's own time; meal / drink clocks and the crate stay unchanged`, mine(B.id).length === 2 && mine(B.id).every(e => e.t === t0) && JSON.stringify([V.kishmish.food, V.kishmish.water, currentState('kishmish').state]) === before && !state.log.find(e => e.id === 'cr').end); }
