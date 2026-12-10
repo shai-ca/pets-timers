@@ -42,6 +42,8 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof CAM_PIC_EPOCH !== 'undefined') CAM_PIC_EPOCH = { cam1: -Infinity, cam2: -Infinity };   // migration picture gate off in older cases; obskSuite turns it on
   if(typeof CAM_ROLES !== 'undefined'){ CAM_ROLES = [ { cam:'cam1', place:'crate' }, { cam:'cam2', place:'puppy_pen' }, { cam:'cam3', place:'gravel' } ]; PEN_RETIRED = Infinity; CAM_FEATURES.crateOccupant = false; }   // pre-migration roles in older cases; camroles.js moves them
   if(typeof DC_EPOCHS !== 'undefined'){ DC_EPOCHS = { cam1: [], cam2: [] }; CAM_FEATURES.dogCrop = false; }   // per-dog photo off and no approved CAM2 epoch in older cases; dogCropSuite turns them on
+  if(typeof FOOD_SRC_FROM !== 'undefined') FOOD_SRC_FROM = -Infinity;
+  if(typeof UXQ !== 'undefined') for(const k in UXQ) delete UXQ[k];   // the top card's position: per page, not carried between sections   // food source: no legacy-bowl reading in older cases; foodSrcSuite moves it
   if(typeof GP_ADOPT_FROM !== 'undefined') GP_ADOPT_FROM = Infinity;   // adopting the camera's start off in older cases; gravelAdopt turns it on
   if(typeof RECON_FROM !== 'undefined') RECON_FROM = Infinity;   // reconciling her closed outings off in older cases; gravelrecon turns it on
   if(typeof SLEEP_MON_NOTE !== "undefined") SLEEP_MON_NOTE = false;
@@ -2754,8 +2756,11 @@ async function pvSharedSuite(w){
     ok(D + 'shared card precedes both boards', !!document.querySelector('.dz-shared + .dzdesk'));
     ok(D + 'the named visit stays on its own board', document.querySelectorAll('.dzdog[data-dog=kishmish] [data-pvq="' + PVK(T - 50*MIN, 0).id + '"]').length === 1);
   } else {
-    ok(D + 'phone: on the open board, once', document.querySelectorAll('[data-pvq="' + U.id + '"]').length === 1);
-    pet = 'kochik'; render(); await wait(2); ok(D + 'phone: Kochik\'s board too (same question)', document.querySelectorAll('[data-pvq="' + U.id + '"]').length === 1); pet = 'kishmish'; render(); await wait(2);
+    // owner 10.12: the top card shows one question at a time, oldest first — the named visit (50 min ago) comes first, "הבאה" reaches this one
+    const reach = async () => { for(let i = 0; i < 5 && !document.querySelector('[data-pvq="' + U.id + '"]'); i++){ const n = document.querySelector('.ux-q [data-uxq="next"]:not([disabled])'); if(!n) break; n.click(); await wait(2); } return document.querySelectorAll('[data-pvq="' + U.id + '"]').length; };
+    ok(D + 'phone: in the top card, oldest first (the named visit before it)', !document.querySelector('[data-pvq="' + U.id + '"]') && /2 שאלות/.test((document.querySelector('.ux-q') || {}).textContent || ''));
+    ok(D + 'phone: on the open board, once (after הבאה)', await reach() === 1);
+    pet = 'kochik'; render(); await wait(2); ok(D + 'phone: Kochik\'s board too (same question)', await reach() === 1); pet = 'kishmish'; render(); await wait(2); await reach();
   }
   const q = document.querySelector('[data-pvq="' + U.id + '"]');
   ok(D + 'time shown [' + (q && q.textContent.replace(/\s+/g, ' ').slice(0, 90)) + ']', !!q && q.textContent.includes(clock(ts)) && /איזו כלבה ומה היה/.test(q.textContent));
@@ -3082,7 +3087,8 @@ async function uxqSuite(w){
   const c1 = card(); const txt = c1 ? c1.textContent : '';
   ok(D + 'top card: 3 questions, counts per kind [' + txt.slice(0, 80).replace(/\s+/g, ' ') + ']', /3 שאלות/.test(txt) && /חצץ 1/.test(txt) && /קערות 2/.test(txt));
   ok(D + 'oldest first (the gravel visit 50 min ago), not kind first', cur() === P1.id);
-  ok(D + 'no "עוד ממתין לאימות" fold below', !/עוד ממתין לאימות/.test(document.body.textContent));
+  { const bt = document.body.textContent.replace(/\s+/g, ' '), i = bt.search(/עוד ממתין לאימות/), at = i < 0 ? '' : bt.slice(Math.max(0, i - 80), i + 40), el = [...document.querySelectorAll('details, section, div')].filter(x => /עוד ממתין לאימות/.test(x.textContent)).pop();
+    ok(D + 'no "עוד ממתין לאימות" fold below [' + at + ' | ' + (el ? el.tagName + '.' + el.className + '#' + (el.dataset.f || '') : '') + ']', i < 0); }
   await press('next'); ok(D + 'הבאה → the bowl visit 40 min ago', cur() === B1.id);
   await press('next'); ok(D + 'הבאה → the bowl visit 20 min ago', cur() === B2.id);
   ok(D + 'last: הבאה disabled', !!card().querySelector('[data-uxq="next"][disabled]'));
@@ -3105,7 +3111,7 @@ async function uxqSuite(w){
   const row = document.querySelector('[data-cjd="bwa"]'); const rt = row ? row.textContent : '';
   ok(D + 'answered fold: dog, time, date, answer [' + rt.replace(/\s+/g, ' ').slice(0, 120) + ']', !!row && /קוצ׳יק/.test(rt) && new RegExp(clock(V.t_start)).test(rt) && /היום/.test(rt) && /אכלה ושתתה/.test(rt));
   const pl = row && row.querySelector('.pv-media [data-clip]');
-  ok(D + 'the video plays in the row (no edit sheet)', !!pl && pl.dataset.clip.includes(V.id));
+  ok(D + 'the video plays in the row (no edit sheet) [' + (pl ? pl.dataset.clip : row ? row.innerHTML.replace(/\s+/g, ' ').slice(0, 300) : 'no row') + ']', !!pl && pl.dataset.clip.includes(V.id));
   const before = JSON.stringify(camjDec('sug:' + V.id)) + state.log.length; if(pl) pl.click(); await wait(2);
   ok(D + 'playing it changes no answer and no entry', JSON.stringify(camjDec('sug:' + V.id)) + state.log.length === before);
   camjReview(); await wait(2); const chg = document.querySelector('[data-cjd="bwa"] [data-bwchg]'); if(chg) chg.click(); await wait(2);
@@ -3140,11 +3146,16 @@ async function foodSrcSuite(){
   ok('…a bowl visit 2 min later stays a question (not answered by the training meal) [' + asked() + ']', asked().includes(D.id));
   ok('…no bowl evidence on the training entry', (openEntrySheet(state.log.indexOf(f)), await wait(2), !document.querySelector('.bwres')) && (close(), true));
   // kong / lick mat
-  await fresh(); logPlay('kishmish', 'kong', true, Date.now() - 5*MIN); logPlay('kishmish', 'lick', true, Date.now() - 50*MIN); await wait(2);
+  await fresh(); logPlay('kishmish', 'lick', true, Date.now() - 50*MIN); logPlay('kishmish', 'kong', true, Date.now() - 5*MIN);   // one food-game meal per 30 min: the older first await wait(2);
   ok('kong / lick mat meals carry their sources', JSON.stringify(state.log.filter(e => e.k === 'food').map(e => e.food_source).sort()) === '["KONG","LICK_MAT"]');
   // an older food-game meal (no field) reads its game's source
   await fresh(() => [{ ...K0, k: 'play', t: T - HOUR, y: 'train' }, { ...K0, k: 'food', t: T - HOUR, y: 'play' }]);
   ok('older food-game meal reads TRAINING', foodSrc(state.log.find(e => e.k === 'food')) === 'TRAINING');
+  // owner 10.12 clarification: before the release her manual meals were all from the bowl; food games and camera entries are not
+  await fresh(() => [{ id: 'old1', ...K0, k: 'food', t: T - 2*HOUR }, { ...K0, k: 'play', t: T - 3*HOUR, y: 'kong' }, { id: 'old2', ...K0, k: 'food', t: T - 3*HOUR, y: 'play' }, { id: 'new1', ...K0, k: 'food', t: T - 20*MIN }]);
+  FOOD_SRC_FROM = T - HOUR;
+  ok('legacy manual meal (before the cutoff) reads BOWL; legacy kong meal KONG; a newer plain one UNKNOWN', foodSrc(state.log.find(e => e.id === 'old1')) === 'BOWL' && foodSrc(state.log.find(e => e.id === 'old2')) === 'KONG' && foodSrc(state.log.find(e => e.id === 'new1')) === 'UNKNOWN' && !('food_source' in state.log.find(e => e.id === 'old1')));
+  FOOD_SRC_FROM = -Infinity;
 
   // 2. a plain tap: UNKNOWN; the toast offers bowl / training / hand; one tap sets it; the bowl visit then counts as answered
   await fresh(); SUG = [BW('kishmish', 'kishmish_pair', ts, te)]; await send();
@@ -3158,7 +3169,7 @@ async function foodSrcSuite(){
   ok('…one tap: BOWL stored', state.log.find(e => e.k === 'food').food_source === 'BOWL');
   render(); await wait(2); ok('…a bowl meal answers the bowl visit', asked().length === 0);
   // the logging tap asks nothing more than before: no sheet opened by the food tap
-  ok('no sheet opened for the source', !document.getElementById('bg').classList.contains('show'));
+  ok('no sheet opened for the source', !document.getElementById('sheetBg').classList.contains('show'));
 
   // 3. entry sheet: every source, changeable; the change is saved
   await fresh(() => [{ id: 'f1', ...K0, k: 'food', t: T - 20*MIN, food_source: 'BOWL' }]);

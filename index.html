@@ -1674,12 +1674,16 @@ const PLAY_FOOD = {kong:true, lick:true, train:true};
 // and never counts as evidence of eating from a bowl. Older entries: a food game's meal (y:'play') reads its game's source.
 const FOOD_SRC = {BOWL:'מקערה', TRAINING:'אילוף', HAND_FEEDING:'מהיד', KONG:'קונג', LICK_MAT:'משטח ליקוק', OTHER:'אחר', UNKNOWN:'לא ידוע'};
 const PLAY_SRC = {train:'TRAINING', kong:'KONG', lick:'LICK_MAT'};
+// owner 10.12 (clarification): until this release she logged Kishmish's eating by hand ONLY from the bowl — a manual food entry
+// from before it (no `cam`, not a food game's meal) reads BOWL; after it, a plain "אכלה" is UNKNOWN until she names a source.
+let FOOD_SRC_FROM = 1796908302000;   // let: tests pin it (reset)
 const FOOD_SRC_QUICK = ['BOWL', 'TRAINING', 'HAND_FEEDING'];   // the toast's one-tap choices; the rest in the entry's sheet
 function foodSrc(e, log){
   if(!e || e.k !== 'food') return null;
   if(FOOD_SRC[e.food_source]) return e.food_source;
   if(e.y === 'play'){ const pl = (log || state.log).find(z => z.p === e.p && z.k === 'play' && PLAY_SRC[z.y] && Math.abs(z.t - e.t) < 1000); return pl ? PLAY_SRC[pl.y] : 'OTHER'; }
   if(e.cam && e.cam.src === 'review_confirmed') return 'BOWL';   // her answer to a CAM2 bowl question
+  if(!e.cam && e.t < FOOD_SRC_FROM) return 'BOWL';   // her historic practice: manual = from the bowl
   return 'UNKNOWN';
 }
 const foodBowl = (e, log) => !!e && e.k === 'food' && foodSrc(e, log) === 'BOWL';

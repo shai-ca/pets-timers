@@ -53,9 +53,13 @@
       $q('.camjf [data-camf=' + ans + ']').click(); await wait(3);
       ok(`"${ans}": nothing written, hidden, "${d}" to feedback`, L0() === before && !$q('.camjf') && camjDec('sug:sug_a').d === d && merged.some(([n, x]) => n === 'feedback' && x.decisions['sug:sug_a'] && x.decisions['sug:sug_a'].d === d));
     }
+    await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 30*MIN + 15*MIN, food_source:'BOWL' }]);
+    await sugs(DOCS([SUG('sug_d', 'eating_suggestion', T - 30*MIN)]));
+    ok('dedup: a bowl meal logged by hand 15 min after the suggestion is the same meal — not offered', !$q('.camjf'));
+    // owner 10.12: a meal of unknown source (or training) answers no camera eating question
     await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 30*MIN + 15*MIN }]);
     await sugs(DOCS([SUG('sug_d', 'eating_suggestion', T - 30*MIN)]));
-    ok('dedup: a meal logged by hand 15 min after the suggestion is the same meal — not offered', !$q('.camjf'));
+    ok('…a meal of unknown source 15 min after: still offered', !!$q('.camjf'));
 
     // 2. sleep suggestion: estimated only; three answers in the sleep card; "אישור" writes a confirmed sleep
     await fresh(() => [{ ...K0, k:'pee', t: T - 3*HOUR }, { ...K0, k:'food', t: T - 3*HOUR }]);
