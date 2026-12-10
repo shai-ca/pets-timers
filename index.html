@@ -6590,7 +6590,7 @@ function pvItemValid(g, now){
   const on = pvNum(g.onset_ts) && g.onset_ts >= g.t_start && g.onset_ts <= g.t_end ? g.onset_ts : null;
   return { id: g.id, dog, ...(g.retro === true ? { retro: true } : {}), ...(pvNum(g.ask_until) ? { au: g.ask_until } : {}), ...(g.evidence && g.evidence.media_pending === true ? { mp: true } : {}), ask: g.identity_confidence === 'ask', ...(g.identity_basis === 'model_probable' && g.identity_confidence === 'reliable' ? { prob: true } : {}), t_start: g.t_start, t_end: g.t_end, duration_s: g.duration_s, onset_ts: on, visit_id: g.visit_id || null,
     clip: { cam: 'cam3', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) }, ir: g.ir, uncertain: g.uncertain || g.ir, lighting: g.lighting,
-    published_at: null, ...(evn != null ? { ev: evn, base: 'pv_cam3_' + m[1] + '_' + m[2] } : {}), ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}), rclip: rcLink(g.evidence, g, dog), cbas: g.evidence && g.evidence.clip && ['event_moment', 'preview', 'full_visit'].includes(g.evidence.clip.basis) ? g.evidence.clip.basis : null, ...(g.evidence && g.evidence.media_unavailable && g.evidence.media_unavailable.why === 'no_footage' ? { nofoot: true } : {}), evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
+    published_at: null, ...(evn != null ? { ev: evn, base: 'pv_cam3_' + m[1] + '_' + m[2] } : {}), ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}), rclip: rcLink(g.evidence, g, dog), cbas: g.evidence && g.evidence.clip && ['event_moment', 'preview', 'full_visit'].includes(g.evidence.clip.basis) ? g.evidence.clip.basis : null, ...(g.evidence && g.evidence.media_unavailable && g.evidence.media_unavailable.why === 'no_footage' && (g.evidence.media_unavailable.visit_id == null || g.evidence.media_unavailable.visit_id === g.visit_id) ? { nofoot: true } : {}), evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, ...((fv => ({ cqlo: Math.min(g.t_start, fv ? fv.t0 : g.t_start), cqhi: Math.max(g.t_end, fv ? fv.t1 : g.t_end), fv }))(fvLink(g.evidence, g))), ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
 }
 function pvValid(d){
   if(!d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];   // the same kill switch as every suggestion
@@ -6682,8 +6682,9 @@ const pvClip = x => { const base = camjClipHTML({ kind: 'potty_visit', ts: x.cli
   const pre = x.fclip && x.cbas === 'preview' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis">תצוגה מקדימה בלבד · זוהה ביקור, לא זוהה רגע עשיית צרכים</small>`
     : x.fclip && x.cbas === 'full_visit' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis">הביקור המלא · לא זוהה רגע מסוים של עשיית צרכים</small>` : '';
   const L = x.rclip, nm = x.dog && PETS[x.dog] ? PETS[x.dog].name : '';
+  const F = x.fv, dirFull = !L && F && x.cbas !== 'full_visit' && clipSource() ? `<div class="pv-full"><small class="cam-dim">הביקור המלא · <bdi dir="ltr">${clock(F.t0)}–${clock(F.t1)}</bdi> · לצפייה ידנית</small>${camjClipHTML({ kind: 'potty_visit', ts: F.t0 - 1, lo: F.t0, hi: F.t1, image_id: null, clip: { cam: 'cam3', t: F.t0 - 1, before: 0, after: Math.ceil((F.t1 - F.t0) / 1000) + 1 } })}</div>` : '';
   const full = L && fb && fb.camGet ? `<div class="pv-full"><small class="cam-dim">הביקור המלא${nm ? ' של ' + nm : ''} · <bdi dir="ltr">${clock(L.t0)}–${clock(L.t1)}</bdi> · לצפייה ידנית, לא ראיה לרגע מסוים</small>${camjClipHTML({ kind: 'potty_visit', ts: L.t0, lo: x.t_start, hi: x.t_end, image_id: null, clip: null, fclip: L, cqid: x.id, cqlo: x.t_start, cqhi: x.t_end })}</div>` : '';
-  return base + pre + full; };
+  return base + pre + full + dirFull; };
 const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a => `<button class="${a === 'pee' || a === 'poop' || a === 'both' ? 'go' : a === 'unsure' || a === 'dismiss' ? 'lnk' : 'btn'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${dog}">${PV_ANS[a]}</button>`).join('')}</span>`;
 // ONE short question per dog, in the potty section (both designs; Kochik's "פיפי וקקי" group). Not on מסך יונתן: seven
 // answers break its three-button speed — the question waits (6 h) for the full screen, and a result Yonatan logs there
@@ -7672,6 +7673,15 @@ function fcLink(v){
 }
 // CAMERA 09.12 (9cdb904): evidence.review_clip = the dog's WHOLE visit for manual review (≤ 300 s, ≤ 40 chunks camera/rclip_<slot>_<k>,
 // schema cam-review-clip/1), kept apart from the evidence clip; only for this item's own dog / visit and inside its own window ±5 s
+// CAMERA 10.12 (54aebb7): evidence.full_visit {visit_id, source_visit_id, t_start_ms, t_end_ms} = the WHOLE recorded visit this item
+// belongs to (a per-dog sub-item's parent visit); bound by visit_id — its window is where this item's footage may lie
+function fvLink(v, g){
+  const f = v && typeof v === 'object' && v.full_visit; if(!f || typeof f !== 'object') return null;
+  const I = Number.isInteger;
+  return typeof g.visit_id === 'string' && f.visit_id === g.visit_id && typeof f.source_visit_id === 'string' && /^[\w:.\-]{1,100}$/.test(f.source_visit_id)
+    && I(f.t_start_ms) && I(f.t_end_ms) && f.t_end_ms > f.t_start_ms && f.t_end_ms - f.t_start_ms <= 2*3600000
+    && f.t_start_ms <= g.t_end + 5000 && f.t_end_ms >= g.t_start - 5000 ? { t0: f.t_start_ms, t1: f.t_end_ms, src: f.source_visit_id } : null;
+}
 const RC_KEYS = ['slot', 'sha256_16', 'n', 't_start_ms', 't_end_ms', 'basis', 'dog', 'visit_id'];
 function rcLink(v, g, dog){
   const c = v && typeof v === 'object' && v.review_clip; if(!c || typeof c !== 'object') return null;
@@ -7679,7 +7689,7 @@ function rcLink(v, g, dog){
   const I = Number.isInteger;
   return I(c.slot) && c.slot >= 0 && c.slot <= 47 && typeof c.sha256_16 === 'string' && /^[0-9a-f]{16}$/.test(c.sha256_16) && I(c.n) && c.n >= 1 && c.n <= 40
     && I(c.t_start_ms) && I(c.t_end_ms) && c.t_end_ms > c.t_start_ms && c.t_end_ms - c.t_start_ms <= 300000 && c.basis === 'full_visit'
-    && c.dog === (dog || 'unknown') && typeof g.visit_id === 'string' && c.visit_id === g.visit_id && c.t_start_ms >= g.t_start - 5000 && c.t_end_ms <= g.t_end + 5000
+    && c.dog === (dog || 'unknown') && typeof g.visit_id === 'string' && c.visit_id === g.visit_id && ((fv => c.t_start_ms >= Math.min(g.t_start, fv ? fv.t0 : g.t_start) - 5000 && c.t_end_ms <= Math.max(g.t_end, fv ? fv.t1 : g.t_end) + 5000)(fvLink(v, g)))
     ? { rc: true, slot: c.slot, sha: c.sha256_16, n: c.n, t0: c.t_start_ms, t1: c.t_end_ms, c: c.t_start_ms } : null;
 }
 function fcValid(d, k, L, x, now = Date.now()){

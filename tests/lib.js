@@ -2807,6 +2807,16 @@ async function pvSharedSuite(w){
     const chunk = { schema: 'cam-clip/1', clip_id: `clip_2_${S1}`, item_id: U1.id, sha256_16: S1, k: 0, n: 1, cam: 'cam3', t_start_ms: a0 - 2000, t_end_ms: a0 + 19000, centre_ms: a0 + 8500, mime: 'video/mp4', bytes: new Uint8Array([0, 0, 0, 24]), expires_at: Date.now() + 3600000 };
     ok(D + 'a 10:45 chunk is never accepted for the 10:46 question', !fcValid(chunk, 0, x2.rclip, { cqid: U2.id, cqlo: U2.t_start, cqhi: U2.t_end }) && !fcValid({ ...chunk, item_id: U2.id }, 0, x1.fclip, { cqid: U1.id, cqlo: U1.t_start, cqhi: U1.t_end }));
     pvAnswer(U1.id, 'kishmish', 'pee'); await wait(3); await send();
+    // CAMERA 54aebb7: evidence.full_visit binds by visit_id; a per-dog sub-item's whole-visit clip may lie outside its own window
+    { const vid = 'v3_P', sub = PVU(a0 + 300000, a0 + 320000, { id: `pv_cam3_${a0 + 300000}_kishmish`, dog: 'kishmish', identity_confidence: 'reliable', identity_basis: 'model_probable', visit_id: vid,
+        evidence: { full_visit: { visit_id: vid, source_visit_id: 'v3_parent', t_start_ms: a0 + 290000, t_end_ms: a0 + 360000 },
+          review_clip: { slot: 4, sha256_16: '4'.repeat(16), n: 2, t_start_ms: a0 + 288000, t_end_ms: a0 + 362000, basis: 'full_visit', dog: 'kishmish', visit_id: vid } } });
+      const xs = pvItemValid(sub, Date.now());
+      ok(D + 'sub-item: whole parent visit accepted by visit_id', !!xs && !!xs.rclip && !!xs.fv && xs.cqlo === a0 + 290000 && xs.cqhi === a0 + 360000);
+      const bad = { ...sub, evidence: { ...sub.evidence, full_visit: { ...sub.evidence.full_visit, visit_id: 'v3_other' } } };
+      ok(D + 'full_visit of another visit id: ignored, the clip outside the item window refused', !pvItemValid(bad, Date.now()).fv && !pvItemValid(bad, Date.now()).rclip);
+      const nf = pvItemValid({ ...U3, evidence: { media_unavailable: { why: 'no_footage', visit_id: 'v3_x' } } }, Date.now());
+      ok(D + 'no_footage of another visit id is not shown', !nf.nofoot); }
     ok(D + 'after answering 10:45, the 10:46 question and its video are still there', !!pvRows('kishmish').concat(pvRows('kochik')).find(y => y.id === U2.id) && pvClip(pvItemValid(U2, Date.now())).includes(`fc:${U2.id}:${S2}`)); close(); }
 }
 
