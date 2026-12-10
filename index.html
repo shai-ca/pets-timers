@@ -6631,7 +6631,11 @@ function pvMatch(x, log){
   const sib = CAMJ.pv.filter(y => !y.resolved && !y.rvw && pvCovDogs(y).some(d => dx.includes(d)) && Math.abs(y.t_start - x.t_start) <= 2*3600000 && (y.id === x.id || (pvLive(y, now) && !pvDecAny(y))));
   const at = y => y.onset_ts != null ? y.onset_ts : (y.t_start + y.t_end) / 2;
   const outs = L0.filter(g => g.k === 'gravel' && PV_DOGS.includes(g.p));
-  const can = (y, e) => { if(!pvCovDogs(y).includes(e.p)) return false; const a = y.t_start - PV_PAD, b = y.t_end + PV_PAD; if(e.t >= a && e.t <= b) return true;
+  // owner 10.12 (live 10:45 / 10:46): the entry her answer wrote for ANOTHER visit never answers this one (a replacement of the
+  // same visit — unknown → named — still does); before, a Kishmish answer on 10:45 hid the unanswered 10:46 question
+  const ownerOf = e => typeof e.id === 'string' && e.id.startsWith('cam:sug:pv_') ? CAMJ.pv.find(z => e.id.startsWith('cam:sug:' + z.id + ':')) : null;
+  const can = (y, e) => { if(!pvCovDogs(y).includes(e.p)) return false; const o = ownerOf(e); if(o && o.id !== y.id && !(o.visit_id && o.visit_id === y.visit_id)) return false;
+    const a = y.t_start - PV_PAD, b = y.t_end + PV_PAD; if(e.t >= a && e.t <= b) return true;
     return outs.some(g => g.p === e.p && g.t <= b && (g.end == null ? now : g.end) >= a && e.t > g.t && (g.end == null || e.t <= g.end)); };
   const R = L0.filter(e => PV_DOGS.includes(e.p) && OUT_KINDS[e.k] && !isTU(e) && !(e.id && taken.has(e.id)) && !sib.some(y => pvOwn(y, e.p)(e)));
   const pairs = []; for(const y of sib) for(const e of R) if(can(y, e)) pairs.push([Math.abs(e.t - at(y)), y.id, e.id || (e.p + e.k + e.t)]);

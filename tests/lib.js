@@ -2781,6 +2781,14 @@ async function pvSharedSuite(w){
   // 4. a logged pee of either dog answers it (no question, no duplicate)
   await fresh(); commit('pee', () => state.log.push({ id: 'm1', p: 'kochik', k: 'pee', t: ts + 30000, w: 'gravel', by: 'shai' })); SUG = [U]; await send();
   ok(D + 'covered by her entry: not asked', !document.querySelector('[data-pvq="' + U.id + '"]'));
+  // owner 10.12 (live 10:45 / 10:46): two unidentified visits a minute apart; her answer "Kishmish · pee" on the first must not
+  // hide the second (it waits for its own answer), also before CAMERA marks the first resolved; the same visit re-published
+  // under a named id stays covered by her answer
+  { await fresh(); const a0 = T - 6*MIN, U1 = PVU(a0, a0 + 17000), U2 = PVU(a0 + 80000, a0 + 150000); SUG = [U1, U2]; await send();
+    pvAnswer(U1.id, 'kishmish', 'pee'); await wait(3); await send();
+    ok(D + 'answered the first: the second still asked [' + Q().map(q => q.dataset.pvq.slice(8, 21)).join() + ']', Q().some(q => q.dataset.pvq === U2.id) && !Q().some(q => q.dataset.pvq === U1.id));
+    const R1 = { ...U1, id: `pv_cam3_${a0}_kishmish`, dog: 'kishmish', identity_confidence: 'reliable', identity_basis: 'model_probable' }; SUG = [{ ...U1, status: 'retired', replaced_by: [R1.id] }, R1, U2]; await send();
+    ok(D + 'the same visit re-published as named: covered by her answer, not asked again', !Q().some(q => q.dataset.pvq === R1.id) && Q().some(q => q.dataset.pvq === U2.id)); }
 }
 
 // Replay of the live 09.12 16:10 incident (times only, shifted to now): CAMERA's unidentified item exactly as published, the
