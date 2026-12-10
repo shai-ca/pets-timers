@@ -161,7 +161,7 @@
       const q1 = (await show('kishmish'))[0], q2 = (await show('kochik'))[0];
       ok('media_pending: "הסרטון בהמתנה למקום פנוי · זמין במכשיר עם גישה למצלמה בבית", no "no video", no play button', !!q1 && !!q1.querySelector('.fc-pend') && /הסרטון בהמתנה למקום פנוי · זמין במכשיר עם גישה למצלמה בבית/.test(q1.textContent) && !q1.querySelector('.fc-none') && !q1.querySelector('[data-clip]'));
       ok('…an item without the flag keeps "אין סרטון לאימות"', !!q2 && !!q2.querySelector('.fc-none') && !q2.querySelector('.fc-pend'));
-      ok('fcLink accepts slot 47, refuses 48', !!fcLink({ clip: { slot: 47, sha256_16: 'a'.repeat(16), n: 2, t_start_ms: ts, t_end_ms: te, centre_ms: ts + 1000 } }) && !fcLink({ clip: { slot: 48, sha256_16: 'a'.repeat(16), n: 2, t_start_ms: ts, t_end_ms: te, centre_ms: ts + 1000 } })); }
+      ok('fcLink accepts slot 47, refuses 48', !!fcLink({ clip: { slot: 47, sha256_16: 'a'.repeat(16), n: 2, t_start_ms: ts, t_end_ms: ts + 20000, centre_ms: ts + 1000 } }) && !fcLink({ clip: { slot: 48, sha256_16: 'a'.repeat(16), n: 2, t_start_ms: ts, t_end_ms: ts + 20000, centre_ms: ts + 1000 } })); }
     MODE = 'live'; done();
   } catch(e){ crashed(e); }
 })();
