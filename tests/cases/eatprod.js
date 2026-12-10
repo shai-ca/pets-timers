@@ -69,9 +69,11 @@
     await withEv({ cq_11: CQD('q1', 'cq_11', { ir: true, roi: [.1, .2, .4, .6] }) });
     await sugs(DOCS([EP('q1', T - 20*MIN, 'epQ', { evidence: { slot: 'cq_11', sha256_16: SHA } })])); await wait(3); render(); await wait(2);
     { const b = $q('.camjf .cq-roi'); ok('slot cq_11, a night-vision frame with the bowl box drawn over it', !!$q('.camjf img.cq-img') && !!b && b.style.left === '10%' && b.style.width === '30%' && $q('.camjf').textContent.includes('ראיית לילה')); }
-    await withEv({ cq_12: CQD('q1', 'cq_12') });
-    await sugs(DOCS([EP('q1', T - 20*MIN, 'epQ', { evidence: { slot: 'cq_12', sha256_16: SHA } })])); await wait(3);
-    ok('a slot outside cq_0…cq_11 is never fetched', !gets.length);
+    // owner 10.12: 48 slots (cq_0…cq_47) once the rules allow them; anything outside is never fetched
+    ok('slot names: cq_0…cq_47 valid, cq_48 / cq_100 not', CQ_SLOT.test('cq_0') && CQ_SLOT.test('cq_12') && CQ_SLOT.test('cq_47') && !CQ_SLOT.test('cq_48') && !CQ_SLOT.test('cq_100'));
+    await withEv({ cq_48: CQD('q1', 'cq_48') });
+    await sugs(DOCS([EP('q1', T - 20*MIN, 'epQ', { evidence: { slot: 'cq_48', sha256_16: SHA } })])); await wait(3);
+    ok('a slot outside cq_0…cq_47 is never fetched', !gets.length);
     // the same slots serve the gravel-visit questions (CAMERA 04.12: a CAM3 frame from inside the visit)
     { const ts = T - 30*MIN, te = T - 27*MIN;
       const PVI = { id: `pv_cam3_${ts}_kishmish`, kind: 'potty_visit', status: 'active', validated: false, source: 'camera_visit', camera: 'cam3', visit_id: 'v3_' + ts, dog: 'kishmish', identity_confidence: 'reliable',
