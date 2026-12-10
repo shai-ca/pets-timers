@@ -3087,7 +3087,7 @@ async function uxqSuite(w){
   const c1 = card(); const txt = c1 ? c1.textContent : '';
   ok(D + 'top card: 3 questions, counts per kind [' + txt.slice(0, 80).replace(/\s+/g, ' ') + ']', /3 שאלות/.test(txt) && /חצץ 1/.test(txt) && /קערות 2/.test(txt));
   ok(D + 'oldest first (the gravel visit 50 min ago), not kind first', cur() === P1.id);
-  { const bt = document.body.textContent.replace(/\s+/g, ' '), i = bt.search(/עוד ממתין לאימות/), at = i < 0 ? '' : bt.slice(Math.max(0, i - 80), i + 40), el = [...document.querySelectorAll('details, section, div')].filter(x => /עוד ממתין לאימות/.test(x.textContent)).pop();
+  { const bt = document.body.innerText.replace(/\s+/g, ' ')   /* visible text: body.textContent also holds this suite's own source */, i = bt.search(/עוד ממתין לאימות/), at = i < 0 ? '' : bt.slice(Math.max(0, i - 80), i + 40), el = [...document.querySelectorAll('details, section, div')].filter(x => /עוד ממתין לאימות/.test(x.textContent)).pop();
     ok(D + 'no "עוד ממתין לאימות" fold below [' + at + ' | ' + (el ? el.tagName + '.' + el.className + '#' + (el.dataset.f || '') : '') + ']', i < 0); }
   await press('next'); ok(D + 'הבאה → the bowl visit 40 min ago', cur() === B1.id);
   await press('next'); ok(D + 'הבאה → the bowl visit 20 min ago', cur() === B2.id);
@@ -3105,13 +3105,13 @@ async function uxqSuite(w){
   ok(D + 'an older bowl visit comes before a newer gravel visit', cur() === B0.id);
 
   // 3. review: "אכילה ושתייה שנענו" — still, video in the row, dog, time, date, her answer; playback changes nothing; change apart
-  await fresh(); const S = '7'.repeat(16), V = BW('kochik', 'kochik_stand', T - 30*MIN, T - 29*MIN, { evidence: { src: 'bowl_review', clip: { slot: 7, sha256_16: S, n: 1, t_start_ms: T - 30*MIN - 2000, t_end_ms: T - 29*MIN + 2000, centre_ms: T - 30*MIN + 30000 } } });
+  await fresh(); const S = '7'.repeat(16), V = BW('kochik', 'kochik_stand', T - 30*MIN, T - 29*MIN, { evidence: { src: 'bowl_review', clip: { slot: 7, sha256_16: S, n: 1, t_start_ms: T - 30*MIN, t_end_ms: T - 29*MIN, centre_ms: T - 30*MIN + 30000   /* a camera clip is ≤ 60 s (fcLink) */ } } });
   SUG = [V]; await send(); bwAnswer(V.id, 'kochik', 'both'); await wait(3); await send();
   camjReview(); await wait(2);
   const row = document.querySelector('[data-cjd="bwa"]'); const rt = row ? row.textContent : '';
   ok(D + 'answered fold: dog, time, date, answer [' + rt.replace(/\s+/g, ' ').slice(0, 120) + ']', !!row && /קוצ׳יק/.test(rt) && new RegExp(clock(V.t_start)).test(rt) && /היום/.test(rt) && /אכלה ושתתה/.test(rt));
   const pl = row && row.querySelector('.pv-media [data-clip]');
-  ok(D + 'the video plays in the row (no edit sheet) [' + (pl ? pl.dataset.clip : row ? row.innerHTML.replace(/\s+/g, ' ').slice(0, 300) : 'no row') + ']', !!pl && pl.dataset.clip.includes(V.id));
+  ok(D + 'the video plays in the row (no edit sheet) [' + (pl ? pl.dataset.clip : row && row.querySelector('.pv-media') ? row.querySelector('.pv-media').innerHTML.replace(/\s+/g, ' ').slice(0, 500) : 'no row') + ']', !!pl && pl.dataset.clip.includes(V.id));
   const before = JSON.stringify(camjDec('sug:' + V.id)) + state.log.length; if(pl) pl.click(); await wait(2);
   ok(D + 'playing it changes no answer and no entry', JSON.stringify(camjDec('sug:' + V.id)) + state.log.length === before);
   camjReview(); await wait(2); const chg = document.querySelector('[data-cjd="bwa"] [data-bwchg]'); if(chg) chg.click(); await wait(2);
