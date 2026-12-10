@@ -6590,7 +6590,7 @@ function pvItemValid(g, now){
   const on = pvNum(g.onset_ts) && g.onset_ts >= g.t_start && g.onset_ts <= g.t_end ? g.onset_ts : null;
   return { id: g.id, dog, ...(g.retro === true ? { retro: true } : {}), ...(pvNum(g.ask_until) ? { au: g.ask_until } : {}), ...(g.evidence && g.evidence.media_pending === true ? { mp: true } : {}), ask: g.identity_confidence === 'ask', ...(g.identity_basis === 'model_probable' && g.identity_confidence === 'reliable' ? { prob: true } : {}), t_start: g.t_start, t_end: g.t_end, duration_s: g.duration_s, onset_ts: on, visit_id: g.visit_id || null,
     clip: { cam: 'cam3', t: Math.round(c.t), before: Math.min(c.before, 600), after: Math.min(c.after, 600) }, ir: g.ir, uncertain: g.uncertain || g.ir, lighting: g.lighting,
-    published_at: null, ...(evn != null ? { ev: evn, base: 'pv_cam3_' + m[1] + '_' + m[2] } : {}), ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}), rclip: rcLink(g.evidence, g, dog), cbas: g.evidence && g.evidence.clip && ['event_moment', 'preview'].includes(g.evidence.clip.basis) ? g.evidence.clip.basis : null, evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
+    published_at: null, ...(evn != null ? { ev: evn, base: 'pv_cam3_' + m[1] + '_' + m[2] } : {}), ...(rsv ? { resolved: true, mid: g.matched_entry_id } : {}), rclip: rcLink(g.evidence, g, dog), cbas: g.evidence && g.evidence.clip && ['event_moment', 'preview', 'full_visit'].includes(g.evidence.clip.basis) ? g.evidence.clip.basis : null, ...(g.evidence && g.evidence.media_unavailable && g.evidence.media_unavailable.why === 'no_footage' ? { nofoot: true } : {}), evd: cqLink(g.evidence), fclip: fcLink(g.evidence), cqid: g.id, cqlo: g.t_start, cqhi: g.t_end, ...(rvw ? { rvw: true } : {}), ...(g.test === true ? { test: true } : {}), ...(g.owner_decision ? { owner_decision: g.owner_decision } : {}) };
 }
 function pvValid(d){
   if(!d || d.disabled === true || d.enabled === false || !Array.isArray(d.suggestions)) return [];   // the same kill switch as every suggestion
@@ -6676,7 +6676,11 @@ const pvFlags = x => [x.ask ? (x.dog ? 'המצלמה לא בטוחה איזו כ
 // CAMERA 09.12: the evidence clip says whether it is the detected moment; a 'preview' is never presented as the visit. The dog's
 // whole visit (review_clip, owner 09.12) is a separate, labelled video, kept after she answers / the visit resolves.
 const pvClip = x => { const base = camjClipHTML({ kind: 'potty_visit', ts: x.clip.t, lo: x.t_start, hi: x.t_end, image_id: null, clip: x.clip, fclip: x.fclip, cqid: x.id, mp: x.mp });
-  const pre = x.fclip && x.cbas === 'preview' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis">תצוגה מקדימה בלבד · זוהה ביקור, לא זוהה רגע עשיית צרכים</small>` : '';
+  // owner 10.12: every gravel question gets its footage — the elimination moment when the camera found one, else the WHOLE visit,
+  // whoever the dog is; footage that does not exist is said so; all of it bound to this item / visit id (fcValid, rcLink)
+  if(x.nofoot && !x.fclip && !x.rclip) return camjImgHTML({ kind: 'potty_visit', ts: x.clip.t, lo: x.t_start, hi: x.t_end, image_id: null }) + `<small class="cam-dim cjv-na fc-nofoot">אין הקלטה של הביקור הזה · לענות רק אם ראית בעצמך</small>`;
+  const pre = x.fclip && x.cbas === 'preview' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis">תצוגה מקדימה בלבד · זוהה ביקור, לא זוהה רגע עשיית צרכים</small>`
+    : x.fclip && x.cbas === 'full_visit' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis">הביקור המלא · לא זוהה רגע מסוים של עשיית צרכים</small>` : '';
   const L = x.rclip, nm = x.dog && PETS[x.dog] ? PETS[x.dog].name : '';
   const full = L && fb && fb.camGet ? `<div class="pv-full"><small class="cam-dim">הביקור המלא${nm ? ' של ' + nm : ''} · <bdi dir="ltr">${clock(L.t0)}–${clock(L.t1)}</bdi> · לצפייה ידנית, לא ראיה לרגע מסוים</small>${camjClipHTML({ kind: 'potty_visit', ts: L.t0, lo: x.t_start, hi: x.t_end, image_id: null, clip: null, fclip: L, cqid: x.id, cqlo: x.t_start, cqhi: x.t_end })}</div>` : '';
   return base + pre + full; };
@@ -7675,7 +7679,7 @@ function rcLink(v, g, dog){
   const I = Number.isInteger;
   return I(c.slot) && c.slot >= 0 && c.slot <= 47 && typeof c.sha256_16 === 'string' && /^[0-9a-f]{16}$/.test(c.sha256_16) && I(c.n) && c.n >= 1 && c.n <= 40
     && I(c.t_start_ms) && I(c.t_end_ms) && c.t_end_ms > c.t_start_ms && c.t_end_ms - c.t_start_ms <= 300000 && c.basis === 'full_visit'
-    && dog && c.dog === dog && typeof g.visit_id === 'string' && c.visit_id === g.visit_id && c.t_start_ms >= g.t_start - 5000 && c.t_end_ms <= g.t_end + 5000
+    && c.dog === (dog || 'unknown') && typeof g.visit_id === 'string' && c.visit_id === g.visit_id && c.t_start_ms >= g.t_start - 5000 && c.t_end_ms <= g.t_end + 5000
     ? { rc: true, slot: c.slot, sha: c.sha256_16, n: c.n, t0: c.t_start_ms, t1: c.t_end_ms, c: c.t_start_ms } : null;
 }
 function fcValid(d, k, L, x, now = Date.now()){

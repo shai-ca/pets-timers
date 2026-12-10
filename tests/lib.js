@@ -2789,6 +2789,25 @@ async function pvSharedSuite(w){
     ok(D + 'answered the first: the second still asked [' + Q().map(q => q.dataset.pvq.slice(8, 21)).join() + ']', Q().some(q => q.dataset.pvq === U2.id) && !Q().some(q => q.dataset.pvq === U1.id));
     const R1 = { ...U1, id: `pv_cam3_${a0}_kishmish`, dog: 'kishmish', identity_confidence: 'reliable', identity_basis: 'model_probable' }; SUG = [{ ...U1, status: 'retired', replaced_by: [R1.id] }, R1, U2]; await send();
     ok(D + 'the same visit re-published as named: covered by her answer, not asked again', !Q().some(q => q.dataset.pvq === R1.id) && Q().some(q => q.dataset.pvq === U2.id)); }
+  // owner 10.12: footage for EVERY gravel question, whatever the identity / localisation — the moment's clip, else the whole visit;
+  // bound to the exact item / visit id (the 10:45 and 10:46 regression pair); missing footage said so
+  { await fresh(); const a0 = T - 6*MIN, S1 = '1'.repeat(16), S2 = '2'.repeat(16);
+    const U1 = PVU(a0, a0 + 17000, { evidence: { clip: { slot: 2, sha256_16: S1, n: 1, t_start_ms: a0 - 2000, t_end_ms: a0 + 19000, centre_ms: a0 + 8500, basis: 'full_visit' } } });
+    const U2 = PVU(a0 + 80000, a0 + 150000, { evidence: { review_clip: { slot: 3, sha256_16: S2, n: 3, t_start_ms: a0 + 78000, t_end_ms: a0 + 152000, basis: 'full_visit', dog: 'unknown', visit_id: 'v3_' + (a0 + 80000) } } });
+    const U3 = PVU(a0 + 200000, a0 + 230000, { evidence: { media_unavailable: { why: 'no_footage' } } });
+    SUG = [U1, U2, U3]; await send();
+    const card = id => document.querySelector(`.pvq[data-pvq="${id}"]`) || (camjReview(), document.querySelector(`.cam-sheet .pvq[data-pvq="${id}"]`));
+    const x1 = pvItemValid(U1, Date.now()), x2 = pvItemValid(U2, Date.now());
+    ok(D + 'an unidentified visit gets its whole-visit video (review_clip, dog unknown)', !!x2 && !!x2.rclip && x2.rclip.sha === S2);
+    ok(D + 'a short visit with no moment: its whole visit as the clip, labelled', !!x1 && x1.cbas === 'full_visit' && !!x1.fclip);
+    const h1 = pvClip(x1), h2 = pvClip(x2), h3 = pvClip(pvItemValid(U3, Date.now()));
+    ok(D + '10:45 card: plays its OWN clip, says "the whole visit"', h1.includes(`fc:${U1.id}:${S1}`) && !h1.includes(U2.id) && /הביקור המלא · לא זוהה רגע/.test(h1));
+    ok(D + '10:46 card: the whole visit, its own id only', h2.includes(`fc:${U2.id}:${S2}`) && !h2.includes(U1.id) && /הביקור המלא/.test(h2));
+    ok(D + 'no footage: said explicitly, no play button', /אין הקלטה של הביקור הזה/.test(h3) && !/data-clip/.test(h3));
+    const chunk = { schema: 'cam-clip/1', clip_id: `clip_2_${S1}`, item_id: U1.id, sha256_16: S1, k: 0, n: 1, cam: 'cam3', t_start_ms: a0 - 2000, t_end_ms: a0 + 19000, centre_ms: a0 + 8500, mime: 'video/mp4', bytes: new Uint8Array([0, 0, 0, 24]), expires_at: Date.now() + 3600000 };
+    ok(D + 'a 10:45 chunk is never accepted for the 10:46 question', !fcValid(chunk, 0, x2.rclip, { cqid: U2.id, cqlo: U2.t_start, cqhi: U2.t_end }) && !fcValid({ ...chunk, item_id: U2.id }, 0, x1.fclip, { cqid: U1.id, cqlo: U1.t_start, cqhi: U1.t_end }));
+    pvAnswer(U1.id, 'kishmish', 'pee'); await wait(3); await send();
+    ok(D + 'after answering 10:45, the 10:46 question and its video are still there', !!pvRows('kishmish').concat(pvRows('kochik')).find(y => y.id === U2.id) && pvClip(pvItemValid(U2, Date.now())).includes(`fc:${U2.id}:${S2}`)); close(); }
 }
 
 // Replay of the live 09.12 16:10 incident (times only, shifted to now): CAMERA's unidentified item exactly as published, the
