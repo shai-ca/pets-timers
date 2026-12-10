@@ -28,10 +28,10 @@
     pet = 'kochik'; render(); await wait(2);
     const top = () => document.querySelector('main.u4m .ux-q');
     ok('UX4 home with the bowl question in the top card', !!top() && !!top().querySelector('.bwq') && /2 שאלות/.test(top().textContent));
-    ok('the same four answers in the card', [...top().querySelectorAll('.bwq [data-bw]')].map(b => b.dataset.bw).join() === 'eat,drink,nothing,uncertain');
+    ok('the same answers in the card (eat / drink toggles + save, nothing, cannot tell)', [...top().querySelectorAll('.bwq [data-bwt]')].map(b => b.dataset.bwt).join() === 'eat,drink' && [...top().querySelectorAll('.bwq [data-bw]')].map(b => b.dataset.bw).join() === ',nothing,uncertain');
     ok('one question in the card, the other waits', top().querySelectorAll('.bwq').length === 1 && L() === L0);
     const first = top().querySelector('.bwq').outerHTML;
-    top().querySelector('.bwq [data-bw="drink"]').click(); await wait(3);
+    top().querySelector('.bwq [data-bwt="drink"]').click(); top().querySelector('.bwq .bwsave').click(); await wait(3);
     const w = state.log.filter(e => String(e.id || '').startsWith('cam:bw:'));
     ok('drink from the card: ONE water entry for Kochik at t_start [' + JSON.stringify(w.map(e => [e.p, e.k])) + ']', w.length === 1 && w[0].p === 'kochik' && w[0].k === 'water' && (w[0].t === ts || w[0].t === ts - 3*HOUR));
     ok('the next question follows in place', !!top() && !!top().querySelector('.bwq') && top().querySelector('.bwq').outerHTML !== first);

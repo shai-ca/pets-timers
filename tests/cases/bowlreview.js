@@ -19,8 +19,13 @@
       CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.bw = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null;
       CAM_PRES = []; DUP_MS = 0; T = Date.now(); SUG = []; seed(mk ? mk() : base()); serverSeen = true; pet = 'kishmish'; view = 'now'; render(); await wait(2); };
     const show = async p => { pet = p; render(); await wait(2); return [...document.querySelectorAll('.bwq')]; };
-    const mine = id => state.log.filter(e => e.id === 'cam:bw:' + id);
-    const tap = a => { const b = document.querySelector(`.bwq [data-bw="${a}"]`); if(b) b.click(); return !!b; };
+    const mine = id => state.log.filter(e => typeof e.id === 'string' && (e.id === 'cam:bw:' + id || e.id.startsWith('cam:bw:' + id + ':')));
+    // owner 10.12: אכלה / שתתה are toggles + "שמירה" (multi-label); "לא אכלה ולא שתתה" / "לא ניתן לקבוע" are one tap
+    const TG = { eat: ['eat'], drink: ['drink'], both: ['eat', 'drink'] };
+    const ansIn = (q, a) => { if(!q) return false; if(!TG[a]){ const b = q.querySelector(`[data-bw="${a}"]`); if(b) b.click(); return !!b; }
+      for(const k of TG[a]) { const t = q.querySelector(`[data-bwt="${k}"]`); if(!t) return false; t.click(); }
+      const sv = q.querySelector('.bwsave'); if(sv) sv.click(); return !!sv; };
+    const tap = a => ansIn(document.querySelector('.bwq'), a);
     const chip = d => { const b = document.querySelector(`.bwq [data-bwdog="${d}"]`); if(b) b.click(); return !!b; };
     const L = () => JSON.stringify(state.log.map(({ id, ...e }) => e));
     const ts = T - 30*MIN, te = ts + 90000;
@@ -29,11 +34,12 @@
     await fresh(); const A = BW('kochik', 'kochik_stand', ts, te); SUG = [A, { ...A }]; const L0 = L(); await send();
     let q = await show('kochik');
     ok('on Kochik\'s screen once [' + q.length + ']', q.length === 1 && (await show('kishmish')).length === 0);
-    q = await show('kochik'); ok('four answers', [...q[0].querySelectorAll('[data-bw]')].map(b => b.dataset.bw).join() === 'eat,drink,nothing,uncertain');
+    q = await show('kochik'); ok('eat / drink are toggles + save; nothing / cannot-tell one tap', [...q[0].querySelectorAll('[data-bwt]')].map(b => b.dataset.bwt).join() === 'eat,drink' && [...q[0].querySelectorAll('[data-bw]')].map(b => b.dataset.bw).join() === ',nothing,uncertain' && q[0].querySelector('.bwsave').disabled && /לא ניתן לקבוע/.test(q[0].textContent));
+    { const t = q[0].querySelector('[data-bwt="eat"]'); t.click(); t.click(); ok('a toggle on and off again: save disabled, nothing written', q[0].querySelector('.bwsave').disabled && L() === L0); }
     ok('nothing written unanswered', L() === L0);
     tap('eat'); await wait(3); let m = mine(A.id);
     ok('eat: ONE food entry for Kochik at t_start, review_confirmed [' + JSON.stringify(m.map(e => [e.p, e.k, e.t - ts, e.cam && e.cam.src])) + ']', m.length === 1 && m[0].p === 'kochik' && m[0].k === 'food' && m[0].t === ts && m[0].cam.src === 'review_confirmed' && m[0].cam.sug === A.id);
-    ok('decision sug:<id> eat + dog', (camjDec('sug:' + A.id) || {}).d === 'eat' && (camjDec('sug:' + A.id) || {}).dog === 'kochik');
+    ok('decision sug:<id> eat + dog + kinds [eat] (drink unknown, not a negative)', (camjDec('sug:' + A.id) || {}).d === 'eat' && (camjDec('sug:' + A.id) || {}).dog === 'kochik' && JSON.stringify((camjDec('sug:' + A.id) || {}).kinds) === '["eat"]');
     ok('question gone', (await show('kochik')).length === 0);
     // re-tap the same / sync again: still one
     await send(); ok('idempotent', mine(A.id).length === 1);
@@ -80,22 +86,24 @@
     // 7. owner 09.12: one drink = one entry — two items of one episode (a pair item and a stand item, live 08.12 16:03) answered
     // "שתתה" for the same dog give ONE water entry; an existing duplicate is tidied to one, the same on every phone
     await fresh(); { const P1 = BW('kishmish', 'kishmish_pair', ts, te), P2 = BW('kishmish', 'kochik_stand', ts, te - 20000); SUG = [P1, P2]; await send();
-      await show('kishmish'); let b = document.querySelector(`.bwq[data-bwq="${P1.id}"] [data-bw="drink"]`); if(b) b.click(); await wait(3);
-      b = document.querySelector(`.bwq[data-bwq="${P2.id}"] [data-bw="drink"]`); if(b) b.click(); await wait(3);
+      await show('kishmish'); ansIn(document.querySelector(`.bwq[data-bwq="${P1.id}"]`), 'drink'); await wait(3);
+      ansIn(document.querySelector(`.bwq[data-bwq="${P2.id}"]`), 'drink'); await wait(3);
       const w = state.log.filter(e => e.p === 'kishmish' && e.k === 'water');
       ok('two items of one drink → one water entry [' + w.length + ']', w.length === 1 && w[0].t === ts);
       ok('both answered (the evidence stays with the one entry)', (camjDec('sug:' + P1.id) || {}).d === 'drink' && (camjDec('sug:' + P2.id) || {}).d === 'drink');
       state.log.push({ id: 'cam:bw:' + P2.id, p: 'kishmish', k: 'water', t: ts, by: 'shai', cam: { src: 'review_confirmed', sug: P2.id, camera: 'cam2', t_start: ts, t_end: te - 20000 } });   // the live duplicate
       me = 'shai'; bwDedupAuto(); await wait(3);
-      ok('an existing duplicate is tidied to one, the smaller id kept', state.log.filter(e => e.p === 'kishmish' && e.k === 'water').map(e => e.id).join() === ['cam:bw:' + P1.id, 'cam:bw:' + P2.id].sort()[0]); }
+      ok('an existing duplicate is tidied to one, the smaller id kept', state.log.filter(e => e.p === 'kishmish' && e.k === 'water').map(e => e.id).join() === ['cam:bw:' + P1.id + ':water', 'cam:bw:' + P2.id].sort()[0]); }
     // 7b. CAMERA 09.12: items carrying the same episode_id for the same dog are ONE question
     await fresh(); { const E1 = { ...BW('kishmish', 'kishmish_pair', ts, te), episode_id: 'bw_cam2_' + ts + '_ep' }, E2 = { ...BW('kishmish', 'kochik_stand', ts + 5000, te), episode_id: 'bw_cam2_' + ts + '_ep' }, E3 = { ...BW('kochik', 'kochik_stand', ts + 6000, te), episode_id: 'bw_cam2_' + ts + '_ep' }; SUG = [E1, E2, E3]; await send();
       ok('one episode, same dog → one question; the other dog keeps hers', (await show('kishmish')).length === 1 && (await show('kochik')).length === 1); }
-    // 8. owner 09.12: recovered backlog (retro:true) is askable for 7 days at its original time; an ordinary item expires after 6 h
-    await fresh(); { const old = T - 30*HOUR, R = { ...BW('kishmish', 'kishmish_pair', old, old + 60000), retro: true }, N = BW('kochik', 'kochik_stand', old + 1000, old + 61000); SUG = [R, N]; await send();
-      ok('a 30-hour-old retro item is asked; an ordinary one is not', (await show('kishmish')).some(q => q.dataset.bwq === R.id) && !(await show('kochik')).some(q => q.dataset.bwq === N.id));
-      await show('kishmish'); const b = document.querySelector(`.bwq[data-bwq="${R.id}"] [data-bw="drink"]`); if(b) b.click(); await wait(3);
-      const w = state.log.filter(e => e.id === 'cam:bw:' + R.id);
+    // 8. owner 09.12: recovered backlog (retro:true) is askable for 7 days at its original time; owner 10.12: an ordinary unanswered
+    // question waits 7 days too (CAMERA's ask_until when given), then leaves the queue
+    await fresh(); { const old = T - 30*HOUR, R = { ...BW('kishmish', 'kishmish_pair', old, old + 60000), retro: true }, N = BW('kochik', 'kochik_stand', old + 1000, old + 61000), O = BW('kochik', 'kochik_stand', T - 8*24*HOUR, T - 8*24*HOUR + 60000), AU = BW('kochik', 'kochik_stand', T - 2*HOUR, T - 2*HOUR + 60000, { ask_until: T - 60000 }); SUG = [R, N, O, AU]; await send();
+      ok('a 30-hour-old retro item AND a 30-hour-old ordinary one are asked; 8 days old / past ask_until are not', (await show('kishmish')).some(q => q.dataset.bwq === R.id) && (await show('kochik')).some(q => q.dataset.bwq === N.id) && !(await show('kochik')).some(q => q.dataset.bwq === O.id || q.dataset.bwq === AU.id));
+      ok('…the old one shows its day', /אתמול|שלשום|יום/.test((await show('kochik')).find(q => q.dataset.bwq === N.id).textContent));
+      await show('kishmish'); ansIn(document.querySelector(`.bwq[data-bwq="${R.id}"]`), 'drink'); await wait(3);
+      const w = mine(R.id);
       ok('answered: one water entry at the ORIGINAL time', w.length === 1 && w[0].t === old);
       }
     // 9. CAMERA 09.12 (0b20d37): bowl place status — lost → "not located since HH:MM · unknown" on her food / water cards; stale → unknown
@@ -109,6 +117,45 @@
       h = BP(['unknown', Date.now()]); ok('state unknown: "status unknown"', /מצב הקערות לא ידוע עכשיו/.test(h));
       ok('the water card names the last RECORDED drink, never "since"', /שתייה אחרונה שנרשמה/.test(h) && /לא ידוע אם שתתה מאז/.test(h));
       CAMJ.rawE = null; }
+    // 10. owner 10.12: multi-label. Both → two entries of the one visit at t_start (window kept), kinds [eat, drink]; changes never
+    // duplicate; "לא ניתן לקבוע" is unknown (kinds []); a legacy single entry is replaced; a late answer (1 / 3 days) lands at the
+    // visit's own time and leaves the current state alone; a restart and a second phone neither re-ask nor duplicate.
+    { await fresh(); const A2 = BW('kishmish', 'kishmish_pair', ts, te); SUG = [A2]; await send(); await show('kishmish');
+      ansIn(document.querySelector('.bwq'), 'both'); await wait(3); let m = mine(A2.id);
+      ok('both: TWO entries (food + water) of this visit at t_start, the window kept [' + JSON.stringify(m.map(e => [e.k, e.t - ts])) + ']', m.length === 2 && m.map(e => e.k).sort().join() === 'food,water' && m.every(e => e.t === ts && e.cam.t_start === ts && e.cam.t_end === te && e.cam.sug === A2.id && e.p === 'kishmish'));
+      const D = camjDec('sug:' + A2.id) || {}; ok('decision both, kinds [eat, drink]', D.d === 'both' && JSON.stringify(D.kinds) === '["eat","drink"]');
+      await send(); ok('sync again: still two', mine(A2.id).length === 2);
+      bwAnswer(A2.id, 'kishmish', 'drink'); await wait(3); m = mine(A2.id); ok('both → drink: only the water entry', m.length === 1 && m[0].k === 'water');
+      bwAnswer(A2.id, 'kishmish', 'both'); await wait(3); bwAnswer(A2.id, 'kishmish', 'both'); await wait(3); ok('drink → both, twice: one food + one water', mine(A2.id).map(e => e.k).sort().join() === 'food,water');
+      bwAnswer(A2.id, 'kishmish', 'uncertain'); await wait(3); ok('cannot tell: entries removed, kinds [] (unknown, not "no")', mine(A2.id).length === 0 && (camjDec('sug:' + A2.id) || {}).d === 'uncertain' && JSON.stringify((camjDec('sug:' + A2.id) || {}).kinds) === '[]'); }
+    // change from the toast and from her entry
+    { await fresh(); const A3 = BW('kishmish', 'kishmish_pair', ts, te); SUG = [A3]; await send(); await show('kishmish'); ansIn(document.querySelector('.bwq'), 'eat'); await wait(3);
+      const cb = document.querySelector('#toast [data-bwchg]'); ok('the toast offers "שינוי תשובה"', !!cb); if(cb) cb.click(); await wait(2);
+      const sq = document.querySelector('.bwchg'); ok('…a sheet with her answer marked (eat on)', !!sq && sq.querySelector('[data-bwt="eat"]').classList.contains('sel') && !sq.querySelector('[data-bwt="drink"]').classList.contains('sel'));
+      if(sq){ sq.querySelector('[data-bwt="drink"]').click(); sq.querySelector('.bwsave').click(); } await wait(3);
+      ok('changed to both from the sheet: food + water, no duplicate', mine(A3.id).map(e => e.k).sort().join() === 'food,water' && (camjDec('sug:' + A3.id) || {}).d === 'both');
+      openEntrySheet(state.log.findIndex(e => e.id === 'cam:bw:' + A3.id + ':water')); await wait(2); ok('her entry shows the evidence with "שינוי תשובה"', !!document.querySelector('.bwres [data-bwchg]')); close(); }
+    // a legacy single answer (cam:bw:<id>, before 10.12) changed to both
+    { await fresh(() => [...base(), { id: 'cam:bw:' + A.id.replace('kochik_stand_kochik', 'kishmish_pair_kishmish'), ...K0, k: 'food', t: ts, by: 'shai', cam: { src: 'review_confirmed', sug: A.id.replace('kochik_stand_kochik', 'kishmish_pair_kishmish'), camera: 'cam2', t_start: ts, t_end: te } }]);
+      const A4 = BW('kishmish', 'kishmish_pair', ts, te); CAMJ.fb['sug:' + A4.id] = { d: 'eat', dog: 'kishmish', by: 'shai', at: T - 5*MIN }; SUG = [A4]; await send();
+      ok('legacy eat: not asked, its entry read as this answer', (await show('kishmish')).length === 0 && mine(A4.id).length === 1);
+      bwAnswer(A4.id, 'kishmish', 'both'); await wait(3); const m = mine(A4.id);
+      ok('legacy → both: the old id replaced, one food + one water', m.length === 2 && m.map(e => e.k).sort().join() === 'food,water' && !m.some(e => e.id === 'cam:bw:' + A4.id)); }
+    // late answers: 1 day and 3 days later, with a later meal / drink and a running crate stay — nothing current moves
+    for(const age of [26*HOUR, 3*24*HOUR]){
+      const t0 = T - age; await fresh(() => [...base(), { ...K0, k: 'food', t: T - HOUR, by: 'shai' }, { ...K0, k: 'water', t: T - 50*MIN, by: 'shai' }, { id: 'cr', ...K0, k: 'crate', t: T - 30*MIN, by: 'shai' }]);
+      const B = BW('kishmish', 'kishmish_pair', t0, t0 + 90000); SUG = [B]; await send();
+      const q0 = (await show('kishmish')).find(q => q.dataset.bwq === B.id); ok(`${age / HOUR} h later: still asked, with its day`, !!q0 && /אתמול|שלשום|יום/.test(q0.textContent));
+      const before = JSON.stringify([V.kishmish.food, V.kishmish.water, currentState('kishmish').state]);
+      ansIn(q0, 'both'); await wait(3);
+      ok(`${age / HOUR} h later: food + water at the visit's own time; meal / drink clocks and the crate stay unchanged`, mine(B.id).length === 2 && mine(B.id).every(e => e.t === t0) && JSON.stringify([V.kishmish.food, V.kishmish.water, currentState('kishmish').state]) === before && !state.log.find(e => e.id === 'cr').end); }
+    // restart and a second phone: her answer is on the server (camera/feedback) and her entries in the list — no re-ask, no duplicate
+    { await fresh(); const C = BW('kishmish', 'kishmish_pair', ts, te); SUG = [C]; await send(); await show('kishmish'); ansIn(document.querySelector('.bwq'), 'both'); await wait(3);
+      const log1 = state.log.map(e => ({ ...e })), dec = camjDec('sug:' + C.id);
+      for(const who of ['restart', 'second phone']){
+        await fresh(() => log1.map(({ id, ...e }) => ({ id, ...e }))); CAMJ.fb['sug:' + C.id] = { ...dec }; if(who === 'second phone') me = 'yonatan'; SUG = [C]; await send();
+        ok(`${who}: not asked again, still one food + one water`, (await show('kishmish')).length === 0 && mine(C.id).map(e => e.k).sort().join() === 'food,water');
+        bwAnswer(C.id, 'kishmish', 'both'); await wait(3); ok(`${who}: the same answer again adds nothing`, mine(C.id).length === 2); } }
     MODE = 'live'; done();
   } catch(e){ crashed(e); }
 })();
