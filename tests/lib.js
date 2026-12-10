@@ -2817,6 +2817,18 @@ async function pvSharedSuite(w){
       ok(D + 'full_visit of another visit id: ignored, the clip outside the item window refused', !pvItemValid(bad, Date.now()).fv && !pvItemValid(bad, Date.now()).rclip);
       const nf = pvItemValid({ ...U3, evidence: { media_unavailable: { why: 'no_footage', visit_id: 'v3_x' } } }, Date.now());
       ok(D + 'no_footage of another visit id is not shown', !nf.nofoot); }
+    // the live 10:46 shape after her answer (times-only replica): resolved, answered Kochik · pee; review → "ביקורים בחצץ שנענו" → "שינוי תשובה"
+    { const t0 = a0 + 400000, vid = 'v3_R', R = PVU(t0, t0 + 70000, { status: 'resolved', matched_entry_id: `cam:sug:pv_cam3_${t0}_unknown:kochik:pee`, visit_id: vid,
+        evidence: { slot: 'cq_6', sha256_16: 'e'.repeat(16), full_visit: { visit_id: vid, source_visit_id: vid, t_start_ms: t0 - 2000, t_end_ms: t0 + 72000 },
+          review_clip: { visit_id: vid, t_end_ms: t0 + 72029, slot: 0, basis: 'full_visit', n: 33, dog: 'unknown', sha256_16: 'c'.repeat(16), t_start_ms: t0 - 2000 } } });
+      SUG = [R]; await send(); pvAnswer(R.id, 'kochik', 'pee'); await wait(3); await send();
+      const xr = CAMJ.pv.find(y => y.id === R.id);
+      ok(D + 'replica 10:46 kept with its whole-visit link [' + (xr ? 'rclip=' + !!xr.rclip + ' resolved=' + !!xr.resolved : 'missing') + ']', !!xr && !!xr.rclip);
+      camjReview(); await wait(2); const btn = document.querySelector(`.cam-sheet [data-pvchg^="${R.id}"], [data-pvchg^="${R.id}"]`);
+      ok(D + 'answered fold lists it with "שינוי תשובה"', !!btn);
+      if(btn) btn.click(); await wait(2);
+      ok(D + 'the change sheet shows "הביקור המלא" with a play button [' + ((document.querySelector('.pvchg') || {}).innerText || '').slice(0, 200).replace(/\n/g, ' ') + ']', !!document.querySelector('.pvchg .pv-full [data-clip]'));
+      close(); }
     ok(D + 'after answering 10:45, the 10:46 question and its video are still there', !!pvRows('kishmish').concat(pvRows('kochik')).find(y => y.id === U2.id) && pvClip(pvItemValid(U2, Date.now())).includes(`fc:${U2.id}:${S2}`)); close(); }
 }
 
