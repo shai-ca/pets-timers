@@ -6682,9 +6682,15 @@ const pvClip = x => { const base = camjClipHTML({ kind: 'potty_visit', ts: x.cli
   const pre = x.fclip && x.cbas === 'preview' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis">תצוגה מקדימה בלבד · זוהה ביקור, לא זוהה רגע עשיית צרכים</small>`
     : x.fclip && x.cbas === 'full_visit' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis">הביקור המלא · לא זוהה רגע מסוים של עשיית צרכים</small>` : '';
   const L = x.rclip, nm = x.dog && PETS[x.dog] ? PETS[x.dog].name : '';
-  const F = x.fv, dirFull = !L && F && x.cbas !== 'full_visit' && clipSource() ? `<div class="pv-full"><small class="cam-dim">הביקור המלא · <bdi dir="ltr">${clock(F.t0)}–${clock(F.t1)}</bdi> · לצפייה ידנית</small>${camjClipHTML({ kind: 'potty_visit', ts: F.t0 - 1, lo: F.t0, hi: F.t1, image_id: null, clip: { cam: 'cam3', t: F.t0 - 1, before: 0, after: Math.ceil((F.t1 - F.t0) / 1000) + 1 } })}</div>` : '';
-  const full = L && fb && fb.camGet ? `<div class="pv-full"><small class="cam-dim">הביקור המלא${nm ? ' של ' + nm : ''} · <bdi dir="ltr">${clock(L.t0)}–${clock(L.t1)}</bdi> · לצפייה ידנית, לא ראיה לרגע מסוים</small>${camjClipHTML({ kind: 'potty_visit', ts: L.t0, lo: x.t_start, hi: x.t_end, image_id: null, clip: null, fclip: L, cqid: x.id, cqlo: x.t_start, cqhi: x.t_end })}</div>` : '';
-  return base + pre + full + dirFull; };
+  const F = x.fv, dirFull = !L && F && x.cbas !== 'full_visit' && clipSource() ? `<div class="pv-full"><small class="cam-dim">הביקור המלא · <bdi dir="ltr">${clock(F.t0)}–${clock(F.t1)}</bdi> · כל הביקור, לא רגע שזוהה</small>${camjClipHTML({ kind: 'potty_visit', ts: F.t0 - 1, lo: F.t0, hi: F.t1, image_id: null, clip: { cam: 'cam3', t: F.t0 - 1, before: 0, after: Math.ceil((F.t1 - F.t0) / 1000) + 1 } })}</div>` : '';
+  const full = L && fb && fb.camGet ? `<div class="pv-full"><small class="cam-dim">הביקור המלא${nm ? ' של ' + nm : ''} · <bdi dir="ltr">${clock(L.t0)}–${clock(L.t1)}</bdi> · כל הביקור, לא רגע שזוהה</small>${camjClipHTML({ kind: 'potty_visit', ts: L.t0, lo: x.t_start, hi: x.t_end, image_id: null, clip: null, fclip: L, cqid: x.id, cqlo: x.t_start, cqhi: x.t_end })}</div>` : '';
+  // owner 10.12: with a whole-visit recording on hand, the moment-clip slot never says "no video" — the moment line is dropped
+  // (the still stays); a detected moment and the whole visit are labelled apart
+  const hasFull = !!(full || dirFull), mom = x.fclip && x.cbas !== 'full_visit' && x.cbas !== 'preview' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis pv-mom">רגע עשיית הצרכים שהמצלמה זיהתה</small>` : '';
+  const b2 = hasFull ? base.replace(/<small class="cam-dim cjv-na fc-(?:none|pend)">[^<]*<\/small>/, '') : base;
+  return b2 + mom + pre + full + dirFull; };
+// owner 10.12: an answered / matched visit plays its footage right in the list — no edit sheet, the answer untouched
+const pvMedia = x => `<div class="pv-media">${cqHTML(x)}${pvClip(x)}</div>`;
 const pvBtns = (x, dog) => `<span class="rt-a pv-a">${Object.keys(PV_ANS).map(a => `<button class="${a === 'pee' || a === 'poop' || a === 'both' ? 'go' : a === 'unsure' || a === 'dismiss' ? 'lnk' : 'btn'}" data-pv="${a}" data-id="${esc(x.id)}" data-dog="${dog}">${PV_ANS[a]}</button>`).join('')}</span>`;
 // ONE short question per dog, in the potty section (both designs; Kochik's "פיפי וקקי" group). Not on מסך יונתן: seven
 // answers break its three-button speed — the question waits (6 h) for the full screen, and a result Yonatan logs there
@@ -7409,7 +7415,7 @@ function camjReview(){
   // §18c: gravel visits — the open questions (both dogs), her answers (changeable), and the latency log (technical)
   const pvQ = PV_V2 ? [...new Map(PV_DOGS.flatMap(d => pvRows(d, now)).map(x => [x.id, x])).values()].sort((a, b) => b.t_start - a.t_start).map(x => pvQ2HTML(x, 'cjr pvq')) : PV_DOGS.flatMap(d => pvRows(d, now).map(x => row(`${PETS[d].name} · ביקור בחצץ ${pvWhen(x)} (לפי המצלמה) · מה היה?<small>${pvFlags(x) ? pvFlags(x) + ' · ' : ''}לא נרשם עד שעונים</small>${pvClip(x)}`, pvBtns(x, d))));
   const pvA = CAMJ.pv.flatMap(x => (x.dog ? [x.dog] : PV_DOGS).map(d => ({ x, d, dec: pvDec(x, d) })).filter(r => r.dec)).sort((a, b) => b.x.t_start - a.x.t_start)
-    .map(({ x, d, dec }) => { const dg = dec.dog || d; return row(`${PETS[dg].name} · ביקור בחצץ ${pvWhen(x)}<small>${PV_ANS[dec.d === 'dismissed' ? 'dismiss' : dec.d] || dec.d}${dec.by === 'research_ui' ? ' · מהמחקר' : ''}${dec.prev ? ' · שונה' : ''}${PV_RES[dec.d] && !state.log.some(pvOwn(x, dg)) ? ' · כבר היה ביומן, לא נוסף' : ''}</small>`, `<span class="rt-a"><button class="lnk" data-pvchg="${esc(x.id)}|${dg}">שינוי תשובה</button></span>`); });
+    .map(({ x, d, dec }) => { const dg = dec.dog || d; return row(`${PETS[dg].name} · ביקור בחצץ ${pvWhen(x)}<small>${PV_ANS[dec.d === 'dismissed' ? 'dismiss' : dec.d] || dec.d}${dec.by === 'research_ui' ? ' · מהמחקר' : ''}${dec.prev ? ' · שונה' : ''}${PV_RES[dec.d] && !state.log.some(pvOwn(x, dg)) ? ' · כבר היה ביומן, לא נוסף' : ''}</small>${pvMedia(x)}`, `<span class="rt-a"><button class="lnk" data-pvchg="${esc(x.id)}|${dg}">שינוי תשובה</button></span>`); });
   // owner 09.12: a visit the camera matched to HER entry (status 'resolved', no question) stays reviewable here — her entry (dog, kind, time)
   // beside the visit's own image and clip. Display only, nothing written.
   const pvR = CAMJ.pv.filter(x => x.resolved && !(x.dog ? [x.dog] : PV_DOGS).some(d => pvDec(x, d))).sort((a, b) => b.t_start - a.t_start).map(x => {
