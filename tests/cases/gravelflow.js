@@ -74,7 +74,7 @@
       ok('…in a folded review section with the usual answer buttons', !!f && !f.open && f.querySelectorAll('[data-pv="pee"]').length === 3 && !state.log.length);
       f.querySelector('[data-pv="poop"][data-dog="kochik"]').click(); await wait(3); close(); render(); await wait(2);
       ok('…answered there for Kochik: her poop on the gravel, that row gone, the rest still there, nothing for Kishmish', state.log.filter(e => e.p === 'kochik' && e.k === 'poop' && e.w === 'gravel').length === 1 && !state.log.some(e => e.p === 'kishmish') && pvUnsure().length === 2);
-      const t1 = T - 7*3600000; SUG = [PV(null, t1, t1 + MIN)]; await send(); ok('…an expired one (> 6 h) is not listed', !pvUnsure().length); }
+      const t1 = T - 8*24*3600000; SUG = [PV(null, t1, t1 + MIN)]; await send(); ok('…an expired one (> 7 days, owner 10.12) is not listed', !pvUnsure().length); }
 
     // ---------- Kishmish: her timer from a reliable visit ----------
     { await fresh(); GP_AUTO_FROM = Infinity; const L0 = JSON.stringify(state.log);   // the clock only (auto outing off)
