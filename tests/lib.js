@@ -2834,11 +2834,12 @@ async function pvSharedSuite(w){
       const inl = [...document.querySelectorAll('[data-cjd="pva"] .pv-full [data-clip]')];
       ok(D + 'answered fold: the whole visit plays IN the list (no edit sheet)', inl.length >= 1);
       ok(D + 'answered fold: no "אין סרטון לאימות" beside a whole-visit recording', !document.querySelector('[data-cjd="pva"] .fc-none'));
-      const before = JSON.stringify(camjDec('sug:' + R.id) || null) + state.log.length;
-      if(inl[0]) inl[0].click(); await wait(2);
-      ok(D + 'playing it changes no answer and no entry', JSON.stringify(camjDec('sug:' + R.id) || null) + state.log.length === before);
+
       if(btn) btn.click(); await wait(2);
       ok(D + 'the change sheet shows "הביקור המלא" with a play button [' + ((document.querySelector('.pvchg') || {}).innerText || '').slice(0, 200).replace(/\n/g, ' ') + ']', !!document.querySelector('.pvchg .pv-full [data-clip]'));
+      close(); camjReview(); await wait(2); const before = JSON.stringify(camjDec('sug:' + R.id) || null) + state.log.length;
+      const pl = document.querySelector('[data-cjd="pva"] .pv-full [data-clip]'); if(pl) pl.click(); await wait(2);
+      ok(D + 'playing it in the list changes no answer and no entry', !!pl && JSON.stringify(camjDec('sug:' + R.id) || null) + state.log.length === before);
       close(); }
     ok(D + 'after answering 10:45, the 10:46 question and its video are still there', !!pvRows('kishmish').concat(pvRows('kochik')).find(y => y.id === U2.id) && pvClip(pvItemValid(U2, Date.now())).includes(`fc:${U2.id}:${S2}`)); close(); }
 }
