@@ -6686,7 +6686,7 @@ const pvClip = x => { const base = camjClipHTML({ kind: 'potty_visit', ts: x.cli
   const full = L && fb && fb.camGet ? `<div class="pv-full"><small class="cam-dim">הביקור המלא${nm ? ' של ' + nm : ''} · <bdi dir="ltr">${clock(L.t0)}–${clock(L.t1)}</bdi> · כל הביקור, לא רגע שזוהה</small>${camjClipHTML({ kind: 'potty_visit', ts: L.t0, lo: x.t_start, hi: x.t_end, image_id: null, clip: null, fclip: L, cqid: x.id, cqlo: x.t_start, cqhi: x.t_end })}</div>` : '';
   // owner 10.12: with a whole-visit recording on hand, the moment-clip slot never says "no video" — the moment line is dropped
   // (the still stays); a detected moment and the whole visit are labelled apart
-  const hasFull = !!(full || dirFull), mom = x.fclip && x.cbas !== 'full_visit' && x.cbas !== 'preview' && /data-clip/.test(base) ? `<small class="cam-dim cjv-basis pv-mom">רגע עשיית הצרכים שהמצלמה זיהתה</small>` : '';
+  const hasFull = !!(full || dirFull), mom = x.fclip && x.cbas !== 'full_visit' && x.cbas !== 'preview' && /data-clip/.test(base) ? `<small class="cam-dim pv-mom">רגע עשיית הצרכים שהמצלמה זיהתה</small>` : '';
   const b2 = hasFull ? base.replace(/<small class="cam-dim cjv-na fc-(?:none|pend)">[^<]*<\/small>/, '') : base;
   return b2 + mom + pre + full + dirFull; };
 // owner 10.12: an answered / matched visit plays its footage right in the list — no edit sheet, the answer untouched

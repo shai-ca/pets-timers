@@ -2803,6 +2803,11 @@ async function pvSharedSuite(w){
     const h1 = pvClip(x1), h2 = pvClip(x2), h3 = pvClip(pvItemValid(U3, Date.now()));
     ok(D + '10:45 card: plays its OWN clip, says "the whole visit"', h1.includes(`fc:${U1.id}:${S1}`) && !h1.includes(U2.id) && /הביקור המלא · לא זוהה רגע/.test(h1));
     ok(D + '10:46 card: the whole visit, its own id only', h2.includes(`fc:${U2.id}:${S2}`) && !h2.includes(U1.id) && /הביקור המלא/.test(h2));
+    { const M = PVU(a0 - 900000, a0 - 880000, { evidence: { clip: { slot: 5, sha256_16: '5'.repeat(16), n: 1, t_start_ms: a0 - 905000, t_end_ms: a0 - 885000, centre_ms: a0 - 895000, basis: 'event_moment' },
+        review_clip: { slot: 6, sha256_16: '6'.repeat(16), n: 2, t_start_ms: a0 - 902000, t_end_ms: a0 - 878000, basis: 'full_visit', dog: 'unknown', visit_id: 'v3_' + (a0 - 900000) } } });
+      const hm = pvClip(pvItemValid(M, Date.now()));
+      ok(D + 'moment clip and whole visit labelled apart', /רגע עשיית הצרכים שהמצלמה זיהתה/.test(hm) && /הביקור המלא/.test(hm) && hm.includes('fc:' + M.id + ':' + '5'.repeat(16)) && hm.includes('fc:' + M.id + ':' + '6'.repeat(16)));
+      ok(D + 'whole visit only: no "no video" line', !/fc-none/.test(h2)); }
     ok(D + 'no footage: said explicitly, no play button', /אין הקלטה של הביקור הזה/.test(h3) && !/data-clip/.test(h3));
     const chunk = { schema: 'cam-clip/1', clip_id: `clip_2_${S1}`, item_id: U1.id, sha256_16: S1, k: 0, n: 1, cam: 'cam3', t_start_ms: a0 - 2000, t_end_ms: a0 + 19000, centre_ms: a0 + 8500, mime: 'video/mp4', bytes: new Uint8Array([0, 0, 0, 24]), expires_at: Date.now() + 3600000 };
     ok(D + 'a 10:45 chunk is never accepted for the 10:46 question', !fcValid(chunk, 0, x2.rclip, { cqid: U2.id, cqlo: U2.t_start, cqhi: U2.t_end }) && !fcValid({ ...chunk, item_id: U2.id }, 0, x1.fclip, { cqid: U1.id, cqlo: U1.t_start, cqhi: U1.t_end }));
@@ -2826,6 +2831,12 @@ async function pvSharedSuite(w){
       ok(D + 'replica 10:46 kept with its whole-visit link [' + (xr ? 'rclip=' + !!xr.rclip + ' resolved=' + !!xr.resolved : 'missing') + ']', !!xr && !!xr.rclip);
       camjReview(); await wait(2); const btn = document.querySelector(`.cam-sheet [data-pvchg^="${R.id}"], [data-pvchg^="${R.id}"]`);
       ok(D + 'answered fold lists it with "שינוי תשובה"', !!btn);
+      const inl = [...document.querySelectorAll('[data-cjd="pva"] .pv-full [data-clip]')];
+      ok(D + 'answered fold: the whole visit plays IN the list (no edit sheet)', inl.length >= 1);
+      ok(D + 'answered fold: no "אין סרטון לאימות" beside a whole-visit recording', !document.querySelector('[data-cjd="pva"] .fc-none'));
+      const before = JSON.stringify(camjDec('sug:' + R.id) || null) + state.log.length;
+      if(inl[0]) inl[0].click(); await wait(2);
+      ok(D + 'playing it changes no answer and no entry', JSON.stringify(camjDec('sug:' + R.id) || null) + state.log.length === before);
       if(btn) btn.click(); await wait(2);
       ok(D + 'the change sheet shows "הביקור המלא" with a play button [' + ((document.querySelector('.pvchg') || {}).innerText || '').slice(0, 200).replace(/\n/g, ' ') + ']', !!document.querySelector('.pvchg .pv-full [data-clip]'));
       close(); }
