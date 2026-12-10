@@ -36,9 +36,13 @@
       $q('.camjf [data-camf=' + ans + ']').click(); await wait(3);
       ok(`"${ans}" on an episode: nothing written, both members "${d}" (No = negative supervision, Unsure = unlabelled), no repeat`, L0() === before && !$q('.camjf') && camjDec('sug:f1').d === d && camjDec('sug:f2').d === d && merged.some(([n, x]) => n === 'feedback' && x.decisions['sug:f1'] && x.decisions['sug:f1'].d === d));
     }
-    await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 28*MIN }]);
+    await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 28*MIN, food_source:'BOWL' }]);
     await sugs(DOCS([EP('g1', T - 30*MIN, 'epC')]));
     ok('a manual meal she logged in the window is the same meal: not asked, nothing written', !$q('.camjf') && state.log.filter(e => e.k === 'food').length === 1);
+    // owner 10.12: a meal from training (or of unknown source) is no answer to an eating question
+    for(const fs of ['TRAINING', undefined]){ await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 28*MIN, ...(fs ? { food_source: fs } : {}) }]);
+      await sugs(DOCS([EP('g1', T - 30*MIN, 'epC')]));
+      ok('…a meal ' + (fs || 'of unknown source') + ' in the window: still asked', !!$q('.camjf')); }
     await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
     await sugs(DOCS([EP('h1', T - 50*MIN, 'epD'), EP('h2', T - 20*MIN, 'epE')]));
     ok('two different episodes: two questions (newest shown, one more waiting)', $n('.camjf[data-feed=food]') === 1 && /עוד 1 זיהויים/.test(($q('.camjf') || {}).parentNode.textContent));
@@ -118,14 +122,14 @@
       await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }]);
       await sugs(DOCS([A1('de', T - 12*MIN, ['drinking', 'eating'])]));
       ok('A1 eating + drinking card: ONE question — the food question, tagged CAM1', !!$q('.camjf[data-feed=food]') && !$q('.camjf[data-feed=water]') && $q('.camjf[data-feed=food]').textContent.includes('בכלוב · CAM1'));
-      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 10*MIN }]);
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 10*MIN, food_source:'BOWL' }]);
       await sugs(DOCS([A1('df', T - 12*MIN, ['drinking', 'eating'])]));
       ok('…her food entry answers the eating part → the same card asks "שתתה?" (one question)', !$q('.camjf[data-feed=food]') && $n('.camjf[data-feed=water]') === 1);
       $q('.camjf[data-feed=water] [data-camf=ok]').click(); await wait(3);
       ok('…confirmed: one water entry, her food untouched, no food written', state.log.filter(e => e.k === 'water').length === 1 && !!byId('cam:sug:df') && byId('cam:sug:df').k === 'water' && state.log.filter(e => e.k === 'food').length === 1);
       render(); await wait(2);
       ok('…and nothing more is asked', !$q('.camjf'));
-      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 10*MIN }, { ...K0, k:'water', t: T - 9*MIN }]);
+      await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'food', t: T - 10*MIN, food_source:'BOWL' }, { ...K0, k:'water', t: T - 9*MIN }]);
       await sugs(DOCS([A1('dh', T - 12*MIN, ['drinking', 'eating'])]));
       ok('…food AND water entries in the window: no question', !$q('.camjf'));
       await fresh(() => [{ ...K0, k:'pee', t: T - HOUR }, { ...K0, k:'water', t: T - 10*MIN }]);

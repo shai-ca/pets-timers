@@ -115,6 +115,7 @@
   .meds-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
   .meds-h .ic{width:36px;height:36px;border-radius:11px}
   .meds-h b{font-weight:600;font-size:15px}
+  .fsrc{display:inline-flex;flex-wrap:wrap;gap:6px;margin-inline-start:6px}   /* owner 10.12: the toast's optional food-source chips */
   .card.item .incr{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:10px;margin-top:2px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
   .card.item .incr .btn{padding:8px 12px;font-size:13.5px}
   .card.cmp{padding:6px 16px} .cmp-r{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px} .cmp-r:last-child{border-bottom:0} .cmp-r span{color:var(--muted);font-size:13px}
@@ -1624,7 +1625,7 @@ const TU_BACK = 12*3600000;   // with nothing to start the suggested range from:
 // Strictly inside a crate stay (a meal that ENDED a stay under the old rule sits on its edge and does not count).
 const inCrate = e => PETS[e.p].cycle && state.log.some(s => s.p===e.p && s.k==='crate' && s.t < e.t && (s.end == null || s.end > e.t));
 const lblOf = e => e.k === 'play' && (e.y === 'kong' || e.y === 'lick') && inCrate(e) ? 'קיבלה בכלוב' :   // logic 22: only the crate treats (the crate card's own buttons); other play is "משחק"
-   e.k === 'food' && inCrate(e) ? 'אכלה בכלוב' : e.k === 'weight' && typeof e.kg === 'number' ? `משקל ${e.kg.toFixed(1)} ק״ג` : e.k === 'cset' ? csetLbl(e) : e.k === 'away' ? awayLbl(e) : ITEMS[e.k].log;
+   e.k === 'food' ? (inCrate(e) ? 'אכלה בכלוב' : ITEMS.food.log) + (FOOD_SRC[e.food_source] && e.food_source !== 'UNKNOWN' ? ' · ' + FOOD_SRC[e.food_source] : '') : e.k === 'weight' && typeof e.kg === 'number' ? `משקל ${e.kg.toFixed(1)} ק״ג` : e.k === 'cset' ? csetLbl(e) : e.k === 'away' ? awayLbl(e) : ITEMS[e.k].log;
 // v3 kinds' labels: "הגדרות כלוב: דלת פתוחה · בלי כיסוי"; "לא בחדר · רגועה".
 const CSET_DOOR = {open:'דלת פתוחה', closed:'דלת סגורה'}, CSET_COVER = {covered:'עם כיסוי', uncovered:'בלי כיסוי'};
 const AWAY_CTX = {room:'לא בחדר', home:'לא בבית', other:'לא לידה'}, AWAY_RES = {calm:'רגועה', some:'קצת בכי', much:'הרבה בכי', unknown:'לא ידוע איך הייתה'};
@@ -1667,6 +1668,21 @@ const DAY_FROM = NIGHTS.crateDay.from, DAY_TO = NIGHTS.crateDay.to;   // the red
 const PLAY = {rope:'חבל', kong:'קונג ממולא', lick:'משטח ליקוק', train:'אילוף עם אוכל'};
 // These kinds are a meal too (she is tiny): the play step then logs one `food` entry, tagged `y:"play"`.
 const PLAY_FOOD = {kong:true, lick:true, train:true};
+// FOOD SOURCE (owner 10.12): `food_source` on a food entry. Set automatically when the action says it (a food game, the bowl in
+// the crate), else UNKNOWN; changeable later (toast, entry sheet). Every meal moves the food timer whatever its source. Only a
+// BOWL entry may stand for a CAM2 bowl visit or close a camera eating question; any other source, or unknown, never does —
+// and never counts as evidence of eating from a bowl. Older entries: a food game's meal (y:'play') reads its game's source.
+const FOOD_SRC = {BOWL:'מקערה', TRAINING:'אילוף', HAND_FEEDING:'מהיד', KONG:'קונג', LICK_MAT:'משטח ליקוק', OTHER:'אחר', UNKNOWN:'לא ידוע'};
+const PLAY_SRC = {train:'TRAINING', kong:'KONG', lick:'LICK_MAT'};
+const FOOD_SRC_QUICK = ['BOWL', 'TRAINING', 'HAND_FEEDING'];   // the toast's one-tap choices; the rest in the entry's sheet
+function foodSrc(e, log){
+  if(!e || e.k !== 'food') return null;
+  if(FOOD_SRC[e.food_source]) return e.food_source;
+  if(e.y === 'play'){ const pl = (log || state.log).find(z => z.p === e.p && z.k === 'play' && PLAY_SRC[z.y] && Math.abs(z.t - e.t) < 1000); return pl ? PLAY_SRC[pl.y] : 'OTHER'; }
+  if(e.cam && e.cam.src === 'review_confirmed') return 'BOWL';   // her answer to a CAM2 bowl question
+  return 'UNKNOWN';
+}
+const foodBowl = (e, log) => !!e && e.k === 'food' && foodSrc(e, log) === 'BOWL';
 const STEP_SEC = ['crate','potty','play','food','potty'];   // which group of tiles each wheel step jumps to
 const STEP_ICON = ['crate','paw','ball','food','pee'];   // one per CYCLE step, drawn on its ring segment
 const DUE_MAX = 60*60000;   // the "take her out" reminder gives up after an hour
@@ -3016,10 +3032,21 @@ function tapPoint(p, k, t, sure, extra){
     tw.innerHTML = `<button class="btn" id="toMeal">זו הייתה ארוחה</button>`;
     tw.querySelector('#toMeal').onclick = () => commit(`${PETS[p].name} · ${ITEMS.food.log} · ${MEAL_LBL.meal}`, () => { const x = state.log.find(z => z.id === id); if(x) x.m = 'meal'; });
   }
+  if(k === 'food' && e.id && !e.food_source) foodSrcToast(p, e.id);   // owner 10.12: optional, one tap; nothing asked
   stillCrying(p, t, () => {
     if(hasWhere(k) && e.id && !e.w) whereSheet(e.id);   // the place given with the tap (the simple screen's outing: `w:'gravel'`) is not asked again
     else if(hasType(p, k) && e.id && !e.q) typeSheet(e.id);   // vomiting: straight to "of what?"; a poop with its place given: "what was it like?"
   });
+}
+// the toast's optional source chips (קערה · אילוף · מהיד); the full list is in the entry's sheet
+function foodSrcToast(p, id){
+  const tw = document.getElementById('toastWhere'); if(!tw) return;
+  tw.insertAdjacentHTML('beforeend', `<span class="fsrc">${FOOD_SRC_QUICK.map(c => `<button class="btn" data-fsrc="${c}">${FOOD_SRC[c]}</button>`).join('')}</span>`);
+  tw.querySelectorAll('[data-fsrc]').forEach(b => b.onclick = () => setFoodSrc(id, b.dataset.fsrc));
+}
+function setFoodSrc(id, c){
+  const x = state.log.find(z => z.id === id); if(!x || x.k !== 'food' || !FOOD_SRC[c] || x.food_source === c) return;
+  commit(`${PETS[x.p].name} · ${ITEMS.food.log} · ${FOOD_SRC[c]}`, () => { const z = state.log.find(y => y.id === id); if(z) z.food_source = c; });
 }
 let QUICK_STOP = 60000;   // let: tests that tap start and stop back to back set it to 0 (tests/lib.js)
 function tapDur(p, k, at, camOk){   // `at`: start a timer that began earlier ("she went in 10 minutes ago and is still there")
@@ -6066,7 +6093,7 @@ function camjFeedPlan(L, now, rv, acts){
   // BEHAVIOUR-SPECIFIC DEDUP (owner 05.12): a card the model called eating AND drinking is still ONE question (the daily
   // limit counts cards). Her food entry in its window answers the eating part → if no water entry answers the drinking
   // part, the card asks "שתתה?" instead; both answered → nothing; otherwise "אכלה?". Once written, the entry's kind holds.
-  const hitK = (e, k2) => L.some(x => x.k === k2 && !isTU(x) && x.t - e.ts <= CAMJ_LATE && e.ts - x.t <= CAMJ_MATCH);
+  const hitK = (e, k2) => L.some(x => x.k === k2 && (k2 !== 'food' || foodBowl(x, L)) && !isTU(x) && x.t - e.ts <= CAMJ_LATE && e.ts - x.t <= CAMJ_MATCH);
   for(const e of CAMJ.ev){ if(!e.both) continue;
     const w = L.find(x => x.id === 'cam:' + e.event_id);
     if(w) e.kind = w.k === 'water' ? 'water_seen' : 'food_seen';
@@ -6079,7 +6106,7 @@ function camjFeedPlan(L, now, rv, acts){
     const label = e.source === 'owner_label' && !e.sug && !CAMJ_OWNER.feedLabelTap;   // owner decision 1: her labels, never re-approved
     const rvw = e.source === 'owner_review';   // §18b: her own footage review — applied from her decision, never asked as a question
     if(!label && ((rvw ? !camjRvwLive(e, now) : now - e.ts > CAMJ_TTL) || camjCtx(e))) continue;   // too old to ask about / context only (rv.context)
-    const m = L.find(x => x.k === k && !isTU(x) && x.t - e.ts <= CAMJ_LATE && e.ts - x.t <= CAMJ_MATCH);   // a manual or another camera entry −10 / +30 min = the same meal
+    const m = L.find(x => x.k === k && (k !== 'food' || foodBowl(x, L) || (typeof x.id === 'string' && x.id.startsWith('cam:'))) && !isTU(x) && x.t - e.ts <= CAMJ_LATE && e.ts - x.t <= CAMJ_MATCH);   // a manual or another camera entry −10 / +30 min = the same meal
     if(m){ rv.fmatched.push({ ev: e, e: m }); continue; }
     if(rvw){ (rv.feedRv = rv.feedRv || []).push(e); continue; }
     if(label){ if(acts) acts.push({ do: 'feed', ev: e }); rv.fdone.push({ ev: e }); continue; }
@@ -6918,14 +6945,18 @@ function bwValid(d){
 const bwDec = x => { const d = camjDec('sug:' + x.id); return d && d.d !== 'undone' ? d : null; };
 const bwOwnId = x => 'cam:bw:' + x.id;   // legacy (single answer, before 10.12)
 const bwOwn = x => e => !!e && typeof e.id === 'string' && (e.id === bwOwnId(x) || e.id.startsWith(bwOwnId(x) + ':'));
-const bwMine = e => !!e && (e.k === 'food' || e.k === 'water') && !(e.cam && e.cam.src === 'review_confirmed');   // her own (or another path's) food / water entry
+const bwMine = e => !!e && (e.k === 'water' || foodBowl(e)) && !(e.cam && e.cam.src === 'review_confirmed');   // her own (or another path's) water entry, or food FROM THE BOWL (owner 10.12) — may stand for a visit
+const bwSame = e => !!e && (e.k === 'water' || (e.k === 'food' && ['BOWL', 'UNKNOWN'].includes(foodSrc(e)))) && !(e.cam && e.cam.src === 'review_confirmed');   // after HER answer only: the same meal, not written twice (her answer is the label, not the entry)
+const bwKindOk = (y, e) => !(y.sk === 'drink' && e.k === 'food') && !(y.sk === 'eat' && e.k === 'water');   // a meal never answers a drinking visit, a drink never an eating one
+// a CAMERA-resolved item names her entry: it stands only when that entry may stand for a bowl visit (owner 10.12)
+const bwResOk = y => { if(!y.resolved) return false; const e = state.log.find(z => z.id === y.mid); return !e || bwMine(e) || (e.cam && e.cam.src === 'review_confirmed'); };
 const bwDogs = x => x.dog ? [x.dog] : PV_DOGS;
 const bwAt = x => (x.t_start + x.t_end) / 2;
 // her entries ↔ live unanswered items, one-to-one, nearest first; entries a resolved item names are taken
 function bwPairs(log){
-  const now = Date.now(), L0 = log || state.log, taken = new Set(CAMJ.bw.filter(y => y.resolved).map(y => y.mid));
-  const its = CAMJ.bw.filter(y => !y.resolved && (y.retro ? now - y.t_end <= RETRO_MAX : qOpen(y, now))), R = L0.filter(e => PV_DOGS.includes(e.p) && bwMine(e) && !(e.id && taken.has(e.id)));
-  const pairs = []; for(const y of its) for(const e of R) if(bwDogs(y).includes(e.p) && e.t >= y.t_start - BW_PAD && e.t <= y.t_end + BW_PAD) pairs.push([Math.abs(e.t - bwAt(y)), y, e]);
+  const now = Date.now(), L0 = log || state.log, taken = new Set(CAMJ.bw.filter(y => bwResOk(y)).map(y => y.mid));
+  const its = CAMJ.bw.filter(y => !bwResOk(y) && (y.retro ? now - y.t_end <= RETRO_MAX : qOpen(y, now))), R = L0.filter(e => PV_DOGS.includes(e.p) && bwMine(e) && !(e.id && taken.has(e.id)));
+  const pairs = []; for(const y of its) for(const e of R) if(bwDogs(y).includes(e.p) && bwKindOk(y, e) && e.t >= y.t_start - BW_PAD && e.t <= y.t_end + BW_PAD) pairs.push([Math.abs(e.t - bwAt(y)), y, e]);
   pairs.sort((u, v) => u[0] - v[0]); const uy = new Map(), ue = new Set();
   for(const [, y, e] of pairs){ if(uy.has(y.id) || ue.has(e)) continue; uy.set(y.id, e); ue.add(e); }
   return uy;
@@ -6933,7 +6964,7 @@ function bwPairs(log){
 function bwRows(p, now = Date.now()){
   if(!BW_ON || !PETS[p] || !CAMJ.bw.length) return [];
   const pr = bwPairs();
-  return CAMJ.bw.filter(x => !x.resolved && (x.dog ? x.dog === p : true) && (x.retro ? now - x.t_end <= RETRO_MAX : qOpen(x, now)) && !bwDec(x) && !pr.has(x.id)).sort((a, b) => b.t_start - a.t_start);
+  return CAMJ.bw.filter(x => !bwResOk(x) && (x.dog ? x.dog === p : true) && (x.retro ? now - x.t_end <= RETRO_MAX : qOpen(x, now)) && !bwDec(x) && !pr.has(x.id)).sort((a, b) => b.t_start - a.t_start);
 }
 const bwSelDog = x => Object.prototype.hasOwnProperty.call(BW_SEL, x.id) ? BW_SEL[x.id] : x.dog || x.pd || null;
 const bwWhere = x => x.place.replace(/_/g, ' ');
@@ -6961,7 +6992,7 @@ function bwAnswer(id, dog, ans){
   commit(msg, () => {
     state.log = state.log.filter(e => !bwOwn(x)(e));   // a change: what the earlier answer wrote goes first (legacy id too)
     for(const k of ks){   // one entry per kind, at the window's start (the window itself kept: no invented times)
-      const hers = state.log.some(e => e.p === dog && e.k === k && (bwMine(e) || (e.cam && e.cam.src === 'review_confirmed' && !bwOwn(x)(e))) && e.t >= x.t_start - BW_PAD && e.t <= x.t_end + BW_PAD && !CAMJ.bw.some(y => y.resolved && y.id !== x.id && y.mid === e.id));
+      const hers = state.log.some(e => e.p === dog && e.k === k && (bwSame(e) || (e.cam && e.cam.src === 'review_confirmed' && !bwOwn(x)(e))) && e.t >= x.t_start - BW_PAD && e.t <= x.t_end + BW_PAD && !CAMJ.bw.some(y => bwResOk(y) && y.id !== x.id && y.mid === e.id));
       if(hers) continue;   // she logged it: the evidence goes with her entry, nothing new
       state.log.push({ id: bwOwnId(x) + ':' + k, p: dog, k, t: x.t_start, by: me, cam: { src: 'review_confirmed', sug: x.id, camera: 'cam2', t_start: x.t_start, t_end: x.t_end } });
     }
@@ -6983,13 +7014,13 @@ function bwDedupAuto(){
   const rc = c => c.cam && c.cam.src === 'review_confirmed' && typeof c.cam.sug === 'string';
   // owner 09.12: one entry per event — hers wins; of two confirmed camera entries for one episode (e.g. a pair item and a stand
   // item of the same drink, 08.12 16:03) the earlier / smaller id stays, the same on every phone
-  const drop = state.log.filter(c => rc(c) && state.log.some(e => e !== c && e.p === c.p && e.k === c.k && e.t >= c.cam.t_start - BW_PAD && e.t <= c.cam.t_end + BW_PAD && (bwMine(e) || (rc(e) && (e.t < c.t || (e.t === c.t && e.id < c.id))))));
+  const drop = state.log.filter(c => rc(c) && state.log.some(e => e !== c && e.p === c.p && e.k === c.k && e.t >= c.cam.t_start - BW_PAD && e.t <= c.cam.t_end + BW_PAD && (bwSame(e) || (rc(e) && (e.t < c.t || (e.t === c.t && e.id < c.id))))));
   if(drop.length) commit('', () => { state.log = state.log.filter(e => !drop.includes(e)); }, { cam: true, quiet: true });
 }
 // the evidence on HER entry: an item the camera resolved to it, or an answered eat / drink item that linked to it
 function bwResHTML(e){
   if(!BW_ON || !e || !e.id || (e.k !== 'food' && e.k !== 'water') || !CAMJ.bw || !CAMJ.bw.length) return '';
-  const x = CAMJ.bw.find(y => y.resolved && y.mid === e.id) || CAMJ.bw.find(y => { const d = bwDec(y); return d && BW_KS[d.d] && (bwOwn(y)(e) || (d.dog === e.p && bwMine(e) && BW_KS[d.d].includes(e.k) && e.t >= y.t_start - BW_PAD && e.t <= y.t_end + BW_PAD && !state.log.some(c => bwOwn(y)(c) && c.k === e.k))); });
+  const x = CAMJ.bw.find(y => bwResOk(y) && y.mid === e.id) || CAMJ.bw.find(y => { const d = bwDec(y); return d && BW_KS[d.d] && (bwOwn(y)(e) || (d.dog === e.p && bwSame(e) && BW_KS[d.d].includes(e.k) && e.t >= y.t_start - BW_PAD && e.t <= y.t_end + BW_PAD && !state.log.some(c => bwOwn(y)(c) && c.k === e.k))); });
   if(!x) return '';
   return `<div class="sub bwres" data-bwres="${esc(x.id)}" style="margin:4px 0 8px">מהמצלמה: ליד הקערות ${pvWhen(x)} · לצפייה בלבד${bwDec(x) ? ` · <button class="lnk" data-bwchg="${esc(x.id)}">שינוי תשובה</button>` : ''}${cqHTML(x)}${camjClipHTML({ kind: 'food_seen', ts: x.t_start, lo: x.t_start, hi: x.t_end, image_id: null, clip: x.clip, fclip: x.fclip, cqid: x.id, mp: x.mp })}</div>`;
 }
@@ -11079,7 +11110,7 @@ function logPlay(p, y, sure, t){
     state.log.push({p, k:'play', t:now, y});
     // Play with food is a meal too — one meal per play session, however many food games are marked.
     if(PLAY_FOOD[y] && !state.log.some(e => e.p===p && e.k==='food' && e.y==='play' && now - e.t < 30*60000)){
-      state.log.push({p, k:'food', t:now, y:'play'});
+      state.log.push({p, k:'food', t:now, y:'play', food_source: PLAY_SRC[y] || 'OTHER'});
     }
   });
   stillCrying(p, t || Date.now());
@@ -12748,7 +12779,7 @@ document.getElementById('shell').addEventListener('click', e => {
   else if(a==='wokeup'){ const why = (stillAsleep(pet) || {}).why; askWhen(`${PETS[pet].name} · ${ITEMS.sleep.stop} — מתי?`, ts => wokeAnswer(pet, ts, why)); }
   else if(a==='notasleep') notAsleep(pet);
   else if(a==='crfood'){   // the bowl inside the crate: the button says "ארוחה", so it is written as a meal (`m`), not left to the two-hour rule
-    const ask = () => askWhen(`${PETS[pet].name} · ${ITEMS.food.log} — מתי?`, ts => tapPoint(pet, 'food', ts, true, {m:'meal'}));
+    const ask = () => askWhen(`${PETS[pet].name} · ${ITEMS.food.log} — מתי?`, ts => tapPoint(pet, 'food', ts, true, {m:'meal', food_source:'BOWL'}));
     const d = recentDouble(pet, e => e.k === 'food'); if(d) askAgain(d, ITEMS.food.log, ask); else ask();
   }
   else if(a==='nightfull'){ nightFull = true; render(); }
@@ -13029,6 +13060,7 @@ function openEntrySheet(i){
          ((e.k === 'food' || e.k === 'water' || camjIsVisit(e)) && e.cam && camjNote(e, true) ? `<div class="sub" style="margin:4px 0 8px">${camjNote(e, true).replace(/^ · /, '')}</div>` : '') + pvResHTML(e) + bwResHTML(e) +
          (hasWhere(e.k) ? `<div class="sub" style="margin:14px 0 8px">איפה?</div><div class="chips">${whereChipsHTML(e)}</div>` : '') +
          (PETS[e.p].cycle && waitOf({...e, g: 1}) != null ? `<div class="sub" style="margin:14px 0 8px">כמה זמן לקח בחצץ?${typeof e.g !== 'number' && waitOf(e) != null ? ' (נמדד: ' + words(waitOf(e)) + ')' : ''}</div><div class="chips">${GRAVEL_OPTS.map(m => `<button data-g="${m}" class="${e.g===m?'sel':''}">${m} דק׳</button>`).join('')}</div>` : '') +
+         (e.k === 'food' ? `<div class="sub" style="margin:14px 0 8px">מאיפה האוכל?</div><div class="chips fsrcs">${Object.keys(FOOD_SRC).map(c => `<button data-fs="${c}" class="${foodSrc(e)===c?'sel':''}">${FOOD_SRC[c]}</button>`).join('')}</div>` : '') +
          (mealKind(e) ? `<div class="sub" style="margin:14px 0 8px">ארוחה או ביס?</div><div class="chips">${Object.keys(MEAL_LBL).map(m => `<button data-m="${m}" class="${mealKind(e)===m?'sel':''}">${MEAL_LBL[m]}</button>`).join('')}</div><div class="sub hint">ארוחה מאפסת את השעון של האוכל; ביס לא.</div>` : '') +
          (e.k === 'play' ? `<div class="sub" style="margin:14px 0 8px">איזה משחק? (לא חובה)</div><div class="chips">${Object.keys(PLAY).map(y => `<button data-y="${y}" class="${e.y===y?'sel':''}">${PLAY[y]}</button>`).join('')}</div><div class="sub" style="margin:14px 0 8px">כמה זמן? (לא חובה)</div><div class="chips">${PLAY_DM.map(m => `<button data-dm="${m}" class="${e.dm===m?'sel':''}">${m} דק׳</button>`).join('')}</div>` : '') +
          (e.k === 'treat' ? `<label class="field" style="margin-top:12px">מה זה היה? <input type="text" id="nmIn" maxlength="40" value="${esc(e.n)}" placeholder="לא חובה" autocomplete="off"></label>` : '') +
@@ -13059,7 +13091,7 @@ function openEntrySheet(i){
       if(d.getTime() > Date.now() + 60000){ sh.querySelector('#tIn').classList.add('bad'); return; }   // not in the future
       close();
       const nmEl = sh.querySelector('#nmIn'), nm = nmEl ? nmEl.value.trim().slice(0, 40) : (e.n || '');
-      if(d.getTime() === e.t && w === e.w && q === e.q && mk === mk0 && nm === (e.n || '') && gm === e.g && py === e.y && pdm === e.dm) return;
+      if(d.getTime() === e.t && w === e.w && q === e.q && mk === mk0 && fs === fs0 && nm === (e.n || '') && gm === e.g && py === e.y && pdm === e.dm) return;
       commit(`${name} · ${it.log} עודכן`, () => {
         const x = find(); if(!x) return;
         if(w === 'crate' && x.w !== 'crate') pottyInCrate(x);   // before the time moves: the stay ended at the old time
@@ -13068,12 +13100,14 @@ function openEntrySheet(i){
         if(nm) x.n = nm; else delete x.n;
         if(gm) x.g = gm; else delete x.g;
         if(mk !== mk0) x.m = mk;   // her correction; from here on it wins over the two-hour rule
+        if(fs !== fs0 && x.k === 'food') x.food_source = fs;   // owner 10.12: the food's source, changed by her
         if(x.k === 'play'){ if(py) x.y = py; else delete x.y; if(pdm) x.dm = pdm; else delete x.dm; }   // logic 22: optional type and minutes
         x.t = d.getTime();
         if(isTU(x)) x.tu = [Math.min(x.tu[0], x.t), x.t];   // unknown time: "found" is the end of the range
       });
     });
-  let w = e.w, q = e.q, gm = e.g, py = e.y, pdm = e.dm; const mk0 = mealKind(e); let mk = mk0;
+  let w = e.w, q = e.q, gm = e.g, py = e.y, pdm = e.dm; const mk0 = mealKind(e); let mk = mk0; const fs0 = foodSrc(e); let fs = fs0;
+  sh.querySelectorAll('[data-fs]').forEach(b => b.onclick = () => { fs = b.dataset.fs; sh.querySelectorAll('[data-fs]').forEach(x => x.classList.toggle('sel', x.dataset.fs === fs)); });
   sh.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { py = py === b.dataset.y ? undefined : b.dataset.y; sh.querySelectorAll('[data-y]').forEach(x => x.classList.toggle('sel', x.dataset.y === py)); });
   sh.querySelectorAll('[data-dm]').forEach(b => b.onclick = () => { pdm = pdm === +b.dataset.dm ? undefined : +b.dataset.dm; sh.querySelectorAll('[data-dm]').forEach(x => x.classList.toggle('sel', +x.dataset.dm === pdm)); });
   sh.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { gm = gm === +b.dataset.g ? undefined : +b.dataset.g; sh.querySelectorAll('[data-g]').forEach(x => x.classList.toggle('sel', +x.dataset.g === gm)); });

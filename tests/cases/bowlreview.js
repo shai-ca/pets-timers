@@ -58,8 +58,11 @@
     tap('uncertain'); await wait(3); ok('uncertain: decision only, nothing written', L() === L1 && (camjDec('sug:' + U.id) || {}).d === 'uncertain' && (await show('kishmish')).length === 0);
 
     // 4. her manual entries win: logged before → not asked; logged later → resolved; already logged + confirm → linked, nothing new
+    await fresh(() => [...base(), { ...C0, k: 'food', t: ts + 20000, by: 'shai', food_source: 'BOWL' }]); SUG = [BW('kochik', 'kochik_stand', ts, te)]; await send();
+    ok('logged before (from the bowl): not asked', (await show('kochik')).length === 0);
+    // owner 10.12: a meal of unknown source does not answer a bowl question
     await fresh(() => [...base(), { ...C0, k: 'food', t: ts + 20000, by: 'shai' }]); SUG = [BW('kochik', 'kochik_stand', ts, te)]; await send();
-    ok('logged before: not asked', (await show('kochik')).length === 0);
+    ok('logged before, source unknown: still asked', (await show('kochik')).length === 1);
     await fresh(); SUG = [BW('kochik', 'kochik_stand', ts, te)]; await send(); ok('asked', (await show('kochik')).length === 1);
     commit('food', () => state.log.push({ ...C0, k: 'water', t: te + 5*MIN, by: 'shai' })); await wait(3);
     ok('late manual log resolves it', (await show('kochik')).length === 0 && mine(A.id).length === 0);

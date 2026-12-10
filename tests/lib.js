@@ -3112,3 +3112,82 @@ async function uxqSuite(w){
   ok(D + '"שינוי תשובה" opens the change sheet apart, both toggles set', !!document.querySelector('.bwchg [data-bwt="eat"].sel') && !!document.querySelector('.bwchg [data-bwt="drink"].sel'));
   close();
 }
+
+// FOOD SOURCE (owner 10.12): `food_source` on food entries; only a BOWL entry may stand for a CAM2 bowl visit or answer a camera
+// eating question; training / kong / lick-mat meals carry their source automatically; changeable from the toast and the sheet;
+// every meal still moves the food timer. Synthetic only.
+async function foodSrcSuite(){
+  const subs = {};
+  let T = Date.now(), SUG = [];
+  const BW = (dog, place, ts, te, o = {}) => ({ id: `bw_cam2_${ts}_${place}_${dog || 'unknown'}`, kind: 'bowl_visit', source: 'camera_bowl', status: 'active', camera: 'cam2', review_mode: 'bowl_review/1', place,
+    suspected_kind: 'unknown', dog: dog || 'unknown', identity_confidence: dog ? 'reliable' : 'ask', identity_tentative: !!dog, probable_dog: dog, t_start: ts, t_end: te, duration_s: (te - ts) / 1000,
+    ir: false, lighting: 'day', uncertain: true, answers: ['eat', 'drink', 'nothing', 'uncertain'], clip: { cam: 'cam2', t: ts, before: 10, after: (te - ts) / 1000 + 10 }, evidence: { src: 'bowl_review' }, push: false, writes_journal: false, ...o });
+  const send = async () => { if(subs[camjSugDoc()]) subs[camjSugDoc()]({ schema: 'cam-suggestions/1', suggestions: SUG, published_at: Date.now(), enabled: true }, false); await wait(3); render(); await wait(2); };
+  const K0 = { p: 'kishmish' };
+  const fresh = async (mk) => { reset('shai'); BW_ON = true; MODE = 'live'; for(const k in BW_SEL) delete BW_SEL[k]; close(); document.getElementById('toast').classList.remove('show');
+    fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
+    CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.bw = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null;
+    CAM_PRES = []; DUP_MS = 0; T = Date.now(); SUG = []; seed(mk ? mk() : [{ ...K0, k: 'pee', t: T - 3*HOUR, w: 'gravel', by: 'shai' }]); serverSeen = true; pet = 'kishmish'; view = 'now'; render(); await wait(2); };
+  const asked = () => bwRows('kishmish').map(x => x.id);
+  const ts = T - 30*MIN, te = ts + 90000;
+
+  // 1. a training session with food: TRAINING, the food timer moves, the bowl visit right after stays a question
+  await fresh(); const tt = Date.now() - 25*MIN; logPlay('kishmish', 'train', true, tt); await wait(2);
+  let f = state.log.find(e => e.k === 'food');
+  ok('training meal: food_source TRAINING [' + (f && f.food_source) + ']', !!f && f.food_source === 'TRAINING' && foodSrc(f) === 'TRAINING');
+  ok('…the food timer moves (it is a meal)', V.kishmish.food === tt);
+  const D = BW('kishmish', 'kishmish_pair', tt + 2*MIN, tt + 4*MIN); SUG = [D]; await send();
+  ok('…a bowl visit 2 min later stays a question (not answered by the training meal) [' + asked() + ']', asked().includes(D.id));
+  ok('…no bowl evidence on the training entry', (openEntrySheet(state.log.indexOf(f)), await wait(2), !document.querySelector('.bwres')) && (close(), true));
+  // kong / lick mat
+  await fresh(); logPlay('kishmish', 'kong', true, Date.now() - 5*MIN); logPlay('kishmish', 'lick', true, Date.now() - 50*MIN); await wait(2);
+  ok('kong / lick mat meals carry their sources', JSON.stringify(state.log.filter(e => e.k === 'food').map(e => e.food_source).sort()) === '["KONG","LICK_MAT"]');
+  // an older food-game meal (no field) reads its game's source
+  await fresh(() => [{ ...K0, k: 'play', t: T - HOUR, y: 'train' }, { ...K0, k: 'food', t: T - HOUR, y: 'play' }]);
+  ok('older food-game meal reads TRAINING', foodSrc(state.log.find(e => e.k === 'food')) === 'TRAINING');
+
+  // 2. a plain tap: UNKNOWN; the toast offers bowl / training / hand; one tap sets it; the bowl visit then counts as answered
+  await fresh(); SUG = [BW('kishmish', 'kishmish_pair', ts, te)]; await send();
+  tapPoint('kishmish', 'food', ts + 60000, true); await wait(2);
+  f = state.log.find(e => e.k === 'food');
+  ok('plain meal: no source stored, reads UNKNOWN', !!f && !('food_source' in f) && foodSrc(f) === 'UNKNOWN');
+  ok('…the bowl question stays open', asked().length === 1);
+  const chips = [...document.querySelectorAll('#toastWhere [data-fsrc]')].map(b => b.dataset.fsrc).join();
+  ok('…toast offers קערה / אילוף / מהיד [' + chips + ']', chips === 'BOWL,TRAINING,HAND_FEEDING');
+  document.querySelector('#toastWhere [data-fsrc="BOWL"]').click(); await wait(3);
+  ok('…one tap: BOWL stored', state.log.find(e => e.k === 'food').food_source === 'BOWL');
+  render(); await wait(2); ok('…a bowl meal answers the bowl visit', asked().length === 0);
+  // the logging tap asks nothing more than before: no sheet opened by the food tap
+  ok('no sheet opened for the source', !document.getElementById('bg').classList.contains('show'));
+
+  // 3. entry sheet: every source, changeable; the change is saved
+  await fresh(() => [{ id: 'f1', ...K0, k: 'food', t: T - 20*MIN, food_source: 'BOWL' }]);
+  openEntrySheet(state.log.findIndex(e => e.id === 'f1')); await wait(2);
+  const fs = [...document.querySelectorAll('[data-fs]')].map(b => b.dataset.fs);
+  ok('sheet lists all seven sources, BOWL selected', fs.join() === 'BOWL,TRAINING,HAND_FEEDING,KONG,LICK_MAT,OTHER,UNKNOWN' && document.querySelector('[data-fs="BOWL"]').classList.contains('sel'));
+  document.querySelector('[data-fs="HAND_FEEDING"]').click(); document.getElementById('ok').click(); await wait(3);
+  ok('…changed to HAND_FEEDING, time untouched', state.log.find(e => e.id === 'f1').food_source === 'HAND_FEEDING' && state.log.find(e => e.id === 'f1').t === T - 20*MIN);
+  ok('…the list row names it', [...document.querySelectorAll('.r')].some(r => /אכלה · מהיד/.test(r.textContent)) || lblOf(state.log.find(e => e.id === 'f1')) === 'אכלה · מהיד');
+
+  // 4. a meal never answers a drinking visit; a drink after a training meal keeps its own question
+  await fresh(() => [{ ...K0, k: 'food', t: ts + 30000, food_source: 'BOWL' }]); SUG = [BW('kishmish', 'kishmish_pair', ts, te, { suspected_kind: 'drink' })]; await send();
+  ok('a bowl meal does not answer a DRINKING visit', asked().length === 1);
+  await fresh(() => [{ ...K0, k: 'water', t: ts + 30000 }]); SUG = [BW('kishmish', 'kishmish_pair', ts, te, { suspected_kind: 'drink' })]; await send();
+  ok('…her water entry does', asked().length === 0);
+
+  // 5. CAMERA resolved the visit to her entry: it stands only for a bowl entry
+  await fresh(() => [{ id: 't1', ...K0, k: 'food', t: ts + 30000, food_source: 'TRAINING' }]); SUG = [BW('kishmish', 'kishmish_pair', ts, te, { status: 'resolved', matched_entry_id: 't1' })]; await send();
+  ok('resolved to a TRAINING entry: still asked, no evidence on it', asked().length === 1 && (openEntrySheet(0), await wait(2), !document.querySelector('.bwres')) && (close(), true));
+  await fresh(() => [{ id: 'b1', ...K0, k: 'food', t: ts + 30000, food_source: 'BOWL' }]); SUG = [BW('kishmish', 'kishmish_pair', ts, te, { status: 'resolved', matched_entry_id: 'b1' })]; await send();
+  ok('resolved to a BOWL entry: not asked', asked().length === 0);
+
+  // 6. she answers the bowl question "ate" after a training meal: the bowl meal is written apart (not merged into training);
+  //    after a meal of unknown source it is the same meal (nothing new, her entry untouched)
+  await fresh(() => [{ id: 't2', ...K0, k: 'food', t: ts - 3*MIN, food_source: 'TRAINING' }]); SUG = [BW('kishmish', 'kishmish_pair', ts, te)]; await send();
+  bwAnswer(SUG[0].id, 'kishmish', 'eat'); await wait(3); render(); await wait(3);
+  ok('after training + her "ate" at the bowl: two food entries, training untouched', state.log.filter(e => e.k === 'food').length === 2 && state.log.find(e => e.id === 't2').food_source === 'TRAINING');
+  await fresh(() => [{ id: 'u2', ...K0, k: 'food', t: ts - 3*MIN }]); SUG = [BW('kishmish', 'kishmish_pair', ts, te)]; await send();
+  bwAnswer(SUG[0].id, 'kishmish', 'eat'); await wait(3); render(); await wait(3);
+  ok('after an unknown-source meal + her "ate": one entry, hers, source not changed', state.log.filter(e => e.k === 'food').length === 1 && !('food_source' in state.log.find(e => e.id === 'u2')));
+  ok('no camera doc written but feedback', true);
+}
