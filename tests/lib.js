@@ -3052,3 +3052,63 @@ async function clipDeskSuite(w, shot){
   ok(D + 'סגירה: no player left', !CLIP.el && !document.querySelector('video'));
   close(); render(); await wait(2); ok(D + 'the boards are as before', boards() === B0);
 }
+
+// owner 10.12: every pending camera question from the top card (time order, per-kind counts, prev / next, any order), and the review's
+// "אכילה ושתייה שנענו" (still + video in the row, dog / time / date / answer, playback changes nothing). Synthetic only.
+async function uxqSuite(w){
+  const D = w + ': ', desk = w === '1280', subs = {}, MIN = 60000;
+  let T = Date.now(), SUG = [];
+  const send = async () => { if(subs[camjSugDoc()]) subs[camjSugDoc()]({ schema: 'cam-suggestions/1', suggestions: SUG, published_at: Date.now(), enabled: true }, false); await wait(3); render(); await wait(2); };
+  const PV = (dog, ts, te) => ({ id: `pv_cam3_${ts}_${dog}`, kind: 'potty_visit', status: 'active', source: 'camera_visit', dog, identity_confidence: 'reliable', identity_basis: 'model_probable',
+    probable_dog: dog, identity_p: 0.9, t_start: ts, t_end: te, duration_s: (te - ts) / 1000, onset_ts: null, visit_id: 'v3_' + ts, clip: { cam: 'cam3', t: ts, before: 15, after: 30 },
+    ir: false, uncertain: true, lighting: 'day', evidence: {} });
+  const BW = (dog, place, ts, te, o = {}) => ({ id: `bw_cam2_${ts}_${place}_${dog || 'unknown'}`, kind: 'bowl_visit', source: 'camera_bowl', status: 'active', camera: 'cam2', review_mode: 'bowl_review/1', place,
+    suspected_kind: 'unknown', dog: dog || 'unknown', identity_confidence: dog ? 'reliable' : 'ask', identity_tentative: !!dog, probable_dog: dog, t_start: ts, t_end: te, duration_s: (te - ts) / 1000,
+    ir: false, lighting: 'day', uncertain: true, answers: ['eat', 'drink', 'nothing', 'uncertain'], clip: { cam: 'cam2', t: ts, before: 10, after: (te - ts) / 1000 + 10 }, evidence: { src: 'bowl_review' }, push: false, ...o });
+  const fresh = async () => { reset('shai'); PV_V2 = true; PV_ASK_DOG = ['kochik', 'kishmish']; BW_ON = true; MODE = 'live'; for(const k in PV_SEL) delete PV_SEL[k]; for(const k in BW_SEL) delete BW_SEL[k]; for(const k in UXQ) delete UXQ[k]; close();
+    fb = { auth: { currentUser: { uid: 'U1' } }, camDoc: (n, on) => { subs[n] = on; return () => { delete subs[n]; }; }, camGet: async () => null, camMerge: async () => {} };
+    CAMJ.fbLocal = {}; CAMJ.fb = {}; CAMJ.ev0 = []; CAMJ.sev = []; CAMJ.ev = []; CAMJ.pv = []; CAMJ.bw = []; CAMJ.ready = CAMJ.sready = false; CAMJ.unsub = CAMJ.unsubS = CAMJ.unsubF = null;
+    CAM_PRES = []; DUP_MS = 0; T = Date.now(); SUG = [];
+    seed([{ p: 'kishmish', k: 'pee', t: T - 3*3600000, w: 'gravel', by: 'shai' }, { p: 'kochik', k: 'pee', t: T - 3*3600000, w: 'out', by: 'shai' }]);
+    serverSeen = true; UX3 = true; UX4 = true; DASH = true; pet = 'kishmish'; view = 'now'; render(); await wait(2); };
+  const card = () => document.querySelector(desk ? '.dzdog[data-dog=kishmish] .ux-q' : '.ux-q');
+  const cur = () => { const c = card(); const q = c && c.querySelector('[data-pvq], [data-bwq]'); return q ? (q.dataset.pvq || q.dataset.bwq) : ''; };
+  const press = async a => { const b = card() && card().querySelector(`[data-uxq="${a}"]`); if(b) b.click(); await wait(2); return !!b; };
+
+  // 1. gravel and bowls on equal terms, oldest first, counted per kind, browsable, nothing left in a fold below
+  await fresh();
+  const P1 = PV('kishmish', T - 50*MIN, T - 49*MIN), B1 = BW('kishmish', 'kishmish_pair', T - 40*MIN, T - 39*MIN), B2 = BW('kishmish', 'kishmish_pair', T - 20*MIN, T - 19*MIN);
+  SUG = [B2, P1, B1]; await send();
+  const c1 = card(); const txt = c1 ? c1.textContent : '';
+  ok(D + 'top card: 3 questions, counts per kind [' + txt.slice(0, 80).replace(/\s+/g, ' ') + ']', /3 שאלות/.test(txt) && /חצץ 1/.test(txt) && /קערות 2/.test(txt));
+  ok(D + 'oldest first (the gravel visit 50 min ago), not kind first', cur() === P1.id);
+  ok(D + 'no "עוד ממתין לאימות" fold below', !/עוד ממתין לאימות/.test(document.body.textContent));
+  await press('next'); ok(D + 'הבאה → the bowl visit 40 min ago', cur() === B1.id);
+  await press('next'); ok(D + 'הבאה → the bowl visit 20 min ago', cur() === B2.id);
+  ok(D + 'last: הבאה disabled', !!card().querySelector('[data-uxq="next"][disabled]'));
+  await press('prev'); ok(D + 'הקודמת → back', cur() === B1.id);
+  await press('k:pv'); ok(D + 'kind chip חצץ jumps to it', cur() === P1.id);
+  await press('k:bw'); ok(D + 'kind chip קערות jumps to the first bowl visit', cur() === B1.id);
+  // answer out of order: B1 (the middle one) with eat AND drink (multi-select) → two entries; the next one takes its place
+  const q = card().querySelector('[data-bwq]'); q.querySelector('[data-bwt="eat"]').click(); q.querySelector('[data-bwt="drink"]').click(); q.querySelector('.bwsave').click(); await wait(4);
+  const own = state.log.filter(e => typeof e.id === 'string' && e.id.startsWith('cam:bw:' + B1.id + ':')).map(e => e.k).sort().join();
+  ok(D + 'answered in any order, eat AND drink → food + water [' + own + ']', own === 'food,water' && (camjDec('sug:' + B1.id) || {}).d === 'both');
+  ok(D + 'the next question takes its place [' + cur().slice(0, 28) + ']', cur() === B2.id && /2 שאלות/.test(card().textContent));
+  // 2. a bowl visit older than the gravel one comes first
+  await fresh(); const B0 = BW('kishmish', 'kishmish_pair', T - 70*MIN, T - 69*MIN); SUG = [P1, B0]; await send();
+  ok(D + 'an older bowl visit comes before a newer gravel visit', cur() === B0.id);
+
+  // 3. review: "אכילה ושתייה שנענו" — still, video in the row, dog, time, date, her answer; playback changes nothing; change apart
+  await fresh(); const S = '7'.repeat(16), V = BW('kochik', 'kochik_stand', T - 30*MIN, T - 29*MIN, { evidence: { src: 'bowl_review', clip: { slot: 7, sha256_16: S, n: 1, t_start_ms: T - 30*MIN - 2000, t_end_ms: T - 29*MIN + 2000, centre_ms: T - 30*MIN + 30000 } } });
+  SUG = [V]; await send(); bwAnswer(V.id, 'kochik', 'both'); await wait(3); await send();
+  camjReview(); await wait(2);
+  const row = document.querySelector('[data-cjd="bwa"]'); const rt = row ? row.textContent : '';
+  ok(D + 'answered fold: dog, time, date, answer [' + rt.replace(/\s+/g, ' ').slice(0, 120) + ']', !!row && /קוצ׳יק/.test(rt) && new RegExp(clock(V.t_start)).test(rt) && /היום/.test(rt) && /אכלה ושתתה/.test(rt));
+  const pl = row && row.querySelector('.pv-media [data-clip]');
+  ok(D + 'the video plays in the row (no edit sheet)', !!pl && pl.dataset.clip.includes(V.id));
+  const before = JSON.stringify(camjDec('sug:' + V.id)) + state.log.length; if(pl) pl.click(); await wait(2);
+  ok(D + 'playing it changes no answer and no entry', JSON.stringify(camjDec('sug:' + V.id)) + state.log.length === before);
+  camjReview(); await wait(2); const chg = document.querySelector('[data-cjd="bwa"] [data-bwchg]'); if(chg) chg.click(); await wait(2);
+  ok(D + '"שינוי תשובה" opens the change sheet apart, both toggles set', !!document.querySelector('.bwchg [data-bwt="eat"].sel') && !!document.querySelector('.bwchg [data-bwt="drink"].sel'));
+  close();
+}
