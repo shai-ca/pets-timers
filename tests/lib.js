@@ -3264,7 +3264,7 @@ async function liveViewSuite(){
     localStorage.setItem('pets-timers-v1-cam', BASE);
     ok('dashboard and settings links open the in-app view', /data-live="open"/.test(dzLinks('kishmish')) && /data-live="open"/.test(hmLive()));
     render(); await wait(2);
-    ok('no link to the old Mac or /live anywhere', !/127\.0\.0\.1:8787|href="[^"]*\/live/.test(document.body.innerHTML) && !/127\.0\.0\.1:8787\//.test(hmLive()));
+    ok('no link to the old Mac or /live anywhere', ![...document.querySelectorAll('a[href]')].some(x => /127\.0\.0\.1|localhost|\/live(\.js)?$/.test(x.getAttribute('href'))) && !/127\.0\.0\.1|href=/.test(hmLive()));
     // 2. open: status with the Bearer, CAM3 live at small quality, CAM2 said unavailable and never requested
     const host = document.createElement('div'); host.innerHTML = dzLinks('kishmish'); document.body.appendChild(host);
     click(host.querySelector('[data-live="open"]')); host.remove();
