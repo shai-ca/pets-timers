@@ -22,6 +22,7 @@ window.camjAnsBy = (b, a) => { if(!b) throw new Error('no "הייתה בכלוב
 function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof HOME_POTTY_ADVICE !== 'undefined') HOME_POTTY_ADVICE = true;   // owner 05.12: off in production; the advice logic stays tested (homecons runs it off)
   if(typeof SX_LAST !== 'undefined') SX_LAST = null;   // owner 09.12: the last current CAM2 sleep reading is per page; each case starts without one
+  if(typeof CAM_MIGRATE !== 'undefined') CAM_MIGRATE = false;   // 11.12: cases use the old local address for their fake service; liveview turns the migration on
   PEN_PAD_FROM = 0;   // the pen pad counts as installed whatever the simulated hour; penroutine.js sets its own date
   if(typeof FOLD !== 'undefined'){ FOLD.clear(); if(!window.KEEP_FOLDS) ['crate','potty','play','food','rest','bath','notes','hist','cycle','pottyd'].forEach(f => FOLD.add(f)); }   // behaviour tests see every section open; tests/cases/hierarchy.js checks the real closed default
   if(typeof obsReset === 'function') obsReset();
@@ -3259,7 +3260,12 @@ async function liveViewSuite(){
     // 1. links: only with the https (Tailscale) address; never the old Mac
     ok('no camera address: no live link', !lvOn() && !/data-lv="open"/.test(dzLinks('kishmish')) && hmLive() === '');
     localStorage.setItem('pets-timers-v1-cam', 'http://127.0.0.1:8787');
-    ok('a plain http address: no live link', !lvOn() && !/data-live/.test(dzLinks('kishmish')));
+    ok('a plain http address: no live link', !lvOn() && !/data-lv/.test(dzLinks('kishmish')));
+    CAM_MIGRATE = true;
+    ok('the old local address moves to the production server once', lvOn() && localStorage.getItem('pets-timers-v1-cam') === CAM_DEFAULT);
+    localStorage.setItem('pets-timers-v1-cam', 'http://192.168.1.5:9000');
+    ok('any other address is left alone', camBase() === 'http://192.168.1.5:9000' && !lvOn());
+    CAM_MIGRATE = false;
     ok('the default address is the production server', CAM_DEFAULT === 'https://shais-macbook-pro.tailad185d.ts.net');
     localStorage.setItem('pets-timers-v1-cam', BASE);
     ok('dashboard and settings links open the in-app view', /data-lv="open"/.test(dzLinks('kishmish')) && /data-lv="open"/.test(hmLive()));
