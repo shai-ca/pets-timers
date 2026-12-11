@@ -5720,7 +5720,10 @@ let CAM_TIMEOUT_MS = 4000, CAM_IMG_TIMEOUT_MS = 15000, CAM_POLL_MS = 30000, CAM_
 let CAM_NOT_CHROME = !/Chrome\//.test(navigator.userAgent) || /Edg\//.test(navigator.userAgent);   // Safari may refuse https → http://127.0.0.1
 const CAM = { st: 'off', hint: false, ts: false, data: null, thumb: null, thumbId: null, at: 0, busy: null, lbl: [] };
 function camTailnet(){ try { return /\.ts\.net$/i.test(new URL(camBase()).hostname); } catch(e){ return false; } }   // phones: Tailscale Serve, https://<mac>.<tailnet>.ts.net
-function camBase(){ try { return localStorage.getItem(CAM_KEY) || ''; } catch(e){ return ''; } }
+// 11.12 (owner: "update all relevant camera links"): the cameras moved from her Mac to the production server; a device that saved the
+// old local address gets the server's Tailscale address once. Only that exact old address; any other value is hers. Tests pin it off.
+let CAM_MIGRATE = true; const CAM_OLD = /^http:\/\/(127\.0\.0\.1|localhost):8787\/?$/i;
+function camBase(){ try { const b = localStorage.getItem(CAM_KEY) || ''; if(CAM_MIGRATE && CAM_OLD.test(b)){ localStorage.setItem(CAM_KEY, CAM_DEFAULT); return CAM_DEFAULT; } return b; } catch(e){ return ''; } }
 function camUrl(path){   // only ever a path on the configured service: an `img` pointing elsewhere is refused
   const b = camBase(); if(!b) return null;
   try { const u = new URL(path, b + '/'); return u.origin === new URL(b).origin ? u.href : null; } catch(e){ return null; }
