@@ -3205,3 +3205,147 @@ async function foodSrcSuite(){
   ok('after an unknown-source meal + her "ate": one entry, hers, source not changed', state.log.filter(e => e.k === 'food').length === 1 && !('food_source' in state.log.find(e => e.id === 'u2')));
   ok('no camera doc written but feedback', true);
 }
+
+// ---------- live view (owner 11.12): CAM2 / CAM3 in-app over the production camera server; a fake server + fake MediaSource ----------
+async function liveViewSuite(){
+  const pause = ms => new Promise(r => setTimeout(r, ms));
+  const BASE = 'https://cam.example.ts.net', TOK1 = 'TOK-LIVE-A1', TOK2 = 'TOK-LIVE-B2';
+  reset(); ['pets-timers-v1-cam', 'pets-timers-v1-liveq'].forEach(k => localStorage.removeItem(k));
+  seed([{ p:'kishmish', k:'pee', t: Date.now() - HOUR, w:'gravel' }]); serverSeen = true; pet = 'kishmish'; view = 'now';
+  let tokN = 0, refreshes = 0;
+  fb = { auth: { currentUser: { uid: 'U1', getIdToken: async force => { tokN++; if(force) refreshes++; return refreshes ? TOK2 : TOK1; } } }, camDoc: () => () => {}, camGet: async () => null, camMerge: async () => {} };
+  // the fake server
+  let status = { enabled: true, max_streams: 4, max_per_cam: 2, cams: ['cam3'], qualities: ['small', 'full'] }, statusCode = 200, streamPlan = [];
+  const calls = [], streams = [];
+  const json = (b, st = 200) => new Response(JSON.stringify(b), { status: st, headers: { 'content-type': 'application/json' } });
+  const realFetch = window.fetch;
+  window.fetch = (url, o = {}) => {
+    url = String(url); if(!url.startsWith(BASE)) return realFetch(url, o);
+    const u = new URL(url), auth = (o.headers || {}).Authorization || '';
+    calls.push({ url, path: u.pathname, q: u.searchParams, auth });
+    if(o.signal && o.signal.aborted) return Promise.reject(new DOMException('aborted', 'AbortError'));
+    if(u.pathname === '/api/live/status') return Promise.resolve(statusCode === 200 ? json(status) : json({ error: 'x' }, statusCode));
+    if(u.pathname === '/api/clip'){ const t = +u.searchParams.get('t'); return Promise.resolve(new Response(new Blob([new Uint8Array(64)], { type: 'video/mp4' }), { headers: { 'content-type': 'video/mp4', 'x-clip-start': String(t - 15000), 'x-clip-end': String(t + 105000) } })); }
+    if(u.pathname !== '/api/live/stream') return Promise.resolve(json({ error: 'nf' }, 404));
+    const step = streamPlan.length ? streamPlan.shift() : 'ok';
+    if(step === 401 && auth.endsWith(TOK2)) return Promise.resolve(json({ error: 'auth' }, 401));   // still 401 after refresh
+    if(typeof step === 'number') return Promise.resolve(json({ error: step === 503 ? 'busy' : 'stream_unavailable' }, step));
+    if(step === 'busy') return Promise.resolve(json({ error: 'busy' }, 503));
+    if(step === 'off') return Promise.resolve(json({ error: 'live view is off' }, 503));
+    const S = { cam: u.searchParams.get('cam'), q: u.searchParams.get('q'), live: true, ctl: null, auth };
+    const body = new ReadableStream({ start(c){ S.ctl = c; } });
+    if(o.signal) o.signal.addEventListener('abort', () => { S.live = false; try { S.ctl.error(new DOMException('aborted', 'AbortError')); } catch(e){} });
+    streams.push(S);
+    const ct = S.q === 'full' && S.cam === 'cam2' ? 'video/mp4; codecs="hvc1.1.6.L150"' : 'video/mp4; codecs="avc1.64001F"';
+    return Promise.resolve(new Response(body, { headers: { 'content-type': ct } }));
+  };
+  // the fake MediaSource / SourceBuffer
+  const sbs = [];
+  class FSB extends EventTarget { constructor(type){ super(); this.type = type; this.updating = false; this.got = 0; this.buffered = { length: 0, start: () => 0, end: () => 0 }; sbs.push(this); }
+    appendBuffer(c){ this.got += c.byteLength; this.updating = true; setTimeout(() => { this.updating = false; this.dispatchEvent(new Event('updateend')); }, 0); }
+    remove(){} }
+  class FMS extends EventTarget { constructor(){ super(); this.readyState = 'open'; setTimeout(() => this.dispatchEvent(new Event('sourceopen')), 0); }
+    static isTypeSupported(t){ return /avc1/.test(t); } addSourceBuffer(t){ return new FSB(t); } }
+  const MS0 = LV_MS, AT0 = LV_ATTACH, R0 = LV_RETRY, ST0 = LV_STALL, CO0 = LV_CONNECT;
+  LV_MS = () => FMS; LV_ATTACH = () => {}; LV_RETRY = [0.05, 0.05, 0.05]; LV_STALL = 400; LV_CONNECT = 400;
+  let commits = 0; const rc = commit; commit = function(){ commits++; return rc.apply(this, arguments); };
+  const W0 = WRITE_CALLS, L0 = JSON.stringify(state.log);
+  const open = () => streams.filter(s => s.live), openOf = cam => open().filter(s => s.cam === cam).length;
+  const w = () => document.getElementById('lvw');
+  const until = async (f, n = 60) => { for(let i = 0; i < n && !f(); i++) await pause(25); return !!f(); };
+  const click = el => el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  const tile = cam => w().querySelector(`[data-lvcam="${cam}"]`), say = cam => (tile(cam).querySelector('.lv-s') || {}).textContent || '';
+  try {
+    // 1. links: only with the https (Tailscale) address; never the old Mac
+    ok('no camera address: no live link', !lvOn() && !/data-live="open"/.test(dzLinks('kishmish')) && hmLive() === '');
+    localStorage.setItem('pets-timers-v1-cam', 'http://127.0.0.1:8787');
+    ok('a plain http address: no live link', !lvOn() && !/data-live/.test(dzLinks('kishmish')));
+    ok('the default address is the production server', CAM_DEFAULT === 'https://shais-macbook-pro.tailad185d.ts.net');
+    localStorage.setItem('pets-timers-v1-cam', BASE);
+    ok('dashboard and settings links open the in-app view', /data-live="open"/.test(dzLinks('kishmish')) && /data-live="open"/.test(hmLive()));
+    render(); await wait(2);
+    ok('no link to the old Mac or /live anywhere', !/127\.0\.0\.1:8787|href="[^"]*\/live/.test(document.body.innerHTML) && !/127\.0\.0\.1:8787\//.test(hmLive()));
+    // 2. open: status with the Bearer, CAM3 live at small quality, CAM2 said unavailable and never requested
+    const host = document.createElement('div'); host.innerHTML = dzLinks('kishmish'); document.body.appendChild(host);
+    click(host.querySelector('[data-live="open"]')); host.remove();
+    ok('the overlay opens', await until(() => w() && !w().hidden && tile('cam3')));
+    ok('cam3 stream at q=small with the Bearer', await until(() => openOf('cam3') === 1) && open()[0].q === 'small' && open()[0].auth === 'Bearer ' + TOK1);
+    const st = calls.find(c => c.path === '/api/live/status');
+    ok('status asked with the Bearer', st && st.auth === 'Bearer ' + TOK1);
+    ok('cam2 unavailable, no cam2 request', /מצלמה 2 לא זמין/.test(tile('cam2').textContent) && !calls.some(c => c.q.get('cam') === 'cam2'));
+    ok('no token in any URL', !calls.some(c => /TOK-/.test(c.url)));
+    // 3. bytes go to the SourceBuffer of the server's exact type
+    const S1 = open()[0]; S1.ctl.enqueue(new Uint8Array(1000)); S1.ctl.enqueue(new Uint8Array(500));
+    ok('chunks appended, codec from Content-Type', await until(() => sbs.length && sbs[sbs.length - 1].got === 1500) && sbs[sbs.length - 1].type === 'video/mp4; codecs="avc1.64001F"');
+    // 4. playing is detected (currentTime moves): "● חי"
+    const v = tile('cam3').querySelector('video'); let ct = 0; Object.defineProperty(v, 'currentTime', { get: () => ct, set: x => { ct = x; }, configurable: true });
+    const tk = setInterval(() => { ct += 0.5; }, 100);
+    ok('live shown', await until(() => /● חי/.test(say('cam3'))));
+    clearInterval(tk);
+    // 5. stall: no progress → reconnect, still one stream
+    const before = streams.length;
+    ok('a stall reconnects', await until(() => streams.length > before && openOf('cam3') === 1, 120));
+    ok('never two streams for one camera', openOf('cam3') <= 1);
+    // 6. the server ends the stream (1 h / 15 s without video) → reconnect
+    const S2 = open()[0], n2 = streams.length; S2.live = false; S2.ctl.close();
+    ok('server end reconnects', await until(() => streams.length > n2 && openOf('cam3') === 1));
+    // 7. hidden page → released; visible → back
+    let H = true; Object.defineProperty(document, 'hidden', { get: () => H, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    ok('hidden: stream aborted', await until(() => openOf('cam3') === 0));
+    H = false; document.dispatchEvent(new Event('visibilitychange'));
+    ok('visible again: one stream', await until(() => openOf('cam3') === 1));
+    // 8. 401 → a fresh token, ONE retry
+    streamPlan = [401]; const r0 = refreshes; open()[0].ctl.close(); open()[0] && (open()[0].live = false);
+    ok('401 refreshes the token and retries once', await until(() => refreshes > r0 && streams.some(s => s.live && s.auth === 'Bearer ' + TOK2)));
+    // 9. busy → said, not hammered
+    streamPlan = ['busy']; const S3 = open()[0]; S3.live = false; S3.ctl.close();
+    ok('busy is said', await until(() => /תפוסה/.test(say('cam3'))));
+    const nb = calls.filter(c => c.path === '/api/live/stream').length; await pause(400);
+    ok('busy: no retry by itself', calls.filter(c => c.path === '/api/live/stream').length === nb && openOf('cam3') === 0);
+    // 10. 502 → backoff retries; then ok
+    streamPlan = [502, 502]; click(w().querySelector('[data-live="retry"]') || tile('cam3').querySelector('[data-live="pause"]'));
+    if(!openOf('cam3')){ const pb = tile('cam3').querySelector('[data-live="pause"]'); if(pb && /המשך/.test(pb.textContent)) click(pb); }
+    ok('502 retried with backoff until it plays', await until(() => openOf('cam3') === 1, 120));
+    // 11. pause releases the slot; resume reopens
+    click(tile('cam3').querySelector('[data-live="pause"]'));
+    ok('pause releases', await until(() => openOf('cam3') === 0) && /מושהה/.test(say('cam3')));
+    click(tile('cam3').querySelector('[data-live="pause"]'));
+    ok('resume reopens', await until(() => openOf('cam3') === 1));
+    // 12. full quality: asked as q=full and remembered
+    click(w().querySelector('[data-live="q"][data-k="full"]'));
+    ok('full quality requested, one stream', await until(() => open().some(s => s.q === 'full')) && openOf('cam3') === 1 && localStorage.getItem('pets-timers-v1-liveq') === 'full');
+    click(w().querySelector('[data-live="q"][data-k="small"]'));
+    ok('back to small', await until(() => open().some(s => s.q === 'small')) && openOf('cam3') === 1);
+    // 13. history: a clip 5 min ago, live paused meanwhile, then back to live
+    click(tile('cam3').querySelector('[data-live="ago"][data-m="5"]'));
+    ok('history clip requested', await until(() => calls.some(c => c.path === '/api/clip')));
+    const cc = calls.find(c => c.path === '/api/clip'), ta = +cc.q.get('t');
+    ok('clip: cam3, 5 min ago, 15 s before / 105 s after, H.264, Bearer', cc.q.get('cam') === 'cam3' && Math.abs(Date.now() - 5*MIN - ta) < 5000 && cc.q.get('before') === '15' && cc.q.get('after') === '105' && cc.q.get('h264') === '1' && cc.auth.startsWith('Bearer '));
+    ok('live released while the clip plays', await until(() => openOf('cam3') === 0 && tile('cam3').querySelector('video.lv-cv') && /^blob:/.test(tile('cam3').querySelector('video.lv-cv').src)));
+    click(tile('cam3').querySelector('[data-live="back"]'));
+    ok('back to live', await until(() => openOf('cam3') === 1));
+    // 14. close: everything released
+    click(w().querySelector('[data-live="close"]'));
+    ok('close releases every stream and hides the overlay', await until(() => open().length === 0) && w().hidden);
+    // 15. CAM2 appears when the server lists it (no app change); its full quality (HEVC) unsupported here → said, no loop
+    status = { ...status, cams: ['cam2', 'cam3'] };
+    lvOpen();
+    ok('cam2 and cam3 both live when listed', await until(() => openOf('cam2') === 1 && openOf('cam3') === 1));
+    click(w().querySelector('[data-live="q"][data-k="full"]'));
+    ok('cam2 HEVC unsupported: said plainly, not retried', await until(() => /האיכות המלאה/.test(say('cam2'))) && (await pause(300), openOf('cam2') === 0));
+    click(w().querySelector('[data-live="q"][data-k="small"]'));
+    lvClose(); await until(() => open().length === 0);
+    // 16. status refusals
+    statusCode = 403; lvOpen();
+    ok('403: not allowed, no stream', await until(() => /לא מורשה/.test(w().textContent)) && open().length === 0);
+    lvClose(); statusCode = 200; status = { ...status, enabled: false }; lvOpen();
+    ok('switched off on the server: said, no stream', await until(() => /כבוי בשרת/.test(w().textContent)) && open().length === 0);
+    lvClose();
+    // 17. read only
+    ok('nothing written: no commit, no server write, log unchanged', commits === 0 && WRITE_CALLS === W0 && JSON.stringify(state.log) === L0);
+  } finally {
+    LV_MS = MS0; LV_ATTACH = AT0; LV_RETRY = R0; LV_STALL = ST0; LV_CONNECT = CO0; window.fetch = realFetch; commit = rc;
+    delete document.hidden; try { lvClose(); } catch(e){}
+  }
+}

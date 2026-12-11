@@ -1042,6 +1042,29 @@
   .h-cam .crcam .cam-hist .crcam-img::before{content:"תמונה קודמת · לא עכשיו";position:absolute;z-index:1;top:8px;inset-inline-start:8px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;background:rgba(140,68,0,.94);pointer-events:none}
   .cam-hist>summary{cursor:pointer}
   .h-live{display:block;min-height:32px;padding:6px 12px 0;font-size:13px;color:var(--btn);text-decoration:none}
+  /* live view (owner 11.12): one overlay above everything, phone and desktop */
+  #lvw{position:fixed;inset:0;z-index:300;overflow-y:auto;background:var(--bg,#fff);color:var(--ink,#222);padding:calc(8px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+  html.lv-open, html.lv-open body{overflow:hidden}
+  #lvw .lv-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+  #lvw .lv-h b{font-size:18px;flex:1 1 auto}
+  #lvw button{min-height:44px;min-width:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line,#ccc);background:var(--surf,var(--card,#fff));color:inherit;font:inherit}
+  #lvw button[aria-pressed="true"]{background:var(--btn);color:var(--on-btn,#fff);border-color:var(--btn)}
+  #lvw .lv-q{display:flex;gap:4px}
+  #lvw .lv-n{padding:10px;border:1px solid var(--line,#ccc);border-radius:10px;margin-bottom:8px}
+  #lvw .lv-g{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+  @media (min-width:1000px){ #lvw .lv-g{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  #lvw .lv-t{min-width:0}
+  #lvw .lv-b{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}
+  #lvw .lv-s,#lvw .lv-s2{font-size:13px;opacity:.85}
+  #lvw .lv-v{position:relative;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}
+  #lvw .lv-v video,#lvw .lv-cv{width:100%;height:100%;display:block;object-fit:contain;background:#000}
+  #lvw .lv-cv{aspect-ratio:16/9;border-radius:10px;margin:6px 0}
+  #lvw .lv-off{padding:14px 10px;border:1px dashed var(--line,#ccc);border-radius:10px;font-size:14px}
+  #lvw .lv-c,#lvw .lv-hb{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center}
+  #lvw .lv-hist{margin-top:6px}
+  #lvw .lv-hist summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+  #lvw .lv-hb input{min-height:40px;font:inherit}
+  #lvw .lv-f{font-size:12px;opacity:.75;margin-top:12px}
   .h-cam .crcam>.obs{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;padding:0 8px;margin:0;border:0;text-align:start}
   .h-cam .obs .cam-h{display:contents} .h-cam .obs .cam-h b{font-size:13px;color:var(--muted);font-weight:500} .h-cam .obs .cam-h small{display:none}
   .h-cam .obs .obs-w{font-size:15px;margin:0;line-height:1.3}
@@ -5692,7 +5715,7 @@ function csetSheet(p){
 // absent). Images are fetched with the Authorization header and shown as blob URLs (never a token in a URL); no
 // response or image is ever stored anywhere. Every request has a CAM_TIMEOUT_MS timeout; errors only change the
 // card's status line.
-const CAM_KEY = LS_KEY + '-cam', CAM_DEFAULT = 'http://127.0.0.1:8787', CAM_CLIENT = 'pets-timers/cam-exp-d88f721';
+const CAM_KEY = LS_KEY + '-cam', CAM_DEFAULT = 'https://shais-macbook-pro.tailad185d.ts.net', CAM_CLIENT = 'pets-timers/cam-exp-d88f721';
 let CAM_TIMEOUT_MS = 4000, CAM_IMG_TIMEOUT_MS = 15000, CAM_POLL_MS = 30000, CAM_STALE_S = 180;   // tests shorten the timeout
 let CAM_NOT_CHROME = !/Chrome\//.test(navigator.userAgent) || /Edg\//.test(navigator.userAgent);   // Safari may refuse https → http://127.0.0.1
 const CAM = { st: 'off', hint: false, ts: false, data: null, thumb: null, thumbId: null, at: 0, busy: null, lbl: [] };
@@ -9878,10 +9901,233 @@ function hmMore(p){
   const link = (go, icon, label, sub = '') => `<li><button data-calm="go" data-go2="${go}"><span class="h-ic">${ico(icon)}</span><span>${label}${sub ? `<small>${sub}</small>` : ''}</span></button></li>`;
   return `<ul class="h-list h-links">${link('top', 'paw', PETS[p].cycle ? 'שגרה, תחזיות וכל הפרטים' : 'כל הפרטים')}${link('hist', 'clock', 'היסטוריה')}${PETS[p].bath ? link('bath', 'bath', 'טיפוח', [nb ? `<b class="h-warn">לא לקלח עד ${dayName(nb)} ${hmTime(nb)}</b>` : '', due ? `${due} לטיפול` : ''].filter(Boolean).join(' · ')) : ''}${link('notes', 'plus', 'הערות לווטרינר', notes ? `${notes} פתוחות` : '')}</ul>`;
 }
-// A plain link, no check and no polling. The video exists only on the Mac that runs the cameras, so it is never offered on a phone
-// or tablet, and the words say where it works. It opens the dashboard (its "שידור חי" button): the live page itself refuses outside links.
-const onMacDesk = () => !isPhone() && /Macintosh/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1);
-const hmLive = () => onMacDesk() ? '<a class="h-live" href="http://127.0.0.1:8787/" target="_blank" rel="noopener">שידור חי דרך לוח המצלמות · רק במק של המצלמות ›</a>' : '';
+// The live view (owner 11.12): an in-app overlay, on any device that has the camera server's https (Tailscale) address set.
+const hmLive = () => lvOn() ? '<button type="button" class="lnk h-live" data-live="open">שידור חי ממצלמות 2 ו־3 ›</button>' : '';
+// ---------- live view, CAM2 + CAM3 (owner 11.12, direct: "restoring my ability to view all cameras is a production priority") ----------
+// In-app, over Tailscale only, same Firebase login: the production camera server (camBase()) serves GET /api/live/status and
+// GET /api/live/stream?cam&q (Bearer ID token; chunked fragmented MP4, the Content-Type IS the MSE codec string). Built from
+// status.cams only (CAM2 appears there after its daytime safety test, no app change). One stream per camera per phone, aborted
+// whenever the view is closed or the page hidden (server caps: 2 per camera, 4 in all; 503 busy is said, not hammered).
+// 401 → a fresh ID token, one retry; 403 not allowed; 503 off / busy; 502 and stalls → backoff 1,2,4,8,15,30 s; a stream the
+// server ends (1 h, or 15 s without video) simply reconnects. History = /api/clip (unchanged, same Bearer) at a chosen time.
+// READ ONLY: nothing here touches state, the journal, decisions or render; it lives in its own overlay (#lvw).
+// Reference player: pets-camera state-engine/public/live.js (ManagedMediaSource on iPhone Safari 17.1+).
+const LV_CAMS = [['cam2', 'מצלמה 2 · מכלאה וקערות'], ['cam3', 'מצלמה 3 · חצץ']];
+const LV_QKEY = LS_KEY + '-liveq';
+let LV_RETRY = [1, 2, 4, 8, 15, 30], LV_STALL = 12000, LV_CONNECT = 20000, LV_STEADY = 20000;   // tests shorten them
+let LV_MS = () => window.ManagedMediaSource || window.MediaSource;   // tests replace it
+let LV_ATTACH = (v, ms) => { v.src = URL.createObjectURL(ms); };   // tests replace it (a fake MediaSource cannot be a video source)
+const LV = { open: false, st: null, q: 'small', tiles: {}, timer: 0, gen: 0 };
+try { if(localStorage.getItem(LV_QKEY) === 'full') LV.q = 'full'; } catch(e){}
+const lvOn = () => !!camBase() && /^https:\/\//i.test(camBase());   // the server is reached through Tailscale Serve (https) only
+const lvSay = (t, x) => { t.msg = x; const n = t.el && t.el.querySelector('.lv-s'); if(n) n.textContent = x; };
+async function lvTok(force){
+  if(fb && fb.auth && fb.auth.authStateReady) try { await fb.auth.authStateReady(); } catch(e){}
+  const u = fb && fb.auth && fb.auth.currentUser; if(!u || !u.getIdToken) return null;
+  try { return await u.getIdToken(!!force); } catch(e){ return null; }
+}
+// GET with the Bearer header; a 401 refreshes the ID token and tries ONCE more. → Response | {err}
+async function lvGet(path, signal){
+  const url = camUrl(path); if(!url) return { err: 'bad' };
+  for(let i = 0; i < 2; i++){
+    const tok = await lvTok(i > 0); if(!tok) return { err: 'noauth' };
+    let r; try { r = await fetch(url, { headers: { Authorization: 'Bearer ' + tok }, signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); }
+    catch(e){ return { err: e && e.name === 'AbortError' ? 'abort' : 'net' }; }
+    if(r.status !== 401 || i) return r;
+  }
+}
+const lvErr = async r => { try { return String((await r.json()).error || ''); } catch(e){ return ''; } };
+function lvWhy(status, code){
+  if(status === 401) return { msg: 'צריך להתחבר מחדש לחשבון', stop: true };
+  if(status === 403) return { msg: 'החשבון הזה לא מורשה למצלמות', stop: true };
+  if(status === 400) return { msg: 'מצלמה לא מוכרת', stop: true };
+  if(status === 503 && /busy/i.test(code)) return { msg: 'המצלמה תפוסה (יותר מדי צופים כרגע) · אפשר לנסות שוב עוד מעט', stop: true, busy: true };
+  if(status === 503) return { msg: 'שידור חי כבוי בשרת כרגע (לא תקלה)', stop: true, off: true };
+  return { msg: 'השידור לא זמין (' + status + ')' };
+}
+function lvHTML(){
+  const st = LV.st, cams = st && Array.isArray(st.cams) ? st.cams : [];
+  const head = `<div class="lv-h"><b>מצלמות · שידור חי</b><span class="lv-q" role="group" aria-label="איכות">${[['small', 'רגיל'], ['full', 'איכות מלאה']].map(([k, l]) =>
+      `<button type="button" data-live="q" data-k="${k}" aria-pressed="${LV.q === k}">${l}</button>`).join('')}</span><button type="button" class="lv-x" data-live="close" aria-label="סגירה">✕</button></div>`;
+  const top = !st ? '<div class="lv-n">בודקת את השרת…</div>' : st.msg ? `<div class="lv-n">${esc(st.msg)}${st.retry ? ' <button type="button" class="lnk" data-live="retry">לנסות שוב</button>' : ''}</div>`
+    : st.enabled === false ? '<div class="lv-n">שידור חי כבוי בשרת כרגע (לא תקלה) <button type="button" class="lnk" data-live="retry">בדיקה חוזרת</button></div>' : '';
+  const tile = ([cam, name]) => {
+    const on = st && st.enabled !== false && !st.msg && cams.includes(cam);
+    return `<section class="lv-t" data-lvcam="${cam}"><div class="lv-b"><b>${name}</b><span class="lv-s" role="status"></span></div>`
+      + (on ? `<div class="lv-v"><video muted playsinline autoplay></video></div><div class="lv-c"><button type="button" data-live="pause" data-cam="${cam}">השהיה</button>`
+        + `<button type="button" data-live="full" data-cam="${cam}">מסך מלא</button></div>`
+        : `<div class="lv-off">${st && !st.msg && st.enabled !== false ? (cam === 'cam2' ? 'שידור חי של מצלמה 2 לא זמין כרגע' : 'שידור חי של מצלמה 3 לא זמין כרגע') : ''}</div>`)
+      + `<details class="lv-hist"><summary>הקלטה מזמן אחר</summary><div class="lv-hb">${[1, 5, 15, 30, 60].map(m => `<button type="button" data-live="ago" data-cam="${cam}" data-m="${m}">לפני ${m} דק׳</button>`).join('')}`
+      + `<label>שעה <input type="time" data-lvt="${cam}"></label><button type="button" data-live="at" data-cam="${cam}">הצגה</button></div><div class="lv-clip" data-lvclip="${cam}"></div></details></section>`;
+  };
+  return head + top + `<div class="lv-g">${LV_CAMS.map(tile).join('')}</div><div class="lv-f">רק דרך Tailscale ועם החשבון המורשה · שום דבר לא נשמר ולא נרשם ביומן</div>`;
+}
+function lvPaint(){
+  const w = document.getElementById('lvw'); if(!w) return;
+  w.innerHTML = lvHTML();
+  for(const [cam] of LV_CAMS){
+    const el = w.querySelector(`[data-lvcam="${cam}"]`), t = LV.tiles[cam] = LV.tiles[cam] || { cam, fails: 0, paused: false };
+    t.el = el; t.video = el.querySelector('video'); if(t.msg) lvSay(t, t.msg);
+  }
+}
+async function lvStatus(){
+  const gen = LV.gen; LV.st = null; lvPaint();
+  const r = await lvGet('/api/live/status');
+  if(!LV.open || gen !== LV.gen) return;
+  if(r.err) LV.st = { msg: r.err === 'noauth' ? 'צריך להתחבר לחשבון' : 'השרת של המצלמות לא זמין (Tailscale כבוי?)', retry: r.err !== 'noauth' };
+  else if(!r.ok){ const w = lvWhy(r.status, await lvErr(r)); LV.st = { msg: w.msg, retry: !w.stop || w.busy || w.off }; }
+  else { let j = null; try { j = await r.json(); } catch(e){} LV.st = j && typeof j === 'object' ? j : { msg: 'תשובה לא תקינה מהשרת', retry: true }; }
+  lvPaint();
+  if(!LV.st.msg && LV.st.enabled !== false) for(const [cam] of LV_CAMS) if((LV.st.cams || []).includes(cam)) lvStart(LV.tiles[cam]);
+}
+function lvRelease(t){ const s = t.s; if(!s) return; t.s = null; try { s.ac.abort(); } catch(e){} }
+function lvClear(t){
+  lvRelease(t); clearTimeout(t.timer);
+  const v = t.video; if(v && v.src){ try { v.pause(); } catch(e){} const u = v.src; v.removeAttribute('src'); try { v.load(); } catch(e){} try { URL.revokeObjectURL(u); } catch(e){} }
+}
+const lvWanted = t => LV.open && !t.paused && !document.hidden && !t.clip;
+function lvFail(t, s, why, stop){
+  if(t.s !== s) return;
+  lvClear(t);
+  if(stop || !lvWanted(t)){ lvSay(t, why); return; }
+  const wait = LV_RETRY[Math.min(t.fails, LV_RETRY.length - 1)]; t.fails++;
+  lvSay(t, why + ' · מתחבר שוב בעוד ' + wait + ' שנ׳');
+  t.timer = setTimeout(() => lvStart(t), wait * 1000);
+}
+function lvStart(t){
+  if(!t || !t.video) return;
+  lvClear(t);
+  if(!lvWanted(t)) return;
+  const MS = LV_MS();
+  if(!MS){ lvSay(t, 'הדפדפן הזה לא מנגן שידור חי (חסר MediaSource)'); return; }
+  lvSay(t, 'מתחבר…');
+  const v = t.video, ac = new AbortController(), ms = new MS(), s = t.s = { ac, moved: Date.now(), last: -1, since: 0 };
+  v.disableRemotePlayback = true; v.muted = true; v.defaultMuted = true;
+  ms.addEventListener('sourceopen', async () => {
+    try {
+      const r = await lvGet('/api/live/stream?cam=' + t.cam + '&q=' + LV.q, ac.signal);
+      if(t.s !== s) return;
+      if(r.err){ if(r.err === 'abort') return; return lvFail(t, s, r.err === 'noauth' ? 'צריך להתחבר לחשבון' : 'אין חיבור', r.err === 'noauth'); }
+      if(!r.ok){ const w = lvWhy(r.status, await lvErr(r)); return lvFail(t, s, w.msg, w.stop); }
+      const type = r.headers.get('content-type') || '';
+      if(!MS.isTypeSupported(type)) return lvFail(t, s, LV.q === 'full' ? 'הדפדפן לא מנגן את האיכות המלאה של המצלמה הזאת · לבחור "רגיל"' : 'הדפדפן לא מנגן את הפורמט של המצלמה', true);
+      const sb = ms.addSourceBuffer(type), queue = []; let queued = 0;
+      try { sb.mode = 'segments'; } catch(e){}
+      const pump = () => {
+        if(t.s !== s || sb.updating || ms.readyState !== 'open') return;
+        try {
+          const n = sb.buffered.length;
+          if(n && sb.buffered.end(n - 1) - sb.buffered.start(0) > 30) return sb.remove(sb.buffered.start(0), sb.buffered.end(n - 1) - 15);
+          const c = queue.shift(); if(c){ queued -= c.byteLength; sb.appendBuffer(c); }
+        } catch(e){ lvFail(t, s, 'תקלה בניגון'); }
+      };
+      sb.addEventListener('updateend', () => {
+        if(t.s !== s) return;
+        if(sb.buffered.length){
+          const a = sb.buffered.start(0), b = sb.buffered.end(sb.buffered.length - 1);
+          if(v.currentTime < a || b - v.currentTime > 4) v.currentTime = Math.max(a, b - 0.7);   // stay near live
+          if(v.paused) lvPlay(t, s);
+        }
+        pump();
+      });
+      const rd = r.body.getReader();
+      for(;;){
+        const { value, done } = await rd.read();
+        if(done) break;
+        queue.push(value); queued += value.byteLength;
+        if(queued > 40e6) throw new Error('הניגון לא עומד בקצב');
+        pump();
+      }
+      lvFail(t, s, 'השידור הסתיים בשרת');   // 1 h, or 15 s without video: reconnect
+    } catch(e){ if(!(e && e.name === 'AbortError')) lvFail(t, s, e instanceof TypeError ? 'אין חיבור' : (e && e.message) || 'תקלה'); }
+  }, { once: true });
+  v.addEventListener('error', () => lvFail(t, s, 'תקלה בניגון'), { once: true, signal: ac.signal });
+  LV_ATTACH(v, ms);
+  lvPlay(t, s);
+}
+function lvPlay(t, s){
+  try { const p = t.video.play(); if(p && p.catch) p.catch(e => { if(t.s === s && e && e.name === 'NotAllowedError'){ s.blocked = true; lvSay(t, 'הדפדפן חסם ניגון אוטומטי · לגעת בתמונה'); } }); } catch(e){}
+}
+function lvWatch(){   // a connection that stays open but stops delivering is reconnected too
+  if(!LV.open) return;
+  const now = Date.now();
+  for(const t of Object.values(LV.tiles)){
+    const s = t.s; if(!s || !t.video || !lvWanted(t)) continue;
+    const at = t.video.currentTime;
+    if(at !== s.last && at > 0){ s.last = at; s.moved = now; if(!s.since){ s.since = now; lvSay(t, '● חי'); } if(now - s.since > LV_STEADY) t.fails = 0; }
+    else if(!s.blocked && now - s.moved > (s.since ? LV_STALL : LV_CONNECT)) lvFail(t, s, 'השידור נתקע');
+  }
+}
+function lvStopAll(){ for(const t of Object.values(LV.tiles)) lvClear(t); }
+function lvOpen(){
+  if(!lvOn()) return;
+  let w = document.getElementById('lvw');
+  if(!w){ w = document.createElement('div'); w.id = 'lvw'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'שידור חי'); document.body.appendChild(w); }
+  LV.open = true; LV.gen++; LV.tiles = {}; w.hidden = false; document.documentElement.classList.add('lv-open');
+  clearInterval(LV.timer); LV.timer = setInterval(lvWatch, 1000);
+  lvStatus();
+}
+function lvClose(){
+  LV.open = false; LV.gen++; clearInterval(LV.timer);
+  lvStopAll(); for(const t of Object.values(LV.tiles)) lvClipClose(t);
+  const w = document.getElementById('lvw'); if(w){ w.hidden = true; w.innerHTML = ''; }
+  document.documentElement.classList.remove('lv-open');
+}
+// ---- history: one clip at a chosen time from /api/clip (same Bearer); live is paused while it plays ----
+const LV_CLIP_BEFORE = 15, LV_CLIP_AFTER = 105;   // server caps: before ≤ 15 s, after ≤ 120 s (cam2) / 240 s (cam3); long windows come back as 720p H.264
+function lvClipClose(t){
+  if(!t.clip) return;
+  try { t.clip.ac.abort(); } catch(e){}
+  if(t.clip.url) URL.revokeObjectURL(t.clip.url);
+  t.clip = null;
+  const box = t.el && t.el.querySelector('.lv-clip'); if(box) box.innerHTML = '';
+}
+async function lvClip(t, at){
+  lvClipClose(t); lvClear(t);
+  const box = t.el.querySelector('.lv-clip'), ac = new AbortController(), c = t.clip = { ac, url: null };
+  box.innerHTML = `<div class="lv-s2">טוען הקלטה מ־${esc(hmTime(at))}…</div>`;
+  const r = await lvGet(`/api/clip?cam=${t.cam}&t=${Math.round(at)}&before=${LV_CLIP_BEFORE}&after=${LV_CLIP_AFTER}&h264=1`, ac.signal);
+  if(t.clip !== c) return;
+  const back = '<button type="button" class="lnk" data-live="back" data-cam="' + t.cam + '">' + (LV.st && (LV.st.cams || []).includes(t.cam) ? 'חזרה לשידור חי' : 'סגירה') + '</button>';
+  if(r.err || !r.ok){
+    if(r.err === 'abort') return;
+    const why = r.err ? (r.err === 'noauth' ? 'צריך להתחבר לחשבון' : 'אין חיבור') : r.status === 404 ? 'אין הקלטה לרגע הזה' : r.status === 410 ? 'ההקלטה כבר נמחקה (נשמרת 7 ימים)' : lvWhy(r.status, await lvErr(r)).msg;
+    box.innerHTML = `<div class="lv-s2">${esc(why)}</div>${back}`; return;
+  }
+  let buf; try { buf = await r.arrayBuffer(); } catch(e){ if(t.clip === c) box.innerHTML = `<div class="lv-s2">ההורדה נקטעה</div>${back}`; return; }
+  if(t.clip !== c) return;
+  const n = h => { const v = Number(r.headers.get(h)); return v > 1e12 ? v : null; }, a = n('x-clip-start'), b = n('x-clip-end');
+  c.url = URL.createObjectURL(new Blob([buf], { type: 'video/mp4' }));
+  box.innerHTML = `<div class="lv-s2">הקלטה ${a ? esc(hmTime(a)) + (b ? '–' + esc(hmTime(b)) : '') : 'מ־' + esc(hmTime(at))}</div><video class="lv-cv" controls playsinline muted></video>${back}`;
+  const v = box.querySelector('video'); v.src = c.url; try { const p = v.play(); if(p && p.catch) p.catch(() => {}); } catch(e){}
+}
+function lvAtTime(cam){   // the clock field: today at HH:MM, or yesterday if that is still ahead
+  const i = document.querySelector(`[data-lvt="${cam}"]`), m = i && /^(\d{1,2}):(\d{2})$/.exec(i.value); if(!m) return null;
+  const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); let t = d.getTime(); if(t > Date.now()) t -= 86400000; return t;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-live]'); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const a = b.dataset.live, t = b.dataset.cam && LV.tiles[b.dataset.cam];
+  if(a === 'open') return lvOpen();
+  if(a === 'close') return lvClose();
+  if(a === 'retry'){ LV.gen++; lvStopAll(); return lvStatus(); }
+  if(a === 'q'){ if(LV.q === b.dataset.k) return; LV.q = b.dataset.k === 'full' ? 'full' : 'small'; try { localStorage.setItem(LV_QKEY, LV.q); } catch(x){}
+    lvStopAll(); for(const x of Object.values(LV.tiles)){ lvClipClose(x); x.fails = 0; } lvPaint(); for(const [cam] of LV_CAMS) if(LV.st && (LV.st.cams || []).includes(cam)) lvStart(LV.tiles[cam]); return; }
+  if(!t) return;
+  if(a === 'pause'){ t.paused = !t.paused; b.textContent = t.paused ? 'המשך' : 'השהיה'; if(t.paused){ lvClear(t); lvSay(t, 'מושהה (השידור שוחרר)'); } else { t.fails = 0; lvStart(t); } return; }
+  if(a === 'full'){ const v = t.video; try { if(v.requestFullscreen) v.requestFullscreen().catch(() => {}); else if(v.webkitEnterFullscreen) v.webkitEnterFullscreen(); } catch(x){} return; }
+  if(a === 'ago') return lvClip(t, Date.now() - (+b.dataset.m) * 60000);
+  if(a === 'at'){ const at = lvAtTime(t.cam); if(at) lvClip(t, at); return; }
+  if(a === 'back'){ lvClipClose(t); t.fails = 0; if(LV.st && (LV.st.cams || []).includes(t.cam)) lvStart(t); return; }
+}, true);
+document.addEventListener('click', e => {   // a tap on a video the browser refused to autoplay starts it
+  const v = e.target.closest && e.target.closest('#lvw .lv-v'); if(!v) return;
+  const t = Object.values(LV.tiles).find(x => x.el && x.el.contains(v)); if(t && t.s && t.s.blocked){ t.s.blocked = false; t.s.moved = Date.now(); lvPlay(t, t.s); }
+});
+document.addEventListener('visibilitychange', () => { if(!LV.open) return; if(document.hidden){ lvStopAll(); } else for(const t of Object.values(LV.tiles)) if(!t.s && LV.st && (LV.st.cams || []).includes(t.cam)){ t.fails = 0; lvStart(t); } });
+window.addEventListener('pagehide', () => { if(LV.open) lvStopAll(); });
+document.addEventListener('keydown', e => { if(LV.open && e.key === 'Escape') lvClose(); });
 // The two columns of the home; on a narrow screen they simply follow each other.
 const hmCol = (c, html) => `<div class="h-col ${c}">${html}</div>`;
 // owner 05.12 (calm, "not a monitoring console"): ONE headline = where + asleep / awake; ONE provenance line; everything else (the
@@ -10635,7 +10881,7 @@ function dzPeriodic(p){
 }
 function dzLinks(p){
   const L = [`<button class="lnk" data-u4="all" data-both="1">היומן המלא</button>`, `<button class="lnk" data-dz="sum">סיכום ותקופות</button>`, `<button class="lnk" data-u4go="plan">${PETS[p].cycle ? 'שגרה ותחזיות' : 'תחזיות ותכנון'}</button>`,
-    `<button class="lnk" data-act="addev">רישום בשעה אחרת</button>`, typeof camjOn === 'function' && camjOn() ? `<button class="lnk" data-camj="review">סקירת המצלמה</button>` : '', `<button class="lnk" data-act="help">איך זה עובד?</button>`];
+    `<button class="lnk" data-act="addev">רישום בשעה אחרת</button>`, typeof lvOn === 'function' && lvOn() ? `<button class="lnk" data-live="open">שידור חי</button>` : '', typeof camjOn === 'function' && camjOn() ? `<button class="lnk" data-camj="review">סקירת המצלמה</button>` : '', `<button class="lnk" data-act="help">איך זה עובד?</button>`];
   return `<nav class="dz-links" aria-label="עוד">${L.filter(Boolean).join('<span aria-hidden="true">·</span>')}</nav>`;
 }
 function dzGrid(p){

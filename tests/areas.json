@@ -22,6 +22,7 @@
  "areas": {
   "camera": [
    "latency",
+   "liveview*",
    "cam*",
    "obs*",
    "pv*",
