@@ -9957,8 +9957,8 @@ function lvHTML(){
       + (on ? `<div class="lv-v"><video muted playsinline autoplay></video></div><div class="lv-c"><button type="button" data-live="pause" data-cam="${cam}">השהיה</button>`
         + `<button type="button" data-live="full" data-cam="${cam}">מסך מלא</button></div>`
         : `<div class="lv-off">${st && !st.msg && st.enabled !== false ? (cam === 'cam2' ? 'שידור חי של מצלמה 2 לא זמין כרגע' : 'שידור חי של מצלמה 3 לא זמין כרגע') : ''}</div>`)
-      + `<details class="lv-hist"><summary>הקלטה מזמן אחר</summary><div class="lv-hb">${[1, 5, 15, 30, 60].map(m => `<button type="button" data-live="ago" data-cam="${cam}" data-m="${m}">לפני ${m} דק׳</button>`).join('')}`
-      + `<label>שעה <input type="time" data-lvt="${cam}"></label><button type="button" data-live="at" data-cam="${cam}">הצגה</button></div><div class="lv-clip" data-lvclip="${cam}"></div></details></section>`;
+      + (!on ? '' : `<details class="lv-hist"><summary>הקלטה מזמן אחר</summary><div class="lv-hb">${[1, 5, 15, 30, 60].map(m => `<button type="button" data-live="ago" data-cam="${cam}" data-m="${m}">לפני ${m} דק׳</button>`).join('')}`
+      + `<label>שעה <input type="time" data-lvt="${cam}"></label><button type="button" data-live="at" data-cam="${cam}">הצגה</button></div><div class="lv-clip" data-lvclip="${cam}"></div></details>`) + '</section>';
   };
   return head + top + `<div class="lv-g">${LV_CAMS.map(tile).join('')}</div><div class="lv-f">רק דרך Tailscale ועם החשבון המורשה · שום דבר לא נשמר ולא נרשם ביומן</div>`;
 }
@@ -10082,7 +10082,8 @@ function lvClipClose(t){
   t.clip = null;
   const box = t.el && t.el.querySelector('.lv-clip'); if(box) box.innerHTML = '';
 }
-async function lvClip(t, at){
+async function lvClip(t, at){   // CAMERA 11.12: history only for a camera the server lists (a long CAM2 clip used hardware decode on the server)
+  if(!(LV.st && (LV.st.cams || []).includes(t.cam))) return;
   lvClipClose(t); lvClear(t);
   const box = t.el.querySelector('.lv-clip'), ac = new AbortController(), c = t.clip = { ac, url: null };
   box.innerHTML = `<div class="lv-s2">טוען הקלטה מ־${esc(hmTime(at))}…</div>`;

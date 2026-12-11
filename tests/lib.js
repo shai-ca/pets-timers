@@ -3273,6 +3273,7 @@ async function liveViewSuite(){
     const st = calls.find(c => c.path === '/api/live/status');
     ok('status asked with the Bearer', st && st.auth === 'Bearer ' + TOK1);
     ok('cam2 unavailable, no cam2 request', /מצלמה 2 לא זמין/.test(tile('cam2').textContent) && !calls.some(c => c.q.get('cam') === 'cam2'));
+    ok('cam2 not listed: no history picker either (CAMERA 11.12)', !tile('cam2').querySelector('[data-live="ago"], [data-live="at"]') && !!tile('cam3').querySelector('[data-live="ago"]'));
     ok('no token in any URL', !calls.some(c => /TOK-/.test(c.url)));
     // 3. bytes go to the SourceBuffer of the server's exact type
     const S1 = open()[0]; S1.ctl.enqueue(new Uint8Array(1000)); S1.ctl.enqueue(new Uint8Array(500));
@@ -3332,6 +3333,7 @@ async function liveViewSuite(){
     status = { ...status, cams: ['cam2', 'cam3'] };
     lvOpen();
     ok('cam2 and cam3 both live when listed', await until(() => openOf('cam2') === 1 && openOf('cam3') === 1));
+    ok('cam2 listed: its history picker comes back', !!tile('cam2').querySelector('[data-live="ago"]'));
     click(w().querySelector('[data-live="q"][data-k="full"]'));
     ok('cam2 HEVC unsupported: said plainly, not retried', await until(() => /האיכות המלאה/.test(say('cam2'))) && (await pause(300), openOf('cam2') === 0));
     click(w().querySelector('[data-live="q"][data-k="small"]'));
