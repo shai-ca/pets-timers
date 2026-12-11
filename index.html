@@ -9902,7 +9902,7 @@ function hmMore(p){
   return `<ul class="h-list h-links">${link('top', 'paw', PETS[p].cycle ? 'שגרה, תחזיות וכל הפרטים' : 'כל הפרטים')}${link('hist', 'clock', 'היסטוריה')}${PETS[p].bath ? link('bath', 'bath', 'טיפוח', [nb ? `<b class="h-warn">לא לקלח עד ${dayName(nb)} ${hmTime(nb)}</b>` : '', due ? `${due} לטיפול` : ''].filter(Boolean).join(' · ')) : ''}${link('notes', 'plus', 'הערות לווטרינר', notes ? `${notes} פתוחות` : '')}</ul>`;
 }
 // The live view (owner 11.12): an in-app overlay, on any device that has the camera server's https (Tailscale) address set.
-const hmLive = () => lvOn() ? '<button type="button" class="lnk h-live" data-live="open">שידור חי ממצלמות 2 ו־3 ›</button>' : '';
+const hmLive = () => lvOn() ? '<button type="button" class="lnk h-live" data-lv="open">שידור חי ממצלמות 2 ו־3 ›</button>' : '';
 // ---------- live view, CAM2 + CAM3 (owner 11.12, direct: "restoring my ability to view all cameras is a production priority") ----------
 // In-app, over Tailscale only, same Firebase login: the production camera server (camBase()) serves GET /api/live/status and
 // GET /api/live/stream?cam&q (Bearer ID token; chunked fragmented MP4, the Content-Type IS the MSE codec string). Built from
@@ -9948,17 +9948,17 @@ function lvWhy(status, code){
 function lvHTML(){
   const st = LV.st, cams = st && Array.isArray(st.cams) ? st.cams : [];
   const head = `<div class="lv-h"><b>מצלמות · שידור חי</b><span class="lv-q" role="group" aria-label="איכות">${[['small', 'רגיל'], ['full', 'איכות מלאה']].map(([k, l]) =>
-      `<button type="button" data-live="q" data-k="${k}" aria-pressed="${LV.q === k}">${l}</button>`).join('')}</span><button type="button" class="lv-x" data-live="close" aria-label="סגירה">✕</button></div>`;
-  const top = !st ? '<div class="lv-n">בודקת את השרת…</div>' : st.msg ? `<div class="lv-n">${esc(st.msg)}${st.retry ? ' <button type="button" class="lnk" data-live="retry">לנסות שוב</button>' : ''}</div>`
-    : st.enabled === false ? '<div class="lv-n">שידור חי כבוי בשרת כרגע (לא תקלה) <button type="button" class="lnk" data-live="retry">בדיקה חוזרת</button></div>' : '';
+      `<button type="button" data-lv="q" data-k="${k}" aria-pressed="${LV.q === k}">${l}</button>`).join('')}</span><button type="button" class="lv-x" data-lv="close" aria-label="סגירה">✕</button></div>`;
+  const top = !st ? '<div class="lv-n">בודקת את השרת…</div>' : st.msg ? `<div class="lv-n">${esc(st.msg)}${st.retry ? ' <button type="button" class="lnk" data-lv="retry">לנסות שוב</button>' : ''}</div>`
+    : st.enabled === false ? '<div class="lv-n">שידור חי כבוי בשרת כרגע (לא תקלה) <button type="button" class="lnk" data-lv="retry">בדיקה חוזרת</button></div>' : '';
   const tile = ([cam, name]) => {
     const on = st && st.enabled !== false && !st.msg && cams.includes(cam);
     return `<section class="lv-t" data-lvcam="${cam}"><div class="lv-b"><b>${name}</b><span class="lv-s" role="status"></span></div>`
-      + (on ? `<div class="lv-v"><video muted playsinline autoplay></video></div><div class="lv-c"><button type="button" data-live="pause" data-cam="${cam}">השהיה</button>`
-        + `<button type="button" data-live="full" data-cam="${cam}">מסך מלא</button></div>`
+      + (on ? `<div class="lv-v"><video muted playsinline autoplay></video></div><div class="lv-c"><button type="button" data-lv="pause" data-lvc="${cam}">השהיה</button>`
+        + `<button type="button" data-lv="full" data-lvc="${cam}">מסך מלא</button></div>`
         : `<div class="lv-off">${st && !st.msg && st.enabled !== false ? (cam === 'cam2' ? 'שידור חי של מצלמה 2 לא זמין כרגע' : 'שידור חי של מצלמה 3 לא זמין כרגע') : ''}</div>`)
-      + (!on ? '' : `<details class="lv-hist"><summary>הקלטה מזמן אחר</summary><div class="lv-hb">${[1, 5, 15, 30, 60].map(m => `<button type="button" data-live="ago" data-cam="${cam}" data-m="${m}">לפני ${m} דק׳</button>`).join('')}`
-      + `<label>שעה <input type="time" data-lvt="${cam}"></label><button type="button" data-live="at" data-cam="${cam}">הצגה</button></div><div class="lv-clip" data-lvclip="${cam}"></div></details>`) + '</section>';
+      + (!on ? '' : `<details class="lv-hist"><summary>הקלטה מזמן אחר</summary><div class="lv-hb">${[1, 5, 15, 30, 60].map(m => `<button type="button" data-lv="ago" data-lvc="${cam}" data-m="${m}">לפני ${m} דק׳</button>`).join('')}`
+      + `<label>שעה <input type="time" data-lvt="${cam}"></label><button type="button" data-lv="at" data-lvc="${cam}">הצגה</button></div><div class="lv-clip" data-lvclip="${cam}"></div></details>`) + '</section>';
   };
   return head + top + `<div class="lv-g">${LV_CAMS.map(tile).join('')}</div><div class="lv-f">רק דרך Tailscale ועם החשבון המורשה · שום דבר לא נשמר ולא נרשם ביומן</div>`;
 }
@@ -10089,7 +10089,7 @@ async function lvClip(t, at){   // CAMERA 11.12: history only for a camera the s
   box.innerHTML = `<div class="lv-s2">טוען הקלטה מ־${esc(hmTime(at))}…</div>`;
   const r = await lvGet(`/api/clip?cam=${t.cam}&t=${Math.round(at)}&before=${LV_CLIP_BEFORE}&after=${LV_CLIP_AFTER}&h264=1`, ac.signal);
   if(t.clip !== c) return;
-  const back = '<button type="button" class="lnk" data-live="back" data-cam="' + t.cam + '">' + (LV.st && (LV.st.cams || []).includes(t.cam) ? 'חזרה לשידור חי' : 'סגירה') + '</button>';
+  const back = '<button type="button" class="lnk" data-lv="back" data-lvc="' + t.cam + '">' + (LV.st && (LV.st.cams || []).includes(t.cam) ? 'חזרה לשידור חי' : 'סגירה') + '</button>';
   if(r.err || !r.ok){
     if(r.err === 'abort') return;
     const why = r.err ? (r.err === 'noauth' ? 'צריך להתחבר לחשבון' : 'אין חיבור') : r.status === 404 ? 'אין הקלטה לרגע הזה' : r.status === 410 ? 'ההקלטה כבר נמחקה (נשמרת 7 ימים)' : lvWhy(r.status, await lvErr(r)).msg;
@@ -10107,9 +10107,9 @@ function lvAtTime(cam){   // the clock field: today at HH:MM, or yesterday if th
   const d = new Date(); d.setHours(+m[1], +m[2], 0, 0); let t = d.getTime(); if(t > Date.now()) t -= 86400000; return t;
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-live]'); if(!b) return;
+  const b = e.target.closest && e.target.closest('[data-lv]'); if(!b) return;
   e.preventDefault(); e.stopPropagation();
-  const a = b.dataset.live, t = b.dataset.cam && LV.tiles[b.dataset.cam];
+  const a = b.dataset.lv, t = b.dataset.lvc && LV.tiles[b.dataset.lvc];
   if(a === 'open') return lvOpen();
   if(a === 'close') return lvClose();
   if(a === 'retry'){ LV.gen++; lvStopAll(); return lvStatus(); }
@@ -10882,7 +10882,7 @@ function dzPeriodic(p){
 }
 function dzLinks(p){
   const L = [`<button class="lnk" data-u4="all" data-both="1">היומן המלא</button>`, `<button class="lnk" data-dz="sum">סיכום ותקופות</button>`, `<button class="lnk" data-u4go="plan">${PETS[p].cycle ? 'שגרה ותחזיות' : 'תחזיות ותכנון'}</button>`,
-    `<button class="lnk" data-act="addev">רישום בשעה אחרת</button>`, typeof lvOn === 'function' && lvOn() ? `<button class="lnk" data-live="open">שידור חי</button>` : '', typeof camjOn === 'function' && camjOn() ? `<button class="lnk" data-camj="review">סקירת המצלמה</button>` : '', `<button class="lnk" data-act="help">איך זה עובד?</button>`];
+    `<button class="lnk" data-act="addev">רישום בשעה אחרת</button>`, typeof lvOn === 'function' && lvOn() ? `<button class="lnk" data-lv="open">שידור חי</button>` : '', typeof camjOn === 'function' && camjOn() ? `<button class="lnk" data-camj="review">סקירת המצלמה</button>` : '', `<button class="lnk" data-act="help">איך זה עובד?</button>`];
   return `<nav class="dz-links" aria-label="עוד">${L.filter(Boolean).join('<span aria-hidden="true">·</span>')}</nav>`;
 }
 function dzGrid(p){

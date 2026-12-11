@@ -3257,23 +3257,23 @@ async function liveViewSuite(){
   const tile = cam => w().querySelector(`[data-lvcam="${cam}"]`), say = cam => (tile(cam).querySelector('.lv-s') || {}).textContent || '';
   try {
     // 1. links: only with the https (Tailscale) address; never the old Mac
-    ok('no camera address: no live link', !lvOn() && !/data-live="open"/.test(dzLinks('kishmish')) && hmLive() === '');
+    ok('no camera address: no live link', !lvOn() && !/data-lv="open"/.test(dzLinks('kishmish')) && hmLive() === '');
     localStorage.setItem('pets-timers-v1-cam', 'http://127.0.0.1:8787');
     ok('a plain http address: no live link', !lvOn() && !/data-live/.test(dzLinks('kishmish')));
     ok('the default address is the production server', CAM_DEFAULT === 'https://shais-macbook-pro.tailad185d.ts.net');
     localStorage.setItem('pets-timers-v1-cam', BASE);
-    ok('dashboard and settings links open the in-app view', /data-live="open"/.test(dzLinks('kishmish')) && /data-live="open"/.test(hmLive()));
+    ok('dashboard and settings links open the in-app view', /data-lv="open"/.test(dzLinks('kishmish')) && /data-lv="open"/.test(hmLive()));
     render(); await wait(2);
     ok('no link to the old Mac or /live anywhere', ![...document.querySelectorAll('a[href]')].some(x => /127\.0\.0\.1|localhost|\/live(\.js)?$/.test(x.getAttribute('href'))) && !/127\.0\.0\.1|href=/.test(hmLive()));
     // 2. open: status with the Bearer, CAM3 live at small quality, CAM2 said unavailable and never requested
     const host = document.createElement('div'); host.innerHTML = dzLinks('kishmish'); document.body.appendChild(host);
-    click(host.querySelector('[data-live="open"]')); host.remove();
+    click(host.querySelector('[data-lv="open"]')); host.remove();
     ok('the overlay opens', await until(() => w() && !w().hidden && tile('cam3')));
     ok('cam3 stream at q=small with the Bearer', await until(() => openOf('cam3') === 1) && open()[0].q === 'small' && open()[0].auth === 'Bearer ' + TOK1);
     const st = calls.find(c => c.path === '/api/live/status');
     ok('status asked with the Bearer', st && st.auth === 'Bearer ' + TOK1);
     ok('cam2 unavailable, no cam2 request', /מצלמה 2 לא זמין/.test(tile('cam2').textContent) && !calls.some(c => c.q.get('cam') === 'cam2'));
-    ok('cam2 not listed: no history picker either (CAMERA 11.12)', !tile('cam2').querySelector('[data-live="ago"], [data-live="at"]') && !!tile('cam3').querySelector('[data-live="ago"]'));
+    ok('cam2 not listed: no history picker either (CAMERA 11.12)', !tile('cam2').querySelector('[data-lv="ago"], [data-lv="at"]') && !!tile('cam3').querySelector('[data-lv="ago"]'));
     ok('no token in any URL', !calls.some(c => /TOK-/.test(c.url)));
     // 3. bytes go to the SourceBuffer of the server's exact type
     const S1 = open()[0]; S1.ctl.enqueue(new Uint8Array(1000)); S1.ctl.enqueue(new Uint8Array(500));
@@ -3305,38 +3305,38 @@ async function liveViewSuite(){
     const nb = calls.filter(c => c.path === '/api/live/stream').length; await pause(400);
     ok('busy: no retry by itself', calls.filter(c => c.path === '/api/live/stream').length === nb && openOf('cam3') === 0);
     // 10. 502 → backoff retries; then ok
-    streamPlan = [502, 502]; click(w().querySelector('[data-live="retry"]') || tile('cam3').querySelector('[data-live="pause"]'));
-    if(!openOf('cam3')){ const pb = tile('cam3').querySelector('[data-live="pause"]'); if(pb && /המשך/.test(pb.textContent)) click(pb); }
+    streamPlan = [502, 502]; click(w().querySelector('[data-lv="retry"]') || tile('cam3').querySelector('[data-lv="pause"]'));
+    if(!openOf('cam3')){ const pb = tile('cam3').querySelector('[data-lv="pause"]'); if(pb && /המשך/.test(pb.textContent)) click(pb); }
     ok('502 retried with backoff until it plays', await until(() => openOf('cam3') === 1, 120));
     // 11. pause releases the slot; resume reopens
-    click(tile('cam3').querySelector('[data-live="pause"]'));
+    click(tile('cam3').querySelector('[data-lv="pause"]'));
     ok('pause releases', await until(() => openOf('cam3') === 0) && /מושהה/.test(say('cam3')));
-    click(tile('cam3').querySelector('[data-live="pause"]'));
+    click(tile('cam3').querySelector('[data-lv="pause"]'));
     ok('resume reopens', await until(() => openOf('cam3') === 1));
     // 12. full quality: asked as q=full and remembered
-    click(w().querySelector('[data-live="q"][data-k="full"]'));
+    click(w().querySelector('[data-lv="q"][data-k="full"]'));
     ok('full quality requested, one stream', await until(() => open().some(s => s.q === 'full')) && openOf('cam3') === 1 && localStorage.getItem('pets-timers-v1-liveq') === 'full');
-    click(w().querySelector('[data-live="q"][data-k="small"]'));
+    click(w().querySelector('[data-lv="q"][data-k="small"]'));
     ok('back to small', await until(() => open().some(s => s.q === 'small')) && openOf('cam3') === 1);
     // 13. history: a clip 5 min ago, live paused meanwhile, then back to live
-    click(tile('cam3').querySelector('[data-live="ago"][data-m="5"]'));
+    click(tile('cam3').querySelector('[data-lv="ago"][data-m="5"]'));
     ok('history clip requested', await until(() => calls.some(c => c.path === '/api/clip')));
     const cc = calls.find(c => c.path === '/api/clip'), ta = +cc.q.get('t');
     ok('clip: cam3, 5 min ago, 15 s before / 105 s after, H.264, Bearer', cc.q.get('cam') === 'cam3' && Math.abs(Date.now() - 5*MIN - ta) < 5000 && cc.q.get('before') === '15' && cc.q.get('after') === '105' && cc.q.get('h264') === '1' && cc.auth.startsWith('Bearer '));
     ok('live released while the clip plays', await until(() => openOf('cam3') === 0 && tile('cam3').querySelector('video.lv-cv') && /^blob:/.test(tile('cam3').querySelector('video.lv-cv').src)));
-    click(tile('cam3').querySelector('[data-live="back"]'));
+    click(tile('cam3').querySelector('[data-lv="back"]'));
     ok('back to live', await until(() => openOf('cam3') === 1));
     // 14. close: everything released
-    click(w().querySelector('[data-live="close"]'));
+    click(w().querySelector('[data-lv="close"]'));
     ok('close releases every stream and hides the overlay', await until(() => open().length === 0) && w().hidden);
     // 15. CAM2 appears when the server lists it (no app change); its full quality (HEVC) unsupported here → said, no loop
     status = { ...status, cams: ['cam2', 'cam3'] };
     lvOpen();
     ok('cam2 and cam3 both live when listed', await until(() => openOf('cam2') === 1 && openOf('cam3') === 1));
-    ok('cam2 listed: its history picker comes back', !!tile('cam2').querySelector('[data-live="ago"]'));
-    click(w().querySelector('[data-live="q"][data-k="full"]'));
+    ok('cam2 listed: its history picker comes back', !!tile('cam2').querySelector('[data-lv="ago"]'));
+    click(w().querySelector('[data-lv="q"][data-k="full"]'));
     ok('cam2 HEVC unsupported: said plainly, not retried', await until(() => /האיכות המלאה/.test(say('cam2'))) && (await pause(300), openOf('cam2') === 0));
-    click(w().querySelector('[data-live="q"][data-k="small"]'));
+    click(w().querySelector('[data-lv="q"][data-k="small"]'));
     lvClose(); await until(() => open().length === 0);
     // 16. status refusals
     statusCode = 403; lvOpen();

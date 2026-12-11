@@ -57,7 +57,8 @@
     ok('the quiet switch at the bottom, beside the design switch', !!$q('#dsw [data-cam=set]') && $q('#dsw [data-cam=set]').textContent.includes('הגדרות מצלמה'));
     // switching on from the sheet
     $q('#dsw [data-cam=set]').click();
-    ok('the switch sheet suggests the Mac address', bg.classList.contains('show') && sh.querySelector('#camIn').value === BASE);
+    ok('the switch sheet suggests the production camera server (11.12)', bg.classList.contains('show') && sh.querySelector('#camIn').value === 'https://shais-macbook-pro.tailad185d.ts.net');
+    sh.querySelector('#camIn').value = BASE;   // this test's fake service
     fb = null; sh.querySelector('#camOn').click(); await wait(3);
     ok('on: stored per device only', localStorage.getItem('pets-timers-v1-cam') === BASE && !state.log.some(e => /cam/.test(e.k)));
     await poll();
