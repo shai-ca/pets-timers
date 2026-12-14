@@ -21,7 +21,11 @@
     ok('adaptive: the recent 3-hour gaps weigh more', !!u1 && u1.w && u1.n === 19 && u1.med >= 170*MIN);
     const one = docd(old.concat([pee(at(1, 6)), pee(at(1, 9))])).concat([pee(last)]);
     const [, u3] = both(docd(old).concat(recent, [pee(last)]));
-    ok('missing documentation: the undocumented 3-hour gaps are not read as holding longer', !!u3 && u3.n === 14 && u3.med <= 125*MIN);
+    ok('no coverage filter (owner 14.12, option 1): undocumented gaps count like documented ones', !!u3 && u3.n === 19 && u3.med >= 170*MIN);
+    // the camera visits she confirmed count exactly like her own pees, at the event's time
+    const camPee = e => ({...e, id: 'cam:sug:pv_cam3_' + e.t + '_kishmish:kishmish:pee', cam: {src:'camera_visit', in:'sug:pv_cam3_' + e.t + '_kishmish', ilo: e.t - 2*MIN, ihi: e.t + MIN, ok:'shai'}});
+    const [, u4] = both(docd(old.concat(recent.map(camPee))).concat([pee(last)]));
+    ok('confirmed camera pees = manual pees', !!u4 && u4.n === u1.n && u4.med === u1.med && u4.q25 === u1.q25 && u4.q75 === u1.q75);
     const [, u2] = both(one);
     ok('gradual: one longer gap alone does not move her usual gap', !!u2 && u2.med <= 130*MIN);
     const doc = [{...K0, k:'crate', t: last + MIN, end: now - 10*MIN}, {...K0, k:'play', y:'rope', t: now - 5*MIN}];   // documented since the last pee (else the time reads unknown, not past)
@@ -61,6 +65,22 @@
     ok('…and the forecast defers to it (no "may be holding longer")', card().includes('לפי ההתראה למעלה') && !card().includes('מחזיקה יותר'));
     const dz6 = dzPeeX('kishmish');
     ok('…the dashboard line is due again', !!dz6 && dz6.due);
+    // the same pee never twice: a manual entry inside a visit she confirmed asks first; separate events stay separate
+    DUP_MS = 2*MIN; close();
+    const vis = camPee(pee(now - 8*MIN));
+    seed(base.concat([vis])); let n0 = state.log.length;
+    tapPoint('kishmish', 'pee');
+    ok('a manual pee right after a confirmed visit asks "already logged"', state.log.length === n0 && bg.classList.contains('show') && sh.textContent.includes('כבר נרשם') && sh.textContent.includes('מביקור בחצץ שאישרת'));
+    close();
+    tapPoint('kishmish', 'pee', now - 9*MIN);
+    ok('…also at a chosen time inside the visit', state.log.length === n0 && sh.textContent.includes('כבר נרשם'));
+    close();
+    tapPoint('kishmish', 'pee', now - 9*MIN, true);
+    ok('"log again" writes it (never merged silently)', state.log.length === n0 + 1);
+    seed(base.concat([camPee(pee(now - 30*MIN))])); n0 = state.log.length;
+    tapPoint('kishmish', 'pee');
+    ok('a later, separate pee logs at once', state.log.length === n0 + 1 && !(bg.classList.contains('show') && sh.textContent.includes('כבר נרשם')));
+    close(); DUP_MS = 0;
     FAKE_TODAY = null;
     done();
   } catch(e){ crashed(e); }

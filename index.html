@@ -3050,6 +3050,7 @@ function tapPoint(p, k, t, sure, extra){
     sheet(`${PETS[p].name} · ${ITEMS[k].log}`, `<div class="sub" style="font-size:14.5px;margin-bottom:6px">${c.msg}</div><div class="sub">אחרי ריסוס פרונטליין לא מקלחים ולא משתמשים בשמפו 48 שעות.</div>`, cancelBtn, () => { close(); groomOk = true; try { tapPoint(p, k, t, true, extra); } finally { groomOk = false; } });
     sh.querySelector('#ok').textContent = 'לרשום בכל זאת'; return; } }
   if(!t && !sure){ const d = recentDouble(p, e => e.k === k); if(d){ askAgain(d, ITEMS[k].log, () => tapPoint(p, k, undefined, true, extra)); return; } }
+  if(t && !sure){ const d = camDouble(p, e => e.k === k, t); if(d){ askAgain(d, ITEMS[k].log, () => tapPoint(p, k, t, true, extra)); return; } }   // a chosen time inside a visit she confirmed
   if(contraGuard(p, k, t, () => tapPoint(p, k, t, true, extra))) return;   // "אכלה" right after "לא אכלה" etc.
   t = t || Date.now();
   let e = {p, k, t, ...(extra || {})};
@@ -4282,9 +4283,17 @@ function endDurAt(p, k, ts){   // "woke up / came out 10 minutes ago"
 // Tapping the same button twice within two minutes asks first. (On 23.11 the same entries were logged
 // twice at 15:54 and at 16:00.) Entries given an explicit time ("שעה אחרת") are not checked.
 let DUP_MS = 2*60000;
-function recentDouble(p, same){ const now = Date.now(); return state.log.filter(e => e.p===p && !isTU(e) && same(e) && Math.abs(now - e.t) < DUP_MS).pop() || null; }
+function recentDouble(p, same){ const now = Date.now(); return state.log.filter(e => e.p===p && !isTU(e) && same(e) && Math.abs(now - e.t) < DUP_MS).pop() || camDouble(p, same, now); }
+// Owner 14.12: the same pee / poop never twice — a result she already confirmed from a camera visit covers a manual entry of that
+// kind at a time inside the visit (±PV_DUP, the window `pvCovered` uses the other way round). Asked like a double tap ("לרשום
+// שוב?"), never merged silently: two separate visits, or two manual entries close together, stay two events.
+const PV_DUP = 5*60000;
+function camDouble(p, same, t){
+  if(!(DUP_MS > 0) || typeof camjIsVisit !== 'function') return null;
+  return state.log.filter(e => e.p === p && !isTU(e) && (e.k === 'pee' || e.k === 'poop') && same(e) && camjIsVisit(e) && e.cam.ilo != null && e.cam.ihi != null && t >= e.cam.ilo - PV_DUP && t <= e.cam.ihi + PV_DUP).pop() || null;
+}
 function askAgain(e, label, yes){
-  sh.innerHTML = `<h3>כבר נרשם</h3><div class="sub" style="font-size:14.5px;margin-bottom:18px">${label} כבר נרשם ב־<bdi dir="ltr">${clock(e.t)}</bdi>${byName(e.by) ? ' על ידי ' + byName(e.by) : ''}. לרשום שוב?</div>
+  sh.innerHTML = `<h3>כבר נרשם</h3><div class="sub" style="font-size:14.5px;margin-bottom:18px">${label} כבר נרשם ב־<bdi dir="ltr">${clock(e.t)}</bdi>${typeof camjIsVisit === 'function' && camjIsVisit(e) ? ' מביקור בחצץ שאישרת' : byName(e.by) ? ' על ידי ' + byName(e.by) : ''}. לרשום שוב?</div>
     <div class="foot"><button class="btn" id="cancel">לא, זו טעות</button><button class="btn primary" id="ok">לרשום שוב</button></div>`;
   sh.querySelector('#cancel').onclick = close;
   sh.querySelector('#ok').onclick = () => { close(); yes(); };
@@ -11597,8 +11606,9 @@ function touchesNight(a, b){   // does [a, b] reach into 23:00–05:00 on any ni
 // PEE_ADAPT (owner 14.12: she is being trained to hold longer; the forecast follows her recent habit, advisory only):
 // the display forecast (no `log` passed) weighs each daytime gap by its recency — half the weight every PEE_ADAPT_CFG.half
 // (36 h) over the last PEE_ADAPT_CFG.days (7) — and takes weighted quartiles. A few longer gaps move the window up
-// gradually; a single one does not. Only her logged pees count: a gravel visit (hers or the camera's) and "לא עשתה" are
-// not pees and never move it. `needsPee` passes `log` and keeps the old rule, so no past "לא עשתה" changes its reading.
+// gradually; a single one does not. Every pee entry counts the same — her own and the camera visits she confirmed (at the
+// event's time, never the answer's); a gravel visit (hers or the camera's) and "לא עשתה" are not pees and never move it.
+// No coverage filter (owner 14.12, option 1: on her data it removed almost every long gap). `needsPee` passes `log` and keeps the old rule, so no past "לא עשתה" changes its reading.
 // Tests pin it off in `reset` (peeadapt.js turns it on).
 var PEE_ADAPT = true;
 const PEE_ADAPT_CFG = {days: 7, half: 36*3600000};
@@ -11609,24 +11619,12 @@ function wQuantile(pairs, q){   // pairs [{v, w}] sorted by v; weighted quantile
   for(let i = 1; i < P.length; i++) if(q <= P[i][0]){ const [m0, v0] = P[i-1], [m1, v1] = P[i]; return m1 > m0 ? v0 + (v1 - v0) * (q - m0) / (m1 - m0) : v1; }
   return P[P.length - 1][1];
 }
-// Owner 14.12: a gap with undocumented time in it (COVER.gap or more, as `coveredSince`) may hide a pee nobody logged —
-// it is not read as her holding longer and is left out. One reading of the undocumented time per list / minute (memo).
-const PEE_UNK = {k: null, iv: []};
-function peeUnobs(p, a, b){
-  const now = Date.now(), k = [p, state.log, V, Math.floor(now / 60000)];
-  if(!PEE_UNK.k || PEE_UNK.k.some((x, i) => x !== k[i])){
-    const from = now - (PEE_ADAPT_CFG.days + 22) * 86400000, cam = camSeenIvs(p, from, now), iv = [];
-    for(const u of unknownSpans(p, from, now)){ let x0 = u.a; for(const [c0, c1] of cam){ if(c1 <= x0 || c0 >= u.b) continue; if(c0 > x0) iv.push([x0, c0]); x0 = Math.max(x0, c1); } if(x0 < u.b) iv.push([x0, u.b]); }
-    PEE_UNK.k = k; PEE_UNK.iv = iv;
-  }
-  return PEE_UNK.iv.reduce((n, [x, y]) => n + Math.max(0, Math.min(y, b) - Math.max(x, a)), 0);
-}
 function peeGapAdapt(p, t){
   const R = PEE_RHYTHM, C = PEE_ADAPT_CFG, from = t - C.days*86400000;
   const ts = state.log.filter(e => e.p===p && e.k==='pee' && !isTU(e) && e.t < t).map(e => e.t).sort((x,y) => x-y), g = [];
   for(let i = 1; i < ts.length; i++){
     const a = ts[i-1], b = ts[i], d = b - a;
-    if(b >= from && d >= R.minGap && d <= R.maxGap && !touchesNight(a, b) && peeUnobs(p, a, b) < COVER.gap) g.push({v: d, w: Math.pow(.5, (t - b) / C.half)});
+    if(b >= from && d >= R.minGap && d <= R.maxGap && !touchesNight(a, b)) g.push({v: d, w: Math.pow(.5, (t - b) / C.half)});
   }
   if(g.length < R.min) return null;
   g.sort((x, y) => x.v - y.v);
@@ -11808,7 +11806,7 @@ function forecastWhy(p){   // where the window comes from, in plain words
   if(f.w && !f.byAge){ sh.innerHTML = `<h3>${PETS[p].name} · מאיפה החלון של הפיפי?</h3>
     <div class="sub" style="font-size:14px;line-height:1.6;margin-bottom:16px"><b>הטווח הרגיל שלה: ${words(f.med)} בערך</b> — לפי ${f.n} מרווחים בין פיפי לפיפי ב־${PEE_ADAPT_CFG.days} הימים האחרונים. <b>מרווחים מהימים האחרונים משפיעים יותר</b>, כך שכשהיא מחזיקה יותר זמן הטווח מתארך בהדרגה.<br>
       <b>החלון</b>: חצי מהמרווחים שלה נופלים בו, <bdi dir="ltr">${clock(f.from)}–${clock(f.to)}</bdi> אחרי הפיפי האחרון (<bdi dir="ltr">${clock(f.last)}</bdi>). זו הערכה, לא חובה: מרווח ארוך יותר אינו בהכרח בעיה.<br>
-      <b>מה נספר</b>: רק פיפי שנרשם. יציאה לחצץ, ביקור שהמצלמה ראתה ו״לא עשתה״ אינם פיפי ואינם משנים את החישוב. לא נספרים מרווחים של לילה (${pad(R.night[0])}:00–${pad(R.night[1])}:00) ומרווחים של יותר מ־${words(R.maxGap)}. מרווח שיש בו זמן שלא תועד לא נספר: ייתכן שהיה בו פיפי שלא נרשם, אז הוא לא מעיד שהיא מחזיקה יותר.<br>
+      <b>מה נספר</b>: רק פיפי שנרשם, ידנית או מביקור בחצץ שאישרת (בזמן הביקור). יציאה לחצץ, ביקור שהמצלמה ראתה ו״לא עשתה״ אינם פיפי ואינם משנים את החישוב. לא נספרים מרווחים של לילה (${pad(R.night[0])}:00–${pad(R.night[1])}:00) ומרווחים של יותר מ־${words(R.maxGap)}.<br>
       אחרי 6 שעות בלי פיפי ההתראה האדומה נשארת כמו שהייתה.
     </div><div class="foot"><span></span><button class="btn primary" id="cancel">סגירה</button></div>`;
     sh.querySelector('#cancel').onclick = close; bg.classList.add('show'); return; }
