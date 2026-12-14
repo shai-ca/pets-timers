@@ -22,6 +22,9 @@
     CAMS.status = s; ok('no "monitoring unavailable" note', sleepMonOff(p) === false);
     // places: cam1 / cam2 dropped before validation
     ok('loc cam2 dropped', locValid({ schema: 'dog-location/1', dog: 'kishmish', cam: 'cam2', loc: 'crate', observed_at: now - 1000, identity_basis: 'camera_access' }) === null);
+    ok('no camera crate occupancy', camCrateNow(p) === null);
+    // bowl questions: none from a bowl doc
+    CAMJ.bw = []; ok('bowl questions hidden', !pendingHTML(p).includes('data-bwq'));
     // auto sleep never writes
     const n0 = state.log.length; SLEEP_AUTO_ON = () => true; sleepAutoRun(); SLEEP_AUTO_ON = () => false; ok('auto sleep writes nothing', state.log.length === n0);
     // manual logging, no camera at all

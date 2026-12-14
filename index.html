@@ -3344,7 +3344,7 @@ function cam1CrateAfter(p, t, now = Date.now()){   // the first reliable CAM1 si
   if(cn && typeof cnOcc === 'function' && cnOcc(cn) === 'in' && (cn.basis === 'frames' || cn.basis === 'frames+cam2') && cn.capture_ts > t && cn.capture_ts <= now + 60000) c.push(cn.capture_ts);
   return c.length ? Math.min(...c) : null;
 }
-let GRAVEL_NODOG_FROM = Date.UTC(2026, 11, 13, 22, 0), GRAVEL_NODOG = GRAVEL_ABSENT;   // owner 14.12: open outings on 14.12 too; tests pin Infinity
+let GRAVEL_NODOG_FROM = Date.UTC(2026, 11, 11, 22, 0), GRAVEL_NODOG = GRAVEL_ABSENT;   // owner 14.12: open outings since 12.12 (one ran 19 h); tests pin Infinity
 let GP_GAPMAN_FROM = Date.UTC(2026, 11, 5, 16, 30);   // 05.12 18:30 Israel (covers her live 18:50:58 outing); tests move it
 function gravelLapse(p, e, log, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || e.t > now) return null;
@@ -3416,9 +3416,13 @@ function gravelLapse(p, e, log, now = Date.now()){
   // NO dog on the gravel for GRAVEL_NODOG since the last evidence of her there (her start, her result there, any CAM3 sighting,
   // confirmed or not, linked or not) and the events doc was published after that window. End = that last evidence; the exit
   // "not observed" (src 'nodog'). An open sighting anywhere holds it. From GRAVEL_NODOG_FROM (tests pin Infinity).
-  if(!hit && e.t >= GRAVEL_NODOG_FROM && p === CAMJ_P && !blind && !CAM_PRES.some(g => g.open && g.from <= now)){
-    const q0 = Math.max(e.t, ...res.map(x => x.from), ...pres.map(g => Math.min(g.to, now)));
-    if(now >= q0 + GRAVEL_NODOG && evAt >= q0 + GRAVEL_NODOG && !CAM_PRES.some(g => g.to > q0 && g.from <= now)) return { why: 'cam3', lo: q0, hi: q0, src: 'nodog' };
+  if(!hit && e.t >= GRAVEL_NODOG_FROM && p === CAMJ_P && !blind){   // an open sighting in the chain reaches now, so it holds the outing
+    // walk forward from her start through her results there and EVERY CAM3 sighting (any dog, any quality) that begins within
+    // GRAVEL_NODOG of the last one; the first gap of GRAVEL_NODOG with nothing is when she was gone — later visits (another dog,
+    // hours on) never keep a forgotten timer running (owner 14.12: one ran 19 h)
+    const ev = [...res, ...CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= now).map(g => ({ from: g.from, to: Math.min(g.to, now) }))].sort((a, b) => a.from - b.from);
+    let q0 = e.t; for(const g of ev){ if(g.from > q0 + GRAVEL_NODOG) break; q0 = Math.max(q0, g.to); }
+    if(now >= q0 + GRAVEL_NODOG && evAt >= q0 + GRAVEL_NODOG) return { why: 'cam3', lo: q0, hi: q0, src: 'nodog' };
   }
   if(hit){   // a gravel sighting linked to the outing AFTER that enclosure evidence (she, or the other dog, back there within
     // minutes): the exit is only known to lie before the first enclosure evidence after the LAST linked sighting
@@ -4896,6 +4900,7 @@ function camCrateBlind(now = Date.now()){
   return cn.reason === 'camera_gate' || cn.status === 'unavailable' || cnOcc(cn) === 'unknown' || !cnCurrent(cn, now);
 }
 function camCrateNow(p){
+  if(CAM2_OFF) return null;   // owner 14.12: no camera crate occupancy
   if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
   // LOGIC 32 (owner 02.12, 12:04 screen): a sleep says nothing about WHERE she is — a running sleep no longer hides the camera's
   // crate occupancy (it did, so her logged 10:23 sleep left the crate row at "exited 7 h ago" while CAM1 saw her inside)
@@ -9241,10 +9246,11 @@ function obskWhen(d, now = Date.now()){
 const penSeen = (now = Date.now()) => { const x = (typeof CAM_PEN !== 'undefined' ? CAM_PEN : []).filter(y => y.open && y.to <= now + 60000 && now - y.to <= PRES_FRESH).sort((a, b) => b.to - a.to)[0];
   return x ? { loc: 'puppy_pen', cam: 'cam2', t: x.to, from: x.from, assumed: false, model: false, rel: true, pen: true } : null; };
 function dogLoc(p, now = Date.now()){
-  const L = fb && fb.camDoc && !CAMS.denied ? obsList(p, now) : [], rec1 = locRec(p, now), ok = p === OBSK_P ? obskPic() : null;
+  let L = fb && fb.camDoc && !CAMS.denied ? obsList(p, now) : [], ok = p === OBSK_P ? obskPic() : null; const rec1 = locRec(p, now);
+  if(CAM2_OFF){ L = L.filter(d => camsMeta(d).cam === 'cam3'); if(ok && ok.ocam !== 'cam3') ok = null; }   // owner 14.12: places from CAM3 only; the CAM2 photo is still shown, never as a place
   // her observation picture is a sighting of her too (camera access / the identity model), as reliable as her location record
   const okr = ok && ok.capture_ts <= now + 5*60000 && now - ok.capture_ts <= OBS_KEEP_MS ? { loc: ok.loc, cam: ok.ocam, t: ok.capture_ts, assumed: ok.basis !== 'camera_access', model: ok.basis === 'model_probable', rel: (ok.basis === 'camera_access' || ok.basis === 'direct_validated') && !ok.ir } : null;
-  const echo = rec1 && rec1.echo ? rec1 : null, rc = rec1 && !rec1.echo ? rec1 : null, pr = p === CAMJ_P ? penSeen(now) : null, rec = [rc, okr, pr].filter(Boolean).sort((a, b) => b.t - a.t)[0] || null;
+  const echo = rec1 && rec1.echo ? rec1 : null, rc = rec1 && !rec1.echo ? rec1 : null, pr = p === CAMJ_P && !CAM2_OFF ? penSeen(now) : null, rec = [rc, okr, pr].filter(Boolean).sort((a, b) => b.t - a.t)[0] || null;
   const g = p === CAMJ_P && typeof gravelSeen === 'function' ? gravelSeen(p, now) : null;
   if(!L.length && !rec && !echo && !g) return { status: 'none', loc: null };
   const jp = p === CAMJ_P ? jPlace(p, now) : null, jx = jp || (echo ? { loc: echo.loc, t: echo.t, what: 'echo' } : null);
