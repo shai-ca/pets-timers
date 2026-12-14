@@ -7,6 +7,7 @@
   try {
     const now = Date.now(), p = 'kishmish', M = 60000;
     const run = (o = {}) => {
+      CAM_PRES = []; CAMJ.ready = false; CAMJ.evAt = 0;   // seed renders: the previous scene's camera state must not close this one early
       reset('shai', p); CAMJ_TEST_OK = true; DUP_MS = 0; GRAVEL_NODOG_FROM = o.from ?? -Infinity;
       seed([{ id: 'g1', p, k: 'gravel', t: now - 20*M, by: 'shai' }, ...(o.log || [])]);
       CAM_PRES = o.pres || []; CAMJ.cam3 = o.cam3 ?? 'ok'; CAMJ.evAt = o.evAt ?? now - 30000; CAMJ.ready = true; CAMJ.fb = {}; CAMJ.fbLocal = {};
