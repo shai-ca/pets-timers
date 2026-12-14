@@ -10761,7 +10761,7 @@ function dzPeeX(p){
     const quiet = asleepNow(p) || (V[p].crate || {}).start;
     if(f.state === 'soon') return { t: `הבא ${hmTime(f.from)}–${hmTime(f.to)}` };
     if(f.state === 'now') return { t: `בטווח · עד ${hmTime(f.to)}`, due: !quiet };
-    return peeAdv(p) ? { t: `אחרי הטווח הרגיל (${hmTime(f.from)}–${hmTime(f.to)})` } : { t: `הטווח עבר (${hmTime(f.from)}–${hmTime(f.to)})`, due: !quiet };
+    return peeAdv(p) ? { t: `אחרי הטווח הרגיל (${hmTime(f.from)}–${hmTime(f.to)})`, due: peeAlertOn(p) && !quiet } : { t: `הטווח עבר (${hmTime(f.from)}–${hmTime(f.to)})`, due: !quiet };
   } catch(e){ return null; }
 }
 function dzMealX(p){ try { const g = mealGap(p), last = V[p].food; if(!g || !last || isNight() || asleepNow(p)) return ''; const next = last + g; return Date.now() > next + 3600000 ? '' : `הבאה ~${hmTime(next)}`; } catch(e){ return ''; } }
@@ -11609,12 +11609,24 @@ function wQuantile(pairs, q){   // pairs [{v, w}] sorted by v; weighted quantile
   for(let i = 1; i < P.length; i++) if(q <= P[i][0]){ const [m0, v0] = P[i-1], [m1, v1] = P[i]; return m1 > m0 ? v0 + (v1 - v0) * (q - m0) / (m1 - m0) : v1; }
   return P[P.length - 1][1];
 }
+// Owner 14.12: a gap with undocumented time in it (COVER.gap or more, as `coveredSince`) may hide a pee nobody logged —
+// it is not read as her holding longer and is left out. One reading of the undocumented time per list / minute (memo).
+const PEE_UNK = {k: null, iv: []};
+function peeUnobs(p, a, b){
+  const now = Date.now(), k = [p, state.log, V, Math.floor(now / 60000)];
+  if(!PEE_UNK.k || PEE_UNK.k.some((x, i) => x !== k[i])){
+    const from = now - (PEE_ADAPT_CFG.days + 22) * 86400000, cam = camSeenIvs(p, from, now), iv = [];
+    for(const u of unknownSpans(p, from, now)){ let x0 = u.a; for(const [c0, c1] of cam){ if(c1 <= x0 || c0 >= u.b) continue; if(c0 > x0) iv.push([x0, c0]); x0 = Math.max(x0, c1); } if(x0 < u.b) iv.push([x0, u.b]); }
+    PEE_UNK.k = k; PEE_UNK.iv = iv;
+  }
+  return PEE_UNK.iv.reduce((n, [x, y]) => n + Math.max(0, Math.min(y, b) - Math.max(x, a)), 0);
+}
 function peeGapAdapt(p, t){
   const R = PEE_RHYTHM, C = PEE_ADAPT_CFG, from = t - C.days*86400000;
   const ts = state.log.filter(e => e.p===p && e.k==='pee' && !isTU(e) && e.t < t).map(e => e.t).sort((x,y) => x-y), g = [];
   for(let i = 1; i < ts.length; i++){
     const a = ts[i-1], b = ts[i], d = b - a;
-    if(b >= from && d >= R.minGap && d <= R.maxGap && !touchesNight(a, b)) g.push({v: d, w: Math.pow(.5, (t - b) / C.half)});
+    if(b >= from && d >= R.minGap && d <= R.maxGap && !touchesNight(a, b) && peeUnobs(p, a, b) < COVER.gap) g.push({v: d, w: Math.pow(.5, (t - b) / C.half)});
   }
   if(g.length < R.min) return null;
   g.sort((x, y) => x.v - y.v);
@@ -11796,7 +11808,8 @@ function forecastWhy(p){   // where the window comes from, in plain words
   if(f.w && !f.byAge){ sh.innerHTML = `<h3>${PETS[p].name} · מאיפה החלון של הפיפי?</h3>
     <div class="sub" style="font-size:14px;line-height:1.6;margin-bottom:16px"><b>הטווח הרגיל שלה: ${words(f.med)} בערך</b> — לפי ${f.n} מרווחים בין פיפי לפיפי ב־${PEE_ADAPT_CFG.days} הימים האחרונים. <b>מרווחים מהימים האחרונים משפיעים יותר</b>, כך שכשהיא מחזיקה יותר זמן הטווח מתארך בהדרגה.<br>
       <b>החלון</b>: חצי מהמרווחים שלה נופלים בו, <bdi dir="ltr">${clock(f.from)}–${clock(f.to)}</bdi> אחרי הפיפי האחרון (<bdi dir="ltr">${clock(f.last)}</bdi>). זו הערכה, לא חובה: מרווח ארוך יותר אינו בהכרח בעיה.<br>
-      <b>מה נספר</b>: רק פיפי שנרשם. יציאה לחצץ, ביקור שהמצלמה ראתה ו״לא עשתה״ אינם פיפי ואינם משנים את החישוב. לא נספרים מרווחים של לילה (${pad(R.night[0])}:00–${pad(R.night[1])}:00) ומרווחים של יותר מ־${words(R.maxGap)}.
+      <b>מה נספר</b>: רק פיפי שנרשם. יציאה לחצץ, ביקור שהמצלמה ראתה ו״לא עשתה״ אינם פיפי ואינם משנים את החישוב. לא נספרים מרווחים של לילה (${pad(R.night[0])}:00–${pad(R.night[1])}:00) ומרווחים של יותר מ־${words(R.maxGap)}. מרווח שיש בו זמן שלא תועד לא נספר: ייתכן שהיה בו פיפי שלא נרשם, אז הוא לא מעיד שהיא מחזיקה יותר.<br>
+      אחרי 6 שעות בלי פיפי ההתראה האדומה נשארת כמו שהייתה.
     </div><div class="foot"><span></span><button class="btn primary" id="cancel">סגירה</button></div>`;
     sh.querySelector('#cancel').onclick = close; bg.classList.add('show'); return; }
   sh.innerHTML = `<h3>${PETS[p].name} · מאיפה החלון של הפיפי?</h3>
@@ -11837,8 +11850,10 @@ function poopWindow(p){
 const when = t => `${dayLabel(t) === 'היום' ? '' : dayLabel(t) + ' '}${clock(t)}`;
 // "החלון עבר (A–B) · לא נרשם קקי": a pee / poop window whose end has passed with nothing logged — the same words on the
 // card line and on the bar, both designs. How windows are computed is unchanged.
-const peeAdv = p => PEE_ADAPT && !!(PETS[p] && PETS[p].cycle);   // owner 14.12: past her usual range is not "late"
+const peeAdv = p => PEE_ADAPT && !!(PETS[p] && PETS[p].cycle);
+const peeAlertOn = p => { try { return alerts(p).some(x => x.k === 'pee'); } catch(e){ return false; } };   // the 6-hour alert speaks; the forecast never says "may be holding longer" beside it   // owner 14.12: past her usual range is not "late"
 const winPast = (a, b, what, unc, p) => { const x = null;
+  if(what === 'פיפי' && !unc && peeAdv(p) && peeAlertOn(p)) return `עבר הטווח הרגיל (<bdi dir="ltr">${clock(a)}–${clock(b)}</bdi>) · לא נרשם פיפי · לפי ההתראה למעלה`;
   if(what === 'פיפי' && !unc && peeAdv(p)) return `עבר הטווח הרגיל (<bdi dir="ltr">${clock(a)}–${clock(b)}</bdi>) · לא נרשם פיפי · הערכה בלבד, ייתכן שהיא מחזיקה יותר`;   // owner 02.12: an unanswered visit question no longer edits this line   // unc: unobserved since (6b); x: an unanswered gravel visit in / after the window (§18c)
   return `החלון עבר (<bdi dir="ltr">${clock(a)}–${clock(b)}</bdi>) · ${unc ? `לא תועד מאז, לא ידוע אם עשתה ${what}` : `לא נרשם ${what}`}${x && x.t_end >= a ? ` · המצלמה ראתה ביקור בחצץ ב־<bdi dir="ltr">${clock(x.t_start)}</bdi>, לא נענה` : ''}`; };
 function gaugeHTML(w, noun, lastLbl){

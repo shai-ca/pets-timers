@@ -11,12 +11,17 @@
     const pee = t => ({...K0, k:'pee', t, w:'gravel'});
     const old = [6, 5].flatMap(d => [6,8,10,12,14,16,18,20].map(x => pee(at(d, x))));   // 14 gaps of 2:00, five / six days ago
     const recent = [6,9,12,15,18,21].map(x => pee(at(1, x)));                           // 5 gaps of 3:00, yesterday
-    const last = now - 240*MIN, base = old.concat(recent, [pee(last)]);
+    const docd = L => { const ts = L.map(e => e.t).sort((x, y) => x - y), c = [];   // a crate stay between consecutive daytime pees: the time is documented
+      for(let i = 1; i < ts.length; i++) if(ts[i] - ts[i-1] <= 5*HOUR && !touchesNight(ts[i-1], ts[i])) c.push({...K0, k:'crate', t: ts[i-1] + MIN, end: ts[i] - MIN});
+      return L.concat(c); };
+    const last = now - 240*MIN, base = docd(old.concat(recent)).concat([pee(last)]);
     const both = L => { PEE_ADAPT = false; seed(L); const a = usualPeeGap('kishmish', now); PEE_ADAPT = true; seed(L); const b = usualPeeGap('kishmish', now); return [a, b]; };
     const [u0, u1] = both(base);
     ok('before: equal weights, the older 2-hour habit wins (7 days, 19 gaps)', !!u0 && u0.n === 19 && u0.med <= 125*MIN);
     ok('adaptive: the recent 3-hour gaps weigh more', !!u1 && u1.w && u1.n === 19 && u1.med >= 170*MIN);
-    const one = old.concat([pee(at(1, 6)), pee(at(1, 9)), pee(last)]);
+    const one = docd(old.concat([pee(at(1, 6)), pee(at(1, 9))])).concat([pee(last)]);
+    const [, u3] = both(docd(old).concat(recent, [pee(last)]));
+    ok('missing documentation: the undocumented 3-hour gaps are not read as holding longer', !!u3 && u3.n === 14 && u3.med <= 125*MIN);
     const [, u2] = both(one);
     ok('gradual: one longer gap alone does not move her usual gap', !!u2 && u2.med <= 130*MIN);
     const doc = [{...K0, k:'crate', t: last + MIN, end: now - 10*MIN}, {...K0, k:'play', y:'rope', t: now - 5*MIN}];   // documented since the last pee (else the time reads unknown, not past)
@@ -49,6 +54,13 @@
     ok('Kochik unchanged', JSON.stringify(k0) === JSON.stringify(k1));
     // the red alerts are untouched: 4 h is no alert
     ok('no red pee alert at 4 h', !JSON.stringify(alerts('kishmish')).includes('פיפי'));
+    // the 6-hour alert and the advisory forecast never contradict each other
+    const l6 = now - 400*MIN;
+    seed(base.filter(e => e.t !== last).concat([pee(l6), {...K0, k:'crate', t: l6 + MIN, end: now - 10*MIN}, {...K0, k:'play', y:'rope', t: now - 5*MIN}]));
+    ok('6 h 40 min, covered and awake: the red alert as before', alerts('kishmish').some(a => a.k === 'pee' && !a.calm));
+    ok('…and the forecast defers to it (no "may be holding longer")', card().includes('לפי ההתראה למעלה') && !card().includes('מחזיקה יותר'));
+    const dz6 = dzPeeX('kishmish');
+    ok('…the dashboard line is due again', !!dz6 && dz6.due);
     FAKE_TODAY = null;
     done();
   } catch(e){ crashed(e); }
