@@ -3102,12 +3102,13 @@ async function uxqSuite(w){
   ok(D + 'last: הבאה disabled', !!card().querySelector('[data-uxq="next"][disabled]'));
   await press('prev'); ok(D + 'הקודמת → back', cur() === B1.id);
   await press('k:pv'); ok(D + 'kind chip חצץ jumps to it', cur() === P1.id);
-  await press('k:bw'); ok(D + 'kind chip קערות jumps to the first bowl visit', cur() === B1.id);
+  await press('k:bw'); ok(D + 'kind chip קערות jumps to the first bowl visit', cur() === (desk ? B1.id : B2.id));
+  if(!desk) await press('next');   // phone (newest first): from the 20-min bowl visit to the 40-min one
   // answer out of order: B1 (the middle one) with eat AND drink (multi-select) → two entries; the next one takes its place
   const q = card().querySelector('[data-bwq]'); q.querySelector('[data-bwt="eat"]').click(); q.querySelector('[data-bwt="drink"]').click(); q.querySelector('.bwsave').click(); await wait(4);
   const own = state.log.filter(e => typeof e.id === 'string' && e.id.startsWith('cam:bw:' + B1.id + ':')).map(e => e.k).sort().join();
   ok(D + 'answered in any order, eat AND drink → food + water [' + own + ']', own === 'food,water' && (camjDec('sug:' + B1.id) || {}).d === 'both');
-  ok(D + 'the next question takes its place [' + cur().slice(0, 28) + ']', cur() === (desk ? B2.id : P1.id) && /2 שאלות/.test(card().textContent));
+  ok(D + 'the next question takes its place [' + cur().slice(0, 28) + ']', cur() === B2.id && /2 שאלות/.test(card().textContent));   // phone: the newest again (B2), desktop: the next in order
   // 2. by time, not by kind
   await fresh(); const B0 = BW('kishmish', 'kishmish_pair', T - 70*MIN, T - 69*MIN); SUG = [P1, B0]; await send();
   ok(D + (desk ? 'an older bowl visit comes before a newer gravel visit' : 'phone: a newer gravel visit comes before an older bowl visit'), cur() === (desk ? B0.id : P1.id));

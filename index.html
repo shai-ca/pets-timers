@@ -10408,7 +10408,7 @@ function uxItems(p){
   // owner 14.12 (her 17:04 poop question waited behind an unanswered 16:34 one): on a phone the NEWEST camera question comes first,
   // the older ones after it ("הבאה"); the desktop boards keep the oldest first (10.12). The non-camera items stay last either way.
   const desc = !uxDeskOrder();
-  return out.sort((a, b) => (a.k === 'other') - (b.k === 'other') || (desc ? b.t - a.t : a.t - b.t) || (a.id < b.id ? -1 : 1));
+  return out.sort((a, b) => (a.k === 'other') - (b.k === 'other') || (desc && a.k !== 'other' ? b.t - a.t : a.t - b.t) || (a.id < b.id ? -1 : 1));
 }
 const uxDeskOrder = () => typeof ux4Desk === 'function' && ux4Desk();
 function uxQHTML(p){
