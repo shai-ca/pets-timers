@@ -19,7 +19,9 @@
     const one = old.concat([pee(at(1, 6)), pee(at(1, 9)), pee(last)]);
     const [, u2] = both(one);
     ok('gradual: one longer gap alone does not move her usual gap', !!u2 && u2.med <= 130*MIN);
-    seed(base);
+    const play = {...K0, k:'playt', t: last + 5*MIN};   // documented since the last pee (else the time reads unknown, not past)
+    seed(base.concat([play]));
+    ok('covered since the last pee', coveredSince('kishmish', last));
     const f = peeForecast('kishmish');
     ok('the window is past', f.state === 'late');
     const card = () => ($q('#sec-potty') || document.body).textContent;
@@ -33,7 +35,7 @@
     ok('"?" explains recency and what counts', why.includes('משפיעים יותר') && why.includes('אינם פיפי'));
     close();
     // gravel outing, camera outing and "לא עשתה" after the last pee: not pees, the window does not move
-    seed(base.concat([{...K0, k:'gravel', t: now - 120*MIN, end: now - 110*MIN}, {...K0, k:'none', t: now - 110*MIN},
+    seed(base.concat([play, {...K0, k:'gravel', t: now - 120*MIN, end: now - 110*MIN}, {...K0, k:'none', t: now - 110*MIN},
       {...K0, id:'gp:test1', k:'gravel', t: now - 60*MIN, end: now - 55*MIN, cam:{ok:'model', prob:1}}]));
     const g = peeForecast('kishmish');
     ok('visits and "לא עשתה" never move the window', V.kishmish.pee === last && g.from === f.from && g.to === f.to);
