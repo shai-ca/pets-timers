@@ -603,6 +603,7 @@
   .gauge .ptip{min-height:0;font-size:12px;margin-top:2px} .gauge .ptip:empty{display:none}
   .gauge small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
   .gauge.in small{color:var(--warn);font-weight:500} .gauge.past small{color:var(--alert);font-weight:500}
+  .gauge.past.adv .gf{background:var(--muted);opacity:.5} .gauge.past.adv .glw,.gauge.past.adv small{color:var(--muted);font-weight:400}
   .rends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:-2px}
   @media (min-width:760px){
     .v2 main.grps > .grp{background:none;border:0;padding:0;box-shadow:none;border-radius:0}
@@ -2602,7 +2603,7 @@ function peeGapWin(p, now){   // the pee window from the last pee: her usual gap
   if(tuNewer(p, 'pee')) return null;   // owner, 28.11: no window from an interval-censored pee, and none from the older timed one
   const u = usualPeeGap(p, now), h = holdHours(p) * 3600000;
   if(!u && !h) return null;
-  if(STATS2 && u && u.q25 != null) return {from: last + u.q25, to: last + Math.max(u.q75, u.q25 + 10 * 60000), last, med: u.med, n: u.n, days: u.days, byAge: false, q: true};
+  if(STATS2 && u && u.q25 != null) return {from: last + u.q25, to: last + Math.max(u.q75, u.q25 + 10 * 60000), last, med: u.med, n: u.n, days: u.days, byAge: false, q: true, w: !!u.w};
   return {from: last + (u ? PEE_RHYTHM.from * u.med : PEE_RHYTHM.from * h), to: last + (u ? PEE_RHYTHM.to * u.med : h), last, med: u ? u.med : 0, n: u ? u.n : 0, byAge: !u};
 }
 function pottyExpect(p, now){
@@ -10760,7 +10761,7 @@ function dzPeeX(p){
     const quiet = asleepNow(p) || (V[p].crate || {}).start;
     if(f.state === 'soon') return { t: `הבא ${hmTime(f.from)}–${hmTime(f.to)}` };
     if(f.state === 'now') return { t: `בטווח · עד ${hmTime(f.to)}`, due: !quiet };
-    return { t: `הטווח עבר (${hmTime(f.from)}–${hmTime(f.to)})`, due: !quiet };
+    return peeAdv(p) ? { t: `אחרי הטווח הרגיל (${hmTime(f.from)}–${hmTime(f.to)})` } : { t: `הטווח עבר (${hmTime(f.from)}–${hmTime(f.to)})`, due: !quiet };
   } catch(e){ return null; }
 }
 function dzMealX(p){ try { const g = mealGap(p), last = V[p].food; if(!g || !last || isNight() || asleepNow(p)) return ''; const next = last + g; return Date.now() > next + 3600000 ? '' : `הבאה ~${hmTime(next)}`; } catch(e){ return ''; } }
@@ -11593,7 +11594,34 @@ function touchesNight(a, b){   // does [a, b] reach into 23:00–05:00 on any ni
   return false;
 }
 // Her usual gap as of time t (only pees before t count, so a past "לא עשתה" is judged by what was known then).
+// PEE_ADAPT (owner 14.12: she is being trained to hold longer; the forecast follows her recent habit, advisory only):
+// the display forecast (no `log` passed) weighs each daytime gap by its recency — half the weight every PEE_ADAPT_CFG.half
+// (36 h) over the last PEE_ADAPT_CFG.days (7) — and takes weighted quartiles. A few longer gaps move the window up
+// gradually; a single one does not. Only her logged pees count: a gravel visit (hers or the camera's) and "לא עשתה" are
+// not pees and never move it. `needsPee` passes `log` and keeps the old rule, so no past "לא עשתה" changes its reading.
+// Tests pin it off in `reset` (peeadapt.js turns it on).
+var PEE_ADAPT = true;
+const PEE_ADAPT_CFG = {days: 7, half: 36*3600000};
+function wQuantile(pairs, q){   // pairs [{v, w}] sorted by v; weighted quantile, midpoint rule (equal weights = the usual one)
+  const W = pairs.reduce((s, x) => s + x.w, 0); let c = 0;
+  const P = pairs.map(x => { const m = (c + x.w / 2) / W; c += x.w; return [m, x.v]; });
+  if(q <= P[0][0]) return P[0][1]; if(q >= P[P.length - 1][0]) return P[P.length - 1][1];
+  for(let i = 1; i < P.length; i++) if(q <= P[i][0]){ const [m0, v0] = P[i-1], [m1, v1] = P[i]; return m1 > m0 ? v0 + (v1 - v0) * (q - m0) / (m1 - m0) : v1; }
+  return P[P.length - 1][1];
+}
+function peeGapAdapt(p, t){
+  const R = PEE_RHYTHM, C = PEE_ADAPT_CFG, from = t - C.days*86400000;
+  const ts = state.log.filter(e => e.p===p && e.k==='pee' && !isTU(e) && e.t < t).map(e => e.t).sort((x,y) => x-y), g = [];
+  for(let i = 1; i < ts.length; i++){
+    const a = ts[i-1], b = ts[i], d = b - a;
+    if(b >= from && d >= R.minGap && d <= R.maxGap && !touchesNight(a, b)) g.push({v: d, w: Math.pow(.5, (t - b) / C.half)});
+  }
+  if(g.length < R.min) return null;
+  g.sort((x, y) => x.v - y.v);
+  return {med: wQuantile(g, .5), n: g.length, days: C.days, q25: wQuantile(g, .25), q75: wQuantile(g, .75), w: true};
+}
 function usualPeeGap(p, t, log){
+  if(PEE_ADAPT && !log && PETS[p] && PETS[p].cycle) return peeGapAdapt(p, t);
   const R = PEE_RHYTHM, from = t - R.days*86400000;
   const ts = (log || state.log).filter(e => e.p===p && e.k==='pee' && !isTU(e) && e.t < t).map(e => e.t).sort((x,y) => x-y), g = [];
   for(let i = 1; i < ts.length; i++){
@@ -11743,7 +11771,7 @@ function quantile(sorted, q){ const i = (sorted.length-1)*q, lo = Math.floor(i),
 function peeForecast(p){
   const now = Date.now(), x = pottyExpect(p, now).pee, g = peeGapWin(p, now); if(!g) return null;
   const from = x && (x.trigger === 'gap' || x.trigger === 'age') ? x.from : g.from, to = x && (x.trigger === 'gap' || x.trigger === 'age') ? x.to : g.to;
-  return {from, to, last: g.last, med: g.med, n: g.n, days: g.days, q: g.q, byAge: g.byAge, state: now < from ? 'soon' : now <= to ? 'now' : 'late'};
+  return {from, to, last: g.last, med: g.med, n: g.n, days: g.days, q: g.q, w: g.w, byAge: g.byAge, state: now < from ? 'soon' : now <= to ? 'now' : 'late'};
 }
 function forecastLine(p){
   const uc = tuNewer(p, 'pee'); if(uc) return noForecast('פיפי', uc);
@@ -11757,14 +11785,20 @@ function forecastLine(p){
   // STATS2 (owner 08.12): the window is her TYPICAL interval, not a calibrated prediction; a backtest of the same rule as of each
   // past pee (fcCheck, 14 d, derived, never stored) is folded from 10 pees, and a frequent early pee is said once, quietly
   const fc = STATS2 && f.q ? fcCheck(p, 'pee', 14) : null, early = fc && fc.n >= 10 && fc.early >= .25;
-  const src2 = !fc ? src : `<div class="sub hint fcsrc">טווח אופייני (חצי מהמרווחים שלה), לא תחזית מדויקת · ${f.n} מרווחים מ־${f.days || PEE_RHYTHM.days} הימים האחרונים${thin ? ` · <b>${THIN_NOTE}</b>` : ''}${early ? '<br>לעיתים קרובות מוקדם מהטווח' : ''}${fc.n >= 10 ? statsFold('fcp-' + p, [`בדיקה לאחור: ${pctS(fc.cover)} מהפיפים נפלו בטווח · ${pctS(fc.early)} מוקדם יותר${fc.earlyMed != null ? ` (בחציון ${Math.round(fc.earlyMed / 60000)} דק׳ לפני)` : ''}`, `${fc.n} פיפים ב־14 הימים האחרונים, כל אחד מול הטווח שהיה ידוע לפני שקרה`]) : ''}</div>`;
+  const src2 = !fc ? src : `<div class="sub hint fcsrc">טווח אופייני (חצי מהמרווחים שלה), לא תחזית מדויקת · ${f.n} מרווחים מ־${f.days || PEE_RHYTHM.days} הימים האחרונים${f.w ? ' · האחרונים משפיעים יותר' : ''}${thin ? ` · <b>${THIN_NOTE}</b>` : ''}${early ? '<br>לעיתים קרובות מוקדם מהטווח' : ''}${fc.n >= 10 ? statsFold('fcp-' + p, [`בדיקה לאחור: ${pctS(fc.cover)} מהפיפים נפלו בטווח · ${pctS(fc.early)} מוקדם יותר${fc.earlyMed != null ? ` (בחציון ${Math.round(fc.earlyMed / 60000)} דק׳ לפני)` : ''}`, `${fc.n} פיפים ב־14 הימים האחרונים, כל אחד מול הטווח שהיה ידוע לפני שקרה`]) : ''}</div>`;
   if(f.state === 'soon') return `<div class="sub fc">הפיפי הבא צפוי ${span}${why}</div>${src2}`;
   if(f.state === 'now') return `<div class="sub fc ${quiet ? '' : 'now'}"><i></i>הפיפי הבא צפוי עכשיו · עד <bdi dir="ltr">${clock(f.to)}</bdi>${why}</div>${src2}`;
-  return `<div class="sub fc past ${quiet || unc ? '' : 'late'}"><i></i>${winPast(f.from, f.to, 'פיפי', unc, p)}${why}</div>${src2}`;   // unobserved since the last pee: not "late", unknown
+  return `<div class="sub fc past ${quiet || unc || peeAdv(p) ? '' : 'late'}"><i></i>${winPast(f.from, f.to, 'פיפי', unc, p)}${why}</div>${src2}`;   // unobserved since the last pee: not "late", unknown
 }
 function forecastWhy(p){   // where the window comes from, in plain words
   const f = peeForecast(p); if(!f) return;
   const h = holdHours(p), R = PEE_RHYTHM, pc = x => Math.round(x * 100) + '%';
+  if(f.w && !f.byAge){ sh.innerHTML = `<h3>${PETS[p].name} · מאיפה החלון של הפיפי?</h3>
+    <div class="sub" style="font-size:14px;line-height:1.6;margin-bottom:16px"><b>הטווח הרגיל שלה: ${words(f.med)} בערך</b> — לפי ${f.n} מרווחים בין פיפי לפיפי ב־${PEE_ADAPT_CFG.days} הימים האחרונים. <b>מרווחים מהימים האחרונים משפיעים יותר</b>, כך שכשהיא מחזיקה יותר זמן הטווח מתארך בהדרגה.<br>
+      <b>החלון</b>: חצי מהמרווחים שלה נופלים בו, <bdi dir="ltr">${clock(f.from)}–${clock(f.to)}</bdi> אחרי הפיפי האחרון (<bdi dir="ltr">${clock(f.last)}</bdi>). זו הערכה, לא חובה: מרווח ארוך יותר אינו בהכרח בעיה.<br>
+      <b>מה נספר</b>: רק פיפי שנרשם. יציאה לחצץ, ביקור שהמצלמה ראתה ו״לא עשתה״ אינם פיפי ואינם משנים את החישוב. לא נספרים מרווחים של לילה (${pad(R.night[0])}:00–${pad(R.night[1])}:00) ומרווחים של יותר מ־${words(R.maxGap)}.
+    </div><div class="foot"><span></span><button class="btn primary" id="cancel">סגירה</button></div>`;
+    sh.querySelector('#cancel').onclick = close; bg.classList.add('show'); return; }
   sh.innerHTML = `<h3>${PETS[p].name} · מאיפה החלון של הפיפי?</h3>
     <div class="sub" style="font-size:14px;line-height:1.6;margin-bottom:16px">${f.byAge
       ? `עוד אין מספיק מרווחים שלה (צריך ${R.min}), אז החלון הוא לפי הגיל: מ־${pc(R.from)} של כ־${h} שעות ועד ${h} שעות אחרי הפיפי האחרון (<bdi dir="ltr">${clock(f.last)}</bdi>).`
@@ -11803,7 +11837,9 @@ function poopWindow(p){
 const when = t => `${dayLabel(t) === 'היום' ? '' : dayLabel(t) + ' '}${clock(t)}`;
 // "החלון עבר (A–B) · לא נרשם קקי": a pee / poop window whose end has passed with nothing logged — the same words on the
 // card line and on the bar, both designs. How windows are computed is unchanged.
-const winPast = (a, b, what, unc, p) => { const x = null;   // owner 02.12: an unanswered visit question no longer edits this line   // unc: unobserved since (6b); x: an unanswered gravel visit in / after the window (§18c)
+const peeAdv = p => PEE_ADAPT && !!(PETS[p] && PETS[p].cycle);   // owner 14.12: past her usual range is not "late"
+const winPast = (a, b, what, unc, p) => { const x = null;
+  if(what === 'פיפי' && !unc && peeAdv(p)) return `עבר הטווח הרגיל (<bdi dir="ltr">${clock(a)}–${clock(b)}</bdi>) · לא נרשם פיפי · הערכה בלבד, ייתכן שהיא מחזיקה יותר`;   // owner 02.12: an unanswered visit question no longer edits this line   // unc: unobserved since (6b); x: an unanswered gravel visit in / after the window (§18c)
   return `החלון עבר (<bdi dir="ltr">${clock(a)}–${clock(b)}</bdi>) · ${unc ? `לא תועד מאז, לא ידוע אם עשתה ${what}` : `לא נרשם ${what}`}${x && x.t_end >= a ? ` · המצלמה ראתה ביקור בחצץ ב־<bdi dir="ltr">${clock(x.t_start)}</bdi>, לא נענה` : ''}`; };
 function gaugeHTML(w, noun, lastLbl){
   if(!w) return '';
@@ -11811,7 +11847,7 @@ function gaugeHTML(w, noun, lastLbl){
   const fm = ms => ms >= 36*3600000 ? wordsLong(ms) : words(ms), point = w.to - w.from < 60000;
   const days = t => Math.round((sod(t) - sod(now)) / 86400000);   // bars days long count calendar days, like the line above them
   const st = W >= 36*3600000 && now < w.from ? (days(w.from) <= 0 ? `היום ${noun.replace(/^ל/, 'ה')}` : days(w.from) === 1 ? `מחר ${noun.replace(/^ל/, 'ה')}` : `עוד ${days(w.from)} ימים ${noun}`)
-    : now < w.from ? `עוד ${fm(w.from - now)} ${noun}` : now <= w.to ? (point ? 'עכשיו' : `עכשיו · עד ${w.to - w.from >= 36*3600000 ? dayLabel(w.to) : `<bdi dir="ltr">${clock(w.to)}</bdi>`}`) : w.miss ? winPast(w.from, w.to, w.miss, w.unc) : `עברו ${fm(now - w.to)}`;
+    : now < w.from ? `עוד ${fm(w.from - now)} ${noun}` : now <= w.to ? (point ? 'עכשיו' : `עכשיו · עד ${w.to - w.from >= 36*3600000 ? dayLabel(w.to) : `<bdi dir="ltr">${clock(w.to)}</bdi>`}`) : w.miss ? winPast(w.from, w.to, w.miss, w.unc, w.p) : `עברו ${fm(now - w.to)}`;
   const cls = now < w.from ? 'soon' : now <= w.to + (point ? 15*60000 : 0) ? 'in' : 'past';
   const a = pc(w.from), b = Math.max(pc(w.to), a + 1.5);
   // the times written on the bar itself (the owner: "the time of each part, on the part"): the last one at the start,
@@ -11822,9 +11858,9 @@ function gaugeHTML(w, noun, lastLbl){
   const labels = `<div class="gl" dir="ltr"><span>${lab(w.last)}</span><span class="glw" style="${wpos}">${wl}</span></div>`;
   // hover / tap: when each part is (`showTip`, like the day ribbon)
   const tw = point ? `צפוי בערך ב־${when(w.from)}` : `${w.miss && now > w.to ? 'החלון שעבר' : 'החלון הצפוי'}: ${when(w.from)}–${when(w.to)}`, tf = `${lastLbl}${when(w.last)} · עברו ${fm(now - w.last)}`;
-  return `<div class="gauge ${cls}">${labels}<div class="gg" dir="ltr" data-tip="${tf} · ${tw}" title="${tf} · ${tw}"><span class="gw" style="left:${a.toFixed(1)}%;width:${(b - a).toFixed(1)}%" data-tip="${tw}" title="${tw}"></span><span class="gf" style="width:${pc(now).toFixed(1)}%" data-tip="${tf}" title="${tf}"></span><span class="gnow" style="left:${pc(now).toFixed(1)}%" title="עכשיו ${clock(now)}"></span></div><small>${st}</small><div class="ptip"></div></div>`;
+  return `<div class="gauge ${cls}${w.adv && cls === 'past' ? ' adv' : ''}">${labels}<div class="gg" dir="ltr" data-tip="${tf} · ${tw}" title="${tf} · ${tw}"><span class="gw" style="left:${a.toFixed(1)}%;width:${(b - a).toFixed(1)}%" data-tip="${tw}" title="${tw}"></span><span class="gf" style="width:${pc(now).toFixed(1)}%" data-tip="${tf}" title="${tf}"></span><span class="gnow" style="left:${pc(now).toFixed(1)}%" title="עכשיו ${clock(now)}"></span></div><small>${st}</small><div class="ptip"></div></div>`;
 }
-const peeWindow = p => { const f = peeForecast(p); return f && {last: f.last, from: f.from, to: f.to, end: f.to + (f.to - f.last) * .2, miss: 'פיפי', unc: !coveredSince(p, f.last)}; };
+const peeWindow = p => { const f = peeForecast(p); return f && {last: f.last, from: f.from, to: f.to, end: f.to + (f.to - f.last) * .2, miss: 'פיפי', unc: !coveredSince(p, f.last), p, adv: peeAdv(p)}; };
 function mealWindow(p){   // the same reading as `mealLine`: last meal + her usual gap
   const g = mealGap(p), last = V[p].food; if(!g || !last || isNight() || asleepNow(p) || Date.now() > last + g + 3600000) return null;
   return {last, from: last + g, to: last + g, end: last + 1.25*g};

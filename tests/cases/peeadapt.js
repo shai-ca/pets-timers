@@ -1,0 +1,55 @@
+// Owner 14.12: she is being trained to hold longer. The pee window follows her recent habit (recency-weighted
+// quartiles, PEE_ADAPT), adapts gradually, is advisory past its end (no red, "הערכה בלבד"), counts only logged pees
+// (a gravel outing, a camera outing or "לא עשתה" never moves it), and leaves the retry rule and Kochik unchanged.
+(async function(){
+  try {
+    reset(); STATS2 = true;
+    const now = Date.now(), K0 = {p:'kishmish'}, h = new Date(now).getHours();
+    if(h < 10 || h >= 22){ ok('skipped (night: the gaps below are placed by the clock)', true); done(); return; }
+    FAKE_TODAY = '2026-12-14';
+    const at = (dayBack, hh, mm = 0) => { const d = new Date(now); d.setDate(d.getDate() - dayBack); d.setHours(hh, mm, 0, 0); return d.getTime(); };
+    const pee = t => ({...K0, k:'pee', t, w:'gravel'});
+    const old = [6, 5].flatMap(d => [6,8,10,12,14,16,18,20].map(x => pee(at(d, x))));   // 14 gaps of 2:00, five / six days ago
+    const recent = [6,9,12,15,18,21].map(x => pee(at(1, x)));                           // 5 gaps of 3:00, yesterday
+    const last = now - 240*MIN, base = old.concat(recent, [pee(last)]);
+    const both = L => { PEE_ADAPT = false; seed(L); const a = usualPeeGap('kishmish', now); PEE_ADAPT = true; seed(L); const b = usualPeeGap('kishmish', now); return [a, b]; };
+    const [u0, u1] = both(base);
+    ok('before: equal weights, the older 2-hour habit wins (7 days, 19 gaps)', !!u0 && u0.n === 19 && u0.med <= 125*MIN);
+    ok('adaptive: the recent 3-hour gaps weigh more', !!u1 && u1.w && u1.n === 19 && u1.med >= 170*MIN);
+    const one = old.concat([pee(at(1, 6)), pee(at(1, 9)), pee(last)]);
+    const [, u2] = both(one);
+    ok('gradual: one longer gap alone does not move her usual gap', !!u2 && u2.med <= 130*MIN);
+    seed(base);
+    const f = peeForecast('kishmish');
+    ok('the window is past', f.state === 'late');
+    const card = () => ($q('#sec-potty') || document.body).textContent;
+    ok('past her usual range: advisory words, not "late"', card().includes('עבר הטווח הרגיל') && card().includes('הערכה בלבד') && !card().includes('החלון עבר') && !$q('#sec-potty .fc.late'));
+    ok('the source line says recent gaps weigh more', card().includes('האחרונים משפיעים יותר'));
+    const dz = dzPeeX('kishmish');
+    ok('dashboard: "after her usual range", not due', !!dz && dz.t.startsWith('אחרי הטווח הרגיל') && !dz.due);
+    if(V2) ok('the bar is calm past the range', !!$q('#sec-potty .gauge.past.adv'));
+    forecastWhy('kishmish');
+    const why = sh.textContent;
+    ok('"?" explains recency and what counts', why.includes('משפיעים יותר') && why.includes('אינם פיפי'));
+    close();
+    // gravel outing, camera outing and "לא עשתה" after the last pee: not pees, the window does not move
+    seed(base.concat([{...K0, k:'gravel', t: now - 120*MIN, end: now - 110*MIN}, {...K0, k:'none', t: now - 110*MIN},
+      {...K0, id:'gp:test1', k:'gravel', t: now - 60*MIN, end: now - 55*MIN, cam:{ok:'model', prob:1}}]));
+    const g = peeForecast('kishmish');
+    ok('visits and "לא עשתה" never move the window', V.kishmish.pee === last && g.from === f.from && g.to === f.to);
+    // the retry rule keeps the old reading (needsPee passes the log)
+    seed(base);
+    const L = state.log.filter(e => e.p === 'kishmish'); PEE_ADAPT = false; const r0 = usualPeeGap('kishmish', now, L); PEE_ADAPT = true; const r1 = usualPeeGap('kishmish', now, L);
+    ok('retry threshold unchanged', JSON.stringify(r0) === JSON.stringify(r1));
+    // Kochik unchanged
+    const kc = base.map(e => ({...e, p:'kochik', w:'out'}));
+    PEE_ADAPT = false; seed(kc); const k0 = usualPeeGap('kochik', now); PEE_ADAPT = true; seed(kc); const k1 = usualPeeGap('kochik', now);
+    ok('Kochik unchanged', JSON.stringify(k0) === JSON.stringify(k1));
+    // the red alerts are untouched: 4 h is no alert
+    ok('no red pee alert at 4 h', !JSON.stringify(alerts('kishmish')).includes('פיפי'));
+    FAKE_TODAY = null;
+    done();
+  } catch(e){ crashed(e); }
+})();
+
+// @dayonly (the case skips itself at night)

@@ -56,6 +56,7 @@ function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof SL !== "undefined"){ for(const k in SL) delete SL[k]; SL_DIRTY.clear(); }
   if(typeof UX4 !== "undefined"){ UX4 = false; U4SET = false; }
   if(typeof DASH !== "undefined") DASH = false;   // the dashboard (08.12 night) off in older cases; dash*.js turn it on
+  if(typeof PEE_ADAPT !== "undefined") PEE_ADAPT = false;   // owner 14.12: recency-weighted pee window; peeadapt.js turns it on
   if(typeof STATS2 !== "undefined") STATS2 = false;   // older cases keep the pre-audit statistics; stats2.js turns it on
   if(typeof UX3 !== "undefined"){ UX3 = false; HIST.dog = "cur"; HIST.k = "all"; HIST.days = 1; UX_PEND = false; }   // UX3 (08.12) off in older cases; ux3*.js / uxmeasure.js turn it on
   if(typeof BW_ON !== "undefined") BW_ON = false;   // bowl review (07.12) off in older cases; bowlreview turns it on   // potty review v2 (07.12) off in older cases; pottyreview turns it on   // the "monitoring unavailable" line off in older cases; sleepmon turns it on
