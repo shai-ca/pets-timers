@@ -70,6 +70,7 @@
     const vis = camPee(pee(now - 8*MIN));
     seed(base.concat([vis])); let n0 = state.log.length;
     tapPoint('kishmish', 'pee');
+    { const v2 = state.log.find(e => e.id === vis.id); ok('DEBUG ' + JSON.stringify({n0, n: state.log.length, show: bg.classList.contains('show'), sh: sh.textContent.slice(0, 80), cam: v2 && v2.cam, cd: !!camDouble('kishmish', e => e.k === 'pee', Date.now()), DUP_MS}), false); }
     ok('a manual pee right after a confirmed visit asks "already logged"', state.log.length === n0 && bg.classList.contains('show') && sh.textContent.includes('כבר נרשם') && sh.textContent.includes('מביקור בחצץ שאישרת'));
     close();
     tapPoint('kishmish', 'pee', now - 9*MIN);
