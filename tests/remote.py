@@ -155,7 +155,7 @@ def gate(c):
     # CAMERA 05.12 ~16:05 (owner's request): every session shares ONE jonmac scheduler — admission as class "light" (2 threads)
     # through ~/pets-camera/tools/jonmac_run.preflight; the old 1-min load rule only when that module is not there
     jr = os.path.expanduser('~/pets-camera/tools')
-    if os.path.exists(os.path.join(jr, 'jonmac_run.py')):
+    if c.get('scheduler', True) and os.path.exists(os.path.join(jr, 'jonmac_run.py')):   # owner 14.12: "scheduler": false for a host other than jonmac (petsserver, low priority); the load / STOP rules below apply
         sys.path.insert(0, jr)
         try:
             import jonmac_run
