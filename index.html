@@ -3420,8 +3420,9 @@ function gravelLapse(p, e, log, now = Date.now()){
     // walk forward from her start through her results there and EVERY CAM3 sighting (any dog, any quality) that begins within
     // GRAVEL_NODOG of the last one; the first gap of GRAVEL_NODOG with nothing is when she was gone — later visits (another dog,
     // hours on) never keep a forgotten timer running (owner 14.12: one ran 19 h)
-    const ev = [...res, ...CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= now).map(g => ({ from: g.from, to: Math.min(g.to, now) }))].sort((a, b) => a.from - b.from);
-    let q0 = e.t; for(const g of ev){ if(g.from > q0 + GRAVEL_NODOG) break; q0 = Math.max(q0, g.to); }
+    // her own results there (gravel / unmarked, within GRAVEL_MAX) always count; sightings must chain
+    const ev = CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= now).map(g => ({ from: g.from, to: Math.min(g.to, now) })).sort((a, b) => a.from - b.from);
+    let q0 = Math.max(e.t, ...res.map(x => x.from)); for(const g of ev){ if(g.from > q0 + GRAVEL_NODOG) break; q0 = Math.max(q0, g.to); }
     // CAMERA 14.12: events are written on change (a new visit within ~30–60 s) with a heartbeat at most every 30 min, and cam3_status
     // is not in the live doc — so the publisher counts as alive when it wrote within GRAVEL_PUB_ALIVE; silent longer → no close
     if(now >= q0 + GRAVEL_NODOG && evAt && now - evAt <= GRAVEL_PUB_ALIVE) return { why: 'cam3', lo: q0, hi: q0, src: 'nodog' };
