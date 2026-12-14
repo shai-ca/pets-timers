@@ -67,16 +67,15 @@
     ok('…the dashboard line is due again', !!dz6 && dz6.due);
     // the same pee never twice: a manual entry inside a visit she confirmed asks first; separate events stay separate
     DUP_MS = 2*MIN; close();
-    const vis = camPee(pee(now - 8*MIN));
+    const vis = camPee(pee(now - 4*MIN));   // visit now-6 … now-3 min: covers a tap until now+2
     seed(base.concat([vis])); let n0 = state.log.length;
     tapPoint('kishmish', 'pee');
-    { const v2 = state.log.find(e => e.id === vis.id); ok('DEBUG ' + JSON.stringify({n0, n: state.log.length, show: bg.classList.contains('show'), sh: sh.textContent.slice(0, 80), cam: v2 && v2.cam, cd: !!camDouble('kishmish', e => e.k === 'pee', Date.now()), DUP_MS}), false); }
     ok('a manual pee right after a confirmed visit asks "already logged"', state.log.length === n0 && bg.classList.contains('show') && sh.textContent.includes('כבר נרשם') && sh.textContent.includes('מביקור בחצץ שאישרת'));
     close();
-    tapPoint('kishmish', 'pee', now - 9*MIN);
+    tapPoint('kishmish', 'pee', now - 5*MIN);
     ok('…also at a chosen time inside the visit', state.log.length === n0 && sh.textContent.includes('כבר נרשם'));
     close();
-    tapPoint('kishmish', 'pee', now - 9*MIN, true);
+    tapPoint('kishmish', 'pee', now - 5*MIN, true);
     ok('"log again" writes it (never merged silently)', state.log.length === n0 + 1);
     seed(base.concat([camPee(pee(now - 30*MIN))])); n0 = state.log.length;
     tapPoint('kishmish', 'pee');
