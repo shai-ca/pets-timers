@@ -16,7 +16,9 @@
     let e = run(); ok('no dog for 20 min → closed at her start [' + (e && e.xs) + ']', e && e.end === e.t + 1000 && e.xs === 'nodog' && e.xu[0] === now - 20*M);
     ok('no pee / poop / "לא עשתה" written', !state.log.some(x => ['pee', 'poop', 'none'].includes(x.k)));
     e = run({ from: Infinity }); ok('before the release: unchanged', e.end == null);
-    e = run({ evAt: now - 17*M }); ok('events not published past the window: still running', e.end == null);
+    e = run({ evAt: now - 40*M }); ok('events publisher silent 40 min: still running', e.end == null);
+    e = run({ evAt: now - 25*M }); ok('quiet gravel, heartbeat 25 min ago: closed', e && e.xs === 'nodog');
+    e = run({ evAt: 0 }); ok('no events doc: still running', e.end == null);
     e = run({ pres: [{ id: 'v1', from: now - 19*M, to: now - 3*M, open: false }] }); ok('seen until 3 min ago: still running', e.end == null);
     e = run({ pres: [{ id: 'v0', from: now - 19*M, to: now - 14*M, open: false }, { id: 'v1', from: now - 4*M, to: now - 3*M, open: false }] }); ok('a later separate visit (another dog) does not hold it: end at the first gap', e && e.end === now - 14*M);
     e = run({ pres: [{ id: 'v1', from: now - 2*M, to: now - 10000, open: true }] }); ok('an unrelated dog on the gravel now does not hold a timer left from 20 min ago', e && e.end === e.t + 1000);

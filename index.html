@@ -3344,7 +3344,7 @@ function cam1CrateAfter(p, t, now = Date.now()){   // the first reliable CAM1 si
   if(cn && typeof cnOcc === 'function' && cnOcc(cn) === 'in' && (cn.basis === 'frames' || cn.basis === 'frames+cam2') && cn.capture_ts > t && cn.capture_ts <= now + 60000) c.push(cn.capture_ts);
   return c.length ? Math.min(...c) : null;
 }
-let GRAVEL_NODOG_FROM = Date.UTC(2026, 11, 11, 22, 0), GRAVEL_NODOG = GRAVEL_ABSENT;   // owner 14.12: open outings since 12.12 (one ran 19 h); tests pin Infinity
+let GRAVEL_NODOG_FROM = Date.UTC(2026, 11, 11, 22, 0), GRAVEL_NODOG = GRAVEL_ABSENT, GRAVEL_PUB_ALIVE = 35*60000;   // owner 14.12: open outings since 12.12 (one ran 19 h); tests pin Infinity
 let GP_GAPMAN_FROM = Date.UTC(2026, 11, 5, 16, 30);   // 05.12 18:30 Israel (covers her live 18:50:58 outing); tests move it
 function gravelLapse(p, e, log, now = Date.now()){
   if(!PETS[p] || !PETS[p].cycle || e.t > now) return null;
@@ -3422,7 +3422,9 @@ function gravelLapse(p, e, log, now = Date.now()){
     // hours on) never keep a forgotten timer running (owner 14.12: one ran 19 h)
     const ev = [...res, ...CAM_PRES.filter(g => g.to >= e.t - GRAVEL_LINK && g.from <= now).map(g => ({ from: g.from, to: Math.min(g.to, now) }))].sort((a, b) => a.from - b.from);
     let q0 = e.t; for(const g of ev){ if(g.from > q0 + GRAVEL_NODOG) break; q0 = Math.max(q0, g.to); }
-    if(now >= q0 + GRAVEL_NODOG && evAt >= q0 + GRAVEL_NODOG) return { why: 'cam3', lo: q0, hi: q0, src: 'nodog' };
+    // CAMERA 14.12: events are written on change (a new visit within ~30–60 s) with a heartbeat at most every 30 min, and cam3_status
+    // is not in the live doc — so the publisher counts as alive when it wrote within GRAVEL_PUB_ALIVE; silent longer → no close
+    if(now >= q0 + GRAVEL_NODOG && evAt && now - evAt <= GRAVEL_PUB_ALIVE) return { why: 'cam3', lo: q0, hi: q0, src: 'nodog' };
   }
   if(hit){   // a gravel sighting linked to the outing AFTER that enclosure evidence (she, or the other dog, back there within
     // minutes): the exit is only known to lie before the first enclosure evidence after the LAST linked sighting
