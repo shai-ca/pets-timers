@@ -10405,12 +10405,19 @@ function uxItems(p){
   for(const x of bwRows(p)) out.push({ id: 'bw:' + x.id, k: 'bw', t: x.t_start, h: () => bwQHTML(x) });
   const pv0 = pvRowHTML(p, pvL), bw0 = bwRowHTML(p);
   pendingParts(p).filter(q => q.h !== pv0 && q.h !== bw0).forEach((q, i) => out.push({ id: 'o:' + i, k: 'other', t: now + i, h: () => q.h }));
-  return out.sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
+  // owner 14.12 (her 17:04 poop question waited behind an unanswered 16:34 one): on a phone the NEWEST camera question comes first,
+  // the older ones after it ("הבאה"); the desktop boards keep the oldest first (10.12). The non-camera items stay last either way.
+  const desc = !uxDeskOrder();
+  return out.sort((a, b) => (a.k === 'other') - (b.k === 'other') || (desc ? b.t - a.t : a.t - b.t) || (a.id < b.id ? -1 : 1));
 }
+const uxDeskOrder = () => typeof ux4Desk === 'function' && ux4Desk();
 function uxQHTML(p){
   const L = uxItems(p); if(!L.length){ delete UXQ[p]; return ''; }
-  const st = UXQ[p] || {}; let i = L.findIndex(x => x.id === st.id); if(i < 0) i = Math.min(st.i || 0, L.length - 1);
-  UXQ[p] = { id: L[i].id, i };
+  // the card stays on a question only while she is browsing (הקודמת / הבאה / a chip); otherwise (phone) it shows the newest
+  // (her place is dropped once that question is answered or gone: the next one shown is the newest again)
+  const st = UXQ[p] || {}, at = L.findIndex(x => x.id === st.id), browsing = !!st.nav && at >= 0, keep = uxDeskOrder() || browsing;
+  let i = keep ? at : 0; if(i < 0) i = uxDeskOrder() ? Math.min(st.i || 0, L.length - 1) : 0;
+  UXQ[p] = { id: L[i].id, i, nav: browsing };
   const cnt = Object.keys(UXQ_K).map(k => [k, L.filter(x => x.k === k).length]).filter(([, n]) => n);
   const chips = cnt.map(([k, n]) => `<button class="uxq-k${L[i].k === k ? ' sel' : ''}" data-uxq="k:${k}" aria-pressed="${L[i].k === k}">${UXQ_K[k]} ${n}</button>`).join('');
   const nav = L.length > 1 ? `<span class="uxq-nav"><button class="lnk" data-uxq="prev"${i ? '' : ' disabled'}>‹ הקודמת</button><small>${i + 1} מתוך ${L.length}</small><button class="lnk" data-uxq="next"${i < L.length - 1 ? '' : ' disabled'}>הבאה ›</button></span>` : '';
@@ -10425,7 +10432,7 @@ document.addEventListener('click', e => {
   let i = Math.max(0, L.findIndex(x => x.id === (UXQ[p] || {}).id)); const a = b.dataset.uxq;
   if(a === 'prev') i = Math.max(0, i - 1); else if(a === 'next') i = Math.min(L.length - 1, i + 1);
   else if(a.startsWith('k:')){ const j = L.findIndex(x => x.k === a.slice(2)); if(j >= 0) i = j; }
-  UXQ[p] = { id: L[i].id, i }; render();
+  UXQ[p] = { id: L[i].id, i, nav: true }; render();
 }, true);
 
 // ---- History (owner 08.12): newest first everywhere, by the event's own time; per behaviour; dog / behaviour / range filters ----

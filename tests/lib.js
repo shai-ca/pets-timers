@@ -2765,7 +2765,7 @@ async function pvSharedSuite(w){
   } else {
     // owner 10.12: the top card shows one question at a time, oldest first — the named visit (50 min ago) comes first, "הבאה" reaches this one
     const reach = async () => { for(let i = 0; i < 5 && !document.querySelector('[data-pvq="' + U.id + '"]'); i++){ const n = document.querySelector('.ux-q [data-uxq="next"]:not([disabled])'); if(!n) break; n.click(); await wait(2); } return document.querySelectorAll('[data-pvq="' + U.id + '"]').length; };
-    ok(D + 'phone: in the top card, oldest first (the named visit before it)', !document.querySelector('[data-pvq="' + U.id + '"]') && /2 שאלות/.test((document.querySelector('.ux-q') || {}).textContent || ''));
+    ok(D + 'phone: in the top card, newest first (owner 14.12: before the older named visit)', !!document.querySelector('.ux-q [data-pvq="' + U.id + '"]') && /2 שאלות/.test((document.querySelector('.ux-q') || {}).textContent || ''));
     ok(D + 'phone: on the open board, once (after הבאה)', await reach() === 1);
     pet = 'kochik'; render(); await wait(2); ok(D + 'phone: Kochik\'s board too (same question)', await reach() === 1); pet = 'kishmish'; render(); await wait(2); await reach();
   }
@@ -3093,11 +3093,12 @@ async function uxqSuite(w){
   SUG = [B2, P1, B1]; await send();
   const c1 = card(); const txt = c1 ? c1.textContent : '';
   ok(D + 'top card: 3 questions, counts per kind [' + txt.slice(0, 80).replace(/\s+/g, ' ') + ']', /3 שאלות/.test(txt) && /חצץ 1/.test(txt) && /קערות 2/.test(txt));
-  ok(D + 'oldest first (the gravel visit 50 min ago), not kind first', cur() === P1.id);
+  // owner 14.12: a phone shows the NEWEST first (desktop boards keep the oldest first, 10.12)
+  ok(D + (desk ? 'oldest first (the gravel visit 50 min ago), not kind first' : 'phone: newest first (the bowl visit 20 min ago), not kind first'), cur() === (desk ? P1.id : B2.id));
   { const bt = document.body.innerText.replace(/\s+/g, ' ')   /* visible text: body.textContent also holds this suite's own source */, i = bt.search(/עוד ממתין לאימות/), at = i < 0 ? '' : bt.slice(Math.max(0, i - 80), i + 40), el = [...document.querySelectorAll('details, section, div')].filter(x => /עוד ממתין לאימות/.test(x.textContent)).pop();
     ok(D + 'no "עוד ממתין לאימות" fold below [' + at + ' | ' + (el ? el.tagName + '.' + el.className + '#' + (el.dataset.f || '') : '') + ']', i < 0); }
   await press('next'); ok(D + 'הבאה → the bowl visit 40 min ago', cur() === B1.id);
-  await press('next'); ok(D + 'הבאה → the bowl visit 20 min ago', cur() === B2.id);
+  await press('next'); ok(D + 'הבאה → ' + (desk ? 'the bowl visit 20 min ago' : 'the gravel visit 50 min ago (older ones stay reachable)'), cur() === (desk ? B2.id : P1.id));
   ok(D + 'last: הבאה disabled', !!card().querySelector('[data-uxq="next"][disabled]'));
   await press('prev'); ok(D + 'הקודמת → back', cur() === B1.id);
   await press('k:pv'); ok(D + 'kind chip חצץ jumps to it', cur() === P1.id);
@@ -3106,10 +3107,25 @@ async function uxqSuite(w){
   const q = card().querySelector('[data-bwq]'); q.querySelector('[data-bwt="eat"]').click(); q.querySelector('[data-bwt="drink"]').click(); q.querySelector('.bwsave').click(); await wait(4);
   const own = state.log.filter(e => typeof e.id === 'string' && e.id.startsWith('cam:bw:' + B1.id + ':')).map(e => e.k).sort().join();
   ok(D + 'answered in any order, eat AND drink → food + water [' + own + ']', own === 'food,water' && (camjDec('sug:' + B1.id) || {}).d === 'both');
-  ok(D + 'the next question takes its place [' + cur().slice(0, 28) + ']', cur() === B2.id && /2 שאלות/.test(card().textContent));
-  // 2. a bowl visit older than the gravel one comes first
+  ok(D + 'the next question takes its place [' + cur().slice(0, 28) + ']', cur() === (desk ? B2.id : P1.id) && /2 שאלות/.test(card().textContent));
+  // 2. by time, not by kind
   await fresh(); const B0 = BW('kishmish', 'kishmish_pair', T - 70*MIN, T - 69*MIN); SUG = [P1, B0]; await send();
-  ok(D + 'an older bowl visit comes before a newer gravel visit', cur() === B0.id);
+  ok(D + (desk ? 'an older bowl visit comes before a newer gravel visit' : 'phone: a newer gravel visit comes before an older bowl visit'), cur() === (desk ? B0.id : P1.id));
+  if(!desk){
+    // 2b. owner 14.12 (her 17:04 / 17:06 visits behind an unanswered 16:34 one): a newer question that arrives later comes first,
+    // even after the older one was on screen; answering the newest shows the next newest; while she browses, her place is kept
+    await fresh(); const A = PV('kishmish', T - 40*MIN, T - 39*MIN); SUG = [A]; await send();
+    ok(D + 'phone: the only question shows', cur() === A.id);
+    const Bn = PV('kishmish', T - 9*MIN, T - 8*MIN), Cn = PV('kishmish', T - 7*MIN, T - 6*MIN); SUG = [A, Bn, Cn]; await send();
+    ok(D + 'phone: two later visits arrive → the newest shows first, not the older one seen before', cur() === Cn.id && /3 שאלות/.test(card().textContent));
+    camjDecide('sug:' + Cn.id, 'pee', { dog: 'kishmish' }); await send();
+    ok(D + 'phone: answered → the next newest (not the oldest)', cur() === Bn.id);
+    await press('next'); ok(D + 'phone: הבאה reaches the older one', cur() === A.id);
+    const Dn = PV('kishmish', T - 2*MIN, T - MIN); SUG = [A, Bn, Cn, Dn]; await send();
+    ok(D + 'phone: while browsing, a new question does not move her off the one she is on', cur() === A.id);
+    camjDecide('sug:' + A.id, 'none', { dog: 'kishmish' }); await send();
+    ok(D + 'phone: once that one is answered, the newest shows again', cur() === Dn.id);
+  }
 
   // 3. review: "אכילה ושתייה שנענו" — still, video in the row, dog, time, date, her answer; playback changes nothing; change apart
   await fresh(); const S = '7'.repeat(16), V = BW('kochik', 'kochik_stand', T - 30*MIN, T - 29*MIN, { evidence: { src: 'bowl_review', clip: { slot: 7, sha256_16: S, n: 1, t_start_ms: T - 30*MIN, t_end_ms: T - 29*MIN, centre_ms: T - 30*MIN + 30000   /* a camera clip is ≤ 60 s (fcLink) */ } } });
