@@ -47,6 +47,7 @@
     const we = o => { CAMS.status = { checked_at: now, published_at: now, crate_now: { wake_e1: { at: now, ready: false, operational: false, reason: 'not_armed_by_owner', state: 'disarmed', provisional: true, alarm_mode: 'provisional_high_sensitivity', ...o } } }; return wakeE1(p, now); };
     only('wake'); let pv = we({});
     ok('provisional disarmed → off, not armed, labelled [' + pv.txt + ']', pv.st === 'off' && /לא הופעל/.test(pv.txt) && /זמני/.test(pv.txt) && /IR/.test(pv.txt));
+    pv = we({ switch_on: false }); ok('CAMERA shape (switch_on false, not_armed_by_owner) → not armed [' + pv.txt + ']', pv.st === 'off' && /לא הופעל/.test(pv.txt) && !/כבוי/.test(pv.txt));
     pv = we({ state: 'armed', ready: true, operational: true, reason: 'ok' }); ok('provisional armed ready → labelled [' + pv.txt + ']', pv.st === 'ready' && /זמני/.test(pv.txt));
     pv = we({ state: 'armed', operational: true, reason: 'ok' }); ok('provisional armed waiting → labelled', pv.st === 'wait' && /זמני/.test(pv.txt));
     pv = we({ state: 'armed', reason: 'motion_feed_stale' }); ok('provisional motion_feed_stale → no motion data [' + pv.txt + ']', pv.st === 'off' && /אין נתוני תנועה/.test(pv.txt) && /זמני/.test(pv.txt));

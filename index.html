@@ -8469,7 +8469,7 @@ function wakeE1Base(p, now = Date.now()){
     return { st: 'unknown', txt: (lk ? 'מצב השעון המעורר לא ידוע עכשיו' : 'מצב השעון המעורר לא ידוע') + lk }; }
   const r = typeof x.reason === 'string' ? x.reason : '', why = x.switch_on === false ? 'כבוי' : ((WE1_WHY.find(([re]) => re.test(r)) || [])[1] || 'תקלה');
   if(x.ready) return { st: 'ready', txt: 'השעון המעורר מוכן' };
-  if(x.state === 'disarmed') return { st: 'off', txt: 'השעון המעורר לא פועל: ' + (r === 'ok' ? 'לא הופעל' : why) };   // SLEEP 15.12 provisional mode
+  if(x.state === 'disarmed') return { st: 'off', txt: 'השעון המעורר לא פועל: ' + (r === 'ok' || /^not_armed/.test(r) ? 'לא הופעל' : why) };   // SLEEP 15.12 provisional mode
   if(WE1_LIFT[r]) return { st: r === 'probable_lift_out' ? 'wait' : 'off', txt: (r === 'probable_lift_out' ? 'השעון המעורר בהמתנה: ' : 'השעון המעורר לא פועל: ') + WE1_LIFT[r] };
   if(x.operational) return { st: 'wait', txt: 'השעון המעורר פועל, מחכה למנוחה' };
   return { st: 'off', txt: 'השעון המעורר לא פועל: ' + why };
@@ -9203,9 +9203,13 @@ const DC = { doc: {}, hid: {}, unsub: {}, denied: false, retryAt: 0, full: {} };
 // from her last dog crop (DC.hid): shown only while her crate occupancy and identity are established now (crate_now current,
 // positive, naming her; crateHere), the photo itself current; a newer normal crop of her wins again by capture time.
 const DC_HIDDEN = 'hidden_under_blanket', DC_HID_TXT = 'מתחת לשמיכה';
-const dcHidden = x => !!x && !x.bbox && x.prev === DC_HIDDEN && x.cam === 'cam2' && !x.validated;
+// owner 15.12 evening (CAMERA): a current cage crop while she rests, no dog box, identity carried by continuity
+// ('resting_in_cage_estimated') — shown only while fresh (DC_STALE), epoch approved, CAM2 occupancy on; no crate_now dependency
+const DC_REST = 'resting_in_cage_estimated', DC_REST_TXT = 'במנוחה בכלוב · הערכה, לא מאומת';
+const dcHidden = x => !!x && !x.bbox && (x.prev === DC_HIDDEN || x.prev === DC_REST) && x.cam === 'cam2' && !x.validated;
 function dcHidOk(x, now = Date.now()){
   if(!dcHidden(x) || x.dog !== CAMJ_P || now - x.shot > DC_STALE || !DC_EPOCHS.cam2.includes(x.epoch)) return false;
+  if(x.prev === DC_REST) return !!CAM2.occ;
   const cn = CAMS.status && CAMS.status.crate_now;
   return !!cn && cn.status === 'positive' && cnCurrent(cn, now) && !camCrateBlind(now) && cnWho(cn) === x.dog && !!crateHere(x.dog);
 }
@@ -9270,7 +9274,7 @@ function dcWho(x){ return x.basis === 'direct_validated' && x.validated ? `${PET
 function dcWhen(x, now = Date.now()){
   const ago = `<span data-words="${x.seen}">${words(now - x.seen)}</span>`, day = t => dayLabel(t) === 'היום' ? '' : dayLabel(t) + ' ';
   const ph = x.seen - x.shot > 60000 ? ` · התמונה מ־<bdi dir="ltr">${day(x.shot)}${clock(x.shot)}</bdi>` : '';
-  if(dcHidden(x)) return `${DC_HID_TXT} · <bdi dir="ltr">${day(x.shot)}${clock(x.shot)}</bdi> · לפני <span data-words="${x.shot}">${words(now - x.shot)}</span>`;   // not a sighting: the capture time
+  if(dcHidden(x)) return `${x.prev === DC_REST ? DC_REST_TXT : DC_HID_TXT} · <bdi dir="ltr">${day(x.shot)}${clock(x.shot)}</bdi> · לפני <span data-words="${x.shot}">${words(now - x.shot)}</span>`;   // not a sighting: the capture time
   return `נצפתה לאחרונה <bdi dir="ltr">${day(x.seen)}${clock(x.seen)}</bdi> · לפני ${ago}${ph}`;
 }
 function dcCardHTML(p, now = Date.now()){

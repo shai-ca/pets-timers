@@ -2238,6 +2238,15 @@ async function dogCropSuite(){
       ok(Dm + 'visible again: the newer dog crop replaces the blanket crop', imgs().includes(src(IMG)) && !imgs().includes(src(IMG2)) && !txt(card()).includes('מתחת לשמיכה'));
       await send('kishmish', { ...H, preview_reason: 'something_else' });
       ok(Dm + 'no box without the blanket marker: still never shown', !imgs().includes(src(IMG2))); }
+    // owner 15.12 evening (CAMERA): resting in the cage — a fresh box-less cage crop is her photo with no crate_now at all,
+    // captioned as an estimate; stale (> 20 min) or CAM2 occupancy off → never
+    { await setup(); CALM_DETAIL = full; DC_EPOCHS = { cam1: [], cam2: ['cam2:E1'] }; CAM_PIC_EPOCH = { cam1: -Infinity, cam2: N - 3*3600000 }; CAMS.status = null; setState(state); render(); await wait(2);
+      const RZ = doc('kishmish', { img: IMG2, sha256_16: 'rrrrrrrrrrrrrrr1', full_sha256_16: null, cam: 'cam2', epoch: 'cam2:E1', bbox: null, identity_basis: 'anchor_continuity', validated: false, preview_reason: 'resting_in_cage_estimated', capture_ts: N - 4*M, latest_seen_at: N - 4*M, published_at: N - 4*M });
+      await send('kishmish', RZ); let c3 = card();
+      ok(Dm + 'resting in the cage: fresh cage crop shown, "במנוחה בכלוב · הערכה" [' + txt(c3) + ']', !!c3 && imgs().includes(src(IMG2)) && /^במנוחה בכלוב · הערכה, לא מאומת/.test(txt(c3.querySelector('.dc-when'))));
+      CAM2.occ = false; setState(state); render(); await pause(30); await wait(3);
+      ok(Dm + '…not with CAM2 occupancy off', !imgs().includes(src(IMG2))); CAM2.occ = true;
+      ok(Dm + '…never a stale (> 20 min) resting crop', !!DC.hid.kishmish && dcHidOk(DC.hid.kishmish) && !dcHidOk({ ...DC.hid.kishmish, shot: Date.now() - 25*M })); }
     CAMS.status = null; DC_EPOCHS = E0; CAM_PIC_EPOCH = P0;
     await setup(); CALM_DETAIL = full; render(); await wait(3);
     await send('kishmish', doc('kishmish', { validated: false, preview_reason: 'cam3_identity_unvalidated' }));
