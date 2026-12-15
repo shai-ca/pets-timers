@@ -8750,7 +8750,7 @@ const CAMS_CRATE_FRESH_MS = 12*60000;
 function camPlain(p, now = Date.now()){
   const s = CAMS.snapDenied || !fb || !fb.camDoc || CAMS.denied ? null : CAMS.snap, c = s && camContext(p);
   if(!c || s.capture_ts < c.since - CAM_CTX_SLACK) return null;
-  const gravel = s.camera === 'cam3' && c.loc === 'gravel' && now - s.capture_ts <= CAMS_PLAIN_FRESH_MS;
+  const gravel = false && s.camera === 'cam3' && c.loc === 'gravel' && now - s.capture_ts <= CAMS_PLAIN_FRESH_MS;   // owner 15.12 (a 16:06 CAM3 frame of KOCHIK on the gravel shown as Kishmish's photo during her outing): a CAM3 frame is never her photo; only her own pictures
   const crate = (!s.camera || s.camera === 'cam1') && p === CAMJ_P && c.loc === 'crate' && now - s.capture_ts <= CAMS_CRATE_FRESH_MS;
   if(!gravel && !crate) return null;
   const d = obsList(p, now)[0];
