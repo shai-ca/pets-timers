@@ -5859,6 +5859,9 @@ function camCardHTML(p){
   const herPic = !!(obskPic() || evidPic(CAMJ_P));   // only HER photo replaces the direct card — never a plain shared frame
   if((!priv || (!privPic && herPic)) && camsFor(CAMJ_P) && fb && fb.camDoc && !CAMS.denied) return camsCardHTML();
   if(!camBase()) return camsCardHTML();   // nothing published yet: just the watched slot
+  // owner 15.12 ("זה פשוט לא נכון": the old direct-service card read "זיהוי עוד לא זמין · התמונות לא מתעדכנות (5749 דק׳)"):
+  // the direct card only with HER attributed, current picture; otherwise the shared card / slot, never a stale status card
+  if(!(privPic && CAM.st === 'ok' && Date.now() - CAM.data.ls.capture_ts <= OBS_FRESH_MS)) return camsCardHTML();
   return camPrivHTML(p);
 }
 function camPrivHTML(p){
