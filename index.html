@@ -8389,13 +8389,13 @@ function napsAll(p, now = Date.now()){
 // never the journal, the sleep timeline, totals, prompts, wake-by, alarms or any other reader. Absent / stale (at > 180 s) /
 // validated / used by an alarm / not Kishmish → nothing. Said plainly: "כנראה ישנה מ־HH:MM · <elapsed>" / "כנראה ערה" /
 // "לא ידוע" — "כנראה" is what sets it apart from her own journal sleep; experimental / night / rule / basis stay in data-* only.
-const SX_STATE = { asleep: 'כנראה ישנה', stirring: 'כנראה ישנה', awake: 'כנראה ערה', unknown: 'לא ידוע' };
+const SX_STATE = { asleep: 'כנראה ישנה', stirring: 'כנראה ישנה', awake: 'כנראה ערה', resting: 'כנראה במנוחה', unknown: 'לא ידוע' };   // resting: CAMERA cage-rest-state/1 (15.12), quiet in the cage, not a sleep
 // SLEEP 09.12: 'awake' with why in_crate_not_yet_asleep = observed in the crate, not yet 5 still minutes (settling) — said as a fact
 // SX_FRESH: measured 09.12 17:2x — while her state is steady the block is rewritten only every ~300 s (its 'at' reached 302 s on
 // a live status doc), so a tighter limit would flip a current reading to "unknown" between writes (the 06.12 lesson)
 const SX_SETTLING = 'בכלוב, עוד לא נרדמה', SX_FRESH = 360000;
 let SX_LAST = null;   // the last current CAM2 reading on this page (memory only): {state, t = its observed_at}
-const sxLastText = l => l ? ` · ידוע לאחרונה: ${l.state === 'awake' ? (l.why === 'in_crate_not_yet_asleep' ? 'עוד לא נרדמה' : 'ערה') : 'ישנה'} ב־<bdi dir="ltr">${clock(l.t)}</bdi>` : '';
+const sxLastText = l => l ? ` · ידוע לאחרונה: ${l.state === 'awake' ? (l.why === 'in_crate_not_yet_asleep' ? 'עוד לא נרדמה' : 'ערה') : l.state === 'resting' ? 'במנוחה' : 'ישנה'} ב־<bdi dir="ltr">${clock(l.t)}</bdi>` : '';
 function sleepExp(p, now = Date.now()){
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
   const x = CAMS.status.crate_now.sleep_cam2_experimental;
@@ -8410,7 +8410,7 @@ function sleepExp(p, now = Date.now()){
   // number, at − observed_at ≤ 180 s, continuity !== true and the block itself is fresh (now − at ≤ SX_FRESH). Otherwise
   // state 'unknown' with the last CURRENT reading this page saw (`SX_LAST`, memory only) as "ידוע לאחרונה".
   const cur = x.state !== 'unknown' && typeof x.observed_at === 'number' && x.at - x.observed_at <= 180000 && x.continuity !== true && now - x.at <= SX_FRESH;
-  if(cur && (x.state === 'asleep' || x.state === 'awake' || x.state === 'stirring')) SX_LAST = { state: x.state, t: x.observed_at, why: x.why || '' };
+  if(cur && (x.state === 'asleep' || x.state === 'awake' || x.state === 'stirring' || x.state === 'resting')) SX_LAST = { state: x.state, t: x.observed_at, why: x.why || '' };
   if(!cur) return { state: 'unknown', since: null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '', cont: false, last: SX_LAST && SX_LAST.t <= now ? SX_LAST : null };
   return { why: typeof x.why === 'string' ? x.why : '', state: x.state, since: typeof x.since === 'number' && x.since <= now ? x.since : null, night: x.night === true, at: x.at, rule: typeof x.rule === 'string' ? x.rule : '', cont: x.continuity === true && x.state !== 'unknown' };   // e1-prov-5: held through a blocked view
 }
@@ -8480,6 +8480,7 @@ function sleepExpHTML(p, now = Date.now(), lbl = true, card = false){
   if(sleepMonOff(p, now)){ const lx = sleepExp(p, now), lt = lx && lx.last ? sxLastText(lx.last) : '';
     return hid ? `<div class="crcam-l sxl smoff" data-sx="hidden">${SX_HID_UNK}${lt}</div>` : `<div class="crcam-l sxl smoff" data-sx="off">${SLEEP_MON_TXT}${lt}</div>`; }
   const x = sleepExp(p, now); if(!x) return '';
+  if(typeof currentState === 'function' && sxHead(p, currentState(p), now)) return '';   // said in the headline
   if(card){ const e = typeof camSleepEst === 'function' ? camSleepEst(p, now) : null; if(e && e.e1) return ''; }   // calm: said once, the sleep card carries it
   const t = hid && x.state === 'unknown' ? SX_HID_UNK : sleepExpText(x, now) + (hid && x.state !== 'awake' ? ' · ' + SX_HID : '');
   return `<div class="crcam-l sxl" data-sx="${x.state}" data-sxsrc="cam2-experimental${x.night ? '-night' : ''}" data-sxrule="${esc(x.rule)}">${lbl ? '<small>שינה:</small> ' : ''}${t}</div>`;
@@ -10341,7 +10342,17 @@ function sleepCardHTML(p, fold = [], word = null){
     + `<div class="sc-acts">${acts}</div>`
     + (det.length ? `<details class="fold h-nowd" data-f="sc-${p}"${FOLD.has('sc-' + p) ? ' open' : ''}><summary>פרטים</summary><div class="fold-b">${det.join('<br>')}</div></details>` : '') + `</div>`;
 }
+// owner 15.12 evening (rest / awake now ON, provisional; CAMERA relayed her 16:30 screen "לא ידוע" while CAM2 read her awake):
+// an UNKNOWN headline takes CAM2's current awake / resting reading, said as an estimate; "כנראה בכלוב" only when no newer
+// sighting elsewhere. Stale / unknown CAM2 → the headline stays "לא ידוע". Display only.
+function sxHead(p, cs, now = Date.now()){
+  if(p !== CAMJ_P || !CAM2.rest || !cs || cs.state !== 'unknown') return '';
+  const x = sleepExp(p, now); if(!x || (x.state !== 'awake' && x.state !== 'resting')) return '';
+  const L = dogLoc(p, now), t0 = x.since || x.at || now, away = L && L.status === 'seen' && L.loc && L.loc !== 'crate' && (L.t || 0) >= t0 - 60000;
+  return (x.state === 'awake' ? 'ערה' : 'במנוחה') + (away || !CAM2.occ ? '' : ' · כנראה בכלוב') + ' <small>(הערכה, לא מאומת)</small>';
+}
 function hmNowBlock(p, cs, bits){
+  { const sh = sxHead(p, cs); if(sh){ bits = bits.slice(); bits[0] = sh; } }
   const plain = s => String(s || '').replace(/<[^>]+>/g, '');
   const rest = bits.slice(1), sw = rest.find(b => /ישנה|ערה/.test(plain(b)));
   let pv = rest.find(b => b !== sw && /לפי|מצלמה|CAM|רישום|נצפתה|זיהוי|תיוג/.test(plain(b)));

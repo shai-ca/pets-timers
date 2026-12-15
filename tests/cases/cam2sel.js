@@ -64,6 +64,17 @@
     // owner 15.12 evening: crate entry / exit are never a question without crateAsk
     only('occ', 'rest', 'restStats', 'wake'); ok('crateAsk off → crate entry is occupancy only', camjNoAsk({ kind: 'crate_entry', source: 'live_model', status: 'active', ts: now }) === true);
     only('occ', 'crateAsk'); ok('crateAsk on → crate entry can be asked', camjNoAsk({ kind: 'crate_entry', source: 'live_model', status: 'active', ts: now }) === false);
+    // owner 15.12 evening (her 16:30 screen said "לא ידוע" while CAM2 read her awake): an unknown headline takes CAM2's awake / resting
+    { const sx = (st, o = {}) => { CAMS.status = { checked_at: now, published_at: now, crate_now: { sleep_cam2_experimental: { state: st, since: now - 10*60000, at: now - 5000, observed_at: now - 5000, validated: false, ...o } } }; };
+      only('occ', 'rest', 'restStats', 'wake'); const U = { state: 'unknown' };
+      sx('awake'); let h = sxHead(p, U, now); ok('awake → "ערה · כנראה בכלוב (הערכה…)" [' + h + ']', /^ערה · כנראה בכלוב/.test(h) && /הערכה/.test(h));
+      sx('resting'); h = sxHead(p, U, now); ok('resting → "במנוחה · כנראה בכלוב" [' + h + ']', /^במנוחה · כנראה בכלוב/.test(h) && /במנוחה/.test(sleepExpText(sleepExp(p, now), now)));
+      ok('a known state is never replaced', sxHead(p, { state: 'awake' }, now) === '');
+      sx('asleep'); ok('asleep is the sleep card\'s, not this', sxHead(p, U, now) === '');
+      sx('awake', { at: now - 10*60000, observed_at: now - 10*60000 }); ok('stale → stays unknown', sxHead(p, U, now) === '');
+      sx('awake'); only('occ'); ok('rest switch off → nothing', sxHead(p, U, now) === '');
+      only('rest'); sx('awake'); ok('occupancy off → no "בכלוב"', /^ערה/.test(sxHead(p, U, now)) && !/בכלוב/.test(sxHead(p, U, now)));
+      CAMS.status = null; }
     // the auto-sleep writer needs its own switch
     only('occ', 'rest', 'restStats', 'wake'); const n0 = state.log.length; SLEEP_AUTO_ON = () => true; sleepAutoRun(); SLEEP_AUTO_ON = () => false;
     ok('auto sleep: nothing without its switch', state.log.length === n0);
