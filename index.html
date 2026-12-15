@@ -9202,6 +9202,8 @@ const DC_QKEYS = ['score', 'sharp', 'occl', 'face'], DC_FKEYS = ['schema', 'dog'
 const DC_BASIS = { direct_validated: 'זוהתה במצלמה', id_model_crop: OBS_MODEL, cam3_track_model: OBS_MODEL, cam3_visit_model: OBS_MODEL, closed_crate: 'לפי כלוב סגור, לא מאומת', anchor_continuity: 'זיהוי לפי רצף מתצפית, לא מאומת' };   // anchor_continuity: CAMERA 06.12, the crate occupant's identity carried from her observation
 let DC_EPOCHS = { cam1: [], cam2: ['cam2:E1'] };   // approved epochs: CAM2 E1 (its crate view from 14:23:19) approved by the owner 06.12 for the per-dog photo; CAM1 removed; CAM3 keeps its position
 const DC_WEAK_ID = new Set(['anchor_continuity', 'closed_crate']);
+// CAMERA 15.12 16:58: the resting cage crop now carries a box = HER CAGE REGION, not a dog detection (identity by continuity, conf 0.5)
+const dcCage = x => !!x && x.cam === 'cam2' && x.basis === 'anchor_continuity' && x.prev === 'resting_in_cage_estimated' && !!x.bbox && !x.validated, DC_CAGE_TXT = 'הערכה – בכלוב שלה, לא זיהוי';
 var DC_CAM2_FROM = 1797335220000;   // 15.12 13:47 IST: CAM2 tracker photo paths switched off (publish/cam2_tracker_photos.disabled)
 const DC_MAX_B = 61440, DC_FULL_MAX_B = 204800, DC_MAX_AGE = 24*3600000, DC_STALE = 20*60000;
 const DC = { doc: {}, hid: {}, unsub: {}, denied: false, retryAt: 0, full: {} };
@@ -9251,7 +9253,7 @@ function dcShowable(x, now = Date.now()){
   if(x && CAM_BAD_SHA.has(x.sha)) return false;   // withdrawn by CAMERA, also a copy already on this phone
   if(x && dcHidden(x)) return dcHidOk(x, now) ? 'unverified' : false;
   if(!x || !x.bbox || now - x.shot > DC_MAX_AGE) return false;
-  if(x.cam === 'cam2' && DC_WEAK_ID.has(x.basis)) return false;
+  if(x.cam === 'cam2' && DC_WEAK_ID.has(x.basis) && !(dcCage(x) && now - x.shot <= DC_STALE && CAM2.occ)) return false;   // owner 15.12 (asked, "להציג עם הסימון"): her CAGE crop while she rests, fresh, said as an estimate
   if(x.cam === 'cam2' && x.shot < DC_CAM2_FROM) return false;   // CAMERA 15.12: every CAM2 dog crop before 13:47 came from the night tracker (a Kochik crop at 02:50); a copy cached on a phone is never shown   // owner 15.12: Kochik photos on Kishmish's screen — identity by continuity / a closed crate cannot tell the dogs apart
   if(x.cam !== 'cam3'){
     if(!DC_EPOCHS[x.cam].includes(x.epoch) || (CAMS.status && CAMS.status.crate_now && CAMS.status.crate_now.reason === 'camera_gate')) return MODE !== 'live' && !x.validated ? 'preview' : false; }
@@ -9279,7 +9281,7 @@ function dcLoad(){   // after every render: one listener per dog while the page 
     }, err => { if(err && err.code === 'permission-denied') DC.denied = true; else DC.retryAt = Date.now() + 60000; dcStop(); }); }
 }
 document.addEventListener('visibilitychange', () => { if(document.hidden) dcStop(); });
-function dcWho(x){ return x.basis === 'direct_validated' && x.validated ? `${PETS[x.dog].name} · ${DC_BASIS[x.basis]}` : `כנראה ${PETS[x.dog].name} · ${DC_BASIS[x.basis]}`; }
+function dcWho(x){ if(dcCage(x)) return DC_CAGE_TXT; return x.basis === 'direct_validated' && x.validated ? `${PETS[x.dog].name} · ${DC_BASIS[x.basis]}` : `כנראה ${PETS[x.dog].name} · ${DC_BASIS[x.basis]}`; }
 // "נצפתה לאחרונה 14:36 · לפני 3 דק׳" + "התמונה מ־11:29" when the photo is older than the sighting; stale = the sighting is old
 function dcWhen(x, now = Date.now()){
   const ago = `<span data-words="${x.seen}">${words(now - x.seen)}</span>`, day = t => dayLabel(t) === 'היום' ? '' : dayLabel(t) + ' ';
@@ -9309,7 +9311,7 @@ function dcSheet(p){
   if(!f && x.fsha && fb && fb.camGet && camsUsed() < CAMS_HARD_BYTES){ DC.full[key] = { loading: true };
     fb.camGet(`obs_${p}_full`).then(d => { const v = dcFullValid(d, x); if(d) camsUse(camsSize(d), `obs_${p}_full`, d); DC.full[key] = v || { none: true }; if(sh.querySelector('.dc-sheet')) dcSheet(p); },
       () => { DC.full[key] = { none: true, retry: true }; if(sh.querySelector('.dc-sheet')) dcSheet(p); }); }
-  const g = DC.full[key] || (x.fsha ? { loading: true } : { none: true }), b = x.bbox;
+  const g = DC.full[key] || (x.fsha ? { loading: true } : { none: true }), b = dcCage(x) ? null : x.bbox;   // a cage region is not a dog box
   const full = g.url ? `<span class="dc-full" style="aspect-ratio:${g.w}/${g.h}"><img class="cam-big" src="${g.url}" alt="כל התמונה מהמצלמה">${b ? `<i class="dc-box" style="left:${(b[0]*100).toFixed(2)}%;top:${(b[1]*100).toFixed(2)}%;width:${((b[2]-b[0])*100).toFixed(2)}%;height:${((b[3]-b[1])*100).toFixed(2)}%"></i>` : ''}</span>`
     : `<div class="cam-meta">${g.loading ? 'טוענת את כל התמונה…' : 'אין תמונה מלאה לתמונה הזו'}</div>`;
   sh.innerHTML = `<div class="cam-sheet dc-sheet"><h3>התמונה האחרונה של ${PETS[p].name} <small class="cam-x">ניסיוני</small></h3>

@@ -2256,6 +2256,13 @@ async function dogCropSuite(){
         const w = doc('kishmish', { img: IMG2, sha256_16: ib === 'closed_crate' ? 'cccccccccccccc01' : 'cccccccccccccc02', cam: 'cam2', epoch: 'cam2:E1', identity_basis: ib, validated: false, preview_reason: 'cam2_identity_unvalidated', capture_ts: N - 5*M, latest_seen_at: N - 5*M, published_at: N - 5*M });
         await send('kishmish', w);
         ok(Dm + ib + ' crop never shown as hers', !imgs().includes(src(IMG2)) && !dcShowable(dcValid(w, 'kishmish'))); }
+      // owner 15.12 (asked: "להציג עם הסימון") + CAMERA 16:58: the resting cage crop WITH a cage-region box is shown while fresh, said as an estimate
+      { const CG = doc('kishmish', { img: IMG2, sha256_16: 'gggggggggggggg01', cam: 'cam2', epoch: 'cam2:E1', identity_basis: 'anchor_continuity', validated: false, preview_reason: 'resting_in_cage_estimated', capture_ts: N - 2*M, latest_seen_at: N - 2*M, published_at: N - 2*M });
+        await send('kishmish', CG); const cc = card();
+        ok(Dm + 'cage crop with its cage box: shown, "הערכה – בכלוב שלה, לא זיהוי" [' + txt(cc) + ']', !!cc && imgs().includes(src(IMG2)) && txt(cc).includes('הערכה – בכלוב שלה, לא זיהוי') && !txt(cc).includes('כנראה קישמיש'));
+        ok(Dm + '…not when stale', !dcShowable({ ...DC.doc.kishmish, shot: Date.now() - 25*M }));
+        CAM2.occ = false; ok(Dm + '…not with CAM2 occupancy off', !dcShowable(DC.doc.kishmish)); CAM2.occ = true;
+        ok(Dm + '…a continuity crop without the resting reason stays hidden', !dcShowable({ ...DC.doc.kishmish, prev: 'cam2_identity_unvalidated' })); }
       const F0 = DC_CAM2_FROM; DC_CAM2_FROM = Date.now(); ok(Dm + 'a CAM2 crop from before the tracker cut-off is never shown', !!G && !dcShowable(G)); DC_CAM2_FROM = F0;
       ok(Dm + '…after it, the same crop is shown', !!dcShowable(G)); }
     CAMS.status = null; DC_EPOCHS = E0; CAM_PIC_EPOCH = P0;
