@@ -57,21 +57,21 @@
   ok('nothing logged: the newest sighting, as before', camNoCurrent('kishmish') === null && camsMeta(obsLast('kishmish')).cam === 'cam2' && dogLoc('kishmish').loc === 'puppy_pen');
   scene([['food', 90]], [img('cam1', 'crate', 40, 'kishmish', 'cam1_live')]);
   ok('merely old and not contradicted: still shown, with the old mark', camNoCurrent('kishmish') === null && dogLoc('kishmish').status === 'stale');
-  // ---- the outing's plain CAM 3 picture (30.11): no detection, no identity, both dogs ----
+  // ---- the outing's plain CAM 3 picture: owner 15.12 (a CAM3 frame of Kochik shown on Kishmish's screen) — never a dog's picture ----
   const IMG = '/9j/' + 'A'.repeat(96), BYTES = { toBase64: () => IMG, toUint8Array: () => ({ length: 75 }) };
   const raw = (o = {}) => ({ schema:'cam-snapshot/1', image: BYTES, image_type:'image/jpeg', view:'full', w:640, h:360, bytes:75, capture_ts: T - 20000, published_at: T - 15000, ir:false, trigger:'periodic', request_ts:0, sha256_16:'0123456789abcdef', ...o });
   ok('validator: the old 13 fields, and an optional camera of cam1 / cam3 only', !!camsSnapValid(raw()) && !!camsSnapValid(raw({ camera:'cam3' })) && !!camsSnapValid(raw({ camera:'cam1' })) && !camsSnapValid(raw({ camera:'cam9' })) && !camsSnapValid(raw({ other: 1 })));
   const withSnap = (s, log, docs = []) => { scene(log, docs); CAMS.snap = s && camsSnapValid(s); render(); };
   withSnap(raw({ camera:'cam3' }), incident, [crateImg()]);
   let h = crateCamRowHTML('kishmish', 'img');
-  ok('Kishmish outing: the plain CAM 3 picture is the card picture', camsFor('kishmish') === CAMS.snap && camNoCurrent('kishmish') === null && h.includes(IMG));
-  ok('...said as a plain picture, not a sighting, without the old crate words under it', h.includes('צילום רגיל, בלי זיהוי') && h.includes('CAM3') && !h.includes('class="obs'));
+  ok('Kishmish outing: the plain CAM 3 picture is NOT the card picture', camsFor('kishmish') !== CAMS.snap && !camPlain('kishmish') && !h.includes(IMG));
+  ok('...not said as a plain picture either', !h.includes('צילום רגיל, בלי זיהוי'));
   ok('...and it places nobody (her running outing — the journal — is what places her, LOGIC 35)', dogLoc('kishmish').basis === 'journal');
   withSnap(raw({ camera:'cam3' }), [['gravel', 90]], []);
-  ok('a long outing (90 min) keeps its picture', camsFor('kishmish') === CAMS.snap);
+  ok('a long outing (90 min): still no CAM3 frame', camsFor('kishmish') !== CAMS.snap);
   withSnap(raw({ camera:'cam3' }), incident, [img('cam3', 'gravel', 0.1, null, 'cam3_live')]);
   // LOGIC 35 (owner 02.12): an unnamed CAM 3 observation is never hers, so it does not displace the outing's plain picture (was: it came first)
-  ok('a newer unnamed CAM 3 dog observation does not replace the plain picture', camsFor('kishmish') === CAMS.snap);
+  ok('an unnamed CAM 3 dog observation is not her picture, nor the plain frame', camsFor('kishmish') !== CAMS.snap);
   withSnap(raw({ camera:'cam3', capture_ts: T - 4*MIN, published_at: T - 4*MIN }), [['gravel', 30]], []);
   ok('a plain picture older than 3 minutes is not shown as the current one', !camPlain('kishmish') && !!camNoCurrent('kishmish'));
   withSnap(raw(), incident, [crateImg()]);
@@ -91,7 +91,7 @@
   ok('Kochik outing: her card watches for the picture even before one exists', camCardHTML('kochik').includes('cams-slot'));
   koch(raw({ camera:'cam3' }), [['gravel', 2]]);
   h = camCardHTML('kochik');
-  ok('Kochik outing: the plain CAM 3 picture is on her screen, not a sighting', h.includes(IMG) && h.includes('צילום רגיל, בלי זיהוי') && h.includes('data-act="camreq"') && dogLoc('kochik').loc === null);
+  ok('Kochik outing: the plain CAM 3 picture is not on her screen either', !h.includes(IMG) && dogLoc('kochik').loc === null);
   koch(null, [['gravel', 2]], [img('cam3', 'gravel', 1, null, 'cam3_live')]);
   ok('Kochik outing: an unnamed CAM 3 dog picture is on her screen, identity unknown', camCardHTML('kochik').includes('<img') && obsHTML('kochik').includes('לא ידוע איזו כלבה זו'));
   koch(raw({ camera:'cam3' }), [['gravel', 20, 5]], [img('cam3', 'gravel', 6, null, 'cam3_live')]);

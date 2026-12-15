@@ -70,10 +70,10 @@
       // (was: the 60-min sighting stayed the picture)
       ok('a contradicted camera/latest frame is not her picture, and the fresh crate frame does not replace it as hers', !(d && d.note) && !(d && d.snap && !d.ev));
       ok('the card carries neither the frame\'s time ' + clock(now - 60*MIN) + ' as hers nor "תמונה עדכנית מהמצלמה"', !txt().includes(clock(now - 60*MIN)) && !txt().includes('תמונה עדכנית מהמצלמה'));
-      // 5. her running outing: the plain gravel frame comes first, even over her event picture
+      // 5. her running outing: owner 15.12 (Kochik on the gravel shown as hers) — a CAM3 frame is never her picture
       state.log.push({ ...K, id:'t-kg2', k:'gravel', t: Date.now() - 3*MIN }); CAMS.snap = SNAP(Date.now() - 60000, { camera:'cam3' }); render(); await wait(4);
       d = camsShown();
-      ok('during her outing her gravel frame takes priority', !!d && d.snap && d.camera === 'cam3' && !d.ev);
+      ok('during her outing a CAM3 gravel frame is never her picture', !(d && d.snap && d.camera === 'cam3'));
       state.log = state.log.filter(e => e.id !== 't-kg2'); render(); await wait(3);
       d = camsShown();
       ok('outside her outing an unnamed CAM 3 frame is not hers', !(d && d.snap && d.camera === 'cam3'));
