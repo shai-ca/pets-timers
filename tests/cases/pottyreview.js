@@ -94,6 +94,29 @@
     ok('her entry shows the camera evidence', !!document.querySelector('#sheet .pvres, .sheet .pvres, .pvres'));
     close(); ok('nothing changed by it', L() === L3);
     ok('a resolved item with no matched entry id is ignored', pvItemValid({ ...PV('kishmish', ts, te), status: 'resolved' }, Date.now()) === null);
+    // 8. owner 15.12 (her night 22:26 / 07:02): CAMERA's 'resolved' is accepted only when the entry fits; indoor / crate / pen
+    // results never answer a gravel visit; one entry resolves at most one visit; anything ambiguous stays asked
+    const RS = mid => PV('kishmish', ts, te, { status: 'resolved', matched_entry_id: mid });
+    await fresh(() => [...base(), { id: 'pen1', ...K0, k: 'pee', t: ts - 7*MIN, w: 'puppy_pen', by: 'shai' }]); SUG = [RS('pen1')]; await send();
+    ok('resolved by a pen pee 7 min before: asked', (await show('kishmish')).length === 1);
+    await fresh(() => [...base(), { id: 'cr1', ...K0, k: 'poop', t: te + 80000, w: 'crate', by: 'shai' }]); SUG = [RS('cr1')]; await send();
+    ok('resolved by a crate poop after it (inside the ±5 min pad): still asked', (await show('kishmish')).length === 1);
+    for(const w of ['pad', 'floor', 'home']){ await fresh(() => [...base(), { id: 'in1', ...K0, k: 'pee', t: ts + 30000, w, by: 'shai' }]); SUG = [PV('kishmish', ts, te)]; await send();
+      ok(`a ${w} pee inside the visit does not answer it`, (await show('kishmish')).length === 1); }
+    await fresh(() => [...base(), { id: 'nw1', ...K0, k: 'pee', t: ts + 30000, by: 'shai' }]); SUG = [RS('nw1')]; await send();
+    ok('resolved by an unmarked pee inside: not asked', (await show('kishmish')).length === 0);
+    await fresh(() => [...base(), { id: 'far1', ...K0, k: 'pee', t: te + 20*MIN, w: 'gravel', by: 'shai' }]); SUG = [RS('far1')]; await send();
+    ok('resolved by a gravel pee 20 min later: asked', (await show('kishmish')).length === 1);
+    await fresh(() => [...base(), { id: 'gone1', ...K0, k: 'pee', t: ts + 30000, w: 'gravel', by: 'shai' }]); state.log = state.log.filter(e => e.id !== 'gone1'); SUG = [RS('gone1')]; await send();
+    ok('resolved by an entry not in the journal: asked', (await show('kishmish')).length === 1);
+    await fresh(() => [...base(), { id: 'kc1', ...C0, k: 'pee', t: ts + 30000, w: 'gravel', by: 'shai' }]); SUG = [RS('kc1')]; await send();
+    ok("resolved to the other dog's entry: asked", (await show('kishmish')).length === 1);
+    await fresh(() => [...base(), { id: 'sh1', ...K0, k: 'pee', t: ts + 3*MIN, w: 'gravel', by: 'shai' }]);
+    const D1 = PV('kishmish', ts, ts + 60000, { status: 'resolved', matched_entry_id: 'sh1' }), D2 = PV('kishmish', ts + 4*MIN, ts + 4*MIN + 30000, { status: 'resolved', matched_entry_id: 'sh1' });
+    SUG = [D1, D2]; await send(); q = await show('kishmish');
+    ok('one entry claimed by two visits: neither resolution accepted, one of them stays asked [' + q.map(x => x.dataset.pvq).join() + ']', q.length === 1 && !pvRsvOk(CAMJ.pv[0]) && !pvRsvOk(CAMJ.pv[1]));
+    await fresh(() => [...base(), { id: 'u1', ...C0, k: 'poop', t: ts + 30000, w: 'gravel', by: 'shai' }]); SUG = [PV(null, ts, te, { status: 'resolved', matched_entry_id: 'u1' })]; await send();
+    ok('unidentified visit resolved by a gravel poop of either dog inside it: not asked', (await show('kishmish')).length === 0 && (await show('kochik')).length === 0);
     PV_V2 = false; ok('v1 reader: _e ids and resolved stay ignored', pvItemValid(E1, Date.now()) === null && pvItemValid({ ...PV('kishmish', ts, te), status: 'resolved', matched_entry_id: 'x' }, Date.now()) === null);
     PV_ASK_DOG = ASK0; done();
   } catch(e){ PV_ASK_DOG = ASK0; crashed(e); }

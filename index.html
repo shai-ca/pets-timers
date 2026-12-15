@@ -6718,11 +6718,27 @@ const camjIsVisit = e => !!e && !!e.cam && (e.cam.src === 'camera_visit' || e.ca
 // The visit is already in the journal for this dog: a manual (or another) pee / poop / "לא עשתה" within ±5 min of it,
 // or an overlapping outing that already has a result. An overlapping outing WITHOUT a result does not answer it: the
 // answer is then written into that outing (no second one).
+// owner 15.12 (direct; her night: CAMERA resolved the 22:26 visit with a pen pee 7 min before it and the 07:02 visit with a crate
+// poop after it, so neither was asked): only a pee / poop / "לא עשתה" ON THE GRAVEL or with no place, at a known time, may answer a
+// gravel visit — indoor / crate / pen / pad results never do (APP's own matching too). CAMERA's 'resolved' (matched_entry_id) is
+// accepted only when that entry fits the visit (its dog — either when unnamed —, inside [t_start − PV_PAD, t_end + PV_PAD] or inside
+// an outing of hers overlapping it) and no other visit claims the same entry (one journal event resolves at most one visit).
+// Anything else is ambiguous: the question stays open.
+const pvGravelRes = e => !!OUT_KINDS[e.k] && !isTU(e) && (!e.w || e.w === 'gravel');
+function pvRsvOk(x, log){
+  if(!x || !x.resolved) return false;
+  const L = log || state.log, e = L.find(z => z.id === x.mid);
+  if(!e || !pvGravelRes(e) || !(x.dog ? [x.dog] : PV_DOGS).includes(e.p)) return false;
+  if(CAMJ.pv.some(y => y.resolved && y.mid === x.mid && y.id !== x.id && !(x.visit_id && y.visit_id === x.visit_id))) return false;
+  const a = x.t_start - PV_PAD, b = x.t_end + PV_PAD;
+  if(e.t >= a && e.t <= b) return true;
+  return L.some(g => g.k === 'gravel' && g.p === e.p && g.t <= b && (g.end == null ? Date.now() : g.end) >= a && e.t > g.t && (g.end == null || e.t <= g.end));
+}
 function pvCovered(x, dog, log){
   const L = (log || state.log).filter(e => e.p === dog && !pvOwn(x, dog)(e)), a = x.t_start - PV_PAD, b = x.t_end + PV_PAD;
-  if(L.some(e => OUT_KINDS[e.k] && !isTU(e) && e.t >= a && e.t <= b)) return true;
+  if(L.some(e => pvGravelRes(e) && e.t >= a && e.t <= b)) return true;
   return L.some(g => g.k === 'gravel' && g.t <= b && (g.end == null ? Date.now() : g.end) >= a
-    && L.some(e => OUT_KINDS[e.k] && !isTU(e) && e.t > g.t && (g.end == null || e.t <= g.end)));
+    && L.some(e => pvGravelRes(e) && e.t > g.t && (g.end == null || e.t <= g.end)));
 }
 // potty review: the dogs whose journal answers an item — the routed dog when the camera named her reliably, else either dog;
 // distinct events of one outing (_e<n>) are matched one-to-one to her results, nearest first (`pvMatch`).
@@ -6732,8 +6748,8 @@ function pvMatch(x, log){
   // nearest first, to the live unanswered items that could own them (same dog set, the item's window ±5 min or an overlapping
   // outing of hers) — one entry never hides two back-to-back events. An entry the camera already matched (a 'resolved' item's
   // matched_entry_id) is taken.
-  const now = Date.now(), dx = pvCovDogs(x), L0 = log || state.log, taken = new Set(CAMJ.pv.filter(y => y.resolved).map(y => y.mid));
-  const sib = CAMJ.pv.filter(y => !y.resolved && !y.rvw && pvCovDogs(y).some(d => dx.includes(d)) && Math.abs(y.t_start - x.t_start) <= 2*3600000 && (y.id === x.id || (pvLive(y, now) && !pvDecAny(y))));
+  const now = Date.now(), dx = pvCovDogs(x), L0 = log || state.log, taken = new Set(CAMJ.pv.filter(y => pvRsvOk(y, L0)).map(y => y.mid));
+  const sib = CAMJ.pv.filter(y => !pvRsvOk(y, L0) && !y.rvw && pvCovDogs(y).some(d => dx.includes(d)) && Math.abs(y.t_start - x.t_start) <= 2*3600000 && (y.id === x.id || (pvLive(y, now) && !pvDecAny(y))));
   const at = y => y.onset_ts != null ? y.onset_ts : (y.t_start + y.t_end) / 2;
   const outs = L0.filter(g => g.k === 'gravel' && PV_DOGS.includes(g.p));
   // owner 10.12 (live 10:45 / 10:46): the entry her answer wrote for ANOTHER visit never answers this one (a replacement of the
@@ -6742,7 +6758,7 @@ function pvMatch(x, log){
   const can = (y, e) => { if(!pvCovDogs(y).includes(e.p)) return false; const o = ownerOf(e); if(o && o.id !== y.id && !(o.visit_id && o.visit_id === y.visit_id)) return false;
     const a = y.t_start - PV_PAD, b = y.t_end + PV_PAD; if(e.t >= a && e.t <= b) return true;
     return outs.some(g => g.p === e.p && g.t <= b && (g.end == null ? now : g.end) >= a && e.t > g.t && (g.end == null || e.t <= g.end)); };
-  const R = L0.filter(e => PV_DOGS.includes(e.p) && OUT_KINDS[e.k] && !isTU(e) && !(e.id && taken.has(e.id)) && !sib.some(y => pvOwn(y, e.p)(e)));
+  const R = L0.filter(e => PV_DOGS.includes(e.p) && pvGravelRes(e) && !(e.id && taken.has(e.id)) && !sib.some(y => pvOwn(y, e.p)(e)));
   const pairs = []; for(const y of sib) for(const e of R) if(can(y, e)) pairs.push([Math.abs(e.t - at(y)), y.id, e.id || (e.p + e.k + e.t)]);
   pairs.sort((u, v) => u[0] - v[0]); const uy = new Set(), ue = new Set();
   for(const [, yi, ei] of pairs){ if(uy.has(yi) || ue.has(ei)) continue; uy.add(yi); ue.add(ei); }
@@ -6762,7 +6778,7 @@ function pvRows(p, now = Date.now()){
   // uncertain identity: SUPERSEDED (07.12 PV_V2, 09.12 owner) — one shared question, see pvShared / dzSharedQ.
   if(PV_ASK_DOG && !PV_ASK_DOG.includes(p)) return [];
   // potty review (owner 07.12): routed to the model's dog (tentative, she can correct it); an unidentified one on both screens
-  if(PV_V2) return CAMJ.pv.filter(x => !x.resolved && !x.rvw && (x.dog ? x.dog === p : true) && pvLive(x, now) && !pvDecAny(x) && !pvCov2(x)).sort((a, b) => b.t_start - a.t_start);
+  if(PV_V2) return CAMJ.pv.filter(x => !pvRsvOk(x) && !x.rvw && (x.dog ? x.dog === p : true) && pvLive(x, now) && !pvDecAny(x) && !pvCov2(x)).sort((a, b) => b.t_start - a.t_start);
   return CAMJ.pv.filter(x => (PV_ASK_DOG ? x.dog === p && !x.ask : x.dog === p || !x.dog) && pvLive(x, now) && !pvDec(x, p) && !pvCovered(x, p))
     .sort((a, b) => b.t_start - a.t_start);
 }
@@ -6978,7 +6994,7 @@ document.addEventListener('click', e => {
 // potty review: the camera's evidence on HER entry it matched (status 'resolved' + matched_entry_id) — display only
 function pvResHTML(e){
   if(!PV_V2 || !e || !e.id || typeof CAMJ === 'undefined' || !CAMJ.pv) return '';
-  const x = CAMJ.pv.find(y => y.resolved && y.mid === e.id); if(!x) return '';
+  const x = CAMJ.pv.find(y => y.resolved && y.mid === e.id && pvRsvOk(y)); if(!x) return '';
   const ab = pvAddBtns(x, e.p);
   return `<div class="sub pvres" data-pvres="${esc(x.id)}" style="margin:4px 0 8px">מהמצלמה: ביקור בחצץ ${pvWhen(x)}${ab ? ' · ' + ab : ' · לצפייה בלבד'}${cqHTML(x)}${pvClip(x)}</div>`;
 }
@@ -7532,7 +7548,7 @@ function camjReview(){
     .map(({ x, d, dec }) => { const dg = dec.dog || d; return row(`${PETS[dg].name} · ביקור בחצץ ${pvWhen(x)}<small>${PV_ANS[dec.d === 'dismissed' ? 'dismiss' : dec.d] || dec.d}${dec.by === 'research_ui' ? ' · מהמחקר' : ''}${dec.prev ? ' · שונה' : ''}${PV_RES[dec.d] && !state.log.some(pvOwn(x, dg)) ? ' · כבר היה ביומן, לא נוסף' : ''}</small>${pvMedia(x)}`, `<span class="rt-a"><button class="lnk" data-pvchg="${esc(x.id)}|${dg}">שינוי תשובה</button></span>`); });
   // owner 09.12: a visit the camera matched to HER entry (status 'resolved', no question) stays reviewable here — her entry (dog, kind, time)
   // beside the visit's own image and clip. Display only, nothing written.
-  const pvR = CAMJ.pv.filter(x => x.resolved && !(x.dog ? [x.dog] : PV_DOGS).some(d => pvDec(x, d))).sort((a, b) => b.t_start - a.t_start).map(x => {
+  const pvR = CAMJ.pv.filter(x => pvRsvOk(x) && !(x.dog ? [x.dog] : PV_DOGS).some(d => pvDec(x, d))).sort((a, b) => b.t_start - a.t_start).map(x => {
     const e = state.log.find(y => y.id === x.mid), dg = (e && e.p) || x.dog;
     // her answer may be an OUTING (gravel, start–end): name what came out of it (her pee / poop / "לא עשתה" inside it)
     const res = e && e.k === 'gravel' ? state.log.filter(y => y.p === e.p && ['pee', 'poop', 'none'].includes(y.k) && y.t >= e.t && y.t <= (e.end || e.t)).map(y => ITEMS[y.k] ? ITEMS[y.k].log : y.k) : [];
