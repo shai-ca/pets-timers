@@ -43,6 +43,18 @@
     // SLEEP 15.12: wake_e1 state 'disabled' reads OFF before any staleness rule
     only('wake'); CAMS.status = { checked_at: now - 3600000, published_at: now - 3600000, crate_now: { wake_e1: { state: 'disabled', at: now - 3600000 } } };
     const d = wakeE1(p); ok('SLEEP disabled → off, not unknown [' + (d && d.txt) + ']', d && d.st === 'disabled' && /כבוי/.test(d.txt));
+    // SLEEP 15.12: the provisional night alarm is labelled on every state; off while its switch is off; disarmed reads not armed
+    const we = o => { CAMS.status = { checked_at: now, published_at: now, crate_now: { wake_e1: { at: now, ready: false, operational: false, reason: 'not_armed_by_owner', state: 'disarmed', provisional: true, alarm_mode: 'provisional_high_sensitivity', ...o } } }; return wakeE1(p, now); };
+    only('wake'); let pv = we({});
+    ok('provisional disarmed → off, not armed, labelled [' + pv.txt + ']', pv.st === 'off' && /לא הופעל/.test(pv.txt) && /זמני/.test(pv.txt) && /IR/.test(pv.txt));
+    pv = we({ state: 'armed', ready: true, operational: true, reason: 'ok' }); ok('provisional armed ready → labelled [' + pv.txt + ']', pv.st === 'ready' && /זמני/.test(pv.txt));
+    pv = we({ state: 'armed', operational: true, reason: 'ok' }); ok('provisional armed waiting → labelled', pv.st === 'wait' && /זמני/.test(pv.txt));
+    pv = we({ state: 'armed', reason: 'motion_feed_stale' }); ok('provisional motion_feed_stale → no motion data [' + pv.txt + ']', pv.st === 'off' && /אין נתוני תנועה/.test(pv.txt) && /זמני/.test(pv.txt));
+    pv = we({ state: 'armed', reason: 'rule_state_stale' }); ok('provisional rule_state_stale said', /מצב הכלל לא מעודכן/.test(pv.txt));
+    pv = we({ state: 'armed', operational: true, provisional: false }); ok('not provisional → no label', !/זמני/.test(pv.txt));
+    CAMS.status.checked_at = CAMS.status.published_at = now - 3600000; CAMS.status.crate_now.wake_e1.provisional = true; pv = wakeE1(p, now);
+    ok('provisional stale → unknown, still labelled', pv.st === 'unknown' && /זמני/.test(pv.txt));
+    only(); pv = we({ state: 'armed', ready: true, operational: true }); ok('wake switch off → off, no provisional label', pv.st === 'disabled' && !/זמני/.test(pv.txt));
     // the auto-sleep writer needs its own switch
     only('occ', 'rest', 'restStats', 'wake'); const n0 = state.log.length; SLEEP_AUTO_ON = () => true; sleepAutoRun(); SLEEP_AUTO_ON = () => false;
     ok('auto sleep: nothing without its switch', state.log.length === n0);

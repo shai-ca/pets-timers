@@ -8446,8 +8446,15 @@ function sxHidden(p, now = Date.now()){
 // night / day alarm, never read by anything else. Unknown when the status write is > 6 min old, the tick > 180 s before that
 // write, or ready / operational null. Reason codes in plain words.
 const WE1_LIFT = { probable_lift_out: 'ייתכן שהוציאו אותה מהכלוב', lift_out_unconfirmed: 'לא ברור איפה קישמיש' };   // SLEEP b5e2316 (owner-approved 08.12): standby / not operational after she vanished from the crate
-const WE1_WHY = [[/^probable_lift_out/, WE1_LIFT.probable_lift_out], [/^lift_out_unconfirmed/, WE1_LIFT.lift_out_unconfirmed], [/^(view_invalid|occluded|hidden)/, 'המצלמה לא רואה את הכלוב'], [/^motion_(stale|dead)/, 'אין נתוני תנועה'], [/^occupancy_(stale|unknown)/, 'אין נתוני תפוסה'], [/^no_occ/, 'אין נתוני תפוסה מהמצלמה'], [/^identity_/, 'לא מזוהה שקישמיש בכלוב'], [/^detector_out_disagrees/, 'אי־התאמה בין הגלאים']];
+const WE1_WHY = [[/^probable_lift_out/, WE1_LIFT.probable_lift_out], [/^lift_out_unconfirmed/, WE1_LIFT.lift_out_unconfirmed], [/^(view_invalid|occluded|hidden)/, 'המצלמה לא רואה את הכלוב'], [/^motion_(feed_)?(stale|dead)/, 'אין נתוני תנועה'], [/^occupancy_(stale|unknown)/, 'אין נתוני תפוסה'], [/^no_occ/, 'אין נתוני תפוסה מהמצלמה'], [/^identity_/, 'לא מזוהה שקישמיש בכלוב'], [/^detector_out_disagrees/, 'אי־התאמה בין הגלאים'], [/^not_armed_by_owner/, 'לא הופעל'], [/^rule_state_stale/, 'מצב הכלל לא מעודכן'], [/^motion_unknown/, 'אין נתוני תנועה']];
+// SLEEP 15.12: a provisional night alarm (alarm_mode provisional_high_sensitivity; armed by a server flag CAMERA sets at her
+// request — the app has no arm control) carries provisional:true → said on every state the doc gives; nothing else changes
+const WE1_PROV = ' · זמני · תפוסת לילה (IR) לא מאומתת';
 function wakeE1(p, now = Date.now()){
+  const r = wakeE1Base(p, now), x = r && r.st !== 'disabled' && CAMS.status && CAMS.status.crate_now && CAMS.status.crate_now.wake_e1;
+  return x && x.provisional === true ? { ...r, txt: r.txt + WE1_PROV, prov: true } : r;
+}
+function wakeE1Base(p, now = Date.now()){
   if(!CAM2.wake) return p === CAMJ_P ? { st: 'disabled', txt: 'השעון המעורר כבוי · רישום ידני' } : null;   // owner 14.12
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
   const x = CAMS.status.crate_now.wake_e1; if(!x || typeof x !== 'object') return null;
@@ -8458,6 +8465,7 @@ function wakeE1(p, now = Date.now()){
     return { st: 'unknown', txt: (lk ? 'מצב השעון המעורר לא ידוע עכשיו' : 'מצב השעון המעורר לא ידוע') + lk }; }
   const r = typeof x.reason === 'string' ? x.reason : '', why = x.switch_on === false ? 'כבוי' : ((WE1_WHY.find(([re]) => re.test(r)) || [])[1] || 'תקלה');
   if(x.ready) return { st: 'ready', txt: 'השעון המעורר מוכן' };
+  if(x.state === 'disarmed') return { st: 'off', txt: 'השעון המעורר לא פועל: ' + (r === 'ok' ? 'לא הופעל' : why) };   // SLEEP 15.12 provisional mode
   if(WE1_LIFT[r]) return { st: r === 'probable_lift_out' ? 'wait' : 'off', txt: (r === 'probable_lift_out' ? 'השעון המעורר בהמתנה: ' : 'השעון המעורר לא פועל: ') + WE1_LIFT[r] };
   if(x.operational) return { st: 'wait', txt: 'השעון המעורר פועל, מחכה למנוחה' };
   return { st: 'off', txt: 'השעון המעורר לא פועל: ' + why };
