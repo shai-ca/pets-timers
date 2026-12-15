@@ -30,7 +30,7 @@
   ok('…direct_validated is still accepted (reserved), journal_match / camera_access on CAM 3 are not', !!obskValid(OBSK0({ identity_basis:'direct_validated' })) && !obskValid(OBSK0({ identity_basis:'journal_match' })) && !obskValid(OBSK0({ identity_basis:'camera_access' })));
   ok('…CAM 3 + IR still refused', !obskValid(OBSK0({ ir: true })));
   scene(L0, { obsk: OBSK0() });
-  { const d = camsShown(), h = camsSnapWhen(d, Date.now()); ok('no timer, no entry: her CAM 3 picture is the picture, said as probable (' + h.replace(/<[^>]+>/g, '').slice(0, 140) + ')', !!d && d.obsk && h.includes('זיהוי מודל, לא מאומת') && h.includes('כנראה קישמיש') && !h.includes('זיהוי מאומת')); }
+  { const d = camsShown(); ok('owner 15.12: her CAM 3 picture named only by the model is NOT her photo (a white dog was shown as her)', !(d && d.obsk) && !obskPic()); }
 
   // 2. her location record from CAM 3 by the model
   ok('loc_kishmish: model_probable on CAM 3 accepted, journal_match still accepted', !!locValid(REC()) && !!locValid(REC({ identity_basis:'journal_match' })) && !locValid(REC({ identity_basis:'direct_validated' })));
