@@ -5926,7 +5926,7 @@ let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, i
 // CAM3 and the photos are not affected by any of these. Tests: reset turns all on; cam2off.js / cam2sel.js turn them off.
 // owner 15.12 evening (direct, APP): occ / rest / restStats / wake ON as a provisional estimate; autoSleep and bowl OFF;
 // sleepAsk OFF = no camera sleep-suggestion questions ("ממתין לאימות"): the figures update from the camera by themselves
-var CAM2 = { occ: true, rest: true, restStats: true, wake: true, autoSleep: false, bowl: false, sleepAsk: false };
+var CAM2 = { occ: true, rest: true, restStats: true, wake: true, autoSleep: false, bowl: false, sleepAsk: false, crateAsk: false };
 const CAM2_FEAT_KINDS = {
   occ: ['crate_entry', 'crate_exit', 'crate_presence', 'door_now', 'pen_presence'],
   rest: ['crate_activity', 'sleep_onset', 'sleep_wake'],
@@ -6043,7 +6043,9 @@ const camjCtx = e => !!e && e.source === 'live_model' && (e.ir || e.uncertain ||
 // LOGIC 31 (CAMERA 02.12): crate transitions led by CAM2 (`basis:'cam2'`) or the night "IR return" (`'cam1_ir'`, also
 // uncertain) come from ONE fused state with the CAM1 ones (no duplicates). They are occupancy for the state and the day's
 // timeline, NEVER a question (owner: less manual work). A missing basis = the CAM1 events as before.
-const camjNoAsk = e => camjCtx(e) || (!!e && (e.basis === 'cam2' || e.basis === 'cam1_ir' || e.late === true));   // D-02 (04.12): a transition published LATE (older than 30 min, never seen by the app) is occupancy only, never a question
+// owner 15.12 evening: no routine manual verification of CAM2 / crate events — with crateAsk off every crate transition is
+// occupancy only (never a question); uncertain = unknown. Research labelling is done in separate batches.
+const camjNoAsk = e => !CAM2.crateAsk || camjCtx(e) || (!!e && (e.basis === 'cam2' || e.basis === 'cam1_ir' || e.late === true));   // D-02 (04.12): a transition published LATE (older than 30 min, never seen by the app) is occupancy only, never a question
 // §15 — a live event whose new state came from a DIFFERENT model version than the state before it (the camera flags it:
 // `model_switch:true` / `prev_model_version`; production 26.11, 17:06). It may only reflect the switch: uncertain, so
 // context only — never offered as a new entry; listed (folded) in the review with a neutral note, and dismissible.

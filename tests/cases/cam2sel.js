@@ -60,6 +60,9 @@
     ok('sleepAsk off → sleep suggestion dropped', camjFlag({ kind: 'sleep_onset', sug: true, source: 'live_model', status: 'active', ts: now }) === false);
     ok('sleepAsk off → her reviewed sleep kept', camjFlag({ kind: 'sleep_onset', sug: true, source: 'owner_review', status: 'active', ts: now }) === true);
     only('rest', 'sleepAsk'); ok('sleepAsk on → sleep suggestion kept', camjFlag({ kind: 'sleep_onset', sug: true, source: 'live_model', status: 'active', ts: now }) === true);
+    // owner 15.12 evening: crate entry / exit are never a question without crateAsk
+    only('occ', 'rest', 'restStats', 'wake'); ok('crateAsk off → crate entry is occupancy only', camjNoAsk({ kind: 'crate_entry', source: 'live_model', status: 'active', ts: now }) === true);
+    only('occ', 'crateAsk'); ok('crateAsk on → crate entry can be asked', camjNoAsk({ kind: 'crate_entry', source: 'live_model', status: 'active', ts: now }) === false);
     // the auto-sleep writer needs its own switch
     only('occ', 'rest', 'restStats', 'wake'); const n0 = state.log.length; SLEEP_AUTO_ON = () => true; sleepAutoRun(); SLEEP_AUTO_ON = () => false;
     ok('auto sleep: nothing without its switch', state.log.length === n0);
