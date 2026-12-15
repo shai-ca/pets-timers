@@ -8475,12 +8475,12 @@ function wakeE1Base(p, now = Date.now()){
   return { st: 'off', txt: 'השעון המעורר לא פועל: ' + why };
 }
 const wakeE1HTML = (p, now = Date.now()) => { const e = wakeE1(p, now); return e ? `<div class="crcam-l we1 we1-${e.st}" data-we1="${e.st}">${e.txt}</div>` : ''; };
-function sleepExpHTML(p, now = Date.now(), lbl = true, card = false){
+function sleepExpHTML(p, now = Date.now(), lbl = true, card = false, head = false){
   const hid = sxHidden(p, now);
   if(sleepMonOff(p, now)){ const lx = sleepExp(p, now), lt = lx && lx.last ? sxLastText(lx.last) : '';
     return hid ? `<div class="crcam-l sxl smoff" data-sx="hidden">${SX_HID_UNK}${lt}</div>` : `<div class="crcam-l sxl smoff" data-sx="off">${SLEEP_MON_TXT}${lt}</div>`; }
   const x = sleepExp(p, now); if(!x) return '';
-  if(typeof currentState === 'function' && sxHead(p, currentState(p), now)) return '';   // said in the headline
+  if(head && x.state !== 'unknown' && sxHead(p, currentState(p), now)) return '';   // said in the calm headline (hmNowBlock)
   if(card){ const e = typeof camSleepEst === 'function' ? camSleepEst(p, now) : null; if(e && e.e1) return ''; }   // calm: said once, the sleep card carries it
   const t = hid && x.state === 'unknown' ? SX_HID_UNK : sleepExpText(x, now) + (hid && x.state !== 'awake' ? ' · ' + SX_HID : '');
   return `<div class="crcam-l sxl" data-sx="${x.state}" data-sxsrc="cam2-experimental${x.night ? '-night' : ''}" data-sxrule="${esc(x.rule)}">${lbl ? '<small>שינה:</small> ' : ''}${t}</div>`;
@@ -10349,6 +10349,7 @@ function sxHead(p, cs, now = Date.now()){
   if(p !== CAMJ_P || !CAM2.rest || !cs || cs.state !== 'unknown') return '';
   const x = sleepExp(p, now); if(!x || (x.state !== 'awake' && x.state !== 'resting')) return '';
   const L = dogLoc(p, now), t0 = x.since || x.at || now, away = L && L.status === 'seen' && L.loc && L.loc !== 'crate' && (L.t || 0) >= t0 - 60000;
+  if(x.state === 'awake' && x.why === 'in_crate_not_yet_asleep') return SX_SETTLING + ' <small>(הערכה, לא מאומת)</small>';
   return (x.state === 'awake' ? 'ערה' : 'במנוחה') + (away || !CAM2.occ ? '' : ' · כנראה בכלוב') + ' <small>(הערכה, לא מאומת)</small>';
 }
 function hmNowBlock(p, cs, bits){
@@ -10412,7 +10413,7 @@ function homeHTML(p, parts){
     qPlayOn(p) ? hmPlay(p) : '',
     sc ? '' : hmSleep(p, { since: now.doing.includes(clock((V[p].sleep || {}).start || 0)), wake: N.wake, state: saidState })];
   const gravel = N.gravel ? '' : hmRow('gravel', 'חצץ', gravelLapseText(p, true) || (() => { const r = state.log.filter(e => e.p === p && (e.k === 'pee' || e.k === 'poop') && e.w === 'gravel' && !isTU(e)).reduce((m, e) => Math.max(m, e.t), 0), g = Math.max((V[p].gravel || {}).lastEnd || 0, r); const o = lastOuting(p), gg = Math.max(g, o && o.cam ? o.t : 0); return gg ? hmAgo(gg) : 'עוד לא יצאו'; })(), [(o => !o ? '' : o.out ? `ניסיון אחרון: ${o.out.replace(/ תוך .*/, '')}` : o.text)(lastOuting(p)), tryNowHTML(p)], hmBtn('dur', 'gravel', 'יצאנו') + `<button class="h-lnk" data-act="pt" data-k="none">לא עשתה</button>` + (qPlayOn(p) ? `<button class="h-lnk" data-act="qplay" data-k="play">משחק</button>` : ''), '', 'potty');
-  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}${sleepExpHTML(p, Date.now(), true, !!sc)}${wakeE1HTML(p)}</section>${ux3On() ? uxQHTML(p) : ''}${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${ux3On() ? uxPendRest(p) : pendingHTML(p)}</div>`;
+  return `<div class="h"><div class="h-col h-a">${A.html}<section class="h-now ${cs.state}${sc ? ' scw' : ''}"><small class="h-eyebrow">עכשיו</small>${sc || hmNowBlock(p, cs, bits)}${!sc && !cam && camTop(p) && !/ישנה כבר/.test(now.doing.replace(/<[^>]+>/g, '')) ? camSleepLineHTML(p) : ''}${sleepExpHTML(p, Date.now(), true, !!sc, true)}${wakeE1HTML(p)}</section>${ux3On() ? uxQHTML(p) : ''}${N.gravel ? N.html : ''}${cam ? `<div class="h-cam">${cam}</div>` : camSlot}${nightRecheckHTML(p)}${sprayCardHTML(p)}${ask ? `<div class="h-ask">${ask}</div>` : ''}${N.gravel ? '' : N.html}${!N.gravel && gravel ? `<ul class="h-list h-gv">${gravel}</ul>` : ''}</div>${hmCol('h-b', list(rows) + list([hmCrate(p), hmCry(p)]))}${hmMore(p)}${ux3On() ? uxPendRest(p) : pendingHTML(p)}</div>`;
 }
 // ---------- UX3 (owner 08.12, approved plan; branch ux3, per-phone switch, old design kept) ----------
 // From her own journal (22.11–07.12): 76 manual logs a day, 84 % logged within 2 minutes, 24 % of consecutive logs switch dog.
@@ -10801,7 +10802,7 @@ function u4Status(p, night){
   const A = { keys: new Set(alerts(p).map(a => a.k)) }, N = hmNext(p, A, '');
   const cam = camTop(p) && calmPic(p) ? crateCamRowHTML(p, 'img') : '', slot = camTop(p) && !cam ? '<div class="camc cams cams-slot" aria-hidden="true"></div>' : '';
   return `<section class="h-now u4now ${cs.state}${sc ? ' scw' : ''}"><div class="u4hd">${av}<small class="h-eyebrow">עכשיו · ${P.name}</small></div>${sc || hmNowBlock(p, cs, bits)}`
-    + `${sleepExpHTML(p, Date.now(), true, !!sc)}${wakeE1HTML(p)}${N.gravel ? '' : N.html}${u4Run(p)}${cam ? `<div class="h-cam u4cam">${cam}</div>` : slot}</section>`;
+    + `${sleepExpHTML(p, Date.now(), true, !!sc, true)}${wakeE1HTML(p)}${N.gravel ? '' : N.html}${u4Run(p)}${cam ? `<div class="h-cam u4cam">${cam}</div>` : slot}</section>`;
 }
 function ux4DogHTML(p, night){
   const P = PETS[p], ask = P.cycle ? [nightRecheckHTML(p), doorStateHTML(p), sleepAskHTML(p), stillAsleepHTML(p)].join('') : '';
@@ -10982,7 +10983,7 @@ function dzStatus(p, night){
   const incr = d.start ? `<div class="incr dz-incr"><span>קיבלה בכלוב:</span><button class="btn" data-act="play" data-k="kong">${PLAY.kong}</button><button class="btn" data-act="play" data-k="lick">${PLAY.lick}</button><button class="btn" data-act="crfood">ארוחה</button></div>` : '';
   const ask = [nightRecheckHTML(p), doorStateHTML(p), sleepAskHTML(p), stillAsleepHTML(p)].join('');
   return `<section class="dz-st ${cs.state}${gv ? ' gv' : ''}${sc ? ' scw' : ''}">${cam ? `<div class="dz-ph h-cam">${cam}</div>` : slot}<div class="dz-sb">`
-    + `${sc || `<small class="h-eyebrow">עכשיו · ${P.name}</small>` + hmNowBlock(p, cs, bits)}${sleepExpHTML(p, Date.now(), true, !!sc)}${dzRun(p)}`
+    + `${sc || `<small class="h-eyebrow">עכשיו · ${P.name}</small>` + hmNowBlock(p, cs, bits)}${sleepExpHTML(p, Date.now(), true, !!sc, true)}${dzRun(p)}`
     + `<div class="dz-si">${sInfo}${cInfo}</div>${acts}${incr}</div>${N.gravel ? '' : N.html ? `<div class="dz-ctx">${N.html}</div>` : ''}${ask ? `<div class="h-ask">${ask}</div>` : ''}</section>`;
 }
 // P4 — secondary actions as small rows: a small icon with "+" logs, the text opens the history.

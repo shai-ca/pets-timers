@@ -21,14 +21,17 @@
       const u = await show(SX({ state: 'unknown', since: null }));
       ok(D + 'unknown is said as unknown', !!u.line && /לא ידוע/.test(u.line.textContent) && !/כנראה/.test(u.line.textContent));
       const d = await show(SX({ night: false, state: 'awake' }));
-      ok(D + 'daytime awake: plain', !!d.line && /כנראה ערה/.test(d.line.textContent) && !/לילה|ניסיוני/.test(d.line.textContent) && d.line.getAttribute('data-sxsrc') === 'cam2-experimental');
+      const hs = () => ((document.querySelector('.h-now .h-state') || {}).textContent || '');
+      // owner 15.12 evening: on the calm home an unknown headline says it ("ערה · כנראה בכלוב (הערכה, לא מאומת)"), the line steps aside
+      if(calm) ok(D + 'daytime awake: in the headline as an estimate [' + hs() + ']', !d.line && /^ערה/.test(hs()) && /הערכה/.test(hs()));
+      else ok(D + 'daytime awake: plain', !!d.line && /כנראה ערה/.test(d.line.textContent) && !/לילה|ניסיוני/.test(d.line.textContent) && d.line.getAttribute('data-sxsrc') === 'cam2-experimental');
       // owner 09.12 + SLEEP's rule: a block older than SX_FRESH, an observation > 180 s before its write, or one held by continuity
       // is NOT now — "לא ידוע עכשיו · ידוע לאחרונה: ישנה ב־HH:MM" (the last current reading on this page)
       await show(SX());   // a current reading first, so the page knows it
       for(const [nm, o] of [['old block', { at: now - SX_FRESH - 5000, observed_at: now - SX_FRESH - 65000 }], ['observation lags its write', { observed_at: now - 30000 - 181000 }], ['no observed_at', { observed_at: undefined }]]){
         await show(SX()); CAMS.status = cn(SX(o)); render(); await wait(3); const hl = document.querySelector('[data-sx]'), t = hl ? hl.textContent : '';
         ok(D + nm + ': not said as now [' + t + ']', !document.querySelector('.h-now .sc-dur') && /לא ידוע עכשיו/.test(t) && /ידוע לאחרונה: ישנה/.test(t) && !/כנראה ישנה/.test(t)); }
-      { const st = await show(SX({ state: 'awake', why: 'in_crate_not_yet_asleep', since: null })); ok(D + 'settling in the crate: a fact, not "probably awake" [' + (st.line ? st.line.textContent : '-') + ']', !!st.line && /בכלוב, עוד לא נרדמה/.test(st.line.textContent) && !/כנראה ערה/.test(st.line.textContent)); }
+      { const st = await show(SX({ state: 'awake', why: 'in_crate_not_yet_asleep', since: null })); const tx = st.line ? st.line.textContent : calm ? hs() : '-'; ok(D + 'settling in the crate: a fact, not "probably awake" [' + tx + ']', /בכלוב, עוד לא נרדמה/.test(tx) && !/כנראה ערה/.test(tx)); }
       { const v = await show(SX({ validated: true })); ok(D + 'validated → not this reader (no line, no sleep card)', !v.line && !document.querySelector('.h-now .sc-dur')); }
       { const ua = await show(SX({ used_by_alarm: true })); ok(D + 'used by SLEEP\'s wake alarm (provenance only) → still shown', calm ? !!document.querySelector('.h-now .sc-dur') : !!ua.line); }
       await show(SX()); CAMS.status = cn(SX({ continuity: true, why: 'occluded_continuity', confidence: 0.4, blind_min: 2 })); render(); await wait(3); const cc = { line: document.querySelector('[data-sx]') };
