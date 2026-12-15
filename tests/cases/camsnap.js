@@ -198,7 +198,7 @@
     await noSight();
     // the owner's private service wins on her device
     localStorage.setItem('pets-timers-v1-cam', 'http://127.0.0.1:8787'); CAM.st = 'ok'; render(); await settle();
-    ok('private service answering: the private card, no shared card, no request button', !card() && $n('.card.camc') === 1 && !rq());
+    ok('private service answering with no current picture of her: the shared card, not the direct status card (owner 15.12)', !!card() && !document.querySelector('[data-cam="open"]'));
     CAMS_IDLE_MS = 20; pet = 'kochik'; render(); await settle(); await pause(60); await wait(2);
     pet = 'kishmish'; render(); await settle();
     ok('…and no snapshot listener is opened there (no wasted bytes)', !subs.snapshot && !!subs.latest);

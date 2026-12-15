@@ -81,7 +81,7 @@
     localStorage.setItem('pets-timers-v1-cam', 'http://127.0.0.1:8787'); CAM.st = 'down'; render(); await settle();
     ok('a private address set but not reachable (iPhone, Tailscale off): the SHARED card still shows', !!card());
     CAM.st = 'ok'; render(); await settle();
-    ok('private service answering on this device: the private card instead, never both', !card() && $n('.card.camc') === 1);
+    ok('private service answering with no current picture of her: the shared card, not its stale status (owner 15.12), never both', !!card() && $n('.card.camc') === 1);
     CAM.st = 'off';
     localStorage.removeItem('pets-timers-v1-cam'); render(); await settle();
 
