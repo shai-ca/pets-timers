@@ -2251,12 +2251,13 @@ async function dogCropSuite(){
     // owner 15.12 (Kochik photos on Kishmish's screen): a CAM2 dog crop named only by continuity / a closed crate is never shown
     { await setup(); CALM_DETAIL = full; DC_EPOCHS = { cam1: [], cam2: ['cam2:E1'] }; CAM_PIC_EPOCH = { cam1: -Infinity, cam2: N - 3*3600000 }; CAMS.status = null; setState(state); render(); await wait(2);
       await send('kishmish', doc('kishmish', { sha256_16: 'aaaaaaaaaaaaaac2', cam: 'cam2', epoch: 'cam2:E1', capture_ts: N - 40*M, latest_seen_at: N - 40*M, published_at: N - 40*M }));
+      const G = DC.doc.kishmish;
       for(const ib of ['anchor_continuity', 'closed_crate']){
         const w = doc('kishmish', { img: IMG2, sha256_16: ib === 'closed_crate' ? 'cccccccccccccc01' : 'cccccccccccccc02', cam: 'cam2', epoch: 'cam2:E1', identity_basis: ib, validated: false, preview_reason: 'cam2_identity_unvalidated', capture_ts: N - 5*M, latest_seen_at: N - 5*M, published_at: N - 5*M });
         await send('kishmish', w);
         ok(Dm + ib + ' crop never shown as hers', !imgs().includes(src(IMG2)) && !dcShowable(dcValid(w, 'kishmish'))); }
-      const F0 = DC_CAM2_FROM; DC_CAM2_FROM = Date.now(); ok(Dm + 'a CAM2 crop from before the tracker cut-off is never shown', !dcShowable(DC.doc.kishmish)); DC_CAM2_FROM = F0;
-      ok(Dm + '…after it, the same crop is shown', !!dcShowable(DC.doc.kishmish)); }
+      const F0 = DC_CAM2_FROM; DC_CAM2_FROM = Date.now(); ok(Dm + 'a CAM2 crop from before the tracker cut-off is never shown', !!G && !dcShowable(G)); DC_CAM2_FROM = F0;
+      ok(Dm + '…after it, the same crop is shown', !!dcShowable(G)); }
     CAMS.status = null; DC_EPOCHS = E0; CAM_PIC_EPOCH = P0;
     await setup(); CALM_DETAIL = full; render(); await wait(3);
     await send('kishmish', doc('kishmish', { validated: false, preview_reason: 'cam3_identity_unvalidated' }));
