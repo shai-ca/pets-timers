@@ -9197,6 +9197,7 @@ const DC_QKEYS = ['score', 'sharp', 'occl', 'face'], DC_FKEYS = ['schema', 'dog'
 const DC_BASIS = { direct_validated: 'זוהתה במצלמה', id_model_crop: OBS_MODEL, cam3_track_model: OBS_MODEL, cam3_visit_model: OBS_MODEL, closed_crate: 'לפי כלוב סגור, לא מאומת', anchor_continuity: 'זיהוי לפי רצף מתצפית, לא מאומת' };   // anchor_continuity: CAMERA 06.12, the crate occupant's identity carried from her observation
 let DC_EPOCHS = { cam1: [], cam2: ['cam2:E1'] };   // approved epochs: CAM2 E1 (its crate view from 14:23:19) approved by the owner 06.12 for the per-dog photo; CAM1 removed; CAM3 keeps its position
 const DC_WEAK_ID = new Set(['anchor_continuity', 'closed_crate']);
+var DC_CAM2_FROM = 1797335220000;   // 15.12 13:47 IST: CAM2 tracker photo paths switched off (publish/cam2_tracker_photos.disabled)
 const DC_MAX_B = 61440, DC_FULL_MAX_B = 204800, DC_MAX_AGE = 24*3600000, DC_STALE = 20*60000;
 const DC = { doc: {}, hid: {}, unsub: {}, denied: false, retryAt: 0, full: {} };
 // owner 07.12 (direct): under the blanket her body is hidden, but the tracker keeps her in the crate — CAMERA then publishes a
@@ -9245,7 +9246,8 @@ function dcShowable(x, now = Date.now()){
   if(x && CAM_BAD_SHA.has(x.sha)) return false;   // withdrawn by CAMERA, also a copy already on this phone
   if(x && dcHidden(x)) return dcHidOk(x, now) ? 'unverified' : false;
   if(!x || !x.bbox || now - x.shot > DC_MAX_AGE) return false;
-  if(x.cam === 'cam2' && DC_WEAK_ID.has(x.basis)) return false;   // owner 15.12: Kochik photos on Kishmish's screen — identity by continuity / a closed crate cannot tell the dogs apart
+  if(x.cam === 'cam2' && DC_WEAK_ID.has(x.basis)) return false;
+  if(x.cam === 'cam2' && x.shot < DC_CAM2_FROM) return false;   // CAMERA 15.12: every CAM2 dog crop before 13:47 came from the night tracker (a Kochik crop at 02:50); a copy cached on a phone is never shown   // owner 15.12: Kochik photos on Kishmish's screen — identity by continuity / a closed crate cannot tell the dogs apart
   if(x.cam !== 'cam3'){
     if(!DC_EPOCHS[x.cam].includes(x.epoch) || (CAMS.status && CAMS.status.crate_now && CAMS.status.crate_now.reason === 'camera_gate')) return MODE !== 'live' && !x.validated ? 'preview' : false; }
   if(!x.validated) return 'unverified';   // owner 06.12 ~16:40: the live card shows an unverified identity, always marked "לא מאומת"

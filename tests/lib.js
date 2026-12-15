@@ -2253,7 +2253,9 @@ async function dogCropSuite(){
       for(const ib of ['anchor_continuity', 'closed_crate']){
         const w = doc('kishmish', { img: IMG2, sha256_16: ib === 'closed_crate' ? 'cccccccccccccc01' : 'cccccccccccccc02', cam: 'cam2', epoch: 'cam2:E1', identity_basis: ib, validated: false, preview_reason: 'cam2_identity_unvalidated', capture_ts: N - 5*M, latest_seen_at: N - 5*M, published_at: N - 5*M });
         await send('kishmish', w);
-        ok(Dm + ib + ' crop never shown as hers', !imgs().includes(src(IMG2)) && !dcShowable(dcValid(w, 'kishmish'))); } }
+        ok(Dm + ib + ' crop never shown as hers', !imgs().includes(src(IMG2)) && !dcShowable(dcValid(w, 'kishmish'))); }
+      const F0 = DC_CAM2_FROM; DC_CAM2_FROM = Date.now(); ok(Dm + 'a CAM2 crop from before the tracker cut-off is never shown', !dcShowable(DC.doc.kishmish)); DC_CAM2_FROM = F0;
+      ok(Dm + '…after it, the same crop is shown', !!dcShowable(DC.doc.kishmish)); }
     CAMS.status = null; DC_EPOCHS = E0; CAM_PIC_EPOCH = P0;
     await setup(); CALM_DETAIL = full; render(); await wait(3);
     await send('kishmish', doc('kishmish', { validated: false, preview_reason: 'cam3_identity_unvalidated' }));
