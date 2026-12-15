@@ -55,6 +55,11 @@
     CAMS.status.checked_at = CAMS.status.published_at = now - 3600000; CAMS.status.crate_now.wake_e1.provisional = true; pv = wakeE1(p, now);
     ok('provisional stale → unknown, still labelled', pv.st === 'unknown' && /זמני/.test(pv.txt));
     only(); pv = we({ state: 'armed', ready: true, operational: true }); ok('wake switch off → off, no provisional label', pv.st === 'disabled' && !/זמני/.test(pv.txt));
+    // owner 15.12 evening: no camera sleep-suggestion question without sleepAsk, whatever else is on; her reviewed sleep still imports
+    only('occ', 'rest', 'restStats', 'wake');
+    ok('sleepAsk off → sleep suggestion dropped', camjFlag({ kind: 'sleep_onset', sug: true, source: 'live_model', status: 'active', ts: now }) === false);
+    ok('sleepAsk off → her reviewed sleep kept', camjFlag({ kind: 'sleep_onset', sug: true, source: 'owner_review', status: 'active', ts: now }) === true);
+    only('rest', 'sleepAsk'); ok('sleepAsk on → sleep suggestion kept', camjFlag({ kind: 'sleep_onset', sug: true, source: 'live_model', status: 'active', ts: now }) === true);
     // the auto-sleep writer needs its own switch
     only('occ', 'rest', 'restStats', 'wake'); const n0 = state.log.length; SLEEP_AUTO_ON = () => true; sleepAutoRun(); SLEEP_AUTO_ON = () => false;
     ok('auto sleep: nothing without its switch', state.log.length === n0);
