@@ -8451,6 +8451,7 @@ function wakeE1(p, now = Date.now()){
   if(!CAM2.wake) return p === CAMJ_P ? { st: 'disabled', txt: 'השעון המעורר כבוי · רישום ידני' } : null;   // owner 14.12
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
   const x = CAMS.status.crate_now.wake_e1; if(!x || typeof x !== 'object') return null;
+  if(x.state === 'disabled') return { st: 'disabled', txt: 'השעון המעורר כבוי · רישום ידני' };   // SLEEP 15.12: disabled by SLEEP reads OFF before the staleness rule
   const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);
   const fresh = x.reason !== 'stale' && x.reason !== 'no_status' && !!w && now - w <= 360000 && typeof x.at === 'number' && w - x.at <= 180000 && x.at <= now + 60000 && typeof x.ready === 'boolean' && typeof x.operational === 'boolean';
   if(!fresh){ const lk = x.reason !== 'stale' && x.reason !== 'no_status' && typeof x.at === 'number' && x.at <= now + 60000 && typeof x.operational === 'boolean' ? ` · ידוע לאחרונה: ${x.ready ? 'מוכן' : x.operational ? 'פועל' : 'לא פועל'} ב־<bdi dir="ltr">${clock(x.at)}</bdi>` : '';

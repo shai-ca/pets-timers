@@ -11,11 +11,13 @@
     const ev = k => camjFlag({ kind: k, status: 'active', source: 'camera', ts: now });
     const full = () => ({ checked_at: now, published_at: now, door_now: { value: 'open' }, crate_now: { status: 'positive', occupancy: 'occupied', basis: 'cam2', occupant: 'kishmish', sleep: { state: 'asleep' }, sleep_estimate: { at: now }, sleep_cam2_experimental: { state: 'asleep', at: now }, wake_e1: { ready: true } } });
     reset('shai', p);
+    CAM_FEATURES.foodWaterEvents = true;   // food_seen / water_seen also need this older §12c switch (off live); here only CAM2's own gate is checked
     for(const f of Object.keys(kinds)){
       only(f);
       for(const [g, L] of Object.entries(kinds)) for(const k of L) ok(f + ' on → ' + k + (g === f ? ' kept' : ' dropped'), ev(k) === (g === f));
       ok(f + ' on → CAM3 kept', ev('gravel_presence') === true);
     }
+    CAM_FEATURES.foodWaterEvents = false;
     // events doc lists, per switch
     only('rest'); let v = cam2Cut({ moves: [1], pen: [1], bowl: [1], cpres: [1], door: { v: 1 }, sleepw: [1], pres: [7] });
     ok('rest: movement kept, occupancy / bowl / stats cut', v.moves.length === 1 && !v.pen.length && !v.cpres.length && v.door === null && !v.bowl.length && !v.sleepw.length && v.pres[0] === 7);
@@ -38,6 +40,9 @@
     // wake alarm stays OFF until its own switch, whatever else is on
     only('occ', 'rest', 'restStats'); CAMS.status = cam2Status(full());
     const e = wakeE1(p); ok('wake off with the rest on [' + (e && e.txt) + ']', e && e.st === 'disabled');
+    // SLEEP 15.12: wake_e1 state 'disabled' reads OFF before any staleness rule
+    only('wake'); CAMS.status = { checked_at: now - 3600000, published_at: now - 3600000, crate_now: { wake_e1: { state: 'disabled', at: now - 3600000 } } };
+    const d = wakeE1(p); ok('SLEEP disabled → off, not unknown [' + (d && d.txt) + ']', d && d.st === 'disabled' && /כבוי/.test(d.txt));
     // the auto-sleep writer needs its own switch
     only('occ', 'rest', 'restStats', 'wake'); const n0 = state.log.length; SLEEP_AUTO_ON = () => true; sleepAutoRun(); SLEEP_AUTO_ON = () => false;
     ok('auto sleep: nothing without its switch', state.log.length === n0);
