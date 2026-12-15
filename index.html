@@ -9183,7 +9183,8 @@ function obskLoad(){   // after every render: one listener while the page is vis
 }
 document.addEventListener('visibilitychange', () => { if(document.hidden) obskStop(); });
 // the card's candidate: hers only, never Kochik's screen (camsShown is Kishmish's)
-const obskPic = () => { const o = OBSK.doc; return o && o.dog === OBSK_P && !CAM_BAD_SHA.has(o.sha) && fb && fb.camDoc && !CAMS.denied ? { snap: true, obsk: true, url: o.url, capture_ts: o.capture_ts, ocam: o.cam, loc: o.loc, ir: o.ir, basis: o.basis, w: o.w, h: o.h } : null; };
+// owner 15.12 (a white dog — Kochik — on Kishmish's card): a CAM3 picture named only by the identity model is never her photo
+const obskPic = () => { const o = OBSK.doc; return o && o.dog === OBSK_P && !(o.cam === 'cam3' && o.basis === 'model_probable') && !CAM_BAD_SHA.has(o.sha) && fb && fb.camDoc && !CAMS.denied ? { snap: true, obsk: true, url: o.url, capture_ts: o.capture_ts, ocam: o.cam, loc: o.loc, ir: o.ir, basis: o.basis, w: o.w, h: o.h } : null; };
 // ---------- per-dog latest cropped photo (owner 06.12; CAMERA contract cam-obs-latest/2, agreed 06.12) ----------
 // camera/obs_<dog>_latest_v2: ONE dog's newest clear photo, cropped around her, from a camera position (epoch) that is valid;
 // written by CAMERA only when the identity is not uncertain (abstain = no write), newer photo only (capture_ts). The photo time
