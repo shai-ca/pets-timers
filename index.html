@@ -9204,12 +9204,13 @@ const DC = { doc: {}, hid: {}, unsub: {}, denied: false, retryAt: 0, full: {} };
 // positive, naming her; crateHere), the photo itself current; a newer normal crop of her wins again by capture time.
 const DC_HIDDEN = 'hidden_under_blanket', DC_HID_TXT = 'מתחת לשמיכה';
 // owner 15.12 evening (CAMERA): a current cage crop while she rests, no dog box, identity carried by continuity
-// ('resting_in_cage_estimated') — shown only while fresh (DC_STALE), epoch approved, CAM2 occupancy on; no crate_now dependency
+// ('resting_in_cage_estimated'). Owner 15.12 evening, later (her screen: an empty cage with its box): NEVER shown — her photo is
+// her latest real dog crop (with a box); this crop only parks in DC.hid and the last valid crop stays
 const DC_REST = 'resting_in_cage_estimated', DC_REST_TXT = 'במנוחה בכלוב · הערכה, לא מאומת';
 const dcHidden = x => !!x && !x.bbox && (x.prev === DC_HIDDEN || x.prev === DC_REST) && x.cam === 'cam2' && !x.validated;
 function dcHidOk(x, now = Date.now()){
   if(!dcHidden(x) || x.dog !== CAMJ_P || now - x.shot > DC_STALE || !DC_EPOCHS.cam2.includes(x.epoch)) return false;
-  if(x.prev === DC_REST) return !!CAM2.occ;
+  if(x.prev === DC_REST) return false;   // owner 15.12: a cage picture is not her photo
   const cn = CAMS.status && CAMS.status.crate_now;
   return !!cn && cn.status === 'positive' && cnCurrent(cn, now) && !camCrateBlind(now) && cnWho(cn) === x.dog && !!crateHere(x.dog);
 }
