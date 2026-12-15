@@ -2967,8 +2967,9 @@ async function pvSplitSuite(w){
   { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'), t = f ? f.textContent : ''; ok(D + 'matched to her outing: "קישמיש · בחצץ A–B · פיפי" [' + t.replace(/\s+/g, ' ').slice(0, 120) + ']', /קישמיש · בחצץ/.test(t) && /· פיפי/.test(t) && !/כלבה אחרת/.test(t)); }
   close(); await fresh([{ id: 'mk', p: 'kochik', k: 'pee', t: t0 + 15000, w: 'gravel', by: 'shai' }]);
   await send([{ ...S, status: 'resolved', matched_entry_id: 'mk' }, PAR]); camjReview(); await wait(2);
-  { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'); ok(D + 'Kishmish\'s visit matched to a Kochik entry is flagged', !!f && /הרישום של כלבה אחרת/.test(f.textContent)); }
-  close();
+  // owner 15.12: a resolution to the other dog's entry is not accepted — the visit is asked again on her board, not listed as matched
+  { const f = document.querySelector('.cam-sheet [data-cjd="pvr"]'); ok(D + 'Kishmish\'s visit matched to a Kochik entry is not accepted: not listed as matched', !f || !/ביקור בחצץ/.test(f.textContent)); }
+  close(); ok(D + 'Kishmish\'s visit matched to a Kochik entry is asked on her board', await onBoard('kishmish', S.id));
   // CAMERA 09.12 (9cdb904): evidence.clip.basis + evidence.review_clip (the dog's whole visit, chunks camera/rclip_<slot>_<k>)
   { const sha16 = async u => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', u)).slice(0, 8), b => b.toString(16).padStart(2, '0')).join('');
     const mk = async (x, slot, n, a, b) => { const u = new Uint8Array(1000 * n); u.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70], 0); for(let i = 8; i < u.length; i++) u[i] = (i * 7 + slot) & 255;
@@ -3004,7 +3005,7 @@ async function pvSplitSuite(w){
     { const r = document.querySelector('.cam-sheet [data-cjd="pvr"]'); ok(D + 'resolved visit: her whole visit still playable from the review', !!r && /הביקור המלא של קישמיש/.test(r.textContent) && !!r.querySelector('[data-clip="fc:' + S.id + ':' + rs.rc.sha256_16 + '"]')); }
     close(); }
   // owner 09.12: latency for EVERY suggestion on this phone (shown or not, answered or not), written as lat:<id>:<device>
-  { await fresh(); for(const k in SL) delete SL[k]; const W = []; const MODE0 = MODE; MODE = 'live'; SL_AT = 0;
+  { await fresh([{ id: 'zz', p: 'kochik', k: 'pee', t: K.t_start + 15000, w: 'gravel', by: 'shai' }]); for(const k in SL) delete SL[k]; const W = []; const MODE0 = MODE; MODE = 'live'; SL_AT = 0;   // 'zz' = the never-shown item's matched entry (owner 15.12: a match to a missing entry is asked)
     fb.camMerge = async (n, data) => { W.push([n, JSON.parse(JSON.stringify(data))]); };
     const NS = { ...K, id: 'pv_cam3_' + (K.t_start + 1) + '_kochik', status: 'resolved', matched_entry_id: 'zz', visit_id: P + '_s9', t_start: K.t_start + 1 };   // never asked
     await send([K, S, PAR, NS]); await onBoard('kochik', K.id); render(); await wait(2);

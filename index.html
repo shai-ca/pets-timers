@@ -6728,9 +6728,12 @@ const pvGravelRes = e => !!OUT_KINDS[e.k] && !isTU(e) && (!e.w || e.w === 'grave
 function pvRsvOk(x, log){
   if(!x || !x.resolved) return false;
   const L = log || state.log, e = L.find(z => z.id === x.mid);
-  if(!e || !pvGravelRes(e) || !(x.dog ? [x.dog] : PV_DOGS).includes(e.p)) return false;
+  if(!e || !(x.dog ? [x.dog] : PV_DOGS).includes(e.p)) return false;
   if(CAMJ.pv.some(y => y.resolved && y.mid === x.mid && y.id !== x.id && !(x.visit_id && y.visit_id === x.visit_id))) return false;
   const a = x.t_start - PV_PAD, b = x.t_end + PV_PAD;
+  // CAMERA 09.12: Kishmish's match may be her gravel OUTING itself (…:gravel) — accepted when it overlaps the visit
+  if(e.k === 'gravel') return e.t <= b && (e.end == null ? Date.now() : e.end) >= a;
+  if(!pvGravelRes(e)) return false;
   if(e.t >= a && e.t <= b) return true;
   return L.some(g => g.k === 'gravel' && g.p === e.p && g.t <= b && (g.end == null ? Date.now() : g.end) >= a && e.t > g.t && (g.end == null || e.t <= g.end));
 }
