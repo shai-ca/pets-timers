@@ -21,7 +21,7 @@ window.pvTap = (root, a, dog) => { const r = typeof root === 'string' ? document
 window.camjAnsBy = (b, a) => { if(!b) throw new Error('no "הייתה בכלוב" button'); const inRv = !!b.closest('.cam-sheet'); camjSetAnswer(b.dataset.ev, a); if(inRv) camjReview(); };
 function reset(who = 'shai', showPet = 'kishmish'){
   if(typeof HOME_POTTY_ADVICE !== 'undefined') HOME_POTTY_ADVICE = true;   // owner 05.12: off in production; the advice logic stays tested (homecons runs it off)
-  if(typeof CAM2_OFF !== 'undefined') CAM2_OFF = false;
+  if(typeof CAM2 !== 'undefined') Object.keys(CAM2).forEach(k => CAM2[k] = true);   // tests keep every CAM2 input (cam2off / cam2sel switch them)
   if(typeof GRAVEL_NODOG_FROM !== 'undefined') GRAVEL_NODOG_FROM = Infinity;   // owner 14.12: the no-dog close; gravelnodog.js turns it on   // owner 14.12: production has CAM2 behaviour off; cases keep testing it, cam2off.js turns the switch on
   if(typeof SX_LAST !== 'undefined') SX_LAST = null;   // owner 09.12: the last current CAM2 sleep reading is per page; each case starts without one
   if(typeof CAM_MIGRATE !== 'undefined') CAM_MIGRATE = false;   // 11.12: cases use the old local address for their fake service; liveview turns the migration on

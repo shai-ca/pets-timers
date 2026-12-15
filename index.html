@@ -4908,12 +4908,13 @@ function cnCurrent(cn, now = Date.now()){
 // the crate camera is THERE but cannot say where she is now: gated for a move / unavailable / occupancy unknown / not current.
 // (No camera status at all = no crate camera: the journal reading stands, as before.)
 function camCrateBlind(now = Date.now()){
+  if(!CAM2.occ) return false;   // occupancy off: the crate camera says nothing, as with no camera
   const st = typeof CAMS !== 'undefined' ? CAMS.status : null, cn = st && st.crate_now;
   if(!cn) return false;
   return cn.reason === 'camera_gate' || cn.status === 'unavailable' || cnOcc(cn) === 'unknown' || !cnCurrent(cn, now);
 }
 function camCrateNow(p){
-  if(CAM2_OFF) return null;   // owner 14.12: no camera crate occupancy
+  if(!CAM2.occ) return null;   // owner 15.12: camera crate occupancy only with its switch
   if(typeof CAMJ === 'undefined' || typeof CAMS === 'undefined' || p !== CAMJ_P || !CAMJ.ready || !V || !V[p] || typeof camjCamOk !== 'function') return null;
   // LOGIC 32 (owner 02.12, 12:04 screen): a sleep says nothing about WHERE she is — a running sleep no longer hides the camera's
   // crate occupancy (it did, so her logged 10:23 sleep left the crate row at "exited 7 h ago" while CAM1 saw her inside)
@@ -5908,18 +5909,57 @@ const CAMJ_FEED = { food_seen: 'food', water_seen: 'water' };   // §12c: detect
 //  liveSleepEstimate: live-model sleep_onset / sleep_wake from camera/events as estimated sleep (§12b) — off until validated
 //  foodWaterEvents:   food_seen / water_seen from camera/events (§12c) — off until validated
 let CAM_FEATURES = { sleepSuggest: true, eatSuggest: true, drinkSuggest: true, irContext: true, liveSleepEstimate: false, foodWaterEvents: false, cameraSleepState: true, sleepEstimate: true, gravelLive2: false, dogCrop: true, crateOccupant: true };   // crateOccupant: owner 06.12 camera-independent crate occupant (crate_now.occupant) — approved by the owner (direct, 06.12 ~16:15)   // dogCrop: owner 06.12 per-dog photo — rules + card approved by the owner (direct, 06.12 ~16:40)   // gravelLive2: owner-approved v2 reader (05.12), off until CAMERA switches production camera/gravel_live on   // sleepEstimate: owner 05.12 (direct) — SLEEP's daytime estimate + nap history, display only   // cameraSleepState: logic 19, owner-approved 01.12 (limited); off = rollback
-// owner 14.12 (direct to CAMERA; confirmed with APP): CAM2 is for dog photos ONLY. Eating, drinking, crate occupancy, the door,
-// the pen, sleep and wake from CAM2 / SLEEP are suspended: dropped at intake here (events, suggestions, bowl cards, camera/status
-// crate_now / door_now, sleep_naps, cam1 / cam2 loc_kishmish), SLEEP's auto-sleep writer stops and the wake alarm reads OFF.
-// Manual logging is unchanged. Kept: the photos (obs_*, latest, snapshot) and the whole CAM3 chain. Nothing is deleted;
-// false brings everything back. Tests pin it off in reset (cam2off.js turns it on).
-var CAM2_OFF = true;
-const CAM2_KINDS = new Set(['crate_entry', 'crate_exit', 'crate_activity', 'crate_presence', 'door_now', 'pen_presence', 'eating_seen', 'drinking_seen', 'food_seen', 'water_seen', 'sleep_onset', 'sleep_wake', 'sleep_window']);
-function cam2Cut(v){ if(CAM2_OFF && v){ v.moves = []; v.pen = []; v.bowl = []; v.cpres = []; v.door = null; v.sleepw = []; } return v; }
-function cam2Status(d){ if(!CAM2_OFF || !d) return d; const x = { ...d }; delete x.crate_now; delete x.door_now; return x; }
+// CAM2, one switch per function (owner 15.12, direct; replaces the single 14.12 switch). Each switch is turned on only once
+// CAMERA / SLEEP report that function's model validated; each is independent of the others. Off = that input is dropped at
+// intake exactly as on 14.12 (Firestore untouched, nothing deleted), so turning one on re-reads the stored docs, history
+// included — validated model outputs for past times show up retrospectively. Fresh-or-unknown: every reader keeps its own
+// freshness gate, so a function that is on but silent reads UNKNOWN, never a stale or invented state.
+//  occ:       crate occupancy + entry / exit (crate_entry / exit / presence, door_now, pen, crate_now occupancy, cam1 / cam2 places)
+//  rest:      resting / active now (crate_activity, sleep_onset / wake, sleep suggestions, crate_now.sleep / sleep_estimate /
+//             sleep_cam2_experimental)
+//  restStats: rest durations and daily statistics (sleep_window, camera/sleep_naps)
+//  wake:      the wake alarm's status (crate_now.wake_e1). Off = "כבוי · רישום ידני". ARMING the alarm is SLEEP's and needs the
+//             owner's explicit approval; this switch only shows SLEEP's state
+//  autoSleep: SLEEP's automatic journal sleep writer (03.12) — needs rest too; its own approval
+//  bowl:      eating / drinking detection, suggestions, bowl questions, food_seen / water_seen — OFF (owner 15.12: stays off;
+//             manual food / water logging unchanged)
+// CAM3 and the photos are not affected by any of these. Tests: reset turns all on; cam2off.js / cam2sel.js turn them off.
+var CAM2 = { occ: false, rest: false, restStats: false, wake: false, autoSleep: false, bowl: false };
+const CAM2_FEAT_KINDS = {
+  occ: ['crate_entry', 'crate_exit', 'crate_presence', 'door_now', 'pen_presence'],
+  rest: ['crate_activity', 'sleep_onset', 'sleep_wake'],
+  restStats: ['sleep_window'],
+  bowl: ['eating_seen', 'drinking_seen', 'food_seen', 'water_seen'],
+};
+const CAM2_KINDS = new Set(Object.values(CAM2_FEAT_KINDS).flat());
+const cam2KindOn = k => !CAM2_KINDS.has(k) || Object.keys(CAM2_FEAT_KINDS).some(f => CAM2[f] && CAM2_FEAT_KINDS[f].includes(k));
+function cam2Cut(v){
+  if(!v) return v;
+  if(!CAM2.occ){ v.pen = []; v.cpres = []; v.door = null; }
+  if(!CAM2.rest) v.moves = [];
+  if(!CAM2.bowl) v.bowl = [];
+  if(!CAM2.restStats) v.sleepw = [];
+  return v;
+}
+const CN_REST = ['sleep', 'sleep_estimate', 'sleep_cam2_experimental'], CN_WAKE = ['wake_e1'];
+function cam2Status(d){
+  if(!d) return d;
+  const x = { ...d }, cn = d.crate_now;
+  if(!CAM2.occ) delete x.door_now;
+  if(!cn || typeof cn !== 'object') return x;
+  if(!CAM2.occ){   // only the switched-on rest / wake blocks: no occupancy, occupant, door or frames — the crate reads as with no camera
+    const k = [...(CAM2.rest ? CN_REST : []), ...(CAM2.wake ? CN_WAKE : [])].filter(f => f in cn);
+    if(!k.length) delete x.crate_now; else x.crate_now = Object.fromEntries(k.map(f => [f, cn[f]]));
+    return x;
+  }
+  const c = { ...cn };
+  if(!CAM2.rest) CN_REST.forEach(f => delete c[f]);
+  if(!CAM2.wake) CN_WAKE.forEach(f => delete c[f]);
+  x.crate_now = c; return x;
+}
 function camjFlag(e){   // may this event exist in the app at all?
   const F = CAM_FEATURES;
-  if(CAM2_OFF && CAM2_KINDS.has(e.kind)) return false;
+  if(!cam2KindOn(e.kind)) return false;
   if(e.sug && e.source === 'owner_review') return e.kind === 'food_seen' || e.kind === 'water_seen' || e.kind === 'sleep_onset' || e.kind === 'sleep_wake';   // §18b: her own reviewed + answered footage (incl. her bounded sleep intervals), a separate path
   if(e.sug) return e.kind === 'food_seen' ? F.eatSuggest : (e.kind === 'sleep_onset' || e.kind === 'sleep_wake') ? F.sleepSuggest : e.kind === 'water_seen' ? F.drinkSuggest : false;
   if(e.kind === 'water_seen') return F.foodWaterEvents && F.drinkSuggest;
@@ -6557,7 +6597,7 @@ function camjTakeS(){
   if(!camjAnsIn()) return; const d = CAMJ.rawS;
   CAMJ.sev = camjSugValid(d); CAMJ.sready = !!(d && CAMJ.sev.length); CAMJ.sAt = d && typeof d.published_at === 'number' ? d.published_at : 0;
   CAMJ.pv = pvValid(d);   // §18c: completed gravel visits (their own path, never CAMJ.ev)
-  CAMJ.bw = CAM2_OFF ? [] : bwValid(d);   // bowl review (owner 07.12): eating / drinking questions
+  CAMJ.bw = CAM2.bowl ? bwValid(d) : [];   // bowl review (owner 07.12): eating / drinking questions
   camjMerge(); setState(state); camjOwnerApply(); pvOwnerApply(); camjLast = ''; camjPaint();
 }
 function camjAnsReady(){   // her answers are in (or cannot be read): take in what the camera already sent
@@ -6598,7 +6638,7 @@ function camjSub(){
   // owner 05.12 (direct): SLEEP's 14-day reconstructed naps (camera/sleep_naps, read only, display only)
   if(!CAMJ.unsubN && CAM_FEATURES.sleepEstimate) CAMJ.unsubN = fb.camDoc('sleep_naps', (d, cache) => {
     if(!cache) camsUseState(JSON.stringify(d || {}).length);
-    CAM_NAPS = CAM2_OFF ? null : napsValid(d); camjLast = ''; render();
+    CAM_NAPS = CAM2.restStats ? napsValid(d) : null; camjLast = ''; render();
   }, () => { CAMJ.unsubN = () => {}; });
   // LOGIC 32 (fix of 31's start-up gate): with the persistent cache, an UNCHANGED feedback doc never sent a second (server)
   // snapshot, so the gate stayed shut on her phone — no camera crate / pen time, no camera crate status, no questions. Now the
@@ -8245,7 +8285,7 @@ function sleepAutoSet(id, ch){
   }, { quiet: true, cam: true });
 }
 function sleepAutoRun(now = Date.now()){
-  if(CAM2_OFF) return;   // owner 14.12: no automatic sleep entries while CAM2 / SLEEP automation is suspended
+  if(!(CAM2.autoSleep && CAM2.rest)) return;   // owner 14.12 / 15.12: automatic sleep entries only with their own approval
   const p = CAMJ_P; if(!SLEEP_AUTO_ON() || !me || !V || !V[p] || !CAMS.status) return;
   const sl = CAMS.status.crate_now && CAMS.status.crate_now.sleep, s = camSleepNow(p, now);
   const model = !!(s && s.state !== 'unknown' && sl && sl.rule === SLEEP_AUTO.rule), night = model && sl.light === 'ir';
@@ -8384,7 +8424,7 @@ function sleepExpText(x, now = Date.now()){
 let SLEEP_MON_NOTE = true;
 const SLEEP_MON_TXT = 'ניטור השינה לא זמין כרגע';
 function sleepMonOff(p, now = Date.now()){
-  if(CAM2_OFF) return false;   // owner 14.12: sleep monitoring is off by decision, not unavailable
+  if(!CAM2.rest) return false;   // owner 14.12: sleep monitoring is off by decision, not unavailable
   if(!SLEEP_MON_NOTE || p !== CAMJ_P || !PETS[p].cycle || typeof CAMS === 'undefined' || !CAMS.status) return false;
   const sl = (V[p] && V[p].sleep) || {};
   if(sl.start && !sl.quiet) return false;
@@ -8408,7 +8448,7 @@ function sxHidden(p, now = Date.now()){
 const WE1_LIFT = { probable_lift_out: 'ייתכן שהוציאו אותה מהכלוב', lift_out_unconfirmed: 'לא ברור איפה קישמיש' };   // SLEEP b5e2316 (owner-approved 08.12): standby / not operational after she vanished from the crate
 const WE1_WHY = [[/^probable_lift_out/, WE1_LIFT.probable_lift_out], [/^lift_out_unconfirmed/, WE1_LIFT.lift_out_unconfirmed], [/^(view_invalid|occluded|hidden)/, 'המצלמה לא רואה את הכלוב'], [/^motion_(stale|dead)/, 'אין נתוני תנועה'], [/^occupancy_(stale|unknown)/, 'אין נתוני תפוסה'], [/^no_occ/, 'אין נתוני תפוסה מהמצלמה'], [/^identity_/, 'לא מזוהה שקישמיש בכלוב'], [/^detector_out_disagrees/, 'אי־התאמה בין הגלאים']];
 function wakeE1(p, now = Date.now()){
-  if(CAM2_OFF) return p === CAMJ_P ? { st: 'disabled', txt: 'השעון המעורר כבוי · רישום ידני' } : null;   // owner 14.12
+  if(!CAM2.wake) return p === CAMJ_P ? { st: 'disabled', txt: 'השעון המעורר כבוי · רישום ידני' } : null;   // owner 14.12
   if(p !== CAMJ_P || typeof CAMS === 'undefined' || !CAMS.status || !CAMS.status.crate_now) return null;
   const x = CAMS.status.crate_now.wake_e1; if(!x || typeof x !== 'object') return null;
   const w = Math.max(+CAMS.status.checked_at || 0, +CAMS.status.published_at || 0);
@@ -8970,7 +9010,7 @@ function locValid(d, now = Date.now()){
   // owner 05.12 (rules diff approved separately): ONE optional key, unchanged_through = CAMERA's latest CAM1 check with the stay
   // still open (no exit detected). It is NOT a sighting: observed_at stays the last positive frame, t never moves; a bad value is ignored
   const k = Object.keys(d).filter(x => x !== 'unchanged_through'); if(k.length !== LOC_KEYS.length || !LOC_KEYS.every(x => k.includes(x))) return null;
-  if(CAM2_OFF && d && d.cam !== 'cam3') return null;   // owner 14.12: CAM3 places only
+  if(!CAM2.occ && d && d.cam !== 'cam3') return null;   // owner 14.12: CAM3 places only unless occupancy is on
   if(d.schema !== 'dog-location/1' || d.dog !== LOC_P || !Object.prototype.hasOwnProperty.call(OBS_CAM, d.cam) || camRole(d.cam, d.observed_at) !== d.loc) return null;
   if(!(d.cam === 'cam3' ? ['journal_match', 'model_probable'].includes(d.identity_basis) : d.identity_basis === 'camera_access')) return null;   // 02.12: CAM 3 by the frozen identity model = PROBABLE
   const c01 = v => typeof v === 'number' && v >= 0 && v <= 1;
@@ -9279,10 +9319,10 @@ const penSeen = (now = Date.now()) => { const x = (typeof CAM_PEN !== 'undefined
   return x ? { loc: 'puppy_pen', cam: 'cam2', t: x.to, from: x.from, assumed: false, model: false, rel: true, pen: true } : null; };
 function dogLoc(p, now = Date.now()){
   let L = fb && fb.camDoc && !CAMS.denied ? obsList(p, now) : [], ok = p === OBSK_P ? obskPic() : null; const rec1 = locRec(p, now);
-  if(CAM2_OFF){ L = L.filter(d => camsMeta(d).cam === 'cam3'); if(ok && ok.ocam !== 'cam3') ok = null; }   // owner 14.12: places from CAM3 only; the CAM2 photo is still shown, never as a place
+  if(!CAM2.occ){ L = L.filter(d => camsMeta(d).cam === 'cam3'); if(ok && ok.ocam !== 'cam3') ok = null; }   // owner 14.12: places from CAM3 only; the CAM2 photo is still shown, never as a place
   // her observation picture is a sighting of her too (camera access / the identity model), as reliable as her location record
   const okr = ok && ok.capture_ts <= now + 5*60000 && now - ok.capture_ts <= OBS_KEEP_MS ? { loc: ok.loc, cam: ok.ocam, t: ok.capture_ts, assumed: ok.basis !== 'camera_access', model: ok.basis === 'model_probable', rel: (ok.basis === 'camera_access' || ok.basis === 'direct_validated') && !ok.ir } : null;
-  const echo = rec1 && rec1.echo ? rec1 : null, rc = rec1 && !rec1.echo ? rec1 : null, pr = p === CAMJ_P && !CAM2_OFF ? penSeen(now) : null, rec = [rc, okr, pr].filter(Boolean).sort((a, b) => b.t - a.t)[0] || null;
+  const echo = rec1 && rec1.echo ? rec1 : null, rc = rec1 && !rec1.echo ? rec1 : null, pr = p === CAMJ_P && CAM2.occ ? penSeen(now) : null, rec = [rc, okr, pr].filter(Boolean).sort((a, b) => b.t - a.t)[0] || null;
   const g = p === CAMJ_P && typeof gravelSeen === 'function' ? gravelSeen(p, now) : null;
   if(!L.length && !rec && !echo && !g) return { status: 'none', loc: null };
   const jp = p === CAMJ_P ? jPlace(p, now) : null, jx = jp || (echo ? { loc: echo.loc, t: echo.t, what: 'echo' } : null);

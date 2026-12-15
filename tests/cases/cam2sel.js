@@ -1,0 +1,50 @@
+// @calm
+// @window 390,844
+// @phone true
+// Owner 15.12: CAM2 comes back one function at a time (occupancy / rest now / rest statistics / wake alarm), each independent;
+// eating and drinking stay off; the wake alarm reads OFF until its own switch; CAM3 never changes.
+(async function(){
+  try {
+    const now = Date.now(), p = 'kishmish';
+    const only = (...on) => { Object.keys(CAM2).forEach(k => CAM2[k] = on.includes(k)); };
+    const kinds = { occ: ['crate_entry', 'crate_exit', 'crate_presence', 'door_now', 'pen_presence'], rest: ['crate_activity', 'sleep_onset', 'sleep_wake'], restStats: ['sleep_window'], bowl: ['eating_seen', 'drinking_seen', 'food_seen', 'water_seen'] };
+    const ev = k => camjFlag({ kind: k, status: 'active', source: 'camera', ts: now });
+    const full = () => ({ checked_at: now, published_at: now, door_now: { value: 'open' }, crate_now: { status: 'positive', occupancy: 'occupied', basis: 'cam2', occupant: 'kishmish', sleep: { state: 'asleep' }, sleep_estimate: { at: now }, sleep_cam2_experimental: { state: 'asleep', at: now }, wake_e1: { ready: true } } });
+    reset('shai', p);
+    for(const f of Object.keys(kinds)){
+      only(f);
+      for(const [g, L] of Object.entries(kinds)) for(const k of L) ok(f + ' on → ' + k + (g === f ? ' kept' : ' dropped'), ev(k) === (g === f));
+      ok(f + ' on → CAM3 kept', ev('gravel_presence') === true);
+    }
+    // events doc lists, per switch
+    only('rest'); let v = cam2Cut({ moves: [1], pen: [1], bowl: [1], cpres: [1], door: { v: 1 }, sleepw: [1], pres: [7] });
+    ok('rest: movement kept, occupancy / bowl / stats cut', v.moves.length === 1 && !v.pen.length && !v.cpres.length && v.door === null && !v.bowl.length && !v.sleepw.length && v.pres[0] === 7);
+    only('occ'); v = cam2Cut({ moves: [1], pen: [1], bowl: [1], cpres: [1], door: { v: 1 }, sleepw: [1] });
+    ok('occ: presence / door / pen kept, movement cut', !v.moves.length && v.pen.length === 1 && v.cpres.length === 1 && v.door && !v.bowl.length);
+    only('restStats'); v = cam2Cut({ moves: [1], sleepw: [1], bowl: [1] });
+    ok('restStats: sleep windows only', v.sleepw.length === 1 && !v.moves.length && !v.bowl.length);
+    // camera/status
+    only('rest'); let s = cam2Status(full());
+    ok('rest only: crate_now = the sleep blocks, no occupancy / door / wake', s.crate_now && s.crate_now.sleep && s.crate_now.sleep_cam2_experimental && !('status' in s.crate_now) && !('occupant' in s.crate_now) && !s.crate_now.wake_e1 && !s.door_now);
+    only('wake'); s = cam2Status(full());
+    ok('wake only: crate_now = wake_e1 only', s.crate_now && s.crate_now.wake_e1 && Object.keys(s.crate_now).length === 1);
+    only('occ'); s = cam2Status(full());
+    ok('occ only: occupancy + door kept, sleep / wake cut', s.crate_now.status === 'positive' && s.crate_now.occupant === 'kishmish' && s.door_now && !s.crate_now.sleep && !s.crate_now.wake_e1);
+    only(); s = cam2Status(full());
+    ok('all off: no crate_now, no door', !s.crate_now && !s.door_now && s.checked_at === now);
+    // occupancy off: no camera crate state, no blind "unknown" from a rest-only crate_now
+    only('rest'); CAMS.status = cam2Status(full());
+    ok('rest only: no camera crate occupancy, not blind', camCrateNow(p) === null && camCrateBlind() === false);
+    // wake alarm stays OFF until its own switch, whatever else is on
+    only('occ', 'rest', 'restStats'); CAMS.status = cam2Status(full());
+    const e = wakeE1(p); ok('wake off with the rest on [' + (e && e.txt) + ']', e && e.st === 'disabled');
+    // the auto-sleep writer needs its own switch
+    only('occ', 'rest', 'restStats', 'wake'); const n0 = state.log.length; SLEEP_AUTO_ON = () => true; sleepAutoRun(); SLEEP_AUTO_ON = () => false;
+    ok('auto sleep: nothing without its switch', state.log.length === n0);
+    // manual food / water work with every switch off
+    only(); reset('shai', p); only(); CAMS.status = null; render(); await wait(3);
+    tapPoint(p, 'food'); tapPoint(p, 'water'); await wait(3);
+    ok('manual food / water logged', state.log.some(x => x.k === 'food') && state.log.some(x => x.k === 'water'));
+    done();
+  } catch(e){ crashed(e); }
+})();

@@ -6,7 +6,7 @@
 (async function(){
   try {
     const now = Date.now(), p = 'kishmish';
-    reset('shai', p); CAM2_OFF = true;
+    reset('shai', p); Object.keys(CAM2).forEach(k => CAM2[k] = false);
     // intake: CAM2 kinds never exist, CAM3 does
     for(const k of ['crate_entry', 'crate_exit', 'crate_activity', 'crate_presence', 'door_now', 'pen_presence', 'eating_seen', 'drinking_seen', 'food_seen', 'water_seen', 'sleep_onset', 'sleep_wake', 'sleep_window'])
       ok('dropped: ' + k, camjFlag({ kind: k, status: 'active', source: 'live_model', ts: now }) === false && camjFlag({ kind: k, sug: true, ts: now }) === false);
@@ -28,7 +28,7 @@
     // auto sleep never writes
     const n0 = state.log.length; SLEEP_AUTO_ON = () => true; sleepAutoRun(); SLEEP_AUTO_ON = () => false; ok('auto sleep writes nothing', state.log.length === n0);
     // manual logging, no camera at all
-    reset('shai', p); CAM2_OFF = true; CAMS.status = null; render(); await wait(3);
+    reset('shai', p); Object.keys(CAM2).forEach(k => CAM2[k] = false); CAMS.status = null; render(); await wait(3);
     tapPoint(p, 'food'); tapPoint(p, 'water'); tapDur(p, 'crate'); tapDur(p, 'sleep');
     await wait(3);
     const has = k => state.log.some(x => x.p === p && x.k === k);
