@@ -74,6 +74,16 @@
       sx('awake', { at: now - 10*60000, observed_at: now - 10*60000 }); ok('stale → stays unknown', sxHead(p, U, now) === '');
       sx('awake'); only('occ'); ok('rest switch off → nothing', sxHead(p, U, now) === '');
       only('rest'); sx('awake'); ok('occupancy off → no "בכלוב"', /^ערה/.test(sxHead(p, U, now)) && !/בכלוב/.test(sxHead(p, U, now)));
+      // owner 16.12 (direct): no motion with occupancy unverified = UNKNOWN — no sleep, no duration, no motion-only "last known asleep"
+      only('occ', 'rest', 'restStats', 'wake'); sx('asleep', { since: now - 40*60000 }); sleepExp(p, now);
+      for(const why of ['no_motion_occupancy_unknown', 'rest_motion_only_occupancy_unverified']){
+        sx('unknown', { why, since: null, confidence: 0 }); const x = sleepExp(p, now), t = sleepExpText(x, now), h = sxHead(p, U, now), html = sleepExpHTML(p, now);
+        ok(why + ' → no-motion line [' + t + ']', x.nomo && t === SX_NOMO && h === SX_NOMO && html.includes(SX_NOMO));
+        ok(why + ' → no sleep / duration / last known', !/ישנה|data-words|ידוע לאחרונה/.test(t + h + html) && x.since === null && x.last === null);
+        SLEEP_MON_NOTE = true; ok(why + ' → not "monitoring unavailable"', sleepMonOff(p, now) === false && !sleepExpHTML(p, now).includes(SLEEP_MON_TXT)); SLEEP_MON_NOTE = false;
+        ok(why + ' → no live sleep estimate', camSleepEstRaw(now) === null || camSleepEstRaw(now).state !== 'probable_sleep');
+      }
+      sx('unknown', { why: 'rule_state_stale', since: null }); ok('other unknown why unchanged', !sleepExp(p, now).nomo && sleepExpText(sleepExp(p, now), now) !== SX_NOMO);
       CAMS.status = null; }
     // the auto-sleep writer needs its own switch
     only('occ', 'rest', 'restStats', 'wake'); const n0 = state.log.length; SLEEP_AUTO_ON = () => true; sleepAutoRun(); SLEEP_AUTO_ON = () => false;
