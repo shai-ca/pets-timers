@@ -8433,7 +8433,7 @@ function sleepExpText(x, now = Date.now()){
   if(x.lab) return x.lab;
   if(x.state === 'unknown') return (x.last ? 'לא ידוע עכשיו' : SX_STATE.unknown) + sxLastText(x.last);
   if(x.state === 'awake' && x.why === 'in_crate_not_yet_asleep') return SX_SETTLING;
-  if(sl) return (x.since ? `ישנה בערך מ־<bdi dir="ltr">${clock(x.since)}</bdi>` : 'ישנה') + (x.cont ? ' · לפי המשכיות' : '');   // owner 16.12: concise, approximate onset, no duration
+  if(sl) return (x.since ? `ישנה בערך מ־<bdi dir="ltr">${clock(x.since)}</bdi>` : 'ישנה') + (x.night ? ' (לילה, לא מאומת)' : '') + (x.cont ? ' · לפי המשכיות' : '');   // owner 16.12: concise, approximate onset, no duration
   return SX_STATE[x.state] + (x.cont ? ' · לפי המשכיות' : '');   // owner 06.12: inferred by continuity is marked
 }
 // owner 07.12 (direct, approved after the 06→07.12 night audit): when NO sleep source is live — no sleep on her list or a
